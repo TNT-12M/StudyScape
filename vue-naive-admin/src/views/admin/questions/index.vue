@@ -115,11 +115,27 @@
           </n-tabs>
         </n-form-item>
         <n-form-item v-if="form.question_type !== 'fill'" label="选项">
-          <n-dynamic-input v-model:value="form.options" :on-create="() => ''">
-            <template #create-button-default>
+          <div class="option-editor-list">
+            <div v-for="(option, index) in form.options" :key="index" class="option-editor-row">
+              <n-input
+                v-if="editingOptionIndex === index"
+                v-model:value="form.options[index]"
+                type="textarea"
+                autosize
+                @blur="editingOptionIndex = -1"
+              />
+              <div v-else class="option-preview" @click="editingOptionIndex = index" v-html="renderFullContent(option)" />
+              <NButton circle size="small" title="删除选项" @click="removeOption(index)">
+                −
+              </NButton>
+              <NButton circle size="small" title="新增选项" @click="addOption(index + 1)">
+                +
+              </NButton>
+            </div>
+            <NButton size="small" @click="addOption(form.options.length)">
               增加选项
-            </template>
-          </n-dynamic-input>
+            </NButton>
+          </div>
         </n-form-item>
         <n-form-item label="正确答案" path="correct_answer">
           <n-input v-model:value="form.correct_answer" placeholder="A / AB / 答案" />
@@ -250,6 +266,7 @@ const showEditor = ref(false)
 const showImport = ref(false)
 const showSpecialImport = ref(false)
 const editingId = ref(null)
+const editingOptionIndex = ref(-1)
 const contentMode = ref('preview')
 const stats = ref({ total: 0, by_subject: [], by_type: [] })
 const filters = reactive({ education_level: '', subject: '', qtype: '', quality: '', keyword: '' })
@@ -375,12 +392,21 @@ function latexToPlain(latex) {
     .trim()
 }
 function syncOptions(type) {
+  editingOptionIndex.value = -1
   if (type === 'fill' || type === 'short') {
     form.options = []
   }
   else if (!form.options?.length) {
     form.options = ['', '', '', '']
   }
+}
+function addOption(index) {
+  form.options.splice(index, 0, '')
+  editingOptionIndex.value = index
+}
+function removeOption(index) {
+  form.options.splice(index, 1)
+  editingOptionIndex.value = -1
 }
 async function loadStats() {
   try {
@@ -431,6 +457,7 @@ function handlePageSizeChange(size) {
 function openCreate() {
   Object.assign(form, defaultForm())
   editingId.value = null
+  editingOptionIndex.value = -1
   contentMode.value = 'source'
   showEditor.value = true
 }
@@ -444,6 +471,7 @@ async function openEdit(id) {
       options: Array.isArray(q.options) ? q.options.map(item => String(item).replace(/^[A-Z]\.\s*/, '')) : [],
     })
     editingId.value = id
+    editingOptionIndex.value = -1
     contentMode.value = 'preview'
     showEditor.value = true
   }
@@ -795,6 +823,37 @@ onMounted(async () => {
   line-height: 1.55;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+.option-editor-list {
+  width: 100%;
+}
+.option-editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px 34px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.option-preview {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 3px;
+  cursor: text;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.option-preview:hover {
+  border-color: var(--n-border-color-hover);
+}
+.option-preview :deep(img) {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 180px;
+  width: auto;
+  height: auto;
+  vertical-align: middle;
+  object-fit: contain;
 }
 .question-preview {
   min-height: 150px;
