@@ -155,10 +155,16 @@ export const phpAdminGuideApi = {
 
 export const phpNotificationApi = {
   list: data => phpAction('notification_list', data, { bypassCsrf: true }),
-  unreadCount: () => phpAction('notification_unread_count', {}, { bypassCsrf: true }),
-  markRead: (id, relatedId) => phpAction('notification_mark_read', id ? { id, related_id: relatedId || 0 } : {}),
+  unreadCount: scope => phpAction('notification_unread_count', scope ? { scope } : {}, { bypassCsrf: true }),
+  markRead: (id, relatedId, scope) => phpAction('notification_mark_read', {
+    ...(id ? { id, related_id: relatedId || 0 } : {}),
+    ...(scope ? { scope } : {}),
+  }),
   // 单条删除传 id，全部清空不传
-  clear: id => phpAction('notification_clear', id ? { id } : {}),
+  clear: (id, scope) => phpAction('notification_clear', {
+    ...(id ? { id } : {}),
+    ...(scope ? { scope } : {}),
+  }),
 }
 
 export const phpAdminFeedbackApi = {

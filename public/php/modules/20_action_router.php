@@ -1283,8 +1283,15 @@ if ($action) {
             case 'notification_unread_count':
                 if (!isLoggedIn()) jsonOut(false, '请先登录');
                 $uid = (int)getUid();
-                // 未读数 = 个人未读通知（排除旧的公告通知） + 未读的已发布公告
-                $personalUnread = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM notifications WHERE user_id=? AND read_at IS NULL AND type <> ?', [$uid, 'announcement'])['c'] ?? 0);
+                $scope = (string)($_POST['scope'] ?? $_GET['scope'] ?? 'user');
+                if ($scope === 'admin') {
+                    $me = currentUser();
+                    if (!in_array($me['role'] ?? '', ['root', 'content_admin'], true)) jsonOut(false, '无权查看后台通知');
+                } else {
+                    $scope = 'user';
+                }
+                // 未读数 = 当前场景的个人通知（排除旧的公告通知） + 未读的已发布公告
+                $personalUnread = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM notifications WHERE user_id=? AND audience=? AND read_at IS NULL AND type <> ?', [$uid, $scope, 'announcement'])['c'] ?? 0);
                 $announcementUnread = (int)(dbFetchOne($db, "
                     SELECT COUNT(*) AS c FROM announcements a
                     WHERE a.is_published = 1
@@ -1307,7 +1314,7 @@ if ($action) {
                     FROM (
                         SELECT id, type, title, body, related_id, read_at, created_at
                         FROM notifications
-                        WHERE user_id = ? AND type <> 'announcement'
+                        WHERE user_id = ? AND audience = ? AND type <> 'announcement'
 
                         UNION ALL
 
@@ -1326,7 +1333,7 @@ if ($action) {
                     ) combined
                     ORDER BY datetime(created_at) DESC, id DESC
                     LIMIT ? OFFSET ?
-                ", [$uid, $uid, $size, ($page - 1) * $size]);
+                ", [$uid, $scope, $uid, $size, ($page - 1) * $size]);
 
                 foreach ($items as &$item) {
                     foreach (['read_at', 'created_at'] as $field) {
@@ -1342,10 +1349,17 @@ if ($action) {
             case 'notification_mark_read':
                 if (!isLoggedIn()) jsonOut(false, '请先登录');
                 $uid = (int)(getUid());
+                $scope = (string)($_POST['scope'] ?? 'user');
+                if ($scope === 'admin') {
+                    $me = currentUser();
+                    if (!in_array($me['role'] ?? '', ['root', 'content_admin'], true)) jsonOut(false, '无权操作后台通知');
+                } else {
+                    $scope = 'user';
+                }
                 $id = (int)($_POST['id'] ?? 0);
                 if ($id > 0) {
                     // 正 id 是个人通知
-                    dbQuery($db, 'UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?', [$id, $uid]);
+                    dbQuery($db, 'UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=? AND audience=?', [$id, $uid, $scope]);
                 } elseif ($id < 0) {
                     // 负 id 是公告（related_id 是公告 id），插入已读记录
                     $announcementId = (int)($_POST['related_id'] ?? 0);
@@ -1354,7 +1368,7 @@ if ($action) {
                     }
                 } else {
                     // 全部已读：个人通知（排除旧公告通知） + 所有已发布公告
-                    dbQuery($db, 'UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE user_id=? AND read_at IS NULL AND type <> ?', [$uid, 'announcement']);
+                    dbQuery($db, 'UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE user_id=? AND audience=? AND read_at IS NULL AND type <> ?', [$uid, $scope, 'announcement']);
                     dbQuery($db, "
                         INSERT OR IGNORE INTO announcement_reads(user_id, announcement_id, read_at)
                         SELECT ?, id, CURRENT_TIMESTAMP FROM announcements WHERE is_published = 1
@@ -1366,15 +1380,22 @@ if ($action) {
             case 'notification_clear':
                 if (!isLoggedIn()) jsonOut(false, '请先登录');
                 $uid = (int)(getUid());
+                $scope = (string)($_POST['scope'] ?? 'user');
+                if ($scope === 'admin') {
+                    $me = currentUser();
+                    if (!in_array($me['role'] ?? '', ['root', 'content_admin'], true)) jsonOut(false, '无权操作后台通知');
+                } else {
+                    $scope = 'user';
+                }
                 // 按 id 删除单条个人通知（正 id）
                 $id = (int)($_POST['id'] ?? 0);
                 if ($id > 0) {
-                    // 只能删自己的个人通知 (type <> 'announcement')
-                    $cnt = dbQuery($db, 'DELETE FROM notifications WHERE id=? AND user_id=? AND type <> ?', [$id, $uid, 'announcement']);
+                    // 只能删自己的当前场景通知 (type <> 'announcement')
+                    $cnt = dbQuery($db, 'DELETE FROM notifications WHERE id=? AND user_id=? AND audience=? AND type <> ?', [$id, $uid, $scope, 'announcement']);
                     jsonOut(true, '已删除', ['deleted' => $cnt ?: 0]);
                 } else {
-                    // 清空全部个人通知 (公告一律不动)
-                    $cnt = dbQuery($db, 'DELETE FROM notifications WHERE user_id=? AND type <> ?', [$uid, 'announcement']);
+                    // 清空当前场景的个人通知 (公告一律不动)
+                    $cnt = dbQuery($db, 'DELETE FROM notifications WHERE user_id=? AND audience=? AND type <> ?', [$uid, $scope, 'announcement']);
                     jsonOut(true, '通知已清空', ['deleted' => $cnt ?: 0]);
                 }
                 break;

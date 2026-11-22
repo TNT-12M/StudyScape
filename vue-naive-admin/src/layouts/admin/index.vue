@@ -179,19 +179,19 @@ function closeOnMobile() {
 
 async function loadNotifications() {
   try {
-    const result = await phpNotificationApi.list({ page: 1, page_size: 20 })
+    const result = await phpNotificationApi.list({ page: 1, page_size: 20, scope: 'admin' })
     notifications.value = result.data?.items || []
     unreadCount.value = Number(result.data?.unread_count || 0)
   }
   catch { /* 通知失败不阻断后台 */ }
 }
 async function readNotifications() {
-  await phpNotificationApi.markRead()
+  await phpNotificationApi.markRead(0, 0, 'admin')
   await loadNotifications()
 }
 async function clearNotification(id) {
   try {
-    await phpNotificationApi.clear(id)
+    await phpNotificationApi.clear(id, 'admin')
     await loadNotifications()
   }
   catch { /* 静默失败 */ }
@@ -200,7 +200,7 @@ async function clearAllNotifications() {
   if (!confirm('确认清空所有通知吗？（公告不会被清除）'))
     return
   try {
-    await phpNotificationApi.clear()
+    await phpNotificationApi.clear(0, 'admin')
     await loadNotifications()
   }
   catch { /* 静默失败 */ }

@@ -202,10 +202,15 @@ try {
         title TEXT NOT NULL,
         body TEXT NOT NULL,
         related_id INTEGER,
+        audience TEXT NOT NULL DEFAULT 'user',
         read_at DATETIME,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )");
-    $db->exec("CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at, id DESC)");
+    if (!tableHasColumn($db, 'notifications', 'audience')) {
+        $db->exec("ALTER TABLE notifications ADD COLUMN audience TEXT NOT NULL DEFAULT 'user'");
+        $db->exec("UPDATE notifications SET audience='admin' WHERE type IN ('security', 'content_upload') OR title='授权动态' OR title LIKE '用户回复了反馈 #%'");
+    }
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, audience, read_at, id DESC)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_feedback_user_date ON user_feedback(user_id, created_at)");
 
     // ---------- 公告表 ----------

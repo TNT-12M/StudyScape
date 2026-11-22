@@ -664,11 +664,12 @@ function _insertPhpSecurityNotification($db, $ipData, $location, $scenarioNames 
     $scenarioStr = $scenarioNames ? '，触发场景：' . implode('、', $scenarioNames) : '';
     $body = "【安全预警】检测到异常 IP {$ipData['ip']}，24 小时内总请求 {$ipData['total_count']} 次（API {$ipData['api_count']} 次），{$riskLabel}（扫描特征 {$ipData['scan_count']} 次，404 {$ipData['status_404']} 次）{$scenarioStr}{$locStr}。最近活跃：{$ipData['last_seen']}";
 
-    dbQuery($db, "INSERT INTO notifications(user_id, title, body, type, created_at) VALUES(?,?,?,?,?)", [
+    dbQuery($db, "INSERT INTO notifications(user_id, title, body, type, audience, created_at) VALUES(?,?,?,?,?,?)", [
         $root['id'],
         "安全预警：异常 IP {$ipData['ip']}",
         $body,
         'security',
+        'admin',
         date('Y-m-d H:i:s')
     ]);
 }
@@ -706,11 +707,12 @@ function _insertSecuritySummaryNotification($db, $totalNew, $highCount, $ipsInfo
 
     $body = implode("\n", $bodyLines);
 
-    dbQuery($db, "INSERT INTO notifications(user_id, title, body, type, created_at) VALUES(?,?,?,?,?)", [
+    dbQuery($db, "INSERT INTO notifications(user_id, title, body, type, audience, created_at) VALUES(?,?,?,?,?,?)", [
         $root['id'],
         $title,
         $body,
         'security',
+        'admin',
         $now
     ]);
 }

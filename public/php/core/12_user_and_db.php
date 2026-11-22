@@ -26,19 +26,20 @@ function createAuthorizationNotification(int $targetUid, string $type, string $l
     $title = '授权动态';
     $body = sprintf('%s 将用户 %s %s。', $operator, (string)$target['username'], $label);
     try {
-        dbQuery($db, "INSERT INTO notifications(user_id,type,title,body,related_id) VALUES(?,?,?,?,?)", [(int)$lian['id'], $type, $title, $body, $targetUid]);
+        dbQuery($db, "INSERT INTO notifications(user_id,type,title,body,related_id,audience) VALUES(?,?,?,?,?,?)", [(int)$lian['id'], $type, $title, $body, $targetUid, 'admin']);
     } catch (Throwable $e) {
         error_log('authorization notification failed: ' . $e->getMessage());
     }
 }
 
 // 个人通知（站内通知，不写公告表）
-function notifyUser(int $targetUid, string $type, string $title, string $body, int $relatedId = 0): void {
+function notifyUser(int $targetUid, string $type, string $title, string $body, int $relatedId = 0, string $audience = 'user'): void {
     global $db;
     if ($targetUid <= 0) return;
+    $audience = $audience === 'admin' ? 'admin' : 'user';
     try {
-        dbQuery($db, "INSERT INTO notifications(user_id,type,title,body,related_id) VALUES(?,?,?,?,?)",
-            [$targetUid, $type, $title, $body, $relatedId > 0 ? $relatedId : null]);
+        dbQuery($db, "INSERT INTO notifications(user_id,type,title,body,related_id,audience) VALUES(?,?,?,?,?,?)",
+            [$targetUid, $type, $title, $body, $relatedId > 0 ? $relatedId : null, $audience]);
     } catch (Throwable $e) {
         error_log('notifyUser failed: ' . $e->getMessage());
     }
@@ -51,7 +52,7 @@ function notifyRoots(string $type, string $title, string $body, int $relatedId =
     try {
         $rows = dbFetchAll($db, "SELECT id FROM users WHERE role='root' AND is_active=1");
         foreach ($rows as $row) {
-            notifyUser((int)$row['id'], $type, $title, $body, $relatedId);
+            notifyUser((int)$row['id'], $type, $title, $body, $relatedId, 'admin');
             $count++;
         }
     } catch (Throwable $e) {
