@@ -94,7 +94,7 @@ function onLevelChange() {
 }
 
 function goRequest() {
-  router.push('/user/material-requests')
+  router.push({ name: 'AppMaterialRequests' })
 }
 
 onMounted(() => {
