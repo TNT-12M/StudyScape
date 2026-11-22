@@ -36,6 +36,11 @@ export const basicRoutes = [
     ],
   },
   {
+    path: '/user/material-requests',
+    redirect: '/app/material-requests',
+    meta: { requiresAuth: true },
+  },
+  {
     name: 'Admin',
     path: '/StudyScape',
     component: () => import('@/layouts/admin/index.vue'),
