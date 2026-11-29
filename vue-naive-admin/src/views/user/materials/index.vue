@@ -13,7 +13,7 @@
       </template>
       <n-space wrap align="center" class="filters">
         <n-select v-model:value="filters.education_level" clearable :options="levelOptions" placeholder="全部学段" style="width: 130px" @update:value="onLevelChange" />
-        <n-select v-model:value="filters.category_id" clearable :options="categoryOptions" placeholder="全部分类" style="width: 140px" @update:value="loadMaterials" />
+        <n-select v-model:value="filters.category_id" clearable :options="categoryOptions" placeholder="全部分类" style="width: 140px" @update:value="onCategoryChange" />
         <n-select v-model:value="filters.subject" clearable :options="subjectOptions" placeholder="全部科目" style="width: 140px" @update:value="loadMaterials" />
         <n-input v-model:value="filters.keyword" clearable placeholder="搜索文件名或简介" style="width: 240px" @keyup.enter="loadMaterials">
           <template #suffix>
@@ -86,10 +86,22 @@ const downloading = ref(null)
 const error = ref('')
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
 const subjectOptions = computed(() => subjects.value.map(subject => ({ label: subject, value: subject })))
-const categoryOptions = computed(() => categories.value.map(c => ({ label: c.name, value: c.id })))
+const categoryOptions = computed(() => {
+  const level = filters.education_level
+  return categories.value.map(c => ({
+    label: level ? c.name : `${c.name} [${levelLabel(c.education_level)}]`,
+    value: c.id,
+  }))
+})
 
 function onLevelChange() {
   filters.category_id = null
+  filters.subject = null
+  loadMaterials()
+}
+
+function onCategoryChange() {
+  filters.subject = null
   loadMaterials()
 }
 
@@ -179,8 +191,6 @@ function formatSize(size) {
   }
   return `${value.toFixed(index ? 1 : 0)} ${units[index]}`
 }
-
-onMounted(loadMaterials)
 </script>
 
 <style scoped>
