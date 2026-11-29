@@ -4211,7 +4211,12 @@ if ($action) {
                 }
 
                 $rows = dbFetchAll($db, "SELECT id, filename, file_size, mime_type, subject, description, uploaded_at, updated_at, downloads, education_level, category_id FROM materials WHERE $wSql ORDER BY id DESC{$limitSql}", array_merge($args, $limitArgs));
-                $subjects = dbFetchAll($db, "SELECT DISTINCT subject FROM materials WHERE subject IS NOT NULL AND subject <> '' ORDER BY subject ASC");
+                // 科目选项跟随学段/分类过滤，避免选择高中后仍出现初中科目
+                $subjectWhere = ["subject IS NOT NULL AND subject <> ''"];
+                $subjectArgs = [];
+                if ($educationLevel !== '') { $subjectWhere[] = 'education_level=?'; $subjectArgs[] = $educationLevel; }
+                if ($categoryId > 0) { $subjectWhere[] = 'category_id=?'; $subjectArgs[] = $categoryId; }
+                $subjects = dbFetchAll($db, 'SELECT DISTINCT subject FROM materials WHERE ' . implode(' AND ', $subjectWhere) . ' ORDER BY subject ASC', $subjectArgs);
                 // 分类列表：如果选了学段就只返回该学段的分类
                 $catWhere = ''; $catArgs = [];
                 if ($educationLevel !== '') { $catWhere = 'WHERE education_level=?'; $catArgs[] = $educationLevel; }
