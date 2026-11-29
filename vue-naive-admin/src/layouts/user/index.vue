@@ -145,82 +145,86 @@
 
     <!-- ============ MOBILE: 汉堡抽屉（完整导航 + 用户菜单） ============ -->
     <n-drawer v-if="isMobile" v-model:show="mobileDrawerShow" :width="280" placement="left" :mask-closable="true">
-      <template #header>
-        <div class="mobile-drawer-brand">
-          <strong>学境・StudyScape</strong>
-          <span>{{ session.user?.username || '未登录' }}</span>
-        </div>
-      </template>
-      <div class="mobile-drawer-menu">
-        <div class="drawer-section-title">
-          学习
-        </div>
-        <RouterLink to="/app" exact-active-class="is-active" @click="mobileDrawerShow = false">
-          <span>🏠</span> 学习首页
-        </RouterLink>
-        <RouterLink to="/app/practice" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>✏️</span> 在线刷题
-        </RouterLink>
-        <RouterLink to="/app/papers" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>📝</span> 在线考试
-        </RouterLink>
-        <RouterLink to="/app/questions" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>📚</span> 题库浏览
-        </RouterLink>
+      <n-drawer-content>
+        <template #header>
+          <div class="mobile-drawer-brand">
+            <strong>学境・StudyScape</strong>
+            <span>{{ session.user?.username || '未登录' }}</span>
+          </div>
+        </template>
+        <div class="mobile-drawer-menu">
+          <div class="drawer-section-title">
+            学习
+          </div>
+          <RouterLink to="/app" exact-active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🏠</span> 学习首页
+          </RouterLink>
+          <RouterLink to="/app/practice" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>✏️</span> 在线刷题
+          </RouterLink>
+          <RouterLink to="/app/papers" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>📝</span> 在线考试
+          </RouterLink>
+          <RouterLink to="/app/questions" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>📚</span> 题库浏览
+          </RouterLink>
 
-        <div class="drawer-section-title">
-          资源
-        </div>
-        <RouterLink to="/app/materials" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>📁</span> 资料中心
-        </RouterLink>
-        <RouterLink to="/app/material-requests" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>🎯</span> 资料需求
-        </RouterLink>
+          <div class="drawer-section-title">
+            资源
+          </div>
+          <RouterLink to="/app/materials" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>📁</span> 资料中心
+          </RouterLink>
+          <RouterLink to="/app/material-requests" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🎯</span> 资料需求
+          </RouterLink>
 
-        <div class="drawer-section-title">
-          我的
-        </div>
-        <RouterLink to="/app/attempts" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>📊</span> 我的作答
-        </RouterLink>
-        <RouterLink to="/app/profile" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>👤</span> 个人资料
-        </RouterLink>
-        <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>💬</span> 开发者反馈
-        </RouterLink>
-        <RouterLink to="/app/about" active-class="is-active" @click="mobileDrawerShow = false">
-          <span>🤝</span> 加入学境
-        </RouterLink>
+          <div class="drawer-section-title">
+            我的
+          </div>
+          <RouterLink to="/app/attempts" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>📊</span> 我的作答
+          </RouterLink>
+          <RouterLink to="/app/profile" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>👤</span> 个人资料
+          </RouterLink>
+          <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>💬</span> 开发者反馈
+          </RouterLink>
+          <RouterLink to="/app/about" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🤝</span> 加入学境
+          </RouterLink>
 
-        <RouterLink v-if="session.isAdmin" to="/StudyScape" class="drawer-admin-link" @click="mobileDrawerShow = false">
-          <span>⚙️</span> 管理后台
-        </RouterLink>
-        <button class="drawer-logout" @click="logout">
-          🚪 退出登录
-        </button>
-      </div>
+          <RouterLink v-if="session.isAdmin" to="/StudyScape" class="drawer-admin-link" @click="mobileDrawerShow = false">
+            <span>⚙️</span> 管理后台
+          </RouterLink>
+          <button class="drawer-logout" @click="logout">
+            🚪 退出登录
+          </button>
+        </div>
+      </n-drawer-content>
     </n-drawer>
 
     <!-- ============ MOBILE: 通知抽屉 ============ -->
     <n-drawer v-if="isMobile" v-model:show="mobileShowNotifications" :width="320" placement="right">
-      <template #header>
-        <div class="mobile-notify-header">
-          <span>通知</span>
-          <n-button v-if="unreadCount" size="small" @click="readNotifications">
-            全部已读
-          </n-button>
+      <n-drawer-content>
+        <template #header>
+          <div class="mobile-notify-header">
+            <span>通知</span>
+            <n-button v-if="unreadCount" size="small" @click="readNotifications">
+              全部已读
+            </n-button>
+          </div>
+        </template>
+        <div v-if="!notifications.length" class="mobile-notify-empty">
+          暂无通知
         </div>
-      </template>
-      <div v-if="!notifications.length" class="mobile-notify-empty">
-        暂无通知
-      </div>
-      <n-list v-else>
-        <n-list-item v-for="item in notifications" :key="item.id">
-          <n-thing :title="item.title" :description="item.body" />
-        </n-list-item>
-      </n-list>
+        <n-list v-else>
+          <n-list-item v-for="item in notifications" :key="item.id">
+            <n-thing :title="item.title" :description="item.body" />
+          </n-list-item>
+        </n-list>
+      </n-drawer-content>
     </n-drawer>
   </div>
 </template>
