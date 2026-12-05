@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // ===================== 家里云存储 bridge 辅助函数 =====================
 // bridge HTTP 接口走 localhost:1201 (Python asyncio HTTP server)
 if (!function_exists('_bridge_storage')) {
@@ -4931,6 +4931,26 @@ if ($action) {
                 }
                 if ($tmpAbs !== '' && is_file($tmpAbs)) @unlink($tmpAbs);
                 exit;
+
+            // ==================== 知识点学习（学生端） ====================
+            case 'knowledge_filter_options': knowledgeActionFilterOptions($db); break;
+            case 'knowledge_list':           knowledgeActionList($db); break;
+            case 'knowledge_detail':         knowledgeActionDetail($db); break;
+            case 'knowledge_submit_answer':  knowledgeActionSubmitAnswer($db); break;
+            case 'knowledge_wrong_questions': knowledgeActionWrongQuestions($db); break;
+            case 'knowledge_explanation_list':   knowledgeActionExplanationList($db); break;
+            case 'knowledge_explanation_submit': knowledgeActionExplanationSubmit($db); break;
+            case 'knowledge_my_explanations':    knowledgeActionMyExplanations($db); break;
+            case 'knowledge_upload_media':       knowledgeActionUploadMedia($db); break;
+            case 'knowledge_media':              knowledgeActionMediaStream($db); break;
+
+            // ==================== 知识点学习（内容管理员） ====================
+            case 'admin_knowledge_list':   adminKnowledgeActionList($db); break;
+            case 'admin_knowledge_get':    adminKnowledgeActionGet($db); break;
+            case 'admin_knowledge_save':   adminKnowledgeActionSave($db); break;
+            case 'admin_knowledge_publish': adminKnowledgeActionPublish($db); break;
+            case 'admin_knowledge_explanation_list':   adminKnowledgeActionExplanationList($db); break;
+            case 'admin_knowledge_explanation_review': adminKnowledgeActionExplanationReview($db); break;
 
             // ==================== 默认 ====================
             default:

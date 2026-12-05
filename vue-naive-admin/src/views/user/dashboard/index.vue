@@ -6,7 +6,14 @@
         <h1>欢迎回来，{{ session.user?.username }}</h1>
         <p class="muted">继续完成今天的练习，稳步积累每一次进步。</p>
       </div>
-      <n-button type="primary" size="large" @click="router.push('/app/practice')">开始刷题</n-button>
+      <n-space>
+        <n-button type="primary" size="large" @click="router.push('/app/practice')">
+          开始刷题
+        </n-button>
+        <n-button size="large" @click="router.push('/app/knowledge')">
+          知识点学习
+        </n-button>
+      </n-space>
     </div>
 
     <DailyQuote class="mt-16" />

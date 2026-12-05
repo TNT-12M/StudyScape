@@ -1,18 +1,17 @@
 <template>
-  <div class="admin-shell">
+  <div class="admin-shell" :class="{ 'has-wallpaper': !!prefs.wallpaperUrl }">
+    <!-- 全屏壁纸层：类似电脑桌面壁纸，穿透后台所有页面 -->
+    <div
+      v-if="prefs.wallpaperUrl"
+      class="global-wallpaper"
+      :style="{ backgroundImage: `url(${prefs.wallpaperUrl})` }"
+    />
     <!-- 移动端遮罩 -->
     <div v-if="mobileSidebarOpen" class="sidebar-mask" @click="mobileSidebarOpen = false" />
 
     <aside
       class="admin-sidebar"
       :class="{ 'is-open': mobileSidebarOpen }"
-      :style="prefs.wallpaperUrl
-        ? {
-          backgroundImage: `linear-gradient(rgba(15,26,40,.72), rgba(15,26,40,.9)), url(${prefs.wallpaperUrl})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }
-        : undefined"
     >
       <div class="admin-logo">
         <span class="logo-icon">📚</span>
@@ -27,6 +26,9 @@
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/questions" @click="closeOnMobile">
           <span class="menu-icon">📚</span><span class="menu-text">题库管理</span>
+        </RouterLink>
+        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/knowledge" @click="closeOnMobile">
+          <span class="menu-icon">🧠</span><span class="menu-text">知识点管理</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/papers" @click="closeOnMobile">
           <span class="menu-icon">📝</span><span class="menu-text">考试管理</span>
@@ -226,6 +228,23 @@ async function logout() {
   background: var(--n-color);
   position: relative;
 }
+/* 全屏固定壁纸层（不透明原图，cover 铺满视口） */
+.global-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+.admin-shell.has-wallpaper {
+  background: transparent;
+}
+.admin-main {
+  position: relative;
+  z-index: 1;
+}
 .admin-sidebar {
   width: 220px;
   flex: 0 0 220px;
@@ -238,6 +257,10 @@ async function logout() {
   color: #fff;
   transition: transform 0.25s ease;
   z-index: 100;
+}
+/* 启用壁纸后侧栏改为半透明深色，保证壁纸全屏可见且菜单文字可读 */
+.admin-shell.has-wallpaper .admin-sidebar {
+  background: rgba(23, 32, 51, 0.82);
 }
 .admin-logo {
   padding: 6px 12px 22px;

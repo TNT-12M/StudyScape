@@ -34,6 +34,13 @@ $csrfBypass = [
     'material_request_submit',
     'material_request_list_mine',
     'material_download',      // GET 直链，无法带 CSRF，另有一次性 token 鉴权
+    // D：知识点学习读接口（提交作答 / 提交讲解仍走 CSRF）
+    'knowledge_filter_options',
+    'knowledge_list',
+    'knowledge_detail',
+    'knowledge_wrong_questions',
+    'knowledge_explanation_list',
+    'knowledge_my_explanations',
     // 首页公开概览（未登录即可调用）
     'public_overview',
     'record_visit',

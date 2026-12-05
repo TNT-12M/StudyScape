@@ -86,6 +86,30 @@ export const phpPracticeApi = {
   selfGrade: data => phpAction('practice_self_grade', data),
 }
 
+// 知识点学习（学生端）：读接口走 CSRF 白名单，写接口仍带 CSRF
+export const phpKnowledgeApi = {
+  filterOptions: data => phpAction('knowledge_filter_options', data, { bypassCsrf: true }),
+  list: data => phpAction('knowledge_list', data, { bypassCsrf: true }),
+  detail: id => phpAction('knowledge_detail', { id }, { bypassCsrf: true }),
+  submitAnswer: data => phpAction('knowledge_submit_answer', data),
+  wrongQuestions: data => phpAction('knowledge_wrong_questions', data, { bypassCsrf: true }),
+  explanations: (knowledge_id, data = {}) => phpAction('knowledge_explanation_list', { knowledge_id, ...data }, { bypassCsrf: true }),
+  submitExplanation: data => phpAction('knowledge_explanation_submit', data),
+  myExplanations: data => phpAction('knowledge_my_explanations', data, { bypassCsrf: true }),
+  uploadMedia: (file, purpose = 'explanation') => phpAction('knowledge_upload_media', { file, purpose }, { timeout: 600000 }),
+}
+
+// 知识点学习（内容管理员）：后端 requireContentPermission 校验
+export const phpAdminKnowledgeApi = {
+  list: data => phpAction('admin_knowledge_list', data),
+  get: id => phpAction('admin_knowledge_get', { id }),
+  save: data => phpAction('admin_knowledge_save', data),
+  publish: (id, status = 'published') => phpAction('admin_knowledge_publish', { id, status }),
+  explanationList: data => phpAction('admin_knowledge_explanation_list', data),
+  reviewExplanation: data => phpAction('admin_knowledge_explanation_review', data),
+  uploadMedia: (file, purpose = 'material') => phpAction('knowledge_upload_media', { file, purpose }, { timeout: 600000 }),
+}
+
 export const phpMaterialsApi = {
   list: data => phpAction('material_list', data, { bypassCsrf: true }),
   upload: data => phpAction('material_upload', data, { timeout: 120000 }),

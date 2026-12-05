@@ -1,9 +1,9 @@
-﻿import { useSessionStore } from '@/store'
+import { useSessionStore } from '@/store'
 
 const PUBLIC_PATHS = ['/login', '/403']
 
 export function createPermissionGuard(router) {
-  router.beforeEach(async (to, from) => {
+  router.beforeEach(async (to) => {
     try {
       const session = useSessionStore()
       // 确保会话状态已就绪；如果已登录（setUser 已调用）则直接使用，不再发请求
