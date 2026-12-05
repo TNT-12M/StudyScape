@@ -25,6 +25,9 @@ export const basicRoutes = [
     children: [
       { name: 'AppDashboard', path: '', component: () => import('@/views/user/dashboard/index.vue'), meta: { title: '学习首页' } },
       { name: 'AppPractice', path: 'practice', component: () => import('@/views/user/practice/index.vue'), meta: { title: '在线刷题' } },
+      { name: 'AppKnowledge', path: 'knowledge', component: () => import('@/views/user/knowledge/index.vue'), meta: { title: '知识点学习' } },
+      { name: 'AppKnowledgeWrong', path: 'knowledge/wrong', component: () => import('@/views/user/knowledge/wrong.vue'), meta: { title: '错题回顾' } },
+      { name: 'AppKnowledgeDetail', path: 'knowledge/:id', component: () => import('@/views/user/knowledge/detail.vue'), meta: { title: '知识点详情' } },
       { name: 'AppPapers', path: 'papers', component: () => import('@/views/user/papers/index.vue'), meta: { title: '在线考试' } },
       { name: 'AppMaterials', path: 'materials', component: () => import('@/views/user/materials/index.vue'), meta: { title: '资料中心' } },
       { name: 'AppMaterialRequests', path: 'material-requests', component: () => import('@/views/user/material-requests/index.vue'), meta: { title: '资料需求' } },
@@ -49,6 +52,7 @@ export const basicRoutes = [
       { name: 'AdminDashboard', path: '', component: () => import('@/views/admin/dashboard/index.vue'), meta: { title: '工作台' } },
       { name: 'AdminUsers', path: 'users', component: () => import('@/views/admin/users/index.vue'), meta: { title: '用户管理', requiresRoot: true } },
       { name: 'AdminQuestions', path: 'questions', component: () => import('@/views/admin/questions/index.vue'), meta: { title: '题库管理', requiresPermission: 'question_view' } },
+      { name: 'AdminKnowledge', path: 'knowledge', component: () => import('@/views/admin/knowledge/index.vue'), meta: { title: '知识点管理', requiresPermission: 'knowledge_manage' } },
       { name: 'AdminPapers', path: 'papers', component: () => import('@/views/admin/papers/index.vue'), meta: { title: '组卷管理', requiresRoot: true } },
       { name: 'AdminMaterials', path: 'materials', component: () => import('@/views/admin/materials/index.vue'), meta: { title: '资料管理', requiresPermission: 'material_manage' } },
       { name: 'AdminMaterialRequests', path: 'material-requests', component: () => import('@/views/admin/material-requests/index.vue'), meta: { title: '资料需求', requiresPermission: 'material_manage' } },

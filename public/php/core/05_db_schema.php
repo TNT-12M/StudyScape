@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 14;
+$MIGRATION_VERSION = 16;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -338,4 +338,108 @@ _runOnce($db, 14, '资料两阶段水印与用户下载变体缓存', function()
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_material_variants_material ON material_download_variants(material_id)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_material_variants_user ON material_download_variants(user_id, username)");
+});
+
+// v15: 理科知识点学习（知识点 / 学习资料 / 题目关联 / 作答记录 / 真人讲解）
+// 全部建在主业务库；题目关联仅保存 questions.id，不复制题库数据。
+_runOnce($db, 15, '知识点学习：知识库 / 资料 / 题目关联 / 作答 / 讲解审核', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_points (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject TEXT NOT NULL DEFAULT '',
+        education_level TEXT NOT NULL DEFAULT 'junior',
+        grade TEXT NOT NULL DEFAULT '',
+        textbook_version TEXT NOT NULL DEFAULT '',
+        chapter TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL DEFAULT '',
+        content_html TEXT NOT NULL DEFAULT '',
+        key_points TEXT NOT NULL DEFAULT '[]',
+        difficulties TEXT NOT NULL DEFAULT '[]',
+        common_mistakes TEXT NOT NULL DEFAULT '[]',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_by INTEGER,
+        updated_by INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        published_at DATETIME
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_points_status ON knowledge_points(status, subject, education_level)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_points_filter ON knowledge_points(subject, education_level, grade, textbook_version, chapter)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_points_updated ON knowledge_points(updated_at DESC)");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_materials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        knowledge_point_id INTEGER NOT NULL,
+        material_type TEXT NOT NULL DEFAULT 'text',
+        title TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL DEFAULT '',
+        media_url TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_materials_point ON knowledge_materials(knowledge_point_id, sort_order)");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_question_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        knowledge_point_id INTEGER NOT NULL,
+        question_id INTEGER NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(knowledge_point_id, question_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_links_point ON knowledge_question_links(knowledge_point_id, sort_order)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_links_question ON knowledge_question_links(question_id)");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        knowledge_point_id INTEGER NOT NULL,
+        question_id INTEGER NOT NULL,
+        student_answer TEXT NOT NULL DEFAULT '',
+        is_correct INTEGER,
+        attempt_count INTEGER NOT NULL DEFAULT 1,
+        submitted_at DATETIME,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, knowledge_point_id, question_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_answers_wrong ON knowledge_answers(user_id, is_correct, updated_at DESC)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_answers_point ON knowledge_answers(knowledge_point_id, user_id)");
+
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_explanations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        knowledge_point_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        content TEXT NOT NULL DEFAULT '',
+        media_type TEXT NOT NULL DEFAULT 'text',
+        media_url TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        review_note TEXT NOT NULL DEFAULT '',
+        reviewed_by INTEGER,
+        reviewed_at DATETIME,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_explanations_point ON knowledge_explanations(knowledge_point_id, status, created_at DESC)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_explanations_status ON knowledge_explanations(status, created_at DESC)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_explanations_user ON knowledge_explanations(user_id, created_at DESC)");
+});
+
+// v16: 知识点/真人讲解 MP4 本地上传（文件存 data/StudyScape/knowledge_media，经鉴权接口播放）
+_runOnce($db, 16, '知识点媒体文件：MP4 上传与流式播放', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_media_files (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        access_token TEXT NOT NULL UNIQUE,
+        stored_name TEXT NOT NULL,
+        original_name TEXT NOT NULL DEFAULT '',
+        mime_type TEXT NOT NULL DEFAULT 'video/mp4',
+        file_size INTEGER NOT NULL DEFAULT 0,
+        purpose TEXT NOT NULL DEFAULT 'material',
+        uploaded_by INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_media_token ON knowledge_media_files(access_token)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_media_uploader ON knowledge_media_files(uploaded_by, created_at DESC)");
 });

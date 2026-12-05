@@ -18,6 +18,7 @@ $allowedActions = [
     'import_special_questions_json', // 题库：特殊来源 JSON + 远程图片
     'material_upload',         // 资料：上传资料文件
     'material_extract',        // 资料：上传待解析文件
+    'knowledge_upload_media',  // 知识点：上传 MP4 学习资料 / 真人讲解视频
 ];
 
 $requestedAction = $_GET['action'] ?? $_POST['action'] ?? '';

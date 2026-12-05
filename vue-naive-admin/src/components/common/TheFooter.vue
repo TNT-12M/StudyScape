@@ -12,6 +12,8 @@
         <span>© {{ year }} 学境・StudyScape</span>
         <span class="dot">·</span>
         <span>开发者：TNT-12M</span>
+        <span class="dot">·</span>
+        <span class="module-copyright">知识点学习与真人讲解模块 版权所有 © 2026 侯世博（houshibo0101）</span>
       </div>
       <a
         class="github-link"
@@ -55,6 +57,9 @@ const year = new Date().getFullYear()
 }
 .dot {
   opacity: 0.5;
+}
+.module-copyright {
+  color: rgba(120, 120, 120, 0.95);
 }
 .github-link {
   display: inline-flex;

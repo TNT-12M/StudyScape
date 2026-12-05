@@ -37,5 +37,6 @@ require_once __DIR__ . '/php/core/14_quality_check.php';    // 题库质量质�
 
 // ===== 业务模块 =====
 require_once __DIR__ . '/php/modules/21_import_helpers.php'; // importExtractQuestions, pcvl*, examB*
+require_once __DIR__ . '/php/core/22_source_loader.php';     // 知识点模块：明文（开发）或启动时解密的源码（部署）
 require_once __DIR__ . '/php/modules/20_action_router.php';  // TOP: switch (needs EVERYTHING above ✅)
 require_once __DIR__ . '/php/modules/00_fallback.php';       // fallback (needs jsonOut ✅)

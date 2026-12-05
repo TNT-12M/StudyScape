@@ -22,6 +22,7 @@ const BIG_UPLOAD_ACTIONS = new Set([
   'import_special_questions_json',
   'material_upload',
   'material_extract',
+  'knowledge_upload_media',
 ])
 
 let csrfToken = ''
