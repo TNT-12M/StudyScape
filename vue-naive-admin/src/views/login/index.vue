@@ -142,7 +142,7 @@
           </n-form>
         </n-tab-pane>
       </n-tabs>
-      <p class="login-copyright">知识点学习与真人讲解模块 版权所有 © 2026 侯世博（houshibo0101）</p>
+      <p class="login-copyright">知识点学习与真人讲解模块 版权所有 © 2026 侯世勃（houshibo0101）</p>
     </n-card>
 
     <!-- 全局滑动验证码弹窗（注册 / 找回密码共用一个 modal） -->

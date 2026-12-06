@@ -335,7 +335,7 @@ onMounted(loadAll)
   flex-wrap: wrap;
 }
 .head-card {
-  background: linear-gradient(140deg, #eef4ff, #f9fcff);
+  background: linear-gradient(140deg, rgba(59, 130, 246, 0.12), var(--n-color));
 }
 .head-tags {
   flex-wrap: wrap;

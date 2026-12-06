@@ -13,7 +13,7 @@
         <span class="dot">·</span>
         <span>开发者：TNT-12M</span>
         <span class="dot">·</span>
-        <span class="module-copyright">知识点学习与真人讲解模块 版权所有 © 2026 侯世博（houshibo0101）</span>
+        <span class="module-copyright">知识点学习与真人讲解模块 版权所有 © 2026 侯世勃（houshibo0101）</span>
       </div>
       <a
         class="github-link"
