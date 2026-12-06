@@ -294,7 +294,7 @@ onMounted(async () => {
   gap: 16px;
 }
 .intro-card {
-  background: linear-gradient(140deg, #eef4ff, #f9fcff);
+  background: linear-gradient(140deg, rgba(59, 130, 246, 0.12), var(--n-color));
 }
 .intro-head {
   display: flex;

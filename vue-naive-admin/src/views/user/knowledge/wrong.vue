@@ -167,7 +167,7 @@ onMounted(loadPage)
   gap: 16px;
 }
 .head-card {
-  background: linear-gradient(140deg, #fff4f2, #fffafa);
+  background: linear-gradient(140deg, rgba(239, 68, 68, 0.12), var(--n-color));
 }
 .head-row {
   display: flex;
