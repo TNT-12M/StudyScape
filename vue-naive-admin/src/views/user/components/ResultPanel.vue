@@ -7,6 +7,7 @@
           <div class="muted">提交时间：{{ formatDate(attempt?.submitted_at) }}</div>
         </div>
         <n-space>
+          <n-button type="warning" :loading="addingAll" @click="addAllCurrent">一键加入本次错题</n-button>
           <n-button @click="$emit('back')">返回列表</n-button>
           <n-button type="primary" :loading="saving" @click="saveGrades">保存自评</n-button>
         </n-space>
@@ -20,15 +21,20 @@
         </n-gi>
       </n-grid>
     </n-card>
-    <QuestionCard
-      v-for="(question, index) in questions"
-      :key="question.id"
-      :question="question"
-      :index="index"
-      mode="review"
-      :points="question.max_points || question.points"
-      @update:grade="updateGrade"
-    />
+    <div v-for="(question, index) in questions" :key="question.id" class="result-item">
+      <QuestionCard
+        :question="question"
+        :index="index"
+        mode="review"
+        :points="question.max_points || question.points"
+        @update:grade="updateGrade"
+      />
+      <div v-if="isWrong(question)" class="wrong-add-row">
+        <n-button size="small" type="warning" :loading="addingId === question.id" :disabled="addedIds.includes(question.id)" @click="addOne(question)">
+          {{ addedIds.includes(question.id) ? '已加入错题本' : '加入错题本' }}
+        </n-button>
+      </div>
+    </div>
     <n-empty v-if="!questions.length" description="暂无结果" />
   </div>
 </template>
@@ -37,6 +43,7 @@
 import { computed, ref } from 'vue'
 import QuestionCard from './QuestionCard.vue'
 import { formatDate } from './question-utils'
+import { phpWrongBookApi } from '@/api/php-modules'
 
 const props = defineProps({
   title: { type: String, default: '答题结果' },
@@ -59,6 +66,42 @@ const summaryItems = computed(() => [
   { label: '自评总分', value: props.summary.self_score_total ?? '—' },
 ])
 function updateGrade(grade) { grades.value = { ...grades.value, [grade.question_id]: grade } }
+
+const addingId = ref(null)
+const addingAll = ref(false)
+const addedIds = ref([])
+function isWrong(q) { return q.auto_correct === 0 || q.self_correct === 0 || q.is_correct === 0 }
+async function addOne(q) {
+  addingId.value = q.id
+  try {
+    await phpWrongBookApi.add({
+      question_id: q.id,
+      knowledge_id: q.knowledge_id || 0,
+      source: 'practice',
+      student_answer: typeof q.student_answer === 'string' ? q.student_answer : JSON.stringify(q.student_answer ?? ''),
+    })
+    if (!addedIds.value.includes(q.id)) addedIds.value.push(q.id)
+    window.$message?.success('已加入错题本')
+  }
+  catch (err) { window.$message?.error(err.message || '加入失败') }
+  finally { addingId.value = null }
+}
+async function addAllCurrent() {
+  const wrongs = props.questions.filter(isWrong)
+  if (!wrongs.length) { window.$message?.info('本次没有错题'); return }
+  addingAll.value = true
+  let n = 0
+  for (const q of wrongs) {
+    try {
+      await phpWrongBookApi.add({ question_id: q.id, knowledge_id: q.knowledge_id || 0, source: 'practice', student_answer: typeof q.student_answer === 'string' ? q.student_answer : JSON.stringify(q.student_answer ?? '') })
+      if (!addedIds.value.includes(q.id)) addedIds.value.push(q.id)
+      n++
+    }
+    catch { /* 单条失败不中断 */ }
+  }
+  window.$message?.success(`已把 ${n} 道错题加入错题本`)
+  addingAll.value = false
+}
 function saveGrades() {
   const values = props.questions.map(question => grades.value[question.id] || {
     question_id: question.id,

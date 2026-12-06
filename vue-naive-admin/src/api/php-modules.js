@@ -112,6 +112,14 @@ export const phpKnowledgeApi = {
   transcodeStatus: job_id => phpAction('knowledge_transcode_status', { job_id }),
 }
 
+// 全站错题本：用户主动收藏，每个用户独立
+export const phpWrongBookApi = {
+  list: data => phpAction('wrong_book_list', data, { bypassCsrf: true }),
+  add: data => phpAction('wrong_book_add', data),
+  addAll: (data = {}) => phpAction('wrong_book_add_all', data),
+  remove: question_id => phpAction('wrong_book_remove', { question_id }),
+}
+
 // 知识点学习（内容管理员）：后端 requireContentPermission 校验
 export const phpAdminKnowledgeApi = {
   list: data => phpAction('admin_knowledge_list', data),

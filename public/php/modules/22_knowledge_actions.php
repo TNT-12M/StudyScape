@@ -708,8 +708,123 @@ function knowledgeActionWrongQuestions($db): void {
     ]);
 }
 
-function knowledgeActionLearningOverview($db): void {
+/** 全站错题本：用户主动收藏，互相独立 */
+function wrongBookAdd($db): void {
     if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $qid = (int)($_POST['question_id'] ?? 0);
+    if ($qid <= 0) jsonOut(false, '参数不完整');
+    $kid = (int)($_POST['knowledge_id'] ?? 0);
+    $source = substr((string)($_POST['source'] ?? ''), 0, 20);
+    $ans = substr((string)($_POST['student_answer'] ?? ''), 0, 4000);
+    dbQuery($db,
+        "INSERT INTO wrong_book (user_id, question_id, knowledge_id, source, student_answer)
+         VALUES (?,?,?,?,?)
+         ON CONFLICT(user_id, question_id) DO UPDATE SET knowledge_id=excluded.knowledge_id, source=excluded.source",
+        [$uid, $qid, $kid, $source, $ans]);
+    jsonOut(true, '已加入错题本', ['question_id' => $qid]);
+}
+
+function wrongBookAddAll($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    // 一键加入：知识点练习的错题
+    $rows = dbFetchAll($db,
+        "SELECT question_id, knowledge_point_id, student_answer FROM knowledge_answers
+         WHERE user_id=? AND is_correct=0", [$uid]);
+    $n = 0;
+    foreach ($rows as $r) {
+        dbQuery($db,
+            "INSERT INTO wrong_book (user_id, question_id, knowledge_id, source, student_answer)
+             VALUES (?,?,?,?,?)
+             ON CONFLICT(user_id, question_id) DO NOTHING",
+            [$uid, (int)$r['question_id'], (int)$r['knowledge_point_id'], 'knowledge', (string)$r['student_answer']]);
+        $n++;
+    }
+    // 刷题/考试的错题
+    if (_findTableSchema($db, 'exam_answers') && _findTableSchema($db, 'exam_attempts')) {
+        $rows2 = dbFetchAll($db,
+            "SELECT ea.question_id, ea.student_answer FROM exam_answers ea
+             JOIN exam_attempts et ON et.id=ea.attempt_id
+             WHERE et.user_id=? AND (ea.auto_correct=0 OR ea.self_correct=0)", [$uid]);
+        foreach ($rows2 as $r) {
+            dbQuery($db,
+                "INSERT INTO wrong_book (user_id, question_id, knowledge_id, source, student_answer)
+                 VALUES (?,?,?,?,?)
+                 ON CONFLICT(user_id, question_id) DO NOTHING",
+                [$uid, (int)$r['question_id'], 0, 'practice', (string)$r['student_answer']]);
+            $n++;
+        }
+    }
+    jsonOut(true, "已把 $n 道错题加入错题本", ['count' => $n]);
+}
+
+function wrongBookList($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $page = max(1, (int)($_POST['page'] ?? $_GET['page'] ?? 1));
+    $pageSize = max(1, min(50, (int)($_POST['page_size'] ?? $_GET['page_size'] ?? 10)));
+    $subjectRaw = $_POST['subject'] ?? $_GET['subject'] ?? '';
+    $subject = trim((string)$subjectRaw) !== '' ? knowledgeSubjectValue($subjectRaw, false) : '';
+    $levelRaw = $_POST['education_level'] ?? $_GET['education_level'] ?? '';
+    $level = trim((string)$levelRaw) !== '' ? validateEducationLevel($levelRaw, '') : '';
+
+    $where = ['w.user_id=?'];
+    $params = [$uid];
+    if ($subject !== '') { $where[] = 'kp.subject=?'; $params[] = $subject; }
+    if ($level !== '') { $where[] = 'kp.education_level=?'; $params[] = $level; }
+    $whereSql = 'WHERE ' . implode(' AND ', $where);
+
+    $totalRow = dbFetchOne($db,
+        "SELECT COUNT(*) AS c FROM wrong_book w
+         LEFT JOIN knowledge_points kp ON kp.id=w.knowledge_id
+         $whereSql", $params);
+    $total = (int)($totalRow['c'] ?? 0);
+    $offset = ($page - 1) * $pageSize;
+
+    $rows = dbFetchAll($db,
+        "SELECT w.question_id, w.student_answer, w.source, w.created_at,
+                kp.id AS knowledge_id, kp.title AS knowledge_title, kp.subject, kp.education_level,
+                kp.grade, kp.textbook_version, kp.chapter,
+                q.question_type, q.content, q.options, q.correct_answer, q.explanation,
+                q.difficulty, q.points, q.is_html
+         FROM wrong_book w
+         LEFT JOIN knowledge_points kp ON kp.id=w.knowledge_id
+         JOIN questions q ON q.id=w.question_id
+         $whereSql
+         ORDER BY w.created_at DESC, w.id DESC LIMIT ? OFFSET ?",
+        array_merge($params, [$pageSize, $offset]));
+
+    $items = [];
+    foreach ($rows as $row) {
+        $row['question_id'] = (int)$row['question_id'];
+        $row['knowledge_id'] = (int)($row['knowledge_id'] ?? 0);
+        $row['options'] = $row['options'] ? json_decode($row['options'], true) : null;
+        $row['difficulty'] = (int)$row['difficulty'];
+        $row['points'] = (float)$row['points'];
+        $row['is_html'] = !empty($row['is_html']) ? 1 : 0;
+        $row['is_correct'] = 0;
+        $row['display_id'] = 'Q' . $row['question_id'];
+        $row['grade_label'] = knowledgeGradeLabel((string)($row['grade'] ?? ''));
+        $row['level_label'] = knowledgeLevelLabel((string)($row['education_level'] ?? 'junior'));
+        $items[] = $row;
+    }
+    jsonOut(true, '', [
+        'items' => $items, 'total' => $total, 'page' => $page, 'page_size' => $pageSize,
+        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
+    ]);
+}
+
+function wrongBookRemove($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $qid = (int)($_POST['question_id'] ?? 0);
+    if ($qid <= 0) jsonOut(false, '参数不完整');
+    dbQuery($db, "DELETE FROM wrong_book WHERE user_id=? AND question_id=?", [$uid, $qid]);
+    jsonOut(true, '已移出错题本');
+}
+
+function knowledgeActionLearningOverview($db): void {    if (!isLoggedIn()) jsonOut(false, '请先登录');
     $uid = (int)getUid();
 
     $rows = dbFetchAll($db,

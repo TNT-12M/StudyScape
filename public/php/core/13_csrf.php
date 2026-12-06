@@ -43,6 +43,7 @@ $csrfBypass = [
     'knowledge_list',
     'knowledge_detail',
     'knowledge_wrong_questions',
+    'wrong_book_list',
     'knowledge_explanation_list',
     'knowledge_my_explanations',
     // 首页公开概览（未登录即可调用）

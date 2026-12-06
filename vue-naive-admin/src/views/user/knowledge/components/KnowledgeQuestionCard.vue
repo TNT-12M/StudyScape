@@ -89,6 +89,9 @@
         <div class="rich-text" v-html="renderRichText(question.explanation)" />
       </div>
       <div class="question-actions">
+        <n-button v-if="question.is_correct === 0" size="small" type="warning" :loading="adding" :disabled="added" @click="addToWrongBook">
+          {{ added ? '已加入错题本' : '加入错题本' }}
+        </n-button>
         <n-button size="small" quaternary @click="startRetry">
           再练一次
         </n-button>
@@ -99,6 +102,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { phpWrongBookApi } from '@/api/php-modules'
 import {
   answerIsFilled,
   blankCount,
@@ -180,6 +184,28 @@ function submitAnswer() {
 
 function startRetry() {
   retrying.value = true
+}
+
+const adding = ref(false)
+const added = ref(false)
+async function addToWrongBook() {
+  adding.value = true
+  try {
+    await phpWrongBookApi.add({
+      question_id: props.question.id,
+      knowledge_id: props.question.knowledge_id || props.question.knowledge_point_id || 0,
+      source: 'knowledge',
+      student_answer: typeof props.question.student_answer === 'string' ? props.question.student_answer : JSON.stringify(props.question.student_answer ?? ''),
+    })
+    added.value = true
+    window.$message?.success('已加入错题本')
+  }
+  catch (err) {
+    window.$message?.error(err.message || '加入失败')
+  }
+  finally {
+    adding.value = false
+  }
 }
 </script>
 

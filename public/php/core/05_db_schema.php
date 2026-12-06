@@ -408,6 +408,19 @@ _runOnce($db, 15, '知识点学习：知识库 / 资料 / 题目关联 / 作答 
     $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_answers_wrong ON knowledge_answers(user_id, is_correct, updated_at DESC)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_answers_point ON knowledge_answers(knowledge_point_id, user_id)");
 
+    // 全站错题本：用户主动收藏（非自动），每个用户互相独立，同一题全站只记一条
+    $db->exec("CREATE TABLE IF NOT EXISTS wrong_book (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        question_id INTEGER NOT NULL,
+        knowledge_id INTEGER DEFAULT 0,
+        source TEXT NOT NULL DEFAULT '',
+        student_answer TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, question_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_wrong_book_user ON wrong_book(user_id, created_at DESC)");
+
     $db->exec("CREATE TABLE IF NOT EXISTS knowledge_explanations (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         knowledge_point_id INTEGER NOT NULL,

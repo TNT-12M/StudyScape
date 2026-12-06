@@ -4999,6 +4999,10 @@ if ($action) {
             case 'knowledge_detail':         knowledgeActionDetail($db); break;
             case 'knowledge_submit_answer':  knowledgeActionSubmitAnswer($db); break;
             case 'knowledge_wrong_questions': knowledgeActionWrongQuestions($db); break;
+            case 'wrong_book_add':      wrongBookAdd($db); break;
+            case 'wrong_book_add_all':  wrongBookAddAll($db); break;
+            case 'wrong_book_list':     wrongBookList($db); break;
+            case 'wrong_book_remove':   wrongBookRemove($db); break;
             case 'knowledge_explanation_list':   knowledgeActionExplanationList($db); break;
             case 'knowledge_explanation_submit': knowledgeActionExplanationSubmit($db); break;
             case 'knowledge_my_explanations':    knowledgeActionMyExplanations($db); break;

@@ -11,15 +11,20 @@
         <div class="head-row">
           <div>
             <h2 class="head-title">
-              错题回顾
+              我的错题本
             </h2>
             <p class="head-desc">
-              这里只显示当前账号作答错误的知识点练习，按最近作答时间排序。
+              这里是你主动收藏的错题（知识点学习 + 刷题），互相独立、只自己可见。
             </p>
           </div>
-          <n-button secondary :loading="loading" @click="loadPage">
-            刷新
-          </n-button>
+          <div class="head-actions">
+            <n-button secondary :loading="addingAll" @click="addAllWrong">
+              一键加入所有错题
+            </n-button>
+            <n-button secondary :loading="loading" @click="loadPage">
+              刷新
+            </n-button>
+          </div>
         </div>
         <n-form inline label-placement="left" class="filter-form">
           <n-form-item label="学科">
@@ -80,8 +85,11 @@
               <div class="rich-text" v-html="renderRichText(item.explanation)" />
             </div>
             <div class="wrong-actions">
-              <n-button size="small" type="primary" ghost @click="router.push(`/app/knowledge/${item.knowledge_id}`)">
+              <n-button v-if="item.knowledge_id" size="small" type="primary" ghost @click="router.push(`/app/knowledge/${item.knowledge_id}`)">
                 回到知识点重练
+              </n-button>
+              <n-button size="small" type="error" ghost :loading="removingId === item.question_id" @click="removeItem(item)">
+                已掌握，移出错题本
               </n-button>
             </div>
           </n-card>
@@ -105,7 +113,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { phpKnowledgeApi } from '@/api/php-modules'
+import { phpKnowledgeApi, phpWrongBookApi } from '@/api/php-modules'
 import { KNOWLEDGE_LEVELS, KNOWLEDGE_SUBJECT_OPTIONS, knowledgeSubjectTagType } from '@/utils/knowledge'
 import {
   formatDate,
@@ -130,7 +138,7 @@ async function loadPage() {
   loading.value = true
   error.value = ''
   try {
-    const result = await phpKnowledgeApi.wrongQuestions({
+    const result = await phpWrongBookApi.list({
       ...filters,
       page: pagination.page,
       page_size: pageSize,
@@ -155,6 +163,32 @@ function search() {
 function handlePageChange(page) {
   pagination.page = page
   loadPage()
+}
+
+const addingAll = ref(false)
+const removingId = ref(null)
+
+async function addAllWrong() {
+  addingAll.value = true
+  try {
+    const res = await phpWrongBookApi.addAll()
+    window.$message?.success(res.message || '已加入')
+    pagination.page = 1
+    loadPage()
+  }
+  catch (err) { window.$message?.error(err.message || '操作失败') }
+  finally { addingAll.value = false }
+}
+
+async function removeItem(item) {
+  removingId.value = item.question_id
+  try {
+    await phpWrongBookApi.remove(item.question_id)
+    window.$message?.success('已移出错题本')
+    loadPage()
+  }
+  catch (err) { window.$message?.error(err.message || '移除失败') }
+  finally { removingId.value = null }
 }
 
 onMounted(loadPage)
