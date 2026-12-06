@@ -9,10 +9,11 @@
   <footer class="footer-wrap">
     <div class="footer-content">
       <div class="copyright">
-        <span>© {{ year }} 学境・StudyScape · 开发者：TNT-12M</span>
+        <span>© {{ year }} 学境・StudyScape</span>
+        <span class="dot">·</span>
+        <span>开发者：TNT-12M</span>
+        <span class="dot">·</span>
         <span class="module-copyright">知识点学习与真人讲解模块 版权所有 © 2026 侯世勃（houshibo0101）</span>
-        <span class="module-copyright">除上述模块外，其余内容 © 2026 TNT-12M 版权所有</span>
-        <span class="module-copyright">本项目由深圳市增利电子科技有限公司赞助开发</span>
       </div>
       <a
         class="github-link"
@@ -50,9 +51,9 @@ const year = new Date().getFullYear()
 }
 .copyright {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-start;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .dot {
   opacity: 0.5;

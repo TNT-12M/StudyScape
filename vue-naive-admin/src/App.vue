@@ -27,7 +27,7 @@
                 </transition>
               </component>
 
-              <LayoutSetting v-if="layoutSettingVisible" class="fixed right-12 top-1/2 z-999" />
+              <LayoutSetting v-if="layoutSettingVisible" class="fixed right-2 top-1/2 z-999 hidden 2xl:block" />
             </router-view>
           </n-loading-bar-provider>
         </n-notification-provider>

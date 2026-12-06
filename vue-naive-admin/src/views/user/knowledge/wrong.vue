@@ -280,7 +280,60 @@ onMounted(loadPage)
 }
 @media (max-width: 800px) {
   .wrong-page {
-    padding: 12px;
+    padding: 0;
+    gap: 12px;
+  }
+  .head-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .head-card :deep(.n-card__content) {
+    padding: 16px;
+  }
+  .filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .filter-form :deep(.n-form-item) {
+    width: 100%;
+    margin-right: 0;
+  }
+  .filter-form :deep(.n-form-item-label) {
+    width: 100%;
+    text-align: left;
+  }
+  .filter-form :deep(.n-form-item-blank) {
+    width: 100%;
+  }
+  .filter-form :deep(.n-select) {
+    width: 100% !important;
+  }
+  .filter-form :deep(.n-form-item:last-child) .n-button {
+    width: 100%;
+  }
+  .wrong-card :deep(.n-card__content) {
+    padding: 14px;
+  }
+  .wrong-head {
+    align-items: flex-start;
+  }
+  .wrong-head-left {
+    min-width: 0;
+  }
+  .wrong-head-left :deep(.n-button) {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+  .wrong-actions .n-button {
+    width: 100%;
+  }
+  .pagination-wrap :deep(.n-pagination) {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
   }
 }
 </style>

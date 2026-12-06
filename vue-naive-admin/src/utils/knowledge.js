@@ -44,6 +44,15 @@ export function knowledgeLevelLabel(value) {
   return levelMap[value] || '初中'
 }
 
+export function knowledgeTextbookVersionText(item) {
+  const versions = Array.isArray(item?.textbook_versions)
+    ? item.textbook_versions.filter(Boolean)
+    : []
+  if (versions.length)
+    return versions.join(' / ')
+  return item?.textbook_version || ''
+}
+
 export function knowledgeMaterialTypeLabel(value) {
   return materialTypeMap[value] || '学习资料'
 }

@@ -1,15 +1,16 @@
 <template>
-  <div class="user-shell" :class="{ 'is-mobile': isMobile, 'is-tablet': isTablet, 'has-wallpaper': !!prefs.wallpaperUrl }">
-    <!-- 全屏壁纸层：类似电脑桌面壁纸，穿透所有页面，内容浮于其上 -->
-    <div
-      v-if="prefs.wallpaperUrl"
-      class="global-wallpaper"
-      :style="{ backgroundImage: `url(${prefs.wallpaperUrl})` }"
-    />
+  <div class="user-shell" :class="{ 'is-mobile': isMobile, 'is-tablet': isTablet }">
     <!-- ============ DESKTOP: 侧边栏 ============ -->
     <aside
       v-if="!isMobile"
       class="user-sidebar"
+      :style="prefs.wallpaperUrl
+        ? {
+          backgroundImage: `linear-gradient(rgba(15,26,40,.72), rgba(15,26,40,.9)), url(${prefs.wallpaperUrl})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }
+        : undefined"
     >
       <div class="user-brand">
         <strong>学境・StudyScape</strong>
@@ -272,7 +273,8 @@ const routeTitleMap = {
   '/app': '学习首页',
   '/app/practice': '在线刷题',
   '/app/knowledge': '知识点学习',
-  '/app/knowledge/wrong': '错题知识点',
+  '/app/knowledge/notes': '我的笔记',
+  '/app/knowledge/wrong': '错题回顾',
   '/app/papers': '在线考试',
   '/app/materials': '资料中心',
   '/app/material-requests': '资料需求',
@@ -286,12 +288,12 @@ const currentTitle = computed(() => {
   const path = route.path
   if (route.name === 'practice-run')
     return '答题中'
+  if (path.startsWith('/app/knowledge/'))
+    return routeTitleMap[path] || '知识点详情'
   if (path.startsWith('/app/paper/'))
     return '考试中'
   if (path.startsWith('/app/profile'))
     return '个人资料'
-  if (path.startsWith('/app/knowledge'))
-    return '知识点学习'
   return routeTitleMap[path] || '学习中心'
 })
 
@@ -315,24 +317,6 @@ async function logout() {
   display: flex;
   background: var(--n-color);
 }
-/* 全屏固定壁纸层（不透明原图，cover 铺满视口） */
-.global-wallpaper {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-size: cover;
-  background-position: center center;
-  background-repeat: no-repeat;
-}
-.user-shell.has-wallpaper {
-  background: transparent;
-}
-.user-sidebar,
-.user-main {
-  position: relative;
-  z-index: 1;
-}
 .user-sidebar {
   width: 232px;
   flex: 0 0 232px;
@@ -343,10 +327,6 @@ async function logout() {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-}
-/* 启用壁纸后侧栏改为半透明深色，保证壁纸全屏可见且导航文字可读 */
-.user-shell.has-wallpaper .user-sidebar {
-  background: rgba(23, 32, 51, 0.82);
 }
 .user-brand {
   padding: 0 14px 30px;
