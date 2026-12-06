@@ -10,6 +10,9 @@
                 <NButton secondary :loading="loading" @click="loadList">
                   刷新
                 </NButton>
+                <NButton secondary @click="showBatch = true">
+                  批量生产
+                </NButton>
                 <NButton type="primary" @click="openCreate">
                   新建知识点
                 </NButton>
@@ -58,6 +61,7 @@
     </n-tabs>
 
     <KnowledgeEditor v-model:show="showEditor" :knowledge-id="editingId" @saved="onSaved" />
+    <BatchTools v-model:show="showBatch" @done="loadList" />
   </AppPage>
 </template>
 
@@ -72,6 +76,7 @@ import {
   knowledgeLevelLabel,
 } from '@/utils/knowledge'
 import { formatDate } from '@/views/user/components/question-utils'
+import BatchTools from './components/BatchTools.vue'
 import ExplanationReview from './components/ExplanationReview.vue'
 import KnowledgeEditor from './components/KnowledgeEditor.vue'
 
@@ -83,6 +88,7 @@ const pageSize = 10
 const pagination = reactive({ page: 1 })
 const showEditor = ref(false)
 const editingId = ref(0)
+const showBatch = ref(false)
 const filters = reactive({ status: null, subject: null, education_level: null, keyword: '' })
 const subjectOptions = KNOWLEDGE_SUBJECT_OPTIONS
 const levelOptions = KNOWLEDGE_LEVELS

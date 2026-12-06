@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 16;
+$MIGRATION_VERSION = 19;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -442,4 +442,80 @@ _runOnce($db, 16, '知识点媒体文件：MP4 上传与流式播放', function(
     )");
     $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_media_token ON knowledge_media_files(access_token)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_media_uploader ON knowledge_media_files(uploaded_by, created_at DESC)");
+});
+
+// v17: 知识点学习状态 / 掌握度 / 间隔复习
+// 一个学生在一个知识点上只有一行；next_review_at 控制复习队列。
+_runOnce($db, 17, '知识点学习状态：掌握度与间隔复习', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_learning_state (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        knowledge_point_id INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'learning',
+        mastery INTEGER NOT NULL DEFAULT 0,
+        review_stage INTEGER NOT NULL DEFAULT 0,
+        next_review_at DATETIME,
+        last_studied_at DATETIME,
+        last_reviewed_at DATETIME,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, knowledge_point_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_learning_due ON knowledge_learning_state(user_id, next_review_at)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_learning_recent ON knowledge_learning_state(user_id, last_studied_at DESC)");
+    // 兼容旧数据：已有作答记录的学生，先进入“学习中”，次日进入复习队列。
+    $db->exec("INSERT OR IGNORE INTO knowledge_learning_state
+        (user_id, knowledge_point_id, status, mastery, review_stage, next_review_at, last_studied_at)
+        SELECT a.user_id, a.knowledge_point_id, 'learning', 0, 0,
+               datetime('now', '+1 day'), MAX(a.updated_at)
+        FROM knowledge_answers a
+        JOIN knowledge_points kp ON kp.id=a.knowledge_point_id
+        WHERE kp.status='published'
+        GROUP BY a.user_id, a.knowledge_point_id");
+});
+
+// v18: 学生知识点收藏 / 笔记 / 划线
+_runOnce($db, 18, '知识点收藏、笔记与划线', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_bookmarks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        knowledge_point_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, knowledge_point_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_bookmarks_user ON knowledge_bookmarks(user_id, created_at DESC)");
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        knowledge_point_id INTEGER NOT NULL,
+        note_type TEXT NOT NULL DEFAULT 'note',
+        quote TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL DEFAULT '',
+        color TEXT NOT NULL DEFAULT 'yellow',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_notes_user ON knowledge_notes(user_id, updated_at DESC)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_notes_point ON knowledge_notes(knowledge_point_id, user_id)");
+});
+
+// v19: 媒体转码队列（ffmpeg → 加密 HLS / MP3）
+_runOnce($db, 19, '媒体转码队列', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_transcode_jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        source_media_id INTEGER NOT NULL,
+        source_token TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'video',
+        status TEXT NOT NULL DEFAULT 'pending',
+        output_token TEXT,
+        output_url TEXT,
+        error TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        started_at DATETIME,
+        finished_at DATETIME,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_transcode_status ON knowledge_transcode_jobs(status, created_at)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_transcode_user ON knowledge_transcode_jobs(user_id, created_at DESC)");
 });

@@ -51,12 +51,11 @@
         </div>
         <div v-if="current.content" class="detail-content" v-html="renderRichText(current.content)" />
         <div v-if="current.media_url" class="detail-media">
-          <video
-            v-if="current.media_type === 'video' && isInternalMediaUrl(current.media_url)"
-            controls
-            preload="metadata"
-            class="review-video"
+          <HybridVideoPlayer
+            v-if="(current.media_type === 'video' || current.media_type === 'audio') && isPlayableMediaUrl(current.media_url)"
             :src="current.media_url"
+            :kind="current.media_type === 'audio' ? 'audio' : 'video'"
+            class="review-video"
           />
           <NButton v-else tag="a" :href="current.media_url" target="_blank" rel="noopener noreferrer" size="small" secondary type="primary">
             打开媒体链接
@@ -91,6 +90,7 @@ import { h, onMounted, reactive, ref } from 'vue'
 import { phpAdminKnowledgeApi } from '@/api/php-modules'
 import { knowledgeExplanationStatusLabel, knowledgeExplanationTypeLabel } from '@/utils/knowledge'
 import { formatDate, plainTextSummary, renderRichText } from '@/views/user/components/question-utils'
+import HybridVideoPlayer from '@/views/user/knowledge/components/HybridVideoPlayer.vue'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -185,7 +185,15 @@ function handlePageChange(page) {
 }
 
 function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}$/.test(String(value || '').trim())
+  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
+}
+
+function isPlayableMediaUrl(value) {
+  const url = String(value || '').trim()
+  return isInternalMediaUrl(url)
+    || /\.m3u8(?:[?#]|$)/i.test(url)
+    || /[?&](?:format|type)=hls(?:&|$)/i.test(url)
+    || /\.(?:mp4|webm|ogv|mov|m4v|mp3|m4a|aac|wav|ogg|flac|opus)(?:[?#]|$)/i.test(url)
 }
 
 function openReview(row) {

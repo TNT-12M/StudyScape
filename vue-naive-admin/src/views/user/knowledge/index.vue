@@ -12,6 +12,9 @@
             </p>
           </div>
           <n-space align="center">
+            <n-button secondary @click="router.push('/app/knowledge/notes')">
+              我的笔记
+            </n-button>
             <n-button secondary @click="router.push('/app/knowledge/wrong')">
               错题回顾
             </n-button>
@@ -69,6 +72,30 @@
         </n-form>
       </n-card>
 
+      <n-card v-if="overview && (overview.learning_count || overview.mastered_count || overview.continue)" :bordered="false" class="study-overview">
+        <div class="study-overview-row">
+          <div class="study-stats">
+            <n-tag type="success" size="small" :bordered="false">
+              已掌握 {{ overview.mastered_count }}
+            </n-tag>
+            <n-tag type="info" size="small" :bordered="false">
+              学习中 {{ overview.learning_count }}
+            </n-tag>
+            <n-tag :type="overview.due_count ? 'warning' : 'default'" size="small" :bordered="false">
+              待复习 {{ overview.due_count }}
+            </n-tag>
+          </div>
+          <n-space align="center" :size="8">
+            <n-button v-if="overview.continue" size="small" secondary @click="openKnowledge(overview.continue)">
+              继续学习：{{ overview.continue.title }}
+            </n-button>
+            <n-button v-if="reviewItems.length" size="small" @click="scrollToReview">
+              复习队列
+            </n-button>
+          </n-space>
+        </div>
+      </n-card>
+
       <div class="result-bar">
         <span>共 {{ total }} 个已发布知识点</span>
         <n-button text :loading="loading" @click="loadPage">
@@ -77,6 +104,29 @@
       </div>
 
       <n-alert v-if="error" type="error" :title="error" closable class="error-alert" @close="error = ''" />
+
+      <n-card v-if="reviewItems.length" ref="reviewCardRef" :bordered="false" title="复习队列" class="review-card">
+        <div class="review-list">
+          <div v-for="item in reviewItems" :key="item.knowledge_id" class="review-item">
+            <div class="review-main">
+              <div class="review-title" @click="openKnowledge(item)">
+                {{ item.title }}
+              </div>
+              <div class="review-meta">
+                <n-tag size="small" :type="item.review_due ? 'warning' : 'default'" :bordered="false">
+                  {{ item.review_due ? '待复习' : '下次复习' }}
+                </n-tag>
+                <span>{{ item.subject }} · 掌握度 {{ item.mastery }}%</span>
+                <span v-if="item.wrong_count">错题 {{ item.wrong_count }}</span>
+                <span v-if="item.next_review_at">复习时间 {{ formatReviewTime(item.next_review_at) }}</span>
+              </div>
+            </div>
+            <n-button size="small" type="primary" :loading="reviewingId === item.knowledge_id" @click="completeReview(item)">
+              完成复习
+            </n-button>
+          </div>
+        </div>
+      </n-card>
 
       <n-spin :show="loading">
         <n-grid v-if="items.length" :cols="3" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
@@ -149,6 +199,10 @@ const items = ref([])
 const total = ref(0)
 const pageSize = 9
 const pagination = reactive({ page: 1 })
+const overview = ref(null)
+const reviewItems = ref([])
+const reviewingId = ref(null)
+const reviewCardRef = ref(null)
 
 const filters = reactive({
   subject: null,
@@ -229,6 +283,50 @@ async function search() {
   await loadPage()
 }
 
+async function loadStudyOverview() {
+  try {
+    const [overviewResult, reviewResult] = await Promise.all([
+      phpKnowledgeApi.learningOverview(),
+      phpKnowledgeApi.reviewList(),
+    ])
+    overview.value = overviewResult.data || null
+    reviewItems.value = reviewResult.data?.items || []
+  }
+  catch {
+    // 学习概览失败不阻断知识点列表
+  }
+}
+
+function formatReviewTime(value) {
+  const raw = String(value || '').trim()
+  if (!raw)
+    return ''
+  const date = new Date(`${raw.replace(' ', 'T')}Z`)
+  if (Number.isNaN(date.getTime()))
+    return raw.slice(0, 16)
+  const pad = number => String(number).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function scrollToReview() {
+  reviewCardRef.value?.$el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+async function completeReview(item) {
+  reviewingId.value = item.knowledge_id
+  try {
+    await phpKnowledgeApi.reviewComplete(item.knowledge_id)
+    window.$message?.success('复习完成，已安排下次复习')
+    await loadStudyOverview()
+  }
+  catch (err) {
+    window.$message?.error(err.message || '完成复习失败')
+  }
+  finally {
+    reviewingId.value = null
+  }
+}
+
 async function onSubjectChange() {
   filters.grade = null
   filters.textbook_version = null
@@ -284,6 +382,7 @@ onMounted(async () => {
   }
   await loadOptions()
   await loadPage()
+  await loadStudyOverview()
 })
 </script>
 
@@ -319,6 +418,60 @@ onMounted(async () => {
 .filter-form {
   margin-top: 8px;
 }
+.study-overview {
+  border: 1px solid var(--n-divider-color);
+}
+.study-overview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.study-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.review-card {
+  border: 1px solid var(--n-divider-color);
+}
+.review-list {
+  display: flex;
+  flex-direction: column;
+}
+.review-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--n-divider-color);
+}
+.review-item:last-child {
+  border-bottom: none;
+}
+.review-main {
+  min-width: 0;
+}
+.review-title {
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.review-title:hover {
+  text-decoration: underline;
+}
+.review-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  color: var(--n-text-color-3);
+  font-size: 12px;
+}
 .result-bar {
   display: flex;
   align-items: center;
@@ -331,6 +484,8 @@ onMounted(async () => {
 }
 .knowledge-card {
   height: 100%;
+  min-width: 0;
+  overflow: hidden;
   cursor: pointer;
   transition: transform 0.15s ease;
 }
@@ -349,11 +504,14 @@ onMounted(async () => {
   font-weight: 650;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .card-context {
   margin-top: 6px;
   color: var(--n-text-color-3);
   font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .card-summary {
   margin: 10px 0 0;
@@ -364,12 +522,26 @@ onMounted(async () => {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .card-points {
   margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+}
+.card-points :deep(.n-tag) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  line-height: 1.5;
+}
+.card-points :deep(.n-tag__content) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .card-foot {
   margin-top: 16px;

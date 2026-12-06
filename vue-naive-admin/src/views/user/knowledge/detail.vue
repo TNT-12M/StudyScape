@@ -6,6 +6,15 @@
           ← 返回知识点列表
         </n-button>
         <n-space align="center">
+          <n-button size="small" secondary @click="toggleBookmark">
+            {{ bookmarked ? '已收藏' : '收藏' }}
+          </n-button>
+          <n-button size="small" secondary @click="router.push('/app/knowledge/notes')">
+            我的笔记
+          </n-button>
+          <n-button size="small" secondary :loading="exporting" @click="exportPoint">
+            导出
+          </n-button>
           <n-button size="small" secondary :loading="loading" @click="loadAll">
             刷新
           </n-button>
@@ -134,6 +143,31 @@
             <n-gi span="3 l:1">
               <div class="side-column">
                 <n-card title="学习进度" :bordered="false">
+                  <div v-if="learningState" class="learning-state">
+                    <div class="learning-state-head">
+                      <n-tag :type="learningStatusType" size="small" :bordered="false">
+                        {{ learningStatusLabel }}
+                      </n-tag>
+                      <span class="learning-mastery">掌握度 {{ learningState.mastery }}%</span>
+                    </div>
+                    <div class="learning-state-meta">
+                      <span v-if="learningState.next_review_at">下次复习：{{ formatStudyTime(learningState.next_review_at) }}</span>
+                      <n-tag v-if="learningState.review_due" type="warning" size="small" :bordered="false">
+                        待复习
+                      </n-tag>
+                    </div>
+                    <n-space :size="8" class="learning-state-actions">
+                      <n-button v-if="!learningState.has_state" size="small" type="primary" :loading="studySaving" @click="markStudied">
+                        标记已学
+                      </n-button>
+                      <n-button v-if="learningState.review_due" size="small" type="primary" :loading="studySaving" @click="completeReview">
+                        完成复习
+                      </n-button>
+                      <n-button v-if="learningState.has_state" size="small" secondary :loading="studySaving" @click="markStudied">
+                        记录学习
+                      </n-button>
+                    </n-space>
+                  </div>
                   <n-progress type="line" :percentage="progressPercent" :height="10" :show-indicator="true" />
                   <div class="progress-stats">
                     <div class="progress-stat">
@@ -156,6 +190,40 @@
                   <n-button secondary block class="wrong-link" @click="router.push('/app/knowledge/wrong')">
                     查看我的错题
                   </n-button>
+                </n-card>
+
+                <n-card title="我的笔记" :bordered="false">
+                  <div class="note-compose">
+                    <n-input v-model:value="noteQuote" type="textarea" :rows="2" placeholder="选中正文后点“划线”，也可以手动粘贴原文" />
+                    <n-input v-model:value="noteContent" type="textarea" :rows="3" placeholder="写笔记..." />
+                    <n-space :size="8">
+                      <n-button size="small" secondary @click="captureSelection">
+                        划线
+                      </n-button>
+                      <n-button size="small" type="primary" :loading="noteSaving" @click="saveNote">
+                        保存笔记
+                      </n-button>
+                    </n-space>
+                  </div>
+                  <div v-if="notes.length" class="note-list">
+                    <div v-for="note in notes" :key="note.id" class="note-item">
+                      <div class="note-head">
+                        <n-tag size="small" :bordered="false" :type="note.note_type === 'highlight' ? 'warning' : 'info'">
+                          {{ note.note_type === 'highlight' ? '划线' : '笔记' }}
+                        </n-tag>
+                        <n-button text size="tiny" @click="deleteNote(note)">
+                          删除
+                        </n-button>
+                      </div>
+                      <blockquote v-if="note.quote" class="note-quote">
+                        {{ note.quote }}
+                      </blockquote>
+                      <div v-if="note.content" class="note-content">
+                        {{ note.content }}
+                      </div>
+                    </div>
+                  </div>
+                  <n-empty v-else description="还没有笔记" size="small" />
                 </n-card>
 
                 <n-card title="学习建议" :bordered="false">
@@ -214,6 +282,42 @@ const submittingId = ref(null)
 const explanations = ref([])
 const myExplanations = ref([])
 const explanationLoading = ref(false)
+const learningState = ref(null)
+const studySaving = ref(false)
+const bookmarked = ref(false)
+const notes = ref([])
+const noteQuote = ref('')
+const noteContent = ref('')
+const noteSaving = ref(false)
+const exporting = ref(false)
+
+const learningStatusLabel = computed(() => {
+  const status = learningState.value?.status
+  if (status === 'mastered')
+    return '已掌握'
+  if (status === 'learning')
+    return '学习中'
+  return '未开始'
+})
+const learningStatusType = computed(() => {
+  const status = learningState.value?.status
+  if (status === 'mastered')
+    return 'success'
+  if (status === 'learning')
+    return 'info'
+  return 'default'
+})
+
+function formatStudyTime(value) {
+  const raw = String(value || '').trim()
+  if (!raw)
+    return ''
+  const date = new Date(`${raw.replace(' ', 'T')}Z`)
+  if (Number.isNaN(date.getTime()))
+    return raw.slice(0, 16)
+  const pad = number => String(number).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
 
 const progress = computed(() => {
   let answered = 0
@@ -249,6 +353,9 @@ async function loadDetail() {
     knowledge.value = data.knowledge || null
     materials.value = data.materials || []
     questions.value = data.questions || []
+    learningState.value = data.learning_state || null
+    bookmarked.value = Boolean(data.bookmarked)
+    notes.value = data.notes || []
   }
   catch (err) {
     error.value = err.message || '知识点加载失败'
@@ -285,6 +392,145 @@ async function loadAll() {
     await loadExplanations()
 }
 
+async function markStudied() {
+  if (!knowledgeId.value)
+    return
+  studySaving.value = true
+  try {
+    const result = await phpKnowledgeApi.markStudied(knowledgeId.value)
+    learningState.value = result.data?.learning_state || learningState.value
+    window.$message?.success('已记录学习，明天进入复习队列')
+  }
+  catch (err) {
+    window.$message?.error(err.message || '记录学习失败')
+  }
+  finally {
+    studySaving.value = false
+  }
+}
+
+async function completeReview() {
+  if (!knowledgeId.value)
+    return
+  studySaving.value = true
+  try {
+    const result = await phpKnowledgeApi.reviewComplete(knowledgeId.value)
+    learningState.value = result.data?.learning_state || learningState.value
+    window.$message?.success('复习完成，已安排下次复习')
+  }
+  catch (err) {
+    window.$message?.error(err.message || '完成复习失败')
+  }
+  finally {
+    studySaving.value = false
+  }
+}
+
+async function loadNotes() {
+  if (!knowledgeId.value)
+    return
+  try {
+    const result = await phpKnowledgeApi.noteList(knowledgeId.value)
+    notes.value = result.data?.items || []
+  }
+  catch {
+    // 笔记列表失败不阻断正文
+  }
+}
+
+async function toggleBookmark() {
+  if (!knowledgeId.value)
+    return
+  try {
+    const result = await phpKnowledgeApi.bookmarkToggle(knowledgeId.value)
+    bookmarked.value = Boolean(result.data?.bookmarked)
+    window.$message?.success(result.message || (bookmarked.value ? '已收藏' : '已取消收藏'))
+  }
+  catch (err) {
+    window.$message?.error(err.message || '收藏操作失败')
+  }
+}
+
+function captureSelection() {
+  const selected = window.getSelection()?.toString().trim() || ''
+  if (!selected) {
+    window.$message?.warning('请先选中正文中的文字')
+    return
+  }
+  noteQuote.value = selected.slice(0, 1000)
+  window.$message?.success('已填入划线内容')
+}
+
+async function saveNote() {
+  if (!knowledgeId.value)
+    return
+  const quote = noteQuote.value.trim()
+  const content = noteContent.value.trim()
+  if (!quote && !content) {
+    window.$message?.warning('请先划线或填写笔记')
+    return
+  }
+  noteSaving.value = true
+  try {
+    await phpKnowledgeApi.noteSave({
+      knowledge_id: knowledgeId.value,
+      note_type: content ? 'note' : 'highlight',
+      quote,
+      content,
+    })
+    noteQuote.value = ''
+    noteContent.value = ''
+    await loadNotes()
+    window.$message?.success('已保存')
+  }
+  catch (err) {
+    window.$message?.error(err.message || '保存笔记失败')
+  }
+  finally {
+    noteSaving.value = false
+  }
+}
+
+async function deleteNote(note) {
+  try {
+    await phpKnowledgeApi.noteDelete(note.id)
+    await loadNotes()
+    window.$message?.success('已删除')
+  }
+  catch (err) {
+    window.$message?.error(err.message || '删除笔记失败')
+  }
+}
+
+function downloadMarkdown(filename, content) {
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename || 'StudyScape.md'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+async function exportPoint() {
+  if (!knowledgeId.value)
+    return
+  exporting.value = true
+  try {
+    const result = await phpKnowledgeApi.exportPoint(knowledgeId.value)
+    downloadMarkdown(result.data?.filename, result.data?.markdown || '')
+    window.$message?.success('已导出 Markdown')
+  }
+  catch (err) {
+    window.$message?.error(err.message || '导出失败')
+  }
+  finally {
+    exporting.value = false
+  }
+}
+
 async function submitQuestion(question, payload) {
   submittingId.value = question.id
   try {
@@ -299,6 +545,8 @@ async function submitQuestion(question, payload) {
     question.correct_answer = data.correct_answer
     question.explanation = data.explanation
     question.submitted_at = data.submitted_at
+    if (data.learning_state)
+      learningState.value = data.learning_state
     if (data.is_correct === 1)
       window.$message?.success('回答正确')
     else if (data.is_correct === 0)
@@ -377,7 +625,7 @@ onMounted(loadAll)
   padding: 12px;
   border: 1px solid var(--n-border-color);
   border-radius: 8px;
-  background: var(--n-color-embedded);
+  background: var(--n-color-embedded, var(--n-color));
 }
 .point-title {
   font-weight: 650;
@@ -399,6 +647,74 @@ onMounted(loadAll)
 .muted {
   color: var(--n-text-color-3);
   font-size: 12px;
+}
+.learning-state {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 8px;
+  background: var(--n-color-embedded, var(--n-color));
+}
+.learning-state-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.learning-mastery {
+  color: var(--n-text-color-3);
+  font-size: 13px;
+}
+.learning-state-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  color: var(--n-text-color-3);
+  font-size: 12px;
+}
+.learning-state-actions {
+  margin-top: 10px;
+}
+.note-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.note-item {
+  padding: 10px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 8px;
+}
+.note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.note-quote {
+  margin: 8px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--n-warning-color);
+  color: var(--n-text-color-2);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.note-content {
+  margin-top: 6px;
+  color: var(--n-text-color-2);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
 }
 .progress-stats {
   margin: 16px 0;

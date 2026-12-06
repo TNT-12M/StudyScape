@@ -27,6 +27,7 @@ export const basicRoutes = [
       { name: 'AppPractice', path: 'practice', component: () => import('@/views/user/practice/index.vue'), meta: { title: '在线刷题' } },
       { name: 'AppKnowledge', path: 'knowledge', component: () => import('@/views/user/knowledge/index.vue'), meta: { title: '知识点学习' } },
       { name: 'AppKnowledgeWrong', path: 'knowledge/wrong', component: () => import('@/views/user/knowledge/wrong.vue'), meta: { title: '错题回顾' } },
+      { name: 'AppKnowledgeNotes', path: 'knowledge/notes', component: () => import('@/views/user/knowledge/notes.vue'), meta: { title: '我的笔记' } },
       { name: 'AppKnowledgeDetail', path: 'knowledge/:id', component: () => import('@/views/user/knowledge/detail.vue'), meta: { title: '知识点详情' } },
       { name: 'AppPapers', path: 'papers', component: () => import('@/views/user/papers/index.vue'), meta: { title: '在线考试' } },
       { name: 'AppMaterials', path: 'materials', component: () => import('@/views/user/materials/index.vue'), meta: { title: '资料中心' } },

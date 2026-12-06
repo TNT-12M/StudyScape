@@ -12,12 +12,11 @@
       </div>
       <div v-if="material.content" class="material-content" v-html="renderRichText(material.content)" />
       <div v-if="material.media_url" class="material-media">
-        <video
-          v-if="(material.material_type === 'video' || material.material_type === 'animation') && isInternalMediaUrl(material.media_url)"
-          controls
-          preload="metadata"
-          class="material-video"
+        <HybridVideoPlayer
+          v-if="(material.material_type === 'video' || material.material_type === 'animation' || material.material_type === 'audio') && isPlayableMediaUrl(material.media_url)"
           :src="material.media_url"
+          :kind="material.material_type === 'audio' ? 'audio' : 'video'"
+          class="material-video"
         />
         <n-button v-else tag="a" :href="material.media_url" target="_blank" rel="noopener noreferrer" size="small" secondary type="primary">
           打开{{ knowledgeMaterialTypeLabel(material.material_type) }}链接
@@ -31,13 +30,22 @@
 <script setup>
 import { knowledgeMaterialIcon, knowledgeMaterialTypeLabel } from '@/utils/knowledge'
 import { renderRichText } from '@/views/user/components/question-utils'
+import HybridVideoPlayer from './HybridVideoPlayer.vue'
 
 defineProps({
   materials: { type: Array, default: () => [] },
 })
 
 function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}$/.test(String(value || '').trim())
+  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
+}
+
+function isPlayableMediaUrl(value) {
+  const url = String(value || '').trim()
+  return isInternalMediaUrl(url)
+    || /\.m3u8(?:[?#]|$)/i.test(url)
+    || /[?&](?:format|type)=hls(?:&|$)/i.test(url)
+    || /\.(?:mp4|webm|ogv|mov|m4v|mp3|m4a|aac|wav|ogg|flac|opus)(?:[?#]|$)/i.test(url)
 }
 </script>
 

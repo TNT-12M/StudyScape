@@ -27,12 +27,11 @@
           </div>
           <div v-if="item.content" class="explanation-content" v-html="renderRichText(item.content)" />
           <div v-if="item.media_url" class="explanation-media">
-            <video
-              v-if="item.media_type === 'video' && isInternalMediaUrl(item.media_url)"
-              controls
-              preload="metadata"
-              class="explanation-video"
+            <HybridVideoPlayer
+              v-if="(item.media_type === 'video' || item.media_type === 'audio') && isPlayableMediaUrl(item.media_url)"
               :src="item.media_url"
+              :kind="item.media_type === 'audio' ? 'audio' : 'video'"
+              class="explanation-video"
             />
             <n-button v-else tag="a" :href="item.media_url" target="_blank" rel="noopener noreferrer" size="small" secondary type="primary">
               打开{{ knowledgeExplanationTypeLabel(item.media_type) }}
@@ -64,34 +63,41 @@
           <n-form-item v-if="form.media_type !== 'text'" label="媒体链接" required>
             <n-space vertical style="width: 100%">
               <n-space v-if="form.media_type === 'video'" align="center" :size="8">
-                <n-upload :show-file-list="false" accept="video/mp4,.mp4" :custom-request="uploadVideo">
+                <n-upload :show-file-list="false" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/x-matroska,video/x-msvideo,video/x-flv,video/x-ms-wmv,video/ogg,.mp4,.webm,.mov,.m4v,.mkv,.avi,.flv,.wmv,.ogv" :custom-request="uploadVideo">
                   <n-button size="small" :loading="uploadingVideo">
-                    上传 MP4
+                    上传视频
                   </n-button>
                 </n-upload>
-                <span class="upload-hint">支持 MP4，上传后可在站内直接播放</span>
+                <span class="upload-hint">支持 MP4/WebM/MOV/MKV/AVI/FLV/WMV 等，上传后可在站内播放</span>
               </n-space>
-              <template v-if="form.media_type === 'video' && isInternalMediaUrl(form.media_url)">
+              <n-space v-else-if="form.media_type === 'audio'" align="center" :size="8">
+                <n-upload :show-file-list="false" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,audio/opus,audio/x-ms-wma,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,.wma" :custom-request="uploadAudio">
+                  <n-button size="small" :loading="uploadingAudio">
+                    上传音频
+                  </n-button>
+                </n-upload>
+                <span class="upload-hint">支持 MP3/M4A/AAC/WAV/OGG/FLAC/OPUS/WMA 等</span>
+              </n-space>
+              <template v-if="(form.media_type === 'video' || form.media_type === 'audio') && isInternalMediaUrl(form.media_url)">
                 <n-space align="center" :size="8">
                   <n-tag size="small" type="success" :bordered="false">
-                    MP4 已上传，可在站内预览
+                    {{ form.media_type === 'audio' ? '音频' : '视频' }}已上传，可在站内预览
                   </n-tag>
                   <n-button size="tiny" quaternary @click="form.media_url = ''">
-                    移除视频
+                    移除
                   </n-button>
                 </n-space>
-                <video
-                  controls
-                  preload="metadata"
-                  class="upload-preview"
+                <HybridVideoPlayer
                   :src="form.media_url"
+                  :kind="form.media_type === 'audio' ? 'audio' : 'video'"
+                  class="upload-preview"
                 />
               </template>
-              <n-input v-else v-model:value="form.media_url" :placeholder="form.media_type === 'video' ? '也可以粘贴外部视频链接' : 'https:// 开头的音频链接'" />
+              <n-input v-else v-model:value="form.media_url" :placeholder="form.media_type === 'video' ? '也可以粘贴外部视频/M3U8 链接' : '也可以粘贴外部音频链接'" />
             </n-space>
           </n-form-item>
           <n-space justify="end">
-            <n-button type="primary" :loading="submitting" @click="submit">
+            <n-button type="primary" :loading="submitting" :disabled="uploadingVideo || uploadingAudio" @click="submit">
               提交讲解
             </n-button>
           </n-space>
@@ -110,12 +116,11 @@
             <div class="date">
               提交于 {{ formatDate(item.created_at) }}
             </div>
-            <video
-              v-if="item.media_type === 'video' && isInternalMediaUrl(item.media_url)"
-              controls
-              preload="metadata"
-              class="my-video"
+            <HybridVideoPlayer
+              v-if="(item.media_type === 'video' || item.media_type === 'audio') && isPlayableMediaUrl(item.media_url)"
               :src="item.media_url"
+              :kind="item.media_type === 'audio' ? 'audio' : 'video'"
+              class="my-video"
             />
             <div v-if="item.review_note" class="review-note">
               审核备注：{{ item.review_note }}
@@ -136,6 +141,7 @@ import {
   knowledgeExplanationTypeLabel,
 } from '@/utils/knowledge'
 import { formatDate, renderRichText } from '@/views/user/components/question-utils'
+import HybridVideoPlayer from './HybridVideoPlayer.vue'
 
 const props = defineProps({
   knowledgeId: { type: Number, required: true },
@@ -147,6 +153,7 @@ const emit = defineEmits(['refresh'])
 
 const submitting = ref(false)
 const uploadingVideo = ref(false)
+const uploadingAudio = ref(false)
 const typeOptions = KNOWLEDGE_EXPLANATION_TYPES
 const form = reactive({ media_type: 'text', content: '', media_url: '' })
 
@@ -159,7 +166,37 @@ function statusType(status) {
 }
 
 function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}$/.test(String(value || '').trim())
+  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
+}
+
+function isHlsMediaUrl(value) {
+  const url = String(value || '').trim()
+  return /\.m3u8(?:[?#]|$)/i.test(url) || /[?&](?:format|type)=hls(?:&|$)/i.test(url)
+}
+
+function isPlayableMediaUrl(value) {
+  const url = String(value || '').trim()
+  return isInternalMediaUrl(url)
+    || isHlsMediaUrl(url)
+    || /\.(?:mp4|webm|ogv|mov|m4v|mp3|m4a|aac|wav|ogg|flac|opus)(?:[?#]|$)/i.test(url)
+}
+
+async function waitTranscode(jobId) {
+  if (!jobId)
+    throw new Error('缺少转码任务')
+  for (let i = 0; i < 300; i++) {
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    const result = await phpKnowledgeApi.transcodeStatus(jobId)
+    const status = result.data || {}
+    if (status.status === 'done') {
+      if (!status.url)
+        throw new Error('转码完成但没有播放地址')
+      return status.url
+    }
+    if (status.status === 'failed')
+      throw new Error(status.error || '媒体转码失败')
+  }
+  throw new Error('转码超时，请稍后重试')
 }
 
 async function uploadVideo(options = {}) {
@@ -167,23 +204,54 @@ async function uploadVideo(options = {}) {
   if (!raw)
     return
   if (raw.size > 50 * 1024 * 1024) {
-    window.$message?.warning('MP4 文件不能超过 50MB')
+    window.$message?.warning('视频文件不能超过 50MB')
     options.onError?.(new Error('文件过大'))
     return
   }
   uploadingVideo.value = true
   try {
     const result = await phpKnowledgeApi.uploadMedia(raw, 'explanation')
-    form.media_url = result.data?.url || ''
-    window.$message?.success('MP4 已上传，提交讲解后等待审核')
+    const jobId = result.data?.job_id
+    window.$message?.success('视频已上传，正在转码')
+    const url = await waitTranscode(jobId)
+    form.media_url = url
+    window.$message?.success('视频转码完成，提交讲解后等待审核')
     options.onFinish?.()
   }
   catch (error) {
-    window.$message?.error(error.message || 'MP4 上传失败')
+    window.$message?.error(error.message || '视频上传失败')
     options.onError?.(error)
   }
   finally {
     uploadingVideo.value = false
+  }
+}
+
+async function uploadAudio(options = {}) {
+  const raw = options?.file?.file
+  if (!raw)
+    return
+  if (raw.size > 50 * 1024 * 1024) {
+    window.$message?.warning('音频文件不能超过 50MB')
+    options.onError?.(new Error('文件过大'))
+    return
+  }
+  uploadingAudio.value = true
+  try {
+    const result = await phpKnowledgeApi.uploadMedia(raw, 'explanation')
+    const jobId = result.data?.job_id
+    window.$message?.success('音频已上传，正在转码')
+    const url = await waitTranscode(jobId)
+    form.media_url = url
+    window.$message?.success('音频转码完成，提交讲解后等待审核')
+    options.onFinish?.()
+  }
+  catch (error) {
+    window.$message?.error(error.message || '音频上传失败')
+    options.onError?.(error)
+  }
+  finally {
+    uploadingAudio.value = false
   }
 }
 

@@ -110,17 +110,25 @@
                   </n-form-item>
                 </n-gi>
                 <n-gi v-if="showMaterialUrl(material)" span="12">
-                  <n-form-item :label="showMaterialVideoUpload(material) ? '视频 / 动画（可直接上传 MP4）' : '媒体链接'" :show-feedback="false">
+                  <n-form-item :label="showMaterialVideoUpload(material) ? '视频 / 动画（可直接上传）' : (showMaterialAudioUpload(material) ? '音频（可直接上传）' : '媒体链接')" :show-feedback="false">
                     <n-space vertical style="width: 100%">
                       <n-space v-if="showMaterialVideoUpload(material)" align="center" :size="8">
-                        <n-upload :show-file-list="false" accept="video/mp4,.mp4" :custom-request="options => uploadMaterialVideo(index, options)">
+                        <n-upload :show-file-list="false" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/x-matroska,video/x-msvideo,video/x-flv,video/x-ms-wmv,video/ogg,.mp4,.webm,.mov,.m4v,.mkv,.avi,.flv,.wmv,.ogv" :custom-request="options => uploadMaterialVideo(index, options)">
                           <n-button size="small" :loading="uploadingMedia[index] === true">
-                            上传 MP4
+                            上传视频
                           </n-button>
                         </n-upload>
-                        <span class="upload-hint">上传后自动填入地址，也可以粘贴外部视频链接</span>
+                        <span class="upload-hint">上传后自动填入地址，也可以粘贴外部视频或 M3U8 链接</span>
                       </n-space>
-                      <n-input v-model:value="material.media_url" :placeholder="showMaterialVideoUpload(material) ? '上传 MP4 后自动填入，或填写视频链接' : 'https:// 开头的链接'" />
+                      <n-space v-else-if="showMaterialAudioUpload(material)" align="center" :size="8">
+                        <n-upload :show-file-list="false" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,audio/opus,audio/x-ms-wma,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,.wma" :custom-request="options => uploadMaterialAudio(index, options)">
+                          <n-button size="small" :loading="uploadingMedia[index] === true">
+                            上传音频
+                          </n-button>
+                        </n-upload>
+                        <span class="upload-hint">支持 MP3/M4A/AAC/WAV/OGG/FLAC/OPUS/WMA</span>
+                      </n-space>
+                      <n-input v-model:value="material.media_url" :placeholder="showMaterialVideoUpload(material) ? '上传后自动填入，或填写视频/M3U8链接' : (showMaterialAudioUpload(material) ? '上传音频后自动填入，或填写音频链接' : 'https:// 开头的链接')" />
                     </n-space>
                   </n-form-item>
                 </n-gi>
@@ -375,8 +383,30 @@ function showMaterialVideoUpload(material) {
   return material.material_type === 'video' || material.material_type === 'animation'
 }
 
+function showMaterialAudioUpload(material) {
+  return material.material_type === 'audio'
+}
+
 function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}$/.test(String(value || '').trim())
+  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
+}
+
+async function waitTranscode(jobId) {
+  if (!jobId)
+    throw new Error('缺少转码任务')
+  for (let i = 0; i < 300; i++) {
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    const result = await phpAdminKnowledgeApi.transcodeStatus(jobId)
+    const status = result.data || {}
+    if (status.status === 'done') {
+      if (!status.url)
+        throw new Error('转码完成但没有播放地址')
+      return status.url
+    }
+    if (status.status === 'failed')
+      throw new Error(status.error || '媒体转码失败')
+  }
+  throw new Error('转码超时，请稍后重试')
 }
 
 async function uploadMaterialVideo(index, options = {}) {
@@ -384,7 +414,7 @@ async function uploadMaterialVideo(index, options = {}) {
   if (!raw)
     return
   if (raw.size > 50 * 1024 * 1024) {
-    window.$message?.warning('MP4 文件不能超过 50MB')
+    window.$message?.warning('视频文件不能超过 50MB')
     options.onError?.(new Error('文件过大'))
     return
   }
@@ -392,16 +422,52 @@ async function uploadMaterialVideo(index, options = {}) {
   try {
     const result = await phpAdminKnowledgeApi.uploadMedia(raw, 'material')
     const material = materials.value[index]
+    const jobId = result.data?.job_id
+    window.$message?.success('视频已上传，正在转码')
+    const url = await waitTranscode(jobId)
     if (material) {
-      material.media_url = result.data?.url || ''
+      material.media_url = url
       if (!material.title)
         material.title = result.data?.filename || ''
     }
-    window.$message?.success('MP4 已上传')
+    window.$message?.success('视频转码完成')
     options.onFinish?.()
   }
   catch (error) {
-    window.$message?.error(error.message || 'MP4 上传失败')
+    window.$message?.error(error.message || '视频上传失败')
+    options.onError?.(error)
+  }
+  finally {
+    uploadingMedia[index] = false
+  }
+}
+
+async function uploadMaterialAudio(index, options = {}) {
+  const raw = options?.file?.file
+  if (!raw)
+    return
+  if (raw.size > 50 * 1024 * 1024) {
+    window.$message?.warning('音频文件不能超过 50MB')
+    options.onError?.(new Error('文件过大'))
+    return
+  }
+  uploadingMedia[index] = true
+  try {
+    const result = await phpAdminKnowledgeApi.uploadMedia(raw, 'material')
+    const material = materials.value[index]
+    const jobId = result.data?.job_id
+    window.$message?.success('音频已上传，正在转码')
+    const url = await waitTranscode(jobId)
+    if (material) {
+      material.media_url = url
+      if (!material.title)
+        material.title = result.data?.filename || ''
+    }
+    window.$message?.success('音频转码完成')
+    options.onFinish?.()
+  }
+  catch (error) {
+    window.$message?.error(error.message || '音频上传失败')
     options.onError?.(error)
   }
   finally {

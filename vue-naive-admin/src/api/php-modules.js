@@ -89,6 +89,17 @@ export const phpPracticeApi = {
 // 知识点学习（学生端）：读接口走 CSRF 白名单，写接口仍带 CSRF
 export const phpKnowledgeApi = {
   filterOptions: data => phpAction('knowledge_filter_options', data, { bypassCsrf: true }),
+  learningOverview: () => phpAction('knowledge_learning_overview', {}, { bypassCsrf: true }),
+  reviewList: () => phpAction('knowledge_review_list', {}, { bypassCsrf: true }),
+  markStudied: knowledge_id => phpAction('knowledge_mark_studied', { knowledge_id }),
+  reviewComplete: knowledge_id => phpAction('knowledge_review_complete', { knowledge_id }),
+  bookmarkToggle: knowledge_id => phpAction('knowledge_bookmark_toggle', { knowledge_id }),
+  bookmarkList: () => phpAction('knowledge_bookmark_list', {}, { bypassCsrf: true }),
+  noteList: (knowledge_id = 0) => phpAction('knowledge_note_list', knowledge_id ? { knowledge_id } : {}, { bypassCsrf: true }),
+  noteSave: data => phpAction('knowledge_note_save', data),
+  noteDelete: id => phpAction('knowledge_note_delete', { id }),
+  exportNotes: () => phpAction('knowledge_export_notes', {}),
+  exportPoint: knowledge_id => phpAction('knowledge_export_point', { knowledge_id }),
   list: data => phpAction('knowledge_list', data, { bypassCsrf: true }),
   detail: id => phpAction('knowledge_detail', { id }, { bypassCsrf: true }),
   submitAnswer: data => phpAction('knowledge_submit_answer', data),
@@ -97,6 +108,8 @@ export const phpKnowledgeApi = {
   submitExplanation: data => phpAction('knowledge_explanation_submit', data),
   myExplanations: data => phpAction('knowledge_my_explanations', data, { bypassCsrf: true }),
   uploadMedia: (file, purpose = 'explanation') => phpAction('knowledge_upload_media', { file, purpose }, { timeout: 600000 }),
+  mediaTicket: token => phpAction('knowledge_media_ticket', { token }),
+  transcodeStatus: job_id => phpAction('knowledge_transcode_status', { job_id }),
 }
 
 // 知识点学习（内容管理员）：后端 requireContentPermission 校验
@@ -105,6 +118,11 @@ export const phpAdminKnowledgeApi = {
   get: id => phpAction('admin_knowledge_get', { id }),
   save: data => phpAction('admin_knowledge_save', data),
   publish: (id, status = 'published') => phpAction('admin_knowledge_publish', { id, status }),
+  batchImport: data => phpAction('admin_knowledge_batch_import', data),
+  batchPublish: ids => phpAction('admin_knowledge_batch_publish', { ids }),
+  batchLink: data => phpAction('admin_knowledge_batch_link', data),
+  coverage: () => phpAction('admin_knowledge_coverage', {}),
+  transcodeStatus: job_id => phpAction('knowledge_transcode_status', { job_id }),
   explanationList: data => phpAction('admin_knowledge_explanation_list', data),
   reviewExplanation: data => phpAction('admin_knowledge_explanation_review', data),
   uploadMedia: (file, purpose = 'material') => phpAction('knowledge_upload_media', { file, purpose }, { timeout: 600000 }),

@@ -144,7 +144,7 @@ function knowledgeMediaUrl($raw, bool $required = false): string {
     }
     if (strlen($value) > 1000) jsonOut(false, '媒体链接过长');
     // 本站上传的 MP4 走鉴权流式接口，允许保存站内地址。
-    if (preg_match('#^/api\.php\?action=knowledge_media&token=[a-f0-9]{32}$#', $value)) {
+    if (preg_match('#^/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$#', $value)) {
         return $value;
     }
     $parts = parse_url($value);
@@ -283,6 +283,93 @@ function knowledgeExplanationCount($db, int $knowledgeId): int {
         "SELECT COUNT(*) AS c FROM knowledge_explanations WHERE knowledge_point_id=? AND status='approved'",
         [$knowledgeId]);
     return (int)($row['c'] ?? 0);
+}
+
+function knowledgeLearningMetrics($db, int $uid, int $knowledgeId): array {
+    $totalRow = dbFetchOne($db,
+        "SELECT COUNT(*) AS c FROM knowledge_question_links WHERE knowledge_point_id=?",
+        [$knowledgeId]);
+    $total = (int)($totalRow['c'] ?? 0);
+    $answerRow = dbFetchOne($db,
+        "SELECT SUM(CASE WHEN is_correct IS NOT NULL THEN 1 ELSE 0 END) AS answered,
+                SUM(CASE WHEN is_correct=1 THEN 1 ELSE 0 END) AS correct
+         FROM knowledge_answers WHERE user_id=? AND knowledge_point_id=?",
+        [$uid, $knowledgeId]);
+    $answered = (int)($answerRow['answered'] ?? 0);
+    $correct = (int)($answerRow['correct'] ?? 0);
+    $mastery = $total > 0 ? (int)round($correct / $total * 100) : 0;
+    $mastered = $total > 0 && $answered >= min(3, $total) && $mastery >= 80;
+    return [
+        'question_count' => $total,
+        'answered_count' => $answered,
+        'correct_count' => $correct,
+        'mastery' => max(0, min(100, $mastery)),
+        'mastered' => $mastered,
+    ];
+}
+
+function knowledgeLearningStatePayload($db, int $uid, int $knowledgeId): array {
+    $metrics = knowledgeLearningMetrics($db, $uid, $knowledgeId);
+    $row = dbFetchOne($db,
+        "SELECT status, mastery, review_stage, next_review_at, last_studied_at, last_reviewed_at
+         FROM knowledge_learning_state WHERE user_id=? AND knowledge_point_id=?",
+        [$uid, $knowledgeId]);
+    $status = (string)($row['status'] ?? '');
+    if ($status === '') {
+        $status = $metrics['answered_count'] > 0
+            ? ($metrics['mastered'] ? 'mastered' : 'learning')
+            : 'not_started';
+    }
+    $next = $row['next_review_at'] ?? null;
+    $reviewDue = false;
+    if ($next !== null && $next !== '') {
+        $ts = strtotime($next . ' UTC');
+        $reviewDue = $ts !== false && $ts <= time();
+    }
+    return [
+        'status' => $status,
+        'mastery' => $metrics['mastery'],
+        'review_stage' => (int)($row['review_stage'] ?? 0),
+        'next_review_at' => $next,
+        'last_studied_at' => $row['last_studied_at'] ?? null,
+        'last_reviewed_at' => $row['last_reviewed_at'] ?? null,
+        'review_due' => $reviewDue,
+        'question_count' => $metrics['question_count'],
+        'answered_count' => $metrics['answered_count'],
+        'correct_count' => $metrics['correct_count'],
+        'has_state' => $row !== null,
+    ];
+}
+
+function knowledgeUpsertLearningState($db, int $uid, int $knowledgeId, bool $markStudied = false): array {
+    $metrics = knowledgeLearningMetrics($db, $uid, $knowledgeId);
+    $now = gmdate('Y-m-d H:i:s');
+    $nextReview = gmdate('Y-m-d H:i:s', time() + 86400);
+    $row = dbFetchOne($db,
+        "SELECT review_stage, next_review_at FROM knowledge_learning_state
+         WHERE user_id=? AND knowledge_point_id=?",
+        [$uid, $knowledgeId]);
+    $status = $metrics['mastered'] ? 'mastered' : 'learning';
+    if (!$row) {
+        dbQuery($db,
+            "INSERT INTO knowledge_learning_state
+                (user_id, knowledge_point_id, status, mastery, review_stage, next_review_at, last_studied_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 0, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            [$uid, $knowledgeId, $status, $metrics['mastery'], $nextReview, $now]);
+    } else {
+        $next = $row['next_review_at'] ?: $nextReview;
+        dbQuery($db,
+            "UPDATE knowledge_learning_state
+             SET status=?, mastery=?, next_review_at=?, last_studied_at=?, updated_at=CURRENT_TIMESTAMP
+             WHERE user_id=? AND knowledge_point_id=?",
+            [$status, $metrics['mastery'], $next, $now, $uid, $knowledgeId]);
+    }
+    return knowledgeLearningStatePayload($db, $uid, $knowledgeId);
+}
+
+function knowledgeReviewIntervalDays(int $stage): int {
+    $intervals = [1, 3, 7, 15, 30];
+    return $intervals[max(0, min(4, $stage))] ?? 30;
 }
 
 // ===================== 学生端 action =====================
@@ -467,6 +554,11 @@ function knowledgeActionDetail($db): void {
             'answered_count' => $answered,
             'correct_count' => $correct,
         ],
+        'learning_state' => knowledgeLearningStatePayload($db, $uid, $id),
+        'bookmarked' => (bool)dbFetchOne($db,
+            "SELECT id FROM knowledge_bookmarks WHERE user_id=? AND knowledge_point_id=?",
+            [$uid, $id]),
+        'notes' => knowledgeUserNotes($db, $uid, $id),
         'explanation_count' => knowledgeExplanationCount($db, $id),
     ]);
 }
@@ -535,6 +627,8 @@ function knowledgeActionSubmitAnswer($db): void {
             updated_at=CURRENT_TIMESTAMP",
         [$uid, $knowledgeId, $questionId, $answer, $isCorrect, $now]);
 
+    $learningState = knowledgeUpsertLearningState($db, $uid, $knowledgeId, true);
+
     jsonOut(true, '已提交', [
         'question_id' => $questionId,
         'student_answer' => $answer,
@@ -544,6 +638,7 @@ function knowledgeActionSubmitAnswer($db): void {
         'correct_answer' => $question['correct_answer'] ?? '',
         'explanation' => $question['explanation'] ?? '',
         'submitted_at' => $now,
+        'learning_state' => $learningState,
     ]);
 }
 
@@ -610,6 +705,390 @@ function knowledgeActionWrongQuestions($db): void {
         'page' => $page,
         'page_size' => $pageSize,
         'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
+    ]);
+}
+
+function knowledgeActionLearningOverview($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+
+    $rows = dbFetchAll($db,
+        "SELECT s.status, COUNT(*) AS c
+         FROM knowledge_learning_state s
+         JOIN knowledge_points kp ON kp.id=s.knowledge_point_id
+         WHERE s.user_id=? AND kp.status='published'
+         GROUP BY s.status",
+        [$uid]);
+    $counts = ['learning' => 0, 'mastered' => 0];
+    foreach ($rows as $row) {
+        $status = (string)($row['status'] ?? '');
+        if (isset($counts[$status])) $counts[$status] = (int)($row['c'] ?? 0);
+    }
+
+    $dueRow = dbFetchOne($db,
+        "SELECT COUNT(*) AS c
+         FROM knowledge_learning_state s
+         JOIN knowledge_points kp ON kp.id=s.knowledge_point_id
+         WHERE s.user_id=? AND kp.status='published'
+           AND s.next_review_at IS NOT NULL AND s.next_review_at <= datetime('now')",
+        [$uid]);
+
+    $continueRow = dbFetchOne($db,
+        "SELECT s.knowledge_point_id, s.mastery, s.next_review_at, s.last_studied_at,
+                kp.title, kp.subject, kp.education_level, kp.grade, kp.textbook_version, kp.chapter
+         FROM knowledge_learning_state s
+         JOIN knowledge_points kp ON kp.id=s.knowledge_point_id
+         WHERE s.user_id=? AND kp.status='published'
+         ORDER BY s.last_studied_at DESC, s.updated_at DESC LIMIT 1",
+        [$uid]);
+
+    $continue = null;
+    if ($continueRow) {
+        $continueMetrics = knowledgeLearningMetrics($db, $uid, (int)$continueRow['knowledge_point_id']);
+        $continue = [
+            'knowledge_id' => (int)$continueRow['knowledge_point_id'],
+            'id' => (int)$continueRow['knowledge_point_id'],
+            'title' => (string)$continueRow['title'],
+            'subject' => (string)$continueRow['subject'],
+            'education_level' => (string)$continueRow['education_level'],
+            'grade' => (string)$continueRow['grade'],
+            'textbook_version' => (string)$continueRow['textbook_version'],
+            'chapter' => (string)$continueRow['chapter'],
+            'mastery' => $continueMetrics['mastery'],
+            'next_review_at' => $continueRow['next_review_at'],
+            'last_studied_at' => $continueRow['last_studied_at'],
+        ];
+    }
+
+    jsonOut(true, '', [
+        'learning_count' => $counts['learning'],
+        'mastered_count' => $counts['mastered'],
+        'due_count' => (int)($dueRow['c'] ?? 0),
+        'continue' => $continue,
+    ]);
+}
+
+function knowledgeActionReviewList($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+
+    $rows = dbFetchAll($db,
+        "SELECT s.knowledge_point_id, s.status, s.mastery, s.review_stage,
+                s.next_review_at, s.last_studied_at, s.last_reviewed_at,
+                kp.title, kp.subject, kp.education_level, kp.grade,
+                kp.textbook_version, kp.chapter,
+                (SELECT COUNT(*) FROM knowledge_answers a
+                  WHERE a.user_id=s.user_id AND a.knowledge_point_id=s.knowledge_point_id AND a.is_correct=0) AS wrong_count
+         FROM knowledge_learning_state s
+         JOIN knowledge_points kp ON kp.id=s.knowledge_point_id
+         WHERE s.user_id=? AND kp.status='published'
+         ORDER BY CASE WHEN s.next_review_at IS NOT NULL AND s.next_review_at <= datetime('now') THEN 0 ELSE 1 END,
+                  s.next_review_at ASC, s.last_studied_at DESC
+         LIMIT 50",
+        [$uid]);
+
+    $now = time();
+    $items = [];
+    foreach ($rows as $row) {
+        $metrics = knowledgeLearningMetrics($db, $uid, (int)$row['knowledge_point_id']);
+        $next = $row['next_review_at'] ?? null;
+        $due = false;
+        if ($next !== null && $next !== '') {
+            $ts = strtotime($next . ' UTC');
+            $due = $ts !== false && $ts <= $now;
+        }
+        $items[] = [
+            'knowledge_id' => (int)$row['knowledge_point_id'],
+            'id' => (int)$row['knowledge_point_id'],
+            'title' => (string)$row['title'],
+            'subject' => (string)$row['subject'],
+            'education_level' => (string)$row['education_level'],
+            'grade' => (string)$row['grade'],
+            'textbook_version' => (string)$row['textbook_version'],
+            'chapter' => (string)$row['chapter'],
+            'status' => $metrics['mastered'] ? 'mastered' : (string)$row['status'],
+            'mastery' => $metrics['mastery'],
+            'review_stage' => (int)$row['review_stage'],
+            'next_review_at' => $next,
+            'last_studied_at' => $row['last_studied_at'],
+            'last_reviewed_at' => $row['last_reviewed_at'],
+            'review_due' => $due,
+            'wrong_count' => (int)($row['wrong_count'] ?? 0),
+        ];
+    }
+
+    jsonOut(true, '', ['items' => $items, 'total' => count($items)]);
+}
+
+function knowledgeActionMarkStudied($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $knowledgeId = (int)($_POST['knowledge_id'] ?? 0);
+    if ($knowledgeId <= 0) jsonOut(false, '参数错误');
+    knowledgePublishedPoint($db, $knowledgeId, true);
+    $state = knowledgeUpsertLearningState($db, $uid, $knowledgeId, true);
+    jsonOut(true, '已标记学习', ['learning_state' => $state]);
+}
+
+function knowledgeActionReviewComplete($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $knowledgeId = (int)($_POST['knowledge_id'] ?? 0);
+    if ($knowledgeId <= 0) jsonOut(false, '参数错误');
+    knowledgePublishedPoint($db, $knowledgeId, true);
+
+    $row = dbFetchOne($db,
+        "SELECT review_stage FROM knowledge_learning_state WHERE user_id=? AND knowledge_point_id=?",
+        [$uid, $knowledgeId]);
+    if (!$row) {
+        knowledgeUpsertLearningState($db, $uid, $knowledgeId, true);
+        $row = dbFetchOne($db,
+            "SELECT review_stage FROM knowledge_learning_state WHERE user_id=? AND knowledge_point_id=?",
+            [$uid, $knowledgeId]);
+    }
+    $nextStage = min(4, (int)($row['review_stage'] ?? 0) + 1);
+    $days = knowledgeReviewIntervalDays($nextStage);
+    $nextReview = gmdate('Y-m-d H:i:s', time() + $days * 86400);
+    $metrics = knowledgeLearningMetrics($db, $uid, $knowledgeId);
+    $status = $metrics['mastered'] ? 'mastered' : 'learning';
+    dbQuery($db,
+        "UPDATE knowledge_learning_state
+         SET status=?, mastery=?, review_stage=?, next_review_at=?, last_reviewed_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP
+         WHERE user_id=? AND knowledge_point_id=?",
+        [$status, $metrics['mastery'], $nextStage, $nextReview, $uid, $knowledgeId]);
+
+    jsonOut(true, '复习完成', [
+        'learning_state' => knowledgeLearningStatePayload($db, $uid, $knowledgeId),
+        'next_review_days' => $days,
+    ]);
+}
+
+function knowledgeUserBookmarks($db, int $uid, int $knowledgeId = 0): array {
+    $where = 'b.user_id=?';
+    $params = [$uid];
+    if ($knowledgeId > 0) {
+        $where .= ' AND b.knowledge_point_id=?';
+        $params[] = $knowledgeId;
+    }
+    $rows = dbFetchAll($db,
+        "SELECT b.id, b.knowledge_point_id, b.created_at,
+                kp.title, kp.subject, kp.education_level, kp.grade,
+                kp.textbook_version, kp.chapter
+         FROM knowledge_bookmarks b
+         JOIN knowledge_points kp ON kp.id=b.knowledge_point_id
+         WHERE $where AND kp.status='published'
+         ORDER BY b.created_at DESC",
+        $params);
+    $items = [];
+    foreach ($rows as $row) {
+        $row['knowledge_point_id'] = (int)$row['knowledge_point_id'];
+        $row['id'] = (int)$row['id'];
+        $row['level_label'] = knowledgeLevelLabel((string)$row['education_level']);
+        $items[] = $row;
+    }
+    return $items;
+}
+
+function knowledgeUserNotes($db, int $uid, int $knowledgeId = 0): array {
+    $where = 'n.user_id=?';
+    $params = [$uid];
+    if ($knowledgeId > 0) {
+        $where .= ' AND n.knowledge_point_id=?';
+        $params[] = $knowledgeId;
+    }
+    $rows = dbFetchAll($db,
+        "SELECT n.id, n.knowledge_point_id, n.note_type, n.quote, n.content, n.color,
+                n.created_at, n.updated_at,
+                kp.title, kp.subject, kp.education_level, kp.grade,
+                kp.textbook_version, kp.chapter
+         FROM knowledge_notes n
+         JOIN knowledge_points kp ON kp.id=n.knowledge_point_id
+         WHERE $where AND kp.status='published'
+         ORDER BY n.updated_at DESC, n.id DESC
+         LIMIT 200",
+        $params);
+    $items = [];
+    foreach ($rows as $row) {
+        $row['id'] = (int)$row['id'];
+        $row['knowledge_point_id'] = (int)$row['knowledge_point_id'];
+        $row['level_label'] = knowledgeLevelLabel((string)$row['education_level']);
+        $items[] = $row;
+    }
+    return $items;
+}
+
+function knowledgeActionBookmarkToggle($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $knowledgeId = (int)($_POST['knowledge_id'] ?? 0);
+    if ($knowledgeId <= 0) jsonOut(false, '参数错误');
+    knowledgePublishedPoint($db, $knowledgeId, true);
+    $exists = dbFetchOne($db,
+        "SELECT id FROM knowledge_bookmarks WHERE user_id=? AND knowledge_point_id=?",
+        [$uid, $knowledgeId]);
+    if ($exists) {
+        dbQuery($db, "DELETE FROM knowledge_bookmarks WHERE user_id=? AND knowledge_point_id=?", [$uid, $knowledgeId]);
+        jsonOut(true, '已取消收藏', ['bookmarked' => false]);
+    }
+    dbQuery($db,
+        "INSERT INTO knowledge_bookmarks(user_id, knowledge_point_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
+        [$uid, $knowledgeId]);
+    jsonOut(true, '已收藏', ['bookmarked' => true]);
+}
+
+function knowledgeActionBookmarkList($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $items = knowledgeUserBookmarks($db, (int)getUid());
+    jsonOut(true, '', ['items' => $items, 'total' => count($items)]);
+}
+
+function knowledgeActionNoteList($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $knowledgeId = (int)($_POST['knowledge_id'] ?? $_GET['knowledge_id'] ?? 0);
+    $items = knowledgeUserNotes($db, (int)getUid(), $knowledgeId);
+    jsonOut(true, '', ['items' => $items, 'total' => count($items)]);
+}
+
+function knowledgeActionNoteSave($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $knowledgeId = (int)($_POST['knowledge_id'] ?? 0);
+    if ($knowledgeId <= 0) jsonOut(false, '参数错误');
+    knowledgePublishedPoint($db, $knowledgeId, true);
+    $type = strtolower(trim((string)($_POST['note_type'] ?? 'note')));
+    if (!in_array($type, ['note', 'highlight'], true)) jsonOut(false, '笔记类型无效');
+    $quote = knowledgePlainText($_POST['quote'] ?? '', 1000, '划线内容');
+    $content = knowledgePlainText($_POST['content'] ?? '', 2000, '笔记内容');
+    if ($type === 'highlight' && $quote === '') jsonOut(false, '请先选择要划线的文字');
+    if ($type === 'note' && $quote === '' && $content === '') jsonOut(false, '请填写笔记或选择原文');
+    $color = strtolower(trim((string)($_POST['color'] ?? 'yellow')));
+    if (!in_array($color, ['yellow', 'green', 'blue'], true)) $color = 'yellow';
+    dbQuery($db,
+        "INSERT INTO knowledge_notes(user_id, knowledge_point_id, note_type, quote, content, color, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        [$uid, $knowledgeId, $type, $quote, $content, $color]);
+    $id = (int)$db->lastInsertRowID();
+    $row = dbFetchOne($db,
+        "SELECT id, knowledge_point_id, note_type, quote, content, color, created_at, updated_at
+         FROM knowledge_notes WHERE id=? AND user_id=?",
+        [$id, $uid]);
+    jsonOut(true, $type === 'highlight' ? '已保存划线' : '笔记已保存', ['note' => $row]);
+}
+
+function knowledgeActionNoteDelete($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id <= 0) jsonOut(false, '参数错误');
+    $row = dbFetchOne($db, "SELECT id FROM knowledge_notes WHERE id=? AND user_id=?", [$id, $uid]);
+    if (!$row) jsonOut(false, '笔记不存在');
+    dbQuery($db, "DELETE FROM knowledge_notes WHERE id=? AND user_id=?", [$id, $uid]);
+    jsonOut(true, '已删除');
+}
+
+function knowledgeExportMarkdownEscape(string $text): string {
+    return str_replace(["\r\n", "\r"], "\n", trim($text));
+}
+
+function knowledgeActionExportNotes($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $bookmarks = knowledgeUserBookmarks($db, $uid);
+    $notes = knowledgeUserNotes($db, $uid);
+    $lines = ['# 我的知识点笔记', '', '> StudyScape 知识点学习 · 导出时间 ' . gmdate('Y-m-d H:i') . ' UTC', ''];
+    $lines[] = '## 收藏的知识点';
+    $lines[] = '';
+    if (!$bookmarks) {
+        $lines[] = '暂无收藏。';
+    } else {
+        foreach ($bookmarks as $item) {
+            $lines[] = '- ' . $item['title'] . '（' . $item['subject'] . ' · ' . $item['level_label'] . '）';
+        }
+    }
+    $lines[] = '';
+    $lines[] = '## 笔记与划线';
+    $lines[] = '';
+    if (!$notes) {
+        $lines[] = '暂无笔记。';
+    } else {
+        $grouped = [];
+        foreach ($notes as $note) {
+            $grouped[$note['knowledge_point_id']]['title'] = $note['title'];
+            $grouped[$note['knowledge_point_id']]['subject'] = $note['subject'];
+            $grouped[$note['knowledge_point_id']]['items'][] = $note;
+        }
+        foreach ($grouped as $group) {
+            $lines[] = '### ' . $group['title'] . '（' . $group['subject'] . '）';
+            $lines[] = '';
+            foreach ($group['items'] as $note) {
+                if (($note['quote'] ?? '') !== '') $lines[] = '> ' . knowledgeExportMarkdownEscape((string)$note['quote']);
+                if (($note['content'] ?? '') !== '') $lines[] = knowledgeExportMarkdownEscape((string)$note['content']);
+                $lines[] = '';
+            }
+        }
+    }
+    jsonOut(true, '', [
+        'markdown' => implode("\n", $lines),
+        'filename' => 'StudyScape-notes-' . gmdate('Ymd') . '.md',
+    ]);
+}
+
+function knowledgeActionExportPoint($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $knowledgeId = (int)($_POST['knowledge_id'] ?? 0);
+    if ($knowledgeId <= 0) jsonOut(false, '参数错误');
+    $row = knowledgePublishedPoint($db, $knowledgeId, true);
+    $knowledge = knowledgeDecodeRow($row);
+    $notes = knowledgeUserNotes($db, $uid, $knowledgeId);
+    $bookmarks = knowledgeUserBookmarks($db, $uid, $knowledgeId);
+    $lines = [
+        '# ' . $knowledge['title'],
+        '',
+        '- 学科：' . $knowledge['subject'],
+        '- 学段：' . $knowledge['level_label'],
+        '- 年级：' . ($knowledge['grade_label'] ?: '-'),
+        '- 教材/章节：' . trim($knowledge['textbook_version'] . ' ' . $knowledge['chapter']),
+        '',
+        '## 摘要',
+        '',
+        $knowledge['summary'] ?: '（暂无摘要）',
+        '',
+    ];
+    if (!empty($knowledge['content_html'])) {
+        $plain = html_entity_decode(strip_tags((string)$knowledge['content_html']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = trim(preg_replace("/\n{3,}/", "\n\n", $plain) ?? $plain);
+        $lines[] = '## 知识点讲解';
+        $lines[] = '';
+        $lines[] = $plain ?: '（暂无正文）';
+        $lines[] = '';
+    }
+    foreach ([['key_points', '考点'], ['difficulties', '难点'], ['common_mistakes', '易错点']] as [$field, $label]) {
+        if (empty($knowledge[$field])) continue;
+        $lines[] = '## ' . $label;
+        $lines[] = '';
+        foreach ($knowledge[$field] as $item) $lines[] = '- ' . $item;
+        $lines[] = '';
+    }
+    $lines[] = '## 我的笔记与划线';
+    $lines[] = '';
+    if (!$notes) {
+        $lines[] = '暂无笔记。';
+    } else {
+        foreach ($notes as $note) {
+            if (($note['quote'] ?? '') !== '') $lines[] = '> ' . knowledgeExportMarkdownEscape((string)$note['quote']);
+            if (($note['content'] ?? '') !== '') $lines[] = knowledgeExportMarkdownEscape((string)$note['content']);
+            $lines[] = '';
+        }
+    }
+    if ($bookmarks) {
+        $lines[] = '---';
+        $lines[] = '';
+        $lines[] = '已收藏此知识点。';
+    }
+    jsonOut(true, '', [
+        'markdown' => implode("\n", $lines),
+        'filename' => 'StudyScape-' . preg_replace('/[^\p{L}\p{N}_-]+/u', '-', $knowledge['title']) . '.md',
     ]);
 }
 
@@ -830,6 +1309,247 @@ function adminKnowledgeActionGet($db): void {
         'question_ids' => $questionIds,
         'linked_questions' => $linked,
     ]);
+}
+
+function adminKnowledgeActionBatchImport($db): void {
+    requireContentPermission('knowledge_manage');
+    $uid = (int)getUid();
+    $payload = (string)($_POST['payload'] ?? '');
+    if (trim($payload) === '') jsonOut(false, '请粘贴 CSV 或 JSON 内容');
+    if (mb_strlen($payload, 'UTF-8') > 500000) jsonOut(false, '导入内容过长');
+    $status = strtolower(trim((string)($_POST['status'] ?? 'draft')));
+    if (!in_array($status, ['draft', 'published'], true)) jsonOut(false, '导入状态无效');
+
+    $rows = [];
+    try {
+        $rows = knowledgeBatchParseRows($payload);
+    } catch (Throwable $e) {
+        jsonOut(false, $e->getMessage() ?: '导入内容格式不正确');
+    }
+    if (!$rows) jsonOut(false, '没有解析到可导入的知识点');
+    if (count($rows) > 200) jsonOut(false, '单次最多导入 200 个知识点');
+
+    $imported = 0;
+    $errors = [];
+    try {
+        $db->exec('BEGIN IMMEDIATE');
+        foreach ($rows as $index => $rawRow) {
+            try {
+                $row = knowledgeBatchNormalizeRow($rawRow);
+                $publishedAt = $status === 'published' ? gmdate('Y-m-d H:i:s') : null;
+                dbQuery($db,
+                    "INSERT INTO knowledge_points
+                        (subject, education_level, grade, textbook_version, chapter, title, summary,
+                         content_html, key_points, difficulties, common_mistakes, sort_order, status,
+                         created_by, updated_by, published_at, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                    [$row['subject'], $row['education_level'], $row['grade'], $row['textbook_version'],
+                     $row['chapter'], $row['title'], $row['summary'], $row['content_html'],
+                     $row['key_points'], $row['difficulties'], $row['common_mistakes'],
+                     $row['sort_order'], $status, $uid, $uid, $publishedAt]);
+                $imported++;
+            } catch (Throwable $e) {
+                $errors[] = ['row' => $index + 1, 'message' => $e->getMessage()];
+            }
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+        error_log('knowledge batch import failed: ' . $e->getMessage());
+        jsonOut(false, '批量导入失败，请稍后重试');
+    }
+
+    try { log_admin_action('knowledge_batch_import', 0); } catch (Throwable $ignored) {}
+    jsonOut(true, "导入完成：成功 {$imported} 条", [
+        'imported' => $imported,
+        'failed' => count($errors),
+        'errors' => array_slice($errors, 0, 20),
+    ]);
+}
+
+function adminKnowledgeActionBatchPublish($db): void {
+    requireContentPermission('knowledge_manage');
+    $ids = knowledgeBatchIntIds($_POST['ids'] ?? [], 200);
+    if (!$ids) jsonOut(false, '请选择要发布的知识点');
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $before = dbFetchOne($db, "SELECT COUNT(*) AS c FROM knowledge_points WHERE id IN ($in) AND status='draft'", $ids);
+    dbQuery($db,
+        "UPDATE knowledge_points SET status='published', published_at=COALESCE(published_at, CURRENT_TIMESTAMP), updated_at=CURRENT_TIMESTAMP
+         WHERE id IN ($in) AND status='draft'",
+        $ids);
+    $count = (int)($before['c'] ?? 0);
+    try { log_admin_action('knowledge_batch_publish', 0); } catch (Throwable $ignored) {}
+    jsonOut(true, "已发布 {$count} 个知识点", ['published' => $count]);
+}
+
+function adminKnowledgeActionBatchLink($db): void {
+    requireContentPermission('knowledge_manage');
+    $knowledgeIds = knowledgeBatchIntIds($_POST['knowledge_ids'] ?? [], 30);
+    $questionIds = knowledgeBatchIntIds($_POST['question_ids'] ?? [], 100);
+    if (!$knowledgeIds || !$questionIds) jsonOut(false, '请选择知识点和题目');
+    if (!_findTableSchema($db, 'questions')) jsonOut(false, '题库暂不可用');
+
+    $kpIn = implode(',', array_fill(0, count($knowledgeIds), '?'));
+    $kps = dbFetchAll($db, "SELECT id, subject FROM knowledge_points WHERE id IN ($kpIn)", $knowledgeIds);
+    if (count($kps) !== count($knowledgeIds)) jsonOut(false, '部分知识点不存在');
+    $qIn = implode(',', array_fill(0, count($questionIds), '?'));
+    $questions = dbFetchAll($db, "SELECT id, subject FROM questions WHERE id IN ($qIn)", $questionIds);
+    if (count($questions) !== count($questionIds)) jsonOut(false, '部分题目不存在');
+
+    $questionSubjects = [];
+    foreach ($questions as $question) {
+        $questionSubjects[(int)$question['id']] = knowledgeSubjectValue($question['subject'] ?? '', false);
+    }
+
+    $linked = 0;
+    try {
+        $db->exec('BEGIN IMMEDIATE');
+        foreach ($kps as $kp) {
+            $kpId = (int)$kp['id'];
+            $kpSubject = knowledgeSubjectValue($kp['subject'] ?? '', false);
+            $sort = (int)(dbFetchOne($db, "SELECT COALESCE(MAX(sort_order),0) AS m FROM knowledge_question_links WHERE knowledge_point_id=?", [$kpId])['m'] ?? 0);
+            foreach ($questionIds as $questionId) {
+                if (($questionSubjects[$questionId] ?? '') !== $kpSubject) {
+                    throw new RuntimeException('知识点「' . $kp['id'] . '」与题目 ' . $questionId . ' 学科不一致');
+                }
+                $exists = dbFetchOne($db,
+                    "SELECT id FROM knowledge_question_links WHERE knowledge_point_id=? AND question_id=?",
+                    [$kpId, $questionId]);
+                if ($exists) continue;
+                $sort++;
+                dbQuery($db,
+                    "INSERT INTO knowledge_question_links(knowledge_point_id, question_id, sort_order, created_at)
+                     VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+                    [$kpId, $questionId, $sort]);
+                $linked++;
+            }
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+        jsonOut(false, $e->getMessage() ?: '批量关联失败');
+    }
+
+    try { log_admin_action('knowledge_batch_link', 0); } catch (Throwable $ignored) {}
+    jsonOut(true, "已新增 {$linked} 条题目关联", ['linked' => $linked]);
+}
+
+function adminKnowledgeActionCoverage($db): void {
+    requireContentPermission('knowledge_manage');
+    $rows = dbFetchAll($db,
+        "SELECT subject, education_level, status, COUNT(*) AS count,
+                SUM((SELECT COUNT(*) FROM knowledge_question_links l WHERE l.knowledge_point_id=kp.id)) AS question_count
+         FROM knowledge_points kp
+         GROUP BY subject, education_level, status
+         ORDER BY subject, education_level, status");
+    $items = [];
+    foreach ($rows as $row) {
+        $items[] = [
+            'subject' => (string)$row['subject'],
+            'education_level' => (string)$row['education_level'],
+            'level_label' => knowledgeLevelLabel((string)$row['education_level']),
+            'status' => (string)$row['status'],
+            'count' => (int)$row['count'],
+            'question_count' => (int)($row['question_count'] ?? 0),
+        ];
+    }
+    jsonOut(true, '', ['items' => $items]);
+}
+
+function knowledgeBatchParseRows(string $payload): array {
+    $payload = preg_replace('/^\xEF\xBB\xBF/', '', trim($payload)) ?? '';
+    if ($payload === '') return [];
+    $first = $payload[0];
+    if ($first === '[' || $first === '{') {
+        $decoded = json_decode($payload, true);
+        if (!is_array($decoded)) throw new InvalidArgumentException('JSON 格式不正确');
+        if (isset($decoded['items']) && is_array($decoded['items'])) $decoded = $decoded['items'];
+        if (!array_is_list($decoded)) $decoded = [$decoded];
+        return array_values(array_filter($decoded, 'is_array'));
+    }
+    $lines = preg_split('/\r\n|\r|\n/', $payload) ?: [];
+    $header = null;
+    $rows = [];
+    foreach ($lines as $line) {
+        if (trim($line) === '') continue;
+        $cells = str_getcsv($line);
+        if ($header === null) {
+            $header = array_map(fn($v) => strtolower(trim((string)$v)), $cells);
+            continue;
+        }
+        $row = [];
+        foreach ($header as $i => $key) {
+            $row[$key] = $cells[$i] ?? '';
+        }
+        $rows[] = $row;
+    }
+    return $rows;
+}
+
+function knowledgeBatchNormalizeRow(array $raw): array {
+    $text = fn($key, $max, $label, $required = false) => knowledgeBatchTextValue($raw[$key] ?? '', $max, $label, $required);
+    $subjectRaw = trim((string)($raw['subject'] ?? ''));
+    $subjectAlias = ['math' => '数学', 'mathematics' => '数学', 'chemistry' => '化学', 'physics' => '物理', 'biology' => '生物'];
+    $subject = $subjectAlias[strtolower($subjectRaw)] ?? $subjectRaw;
+    if (!isset(knowledgeSubjectOptions()[$subject])) throw new InvalidArgumentException('学科无效');
+    $levelRaw = strtolower(trim((string)($raw['education_level'] ?? '')));
+    $level = ['初中' => 'junior', '高中' => 'senior'][$levelRaw] ?? $levelRaw;
+    if (!in_array($level, ['junior', 'senior'], true)) throw new InvalidArgumentException('学段无效');
+    $grade = strtolower(trim((string)($raw['grade'] ?? '')));
+    if ($grade !== '') {
+        $options = knowledgeGradeOptions();
+        if (!isset($options[$grade])) throw new InvalidArgumentException('年级无效');
+        if ($options[$grade]['level'] !== $level) throw new InvalidArgumentException('年级与学段不匹配');
+    }
+    $contentRaw = (string)($raw['content_html'] ?? $raw['content'] ?? '');
+    if (mb_strlen($contentRaw, 'UTF-8') > 200000) throw new InvalidArgumentException('详细讲解内容过长');
+    $contentHtml = sanitizeHtmlContent($contentRaw);
+    if (mb_strlen($contentHtml, 'UTF-8') > 100000) throw new InvalidArgumentException('详细讲解内容过长');
+    $list = function ($key) use ($raw) {
+        $value = $raw[$key] ?? '';
+        if (is_array($value)) return $value;
+        $text = trim((string)$value);
+        if ($text === '') return [];
+        $decoded = json_decode($text, true);
+        if (is_array($decoded)) return $decoded;
+        return preg_split('/[|\r\n]+/', $text) ?: [];
+    };
+    return [
+        'subject' => $subject,
+        'education_level' => $level,
+        'grade' => $grade,
+        'textbook_version' => $text('textbook_version', 60, '教材版本'),
+        'chapter' => $text('chapter', 80, '章节'),
+        'title' => $text('title', 120, '知识点标题', true),
+        'summary' => $text('summary', 500, '摘要'),
+        'content_html' => $contentHtml,
+        'key_points' => knowledgeListField($list('key_points'), '考点'),
+        'difficulties' => knowledgeListField($list('difficulties'), '难点'),
+        'common_mistakes' => knowledgeListField($list('common_mistakes'), '易错点'),
+        'sort_order' => (int)($raw['sort_order'] ?? 0),
+    ];
+}
+
+function knowledgeBatchTextValue($raw, int $max, string $label, bool $required = false): string {
+    $value = trim(strip_tags((string)$raw));
+    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value) ?? '';
+    if ($value === '' && $required) throw new InvalidArgumentException($label . '不能为空');
+    if (mb_strlen($value, 'UTF-8') > $max) throw new InvalidArgumentException($label . '过长');
+    return $value;
+}
+
+function knowledgeBatchIntIds($raw, int $limit): array {
+    if (is_string($raw)) {
+        $decoded = json_decode($raw, true);
+        $raw = is_array($decoded) ? $decoded : preg_split('/[\s,，]+/', $raw);
+    }
+    if (!is_array($raw)) return [];
+    $ids = [];
+    foreach ($raw as $value) {
+        $id = (int)$value;
+        if ($id > 0) $ids[$id] = $id;
+    }
+    return array_slice(array_values($ids), 0, $limit);
 }
 
 function adminKnowledgeActionSave($db): void {
@@ -1141,6 +1861,175 @@ function knowledgeMediaAbort(int $status, string $message = ''): void {
  * 管理员上传知识点视频（purpose=material）或学生上传真人讲解视频（purpose=explanation）。
  * 只接受 MP4，单文件最大 50MB，文件存放在 data/StudyScape/knowledge_media。
  */
+function knowledgeMediaFormats(): array {
+    return [
+        'mp4'  => ['mime' => 'video/mp4', 'kind' => 'video'],
+        'm4v'  => ['mime' => 'video/x-m4v', 'kind' => 'video'],
+        'mov'  => ['mime' => 'video/quicktime', 'kind' => 'video'],
+        'webm' => ['mime' => 'video/webm', 'kind' => 'video'],
+        'ogv'  => ['mime' => 'video/ogg', 'kind' => 'video'],
+        'mkv'  => ['mime' => 'video/x-matroska', 'kind' => 'video'],
+        'avi'  => ['mime' => 'video/x-msvideo', 'kind' => 'video'],
+        'flv'  => ['mime' => 'video/x-flv', 'kind' => 'video'],
+        'wmv'  => ['mime' => 'video/x-ms-wmv', 'kind' => 'video'],
+        'mp3'  => ['mime' => 'audio/mpeg', 'kind' => 'audio'],
+        'm4a'  => ['mime' => 'audio/mp4', 'kind' => 'audio'],
+        'aac'  => ['mime' => 'audio/aac', 'kind' => 'audio'],
+        'wav'  => ['mime' => 'audio/wav', 'kind' => 'audio'],
+        'ogg'  => ['mime' => 'audio/ogg', 'kind' => 'audio'],
+        'flac' => ['mime' => 'audio/flac', 'kind' => 'audio'],
+        'opus' => ['mime' => 'audio/opus', 'kind' => 'audio'],
+        'wma'  => ['mime' => 'audio/x-ms-wma', 'kind' => 'audio'],
+    ];
+}
+
+function knowledgeMediaStoredNameRegex(): string {
+    $exts = implode('|', array_keys(knowledgeMediaFormats()));
+    return '/^(?:[a-f0-9]{32}\.(' . $exts . ')|[a-f0-9]{32}\/index\.m3u8)$/';
+}
+
+function knowledgeMediaIsHls(array $row): bool {
+    return str_ends_with((string)$row['stored_name'], '/index.m3u8')
+        || str_contains((string)($row['mime_type'] ?? ''), 'mpegurl');
+}
+
+function knowledgeMediaVisible($db, array $row, int $uid): bool {
+    if (isAdmin() || (int)$row['uploaded_by'] === $uid) return true;
+    $mediaUrl = knowledgeMediaUrlForToken((string)$row['access_token']);
+    if ((string)$row['purpose'] === 'material') {
+        return (bool)dbFetchOne($db,
+            "SELECT 1 FROM knowledge_materials m
+             JOIN knowledge_points kp ON kp.id=m.knowledge_point_id
+             WHERE m.media_url=? AND kp.status='published' LIMIT 1",
+            [$mediaUrl]);
+    }
+    return (bool)dbFetchOne($db,
+        "SELECT 1 FROM knowledge_explanations e
+         JOIN knowledge_points kp ON kp.id=e.knowledge_point_id
+         WHERE e.media_url=? AND e.status='approved' AND kp.status='published' LIMIT 1",
+        [$mediaUrl]);
+}
+
+function knowledgeMediaTicketSecret(): string {
+    $env = trim((string)getenv('MEDIA_TICKET_SECRET'));
+    if (strlen($env) >= 32) return $env;
+    $dir = studyscape_root() . '/data/StudyScape';
+    $path = $dir . '/media_ticket_secret';
+    if (is_file($path)) {
+        $secret = trim((string)@file_get_contents($path));
+        if (strlen($secret) >= 32) return $secret;
+    }
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    if (!is_dir($dir) || !is_writable($dir)) knowledgeMediaAbort(500, '媒体凭证密钥不可写');
+    $secret = bin2hex(random_bytes(32));
+    if (@file_put_contents($path, $secret, LOCK_EX) === false) knowledgeMediaAbort(500, '媒体凭证密钥保存失败');
+    @chmod($path, 0600);
+    return $secret;
+}
+
+function knowledgeMediaTicketSign(string $token, int $uid, int $exp): string {
+    return hash_hmac('sha256', 'media|' . $token . '|' . $uid . '|' . $exp, knowledgeMediaTicketSecret());
+}
+
+function knowledgeActionMediaTicket($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $token = trim((string)($_POST['token'] ?? ''));
+    if (!preg_match('/^[a-f0-9]{32}$/', $token)) jsonOut(false, '视频不存在');
+    if (!siteRateAllowed('knowledge_media_ticket_' . $uid, 120, 60)) jsonOut(false, '请求过于频繁，请稍后再试');
+    $row = dbFetchOne($db,
+        "SELECT access_token, stored_name, mime_type, purpose, uploaded_by FROM knowledge_media_files WHERE access_token=?",
+        [$token]);
+    if (!$row) jsonOut(false, '视频不存在');
+    if (!preg_match(knowledgeMediaStoredNameRegex(), (string)$row['stored_name'])) jsonOut(false, '视频不存在');
+    if (!knowledgeMediaVisible($db, $row, $uid)) jsonOut(false, '无权访问');
+    $exp = time() + 1800;
+    $sig = knowledgeMediaTicketSign($token, $uid, $exp);
+    $isHls = knowledgeMediaIsHls($row);
+    $url = knowledgeMediaUrlForToken($token) . '&exp=' . $exp . '&sig=' . $sig;
+    if ($isHls) $url .= '&format=hls';
+    jsonOut(true, '', [
+        'url' => $url,
+        'expires_in' => 1800,
+        'media_kind' => strpos((string)$row['mime_type'], 'audio/') === 0 ? 'audio' : 'video',
+        'media_format' => $isHls ? 'hls' : 'file',
+        'mime_type' => (string)$row['mime_type'],
+    ]);
+}
+
+function knowledgeActionTranscodeStatus($db): void {
+    if (!isLoggedIn()) jsonOut(false, '请先登录');
+    $uid = (int)getUid();
+    $jobId = (int)($_POST['job_id'] ?? $_GET['job_id'] ?? 0);
+    if ($jobId <= 0) jsonOut(false, '任务参数无效');
+    $job = dbFetchOne($db,
+        "SELECT id, user_id, status, kind, output_url, error, created_at, finished_at
+         FROM knowledge_transcode_jobs WHERE id=?",
+        [$jobId]);
+    if (!$job || ((int)$job['user_id'] !== $uid && !isAdmin())) jsonOut(false, '任务不存在');
+    jsonOut(true, '', [
+        'job_id' => (int)$job['id'],
+        'status' => (string)$job['status'],
+        'kind' => (string)$job['kind'],
+        'url' => (string)($job['output_url'] ?? ''),
+        'error' => (string)($job['error'] ?? ''),
+        'finished_at' => $job['finished_at'],
+    ]);
+}
+
+function knowledgeMediaHlsDir(string $token): string {
+    return studyscape_root() . '/data/StudyScape/knowledge_hls/' . $token;
+}
+
+function knowledgeMediaServeHls(array $row, string $token, int $exp, string $sig): void {
+    $dir = knowledgeMediaHlsDir($token);
+    $part = strtolower(trim((string)($_GET['part'] ?? '')));
+    if ($part === 'key') {
+        $path = $dir . '/key.bin';
+        if (!is_file($path)) knowledgeMediaAbort(404, '密钥不存在');
+        header('Content-Type: application/octet-stream');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, no-store');
+        readfile($path);
+        exit;
+    }
+    if ($part === 'seg') {
+        $name = basename((string)($_GET['name'] ?? ''));
+        if (!preg_match('/^seg_[0-9]+\.ts$/', $name)) knowledgeMediaAbort(404, '分片不存在');
+        $path = $dir . '/' . $name;
+        if (!is_file($path)) knowledgeMediaAbort(404, '分片不存在');
+        header('Content-Type: video/mp2t');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, no-store');
+        readfile($path);
+        exit;
+    }
+
+    $playlistPath = $dir . '/index.m3u8';
+    if (!is_file($playlistPath)) knowledgeMediaAbort(404, '播放列表不存在');
+    $base = knowledgeMediaUrlForToken($token) . '&exp=' . $exp . '&sig=' . $sig . '&format=hls';
+    $lines = preg_split('/\r\n|\r|\n/', (string)file_get_contents($playlistPath)) ?: [];
+    $out = [];
+    foreach ($lines as $line) {
+        $trim = trim($line);
+        if ($trim === '') {
+            $out[] = $line;
+            continue;
+        }
+        if (str_starts_with($trim, '#EXT-X-KEY')) {
+            $out[] = preg_replace('/URI="[^"]*"/', 'URI="' . $base . '&part=key"', $line);
+        } elseif (!str_starts_with($trim, '#') && str_ends_with($trim, '.ts')) {
+            $out[] = $base . '&part=seg&name=' . rawurlencode(basename($trim));
+        } else {
+            $out[] = $line;
+        }
+    }
+    header('Content-Type: application/vnd.apple.mpegurl');
+    header('Cache-Control: private, no-store');
+    echo implode("\n", $out);
+    exit;
+}
+
 function knowledgeActionUploadMedia($db): void {
     if (!isLoggedIn()) jsonOut(false, '请先登录');
     $uid = (int)getUid();
@@ -1150,40 +2039,56 @@ function knowledgeActionUploadMedia($db): void {
         requireContentPermission('knowledge_manage');
     }
 
-    if (empty($_FILES['file'])) jsonOut(false, '请选择 MP4 视频文件');
+    if (empty($_FILES['file'])) jsonOut(false, '请选择视频或音频文件');
     $file = $_FILES['file'];
     if (!is_uploaded_file((string)($file['tmp_name'] ?? '')) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         jsonOut(false, '文件上传失败，错误码：' . ($file['error'] ?? 'unknown'));
     }
     $maxSize = 50 * 1024 * 1024;
     $size = (int)($file['size'] ?? 0);
-    if ($size <= 0 || $size > $maxSize) jsonOut(false, 'MP4 文件大小必须在 50MB 以内');
+    if ($size <= 0 || $size > $maxSize) jsonOut(false, '文件大小必须在 50MB 以内');
 
     $originalName = str_replace('\\', '/', (string)($file['name'] ?? ''));
     $originalName = basename($originalName);
     $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-    if ($ext !== 'mp4') jsonOut(false, '仅支持 .mp4 视频文件');
+    $formats = knowledgeMediaFormats();
+    if (!isset($formats[$ext])) {
+        jsonOut(false, '仅支持 MP4/WebM/MOV/M4V/MKV/AVI/FLV/WMV/OGV/MP3/M4A/AAC/WAV/OGG/FLAC/OPUS/WMA 等格式');
+    }
+    $format = $formats[$ext];
     $originalName = trim(strip_tags($originalName));
     $originalName = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $originalName) ?? '';
     if (mb_strlen($originalName, 'UTF-8') > 200) $originalName = mb_substr($originalName, 0, 200, 'UTF-8');
-    if ($originalName === '') $originalName = '视频.mp4';
+    if ($originalName === '') $originalName = '媒体.' . $ext;
 
-    // MP4 基本结构校验：前 4KB 内应包含 ftyp box（兼容 free/wide 等前置 box）
-    $head = '';
-    $fh = @fopen((string)$file['tmp_name'], 'rb');
-    if ($fh) {
-        $head = (string)fread($fh, 4096);
-        fclose($fh);
+    // MP4/M4V/MOV 基本结构校验：前 4KB 内应包含 ftyp box。
+    if (in_array($ext, ['mp4', 'm4v', 'mov'], true)) {
+        $head = '';
+        $fh = @fopen((string)$file['tmp_name'], 'rb');
+        if ($fh) {
+            $head = (string)fread($fh, 4096);
+            fclose($fh);
+        }
+        if ($head === '' || strpos($head, 'ftyp') === false) jsonOut(false, '文件不是有效的 MP4/MOV 视频');
     }
-    if ($head === '' || strpos($head, 'ftyp') === false) jsonOut(false, '文件不是有效的 MP4 视频');
 
     if (function_exists('finfo_open')) {
         $finfo = @finfo_open(FILEINFO_MIME_TYPE);
         if ($finfo) {
             $detected = (string)@finfo_file($finfo, (string)$file['tmp_name']);
             @finfo_close($finfo);
-            if ($detected !== '' && !in_array($detected, ['video/mp4', 'application/mp4', 'video/x-m4v', 'application/octet-stream', 'binary/octet-stream'], true)) {
-                jsonOut(false, '文件内容不是 MP4 视频');
+            $allowedMimes = [
+                $format['mime'], 'application/mp4', 'audio/mp3', 'audio/x-m4a',
+                'audio/x-wav', 'application/ogg', 'audio/x-flac', 'audio/x-ms-wma',
+                'video/quicktime', 'video/x-matroska', 'application/x-matroska',
+                'video/x-msvideo', 'video/x-flv', 'video/x-ms-wmv',
+                'application/octet-stream', 'binary/octet-stream',
+            ];
+            if ($detected !== '' && !in_array($detected, $allowedMimes, true)) {
+                $detectedKind = strtok($detected, '/');
+                if ($detectedKind !== $format['kind'] && $detectedKind !== 'application') {
+                    jsonOut(false, '文件内容与扩展名不匹配');
+                }
             }
         }
     }
@@ -1197,27 +2102,44 @@ function knowledgeActionUploadMedia($db): void {
     if (!is_dir($dir) || !is_writable($dir)) jsonOut(false, '媒体存储目录不可写');
 
     $token = bin2hex(random_bytes(16));
-    $storedName = $token . '.mp4';
+    $storedName = $token . '.' . $ext;
     $target = $dir . DIRECTORY_SEPARATOR . $storedName;
-    if (!@move_uploaded_file((string)$file['tmp_name'], $target)) jsonOut(false, '保存 MP4 文件失败');
+    if (!@move_uploaded_file((string)$file['tmp_name'], $target)) jsonOut(false, '保存媒体文件失败');
 
     try {
         dbQuery($db,
             "INSERT INTO knowledge_media_files(access_token, stored_name, original_name, mime_type, file_size, purpose, uploaded_by)
-             VALUES (?, ?, ?, 'video/mp4', ?, ?, ?)",
-            [$token, $storedName, $originalName, $size, $purpose, $uid]);
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [$token, $storedName, $originalName, $format['mime'], $size, $purpose, $uid]);
+        $mediaId = (int)$db->lastInsertRowID();
     } catch (Throwable $e) {
         @unlink($target);
         error_log('knowledge media insert failed: ' . $e->getMessage());
-        jsonOut(false, '保存视频记录失败');
+        jsonOut(false, '保存媒体记录失败');
     }
 
-    jsonOut(true, 'MP4 上传成功', [
-        'url' => knowledgeMediaUrlForToken($token),
-        'token' => $token,
+    try {
+        dbQuery($db,
+            "INSERT INTO knowledge_transcode_jobs
+                (user_id, source_media_id, source_token, kind, status, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'pending', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            [$uid, $mediaId, $token, $format['kind']]);
+        $jobId = (int)$db->lastInsertRowID();
+    } catch (Throwable $e) {
+        try { dbQuery($db, "DELETE FROM knowledge_media_files WHERE id=?", [$mediaId]); } catch (Throwable $ignored) {}
+        @unlink($target);
+        error_log('knowledge transcode job insert failed: ' . $e->getMessage());
+        jsonOut(false, '创建转码任务失败');
+    }
+
+    jsonOut(true, '媒体已上传，正在转码', [
+        'job_id' => $jobId,
+        'status' => 'processing',
         'filename' => $originalName,
         'size' => $size,
-        'mime_type' => 'video/mp4',
+        'mime_type' => $format['mime'],
+        'media_kind' => $format['kind'],
+        'extension' => $ext,
     ]);
 }
 
@@ -1232,30 +2154,21 @@ function knowledgeActionMediaStream($db): void {
         "SELECT access_token, stored_name, mime_type, purpose, uploaded_by FROM knowledge_media_files WHERE access_token=?",
         [$token]);
     if (!$row) knowledgeMediaAbort(404, '视频不存在');
-    if (!preg_match('/^[a-f0-9]{32}\.mp4$/', (string)$row['stored_name'])) knowledgeMediaAbort(404, '视频不存在');
+    if (!preg_match(knowledgeMediaStoredNameRegex(), (string)$row['stored_name'])) knowledgeMediaAbort(404, '视频不存在');
+
+    $uid = (int)getUid();
+    $exp = (int)($_GET['exp'] ?? 0);
+    $sig = trim((string)($_GET['sig'] ?? ''));
+    if ($exp <= time() || $sig === '' || !hash_equals(knowledgeMediaTicketSign($token, $uid, $exp), $sig)) {
+        knowledgeMediaAbort(403, '播放凭证无效或已过期');
+    }
+    if (!knowledgeMediaVisible($db, $row, $uid)) knowledgeMediaAbort(403, '无权访问');
+    if (knowledgeMediaIsHls($row)) {
+        knowledgeMediaServeHls($row, $token, $exp, $sig);
+    }
 
     $path = knowledgeMediaStorageDir() . DIRECTORY_SEPARATOR . $row['stored_name'];
     if (!is_file($path)) knowledgeMediaAbort(404, '视频文件不存在');
-
-    // 权限：上传者/管理员可预览；其他登录用户只能看已发布资料或已审核讲解引用的视频。
-    $uid = (int)getUid();
-    if (!isAdmin() && (int)$row['uploaded_by'] !== $uid) {
-        $mediaUrl = knowledgeMediaUrlForToken($token);
-        if ((string)$row['purpose'] === 'material') {
-            $visible = dbFetchOne($db,
-                "SELECT 1 FROM knowledge_materials m
-                 JOIN knowledge_points kp ON kp.id=m.knowledge_point_id
-                 WHERE m.media_url=? AND kp.status='published' LIMIT 1",
-                [$mediaUrl]);
-        } else {
-            $visible = dbFetchOne($db,
-                "SELECT 1 FROM knowledge_explanations e
-                 JOIN knowledge_points kp ON kp.id=e.knowledge_point_id
-                 WHERE e.media_url=? AND e.status='approved' AND kp.status='published' LIMIT 1",
-                [$mediaUrl]);
-        }
-        if (!$visible) knowledgeMediaAbort(403, '无权访问');
-    }
 
     session_write_close();
     @set_time_limit(0);
@@ -1283,13 +2196,18 @@ function knowledgeActionMediaStream($db): void {
         $status = 206;
     }
 
-    http_response_code($status);
-    header('Content-Type: video/mp4');
+    $httpStatus = $status;
+    $ext = strtolower((string)pathinfo((string)$row['stored_name'], PATHINFO_EXTENSION));
+    $formats = knowledgeMediaFormats();
+    $mime = trim((string)($row['mime_type'] ?? ''));
+    if ($mime === '') $mime = $formats[$ext]['mime'] ?? 'application/octet-stream';
+    http_response_code($httpStatus);
+    header('Content-Type: ' . $mime);
     header('Accept-Ranges: bytes');
     header('Content-Length: ' . ($end - $start + 1));
-    header('Content-Disposition: inline; filename="video.mp4"');
+    header('Content-Disposition: inline; filename="media.' . $ext . '"');
     header('Cache-Control: private, max-age=0, must-revalidate');
-    if ($status === 206) {
+    if ($httpStatus === 206) {
         header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
     }
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
