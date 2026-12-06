@@ -26,7 +26,7 @@
       <n-alert v-if="error" type="error" :title="error" closable class="mt-16" @close="error = ''" />
       <n-spin :show="loading">
         <div class="summary muted">
-          共 {{ materials.length }} 份资料
+          共 {{ pagination.total }} 份资料
         </div>
         <n-grid :cols="3" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
           <n-gi v-for="material in materials" :key="material.id" span="3 s:1 m:1 l:1">
@@ -64,6 +64,15 @@
         </n-grid>
         <n-empty v-if="!loading && !materials.length" description="暂无符合条件的资料" class="empty" />
       </n-spin>
+      <n-pagination
+        v-if="pagination.total > pagination.pageSize"
+        v-model:page="pagination.page"
+        class="pager"
+        :item-count="pagination.total"
+        :page-size="pagination.pageSize"
+        :page-slot="7"
+        @update:page="onPageChange"
+      />
     </n-card>
   </AppPage>
 </template>
@@ -84,6 +93,7 @@ const categories = ref([])
 const loading = ref(false)
 const downloading = ref(null)
 const error = ref('')
+const pagination = reactive({ page: 1, pageSize: 12, total: 0 })
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
 const subjectOptions = computed(() => subjects.value.map(subject => ({ label: subject, value: subject })))
 const categoryOptions = computed(() => {
@@ -97,11 +107,18 @@ const categoryOptions = computed(() => {
 function onLevelChange() {
   filters.category_id = null
   filters.subject = null
+  pagination.page = 1
   loadMaterials()
 }
 
 function onCategoryChange() {
   filters.subject = null
+  pagination.page = 1
+  loadMaterials()
+}
+
+function onPageChange(page) {
+  pagination.page = page
   loadMaterials()
 }
 
@@ -133,10 +150,15 @@ async function loadMaterials() {
   loading.value = true
   error.value = ''
   try {
-    const result = await phpMaterialsApi.list(filters)
+    const result = await phpMaterialsApi.list({
+      ...filters,
+      page: pagination.page,
+      page_size: pagination.pageSize,
+    })
     const data = result.data || {}
     categories.value = dedupeCategories(data.categories || [])
     subjects.value = data.subjects || []
+    pagination.total = Number(data.total) || 0
     materials.value = (data.materials || []).map((m) => {
       const cat = categories.value.find(c => c.id === m.category_id)
       return { ...m, category_name: cat?.name || '' }
@@ -148,31 +170,38 @@ async function loadMaterials() {
 
 async function download(material) {
   downloading.value = material.id
+  const notice = window.$message?.info('正在准备专属水印文件，即将开始下载…', { duration: 0 })
   try {
-    window.$message?.info('服务端正在准备专属水印文件，请稍候…', { duration: 4000 })
     const result = await phpMaterialsApi.token(material.id)
     const token = result.data?.download_token
     if (!token)
       throw new Error('下载授权失败')
-    const apiUrl = import.meta.env.VITE_PHP_API_URL || '/api.php'
-    const url = `${apiUrl}?action=material_download&token=${encodeURIComponent(token)}`
+    const url = phpMaterialsApi.downloadUrl(token)
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
 
     if (isIOS) {
-      // iOS Safari 会拦截隐藏 iframe/target=_blank, 用 window.open 允许用户确认
+      // iOS Safari 会拦截隐藏 iframe, 只能整页打开让用户手动保存
       window.open(url, '_self')
       window.$message?.info('iOS Safari 会直接预览文件, 请在预览页点右上角分享 → 存储到文件 App', { duration: 6000 })
     }
     else {
-      const link = document.createElement('a')
-      link.href = url
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.click()
+      // 用隐藏 iframe 触发附件下载，停留在资料中心，不跳转白屏
+      let iframe = document.getElementById('material-download-frame')
+      if (!iframe) {
+        iframe = document.createElement('iframe')
+        iframe.id = 'material-download-frame'
+        iframe.style.display = 'none'
+        document.body.appendChild(iframe)
+      }
+      iframe.src = url
+      window.$message?.success('已开始下载，请在浏览器下载列表查看进度', { duration: 5000 })
     }
   }
   catch (err) { window.$message?.error(err.message || '下载失败') }
-  finally { downloading.value = null }
+  finally {
+    downloading.value = null
+    notice?.destroy?.()
+  }
 }
 
 function levelLabel(level) {
@@ -242,5 +271,10 @@ function formatSize(size) {
 }
 .empty {
   padding: 70px 0;
+}
+.pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
 }
 </style>

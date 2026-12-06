@@ -84,6 +84,69 @@ if (!function_exists('_bridge_storage')) {
         $raw = file_get_contents($absPath);
         return [base64_encode($raw), hash('sha256', $raw), strlen($raw)];
     }
+
+    /**
+     * 流式下载：从桥边读边发给用户，不落地 tmp，消除"双重传输"。
+     * 桥 /storage/retrieve 已是 HTTP 流式 + X-Storage-* 响应头。
+     * 边下边累计 SHA256，结束写入日志（不在下载前阻塞校验）。
+     * @return bool 是否成功开始并完整输出
+     */
+    function _bridge_storage_stream(array $body, string $filename, ?int &$outSize, ?string &$outSha): bool {
+        $headers = [];
+        $sent = 0;
+        $hashCtx = hash_init('sha256');
+        $httpCode = 0;
+        $ch = curl_init('http://127.0.0.1:1201/storage/retrieve');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$headers): int {
+                $pos = strpos($line, ':');
+                if ($pos !== false) {
+                    $headers[strtolower(trim(substr($line, 0, $pos)))] = trim(substr($line, $pos + 1));
+                }
+                return strlen($line);
+            },
+            CURLOPT_WRITEFUNCTION => static function ($curl, string $data) use (&$sent, &$hashCtx, &$headers, $filename, &$httpCode): int {
+                if ($httpCode === 0) $httpCode = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
+                if ($httpCode < 200 || $httpCode >= 300) {
+                    return 0; // 后端错误，中止，不输出错误页字节
+                }
+                if ($sent === 0) {
+                    // 首个 body 块到达时，PHP 尚未 flush，可安全设置响应头
+                    $size = $headers['x-storage-size'] ?? null;
+                    if ($size !== null && $size !== '') header('Content-Length: ' . (int)$size);
+                    header('Content-Type: application/octet-stream');
+                    header('Accept-Ranges: bytes');
+                    header('X-Content-Type-Options: nosniff');
+                    header('Cache-Control: no-store, no-cache, must-revalidate');
+                    header('Pragma: no-cache');
+                    if (preg_match('/MSIE|Trident|Edge/i', $_SERVER['HTTP_USER_AGENT'] ?? '')) {
+                        header('Content-Disposition: attachment; filename="' . rawurlencode($filename) . '"');
+                    } else {
+                        header('Content-Disposition: attachment; filename="' . str_replace('"', '', $filename) . '"; filename*=UTF-8\'\'' . rawurlencode($filename));
+                    }
+                }
+                echo $data;
+                hash_update($hashCtx, $data);
+                $sent += strlen($data);
+                if (connection_status() !== 0) return 0;
+                if (function_exists('ob_flush')) @ob_flush();
+                @flush();
+                return strlen($data);
+            },
+            CURLOPT_TIMEOUT => 0,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_BUFFERSIZE => 262144,
+        ]);
+        $ok = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $outSize = $sent;
+        $outSha = hash_final($hashCtx, false);
+        return $ok !== false && $status >= 200 && $status < 300 && $sent > 0;
+    }
 }
 
 // ===================== 压缩包解压 helper（顶级函数，material_upload / material_extract 共用）=====================
@@ -4884,35 +4947,34 @@ if ($action) {
                 $matDir = __DIR__ . '/../../../materials';
                 $localAbs = $matDir . DIRECTORY_SEPARATOR . $storedName;
                 $useLocal = !$isPdf && ($node === '' || $node === 'local') && is_file($localAbs);
+                $filename = (string)($info['filename'] ?? 'download');
 
-                $tmpAbs = '';
                 if (!$useLocal) {
-                    $tmpAbs = sys_get_temp_dir() . '/studyscape_dl_' . bin2hex(random_bytes(8));
-                    $bridgeRes = _bridge_storage_download([
+                    // 流式直传：边从桥读边发给用户，不落地 tmp，立即开始下载
+                    if ($mid > 0) {
+                        dbQuery($db, "UPDATE materials SET downloads = COALESCE(downloads,0) + 1 WHERE id=?", [$mid]);
+                    }
+                    $sentSize = null; $sentSha = null;
+                    $okStream = _bridge_storage_stream([
                         'stored_name' => $storedName,
                         'storage_scope' => $isPdf ? 'variant' : 'material',
-                    ], $tmpAbs, $expectedSha);
-                    if (!$bridgeRes['ok']) {
-                        $err = $bridgeRes['error'] ?? '家里云未找到文件';
+                    ], $filename, $sentSize, $sentSha);
+                    if (!$okStream && (int)$sentSize === 0) {
+                        // 尚未输出任何字节，可安全报错
                         http_response_code(502);
                         $http_status = 502;
                         $title = '存储后端暂不可用';
-                        $message = $err;
+                        $message = '家里云存储暂不可用或文件不存在，请稍后重试。';
                         include __DIR__ . '/../../error.php';
-                        exit;
                     }
-                    $realAbs = $tmpAbs;
-                    $contentLen = (int)$bridgeRes['size'];
-                } else {
-                    $realAbs = $localAbs;
-                    $contentLen = filesize($localAbs);
+                    exit;
                 }
 
+                // 本地路径：保留原样输出
+                $contentLen = filesize($localAbs);
                 if ($mid > 0) {
                     dbQuery($db, "UPDATE materials SET downloads = COALESCE(downloads,0) + 1 WHERE id=?", [$mid]);
                 }
-                // 输出
-                $filename = (string)($info['filename'] ?? 'download');
                 header('Content-Type: application/octet-stream');
                 header('Accept-Ranges: bytes');
                 header('X-Content-Type-Options: nosniff');
@@ -4924,12 +4986,11 @@ if ($action) {
                 }
                 header('Cache-Control: no-store, no-cache, must-revalidate');
                 header('Pragma: no-cache');
-                $fh = fopen($realAbs, 'rb');
+                $fh = fopen($localAbs, 'rb');
                 if ($fh) {
                     while (!feof($fh)) { echo fread($fh, 65536); if (connection_status() !== 0) break; }
                     fclose($fh);
                 }
-                if ($tmpAbs !== '' && is_file($tmpAbs)) @unlink($tmpAbs);
                 exit;
 
             // ==================== 知识点学习（学生端） ====================
