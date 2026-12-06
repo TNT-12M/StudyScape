@@ -170,7 +170,8 @@ async function loadMaterials() {
 
 async function download(material) {
   downloading.value = material.id
-  const notice = window.$message?.info('正在准备专属水印文件，即将开始下载…', { duration: 0 })
+  // 固定时长、自动消失，避免永久驻留堆叠
+  window.$message?.info('正在准备专属水印文件，即将开始下载…', { duration: 4000 })
   try {
     const result = await phpMaterialsApi.token(material.id)
     const token = result.data?.download_token
@@ -200,7 +201,6 @@ async function download(material) {
   catch (err) { window.$message?.error(err.message || '下载失败') }
   finally {
     downloading.value = null
-    notice?.destroy?.()
   }
 }
 
