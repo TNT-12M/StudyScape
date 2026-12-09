@@ -8,29 +8,43 @@ if (!function_exists('_bridge_storage')) {
      * @param array  $body   JSON body
      * @return array ['ok'=>bool, 'status'=>int, 'data'=>array, 'error'=>string]
      */
-    function _bridge_storage(string $path, array $body): array {
+    /**
+     * 调用家里云存储桥。
+     * @param int $retries 仅对“连接失败/超时”等传输层错误重试；业务错误不重试
+     *                     （避免对耗时的 PDF 渲染重复触发）
+     */
+    function _bridge_storage(string $path, array $body, int $retries = 0, int $timeout = 190): array {
         $url = "http://127.0.0.1:1201{$path}";
         $json = json_encode($body, JSON_UNESCAPED_UNICODE);
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $json,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 190,  // PDF 水印渲染可能需要数分钟
-            CURLOPT_CONNECTTIMEOUT => 5,
-        ]);
-        $resp = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err = curl_error($ch);
-        curl_close($ch);
+        $last = ['ok' => false, 'status' => 0, 'data' => [], 'error' => 'curl 失败'];
+        $attempts = max(1, $retries + 1);
+        for ($i = 0; $i < $attempts; $i++) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => $json,
+                CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => $timeout,  // PDF 水印渲染可能需要数分钟
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_TCP_KEEPALIVE  => 1,
+            ]);
+            $resp = curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err = curl_error($ch);
+            curl_close($ch);
 
-        if ($resp === false) {
-            return ['ok' => false, 'status' => 0, 'data' => [], 'error' => $err ?: 'curl 失败'];
+            // 传输层失败（无 HTTP 响应）：可安全重试
+            if ($resp === false || $httpCode === 0) {
+                $last = ['ok' => false, 'status' => 0, 'data' => [], 'error' => $err ?: '存储桥连接失败'];
+                if ($i < $attempts - 1) usleep(800000 * ($i + 1));
+                continue;
+            }
+            $data = json_decode($resp, true) ?: [];
+            $bridgeOk = ($httpCode >= 200 && $httpCode < 300) && !empty($data['ok']);
+            return ['ok' => $bridgeOk, 'status' => $httpCode, 'data' => $data, 'error' => $data['error'] ?? ''];
         }
-        $data = json_decode($resp, true) ?: [];
-        $bridgeOk = ($httpCode >= 200 && $httpCode < 300) && !empty($data['ok']);
-        return ['ok' => $bridgeOk, 'status' => $httpCode, 'data' => $data, 'error' => $data['error'] ?? ''];
+        return $last;
     }
 
     function _bridge_storage_download(array $body, string $tmpPath, string $expectedSha = ''): array {
@@ -118,8 +132,9 @@ if (!function_exists('_bridge_storage')) {
                     $size = $headers['x-storage-size'] ?? null;
                     if ($size !== null && $size !== '') header('Content-Length: ' . (int)$size);
                     header('Content-Type: application/octet-stream');
-                    header('Accept-Ranges: bytes');
                     header('X-Content-Type-Options: nosniff');
+                    // 关闭 nginx 对 FastCGI 响应的缓冲，边收边发，显著降低“开始下载”的等待
+                    header('X-Accel-Buffering: no');
                     header('Cache-Control: no-store, no-cache, must-revalidate');
                     header('Pragma: no-cache');
                     if (preg_match('/MSIE|Trident|Edge/i', $_SERVER['HTTP_USER_AGENT'] ?? '')) {
@@ -139,7 +154,13 @@ if (!function_exists('_bridge_storage')) {
             CURLOPT_TIMEOUT => 0,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_BUFFERSIZE => 262144,
+            CURLOPT_TCP_KEEPALIVE => 1,
+            // 30 秒内低于 1KB/s 视为卡死，及时中断，避免用户端长时间空等
+            CURLOPT_LOW_SPEED_LIMIT => 1024,
+            CURLOPT_LOW_SPEED_TIME => 30,
         ]);
+        // 关闭 PHP 自身输出缓冲，确保首块立即下发
+        while (ob_get_level() > 0) { @ob_end_flush(); }
         $ok = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
@@ -4807,41 +4828,76 @@ if ($action) {
                         jsonOut(false, '该 PDF 尚未完成平台水印处理，暂不可下载');
                     }
                     $revision = max(1, (int)($mat['revision'] ?? 1));
+                    $identityHash = hash('sha256', $id . '|' . $revision . '|' . $uid . '|' . $username);
+                    $expectedVariant = 'matv_' . substr($identityHash, 0, 40) . '.pdf';
                     $variant = dbFetchOne($db,
                         'SELECT variant_name, sha256, file_size FROM material_download_variants WHERE material_id=? AND user_id=? AND username=? AND material_revision=?',
                         [$id, $uid, $username, $revision]
                     );
                     if ($variant) {
+                        // 校验已有专属文件；连接类错误（status=0）时信任数据库记录，避免把临时网络抖动
+                        // 误判为“文件失效”而反复重新渲染
                         $inspect = _bridge_storage('/storage/inspect', [
                             'stored_name' => $variant['variant_name'], 'storage_scope' => 'variant',
-                        ]);
+                        ], 2, 30);
                         $inspectData = $inspect['data'];
-                        if ($inspect['ok'] && (int)($inspectData['size'] ?? 0) === (int)$variant['file_size']
-                            && hash_equals((string)$variant['sha256'], (string)($inspectData['sha256'] ?? ''))) {
+                        $sizeOk = (int)($inspectData['size'] ?? 0) === (int)$variant['file_size'];
+                        $shaOk = hash_equals((string)$variant['sha256'], (string)($inspectData['sha256'] ?? ''));
+                        if (($inspect['ok'] && $sizeOk && $shaOk) || (int)$inspect['status'] === 0) {
                             $variantName = (string)$variant['variant_name'];
                             $variantSha = (string)$variant['sha256'];
                         }
                     }
                     if ($variantName === '') {
-                        $identityHash = hash('sha256', $id . '|' . $revision . '|' . $uid . '|' . $username);
-                        $variantName = 'matv_' . substr($identityHash, 0, 40) . '.pdf';
-                        $variantRes = _bridge_storage('/storage/prepare-variant', [
-                            'stored_name' => $mat['stored_name'], 'variant_name' => $variantName,
-                            'username' => $username, 'user_id' => $uid,
-                        ]);
-                        if (!$variantRes['ok']) {
-                            jsonOut(false, '服务端准备专属水印文件失败：' . ($variantRes['error'] ?: '存储后端不可用'));
+                        // 并发防护：同一用户对同一资料只允许一个渲染任务，其余请求等待复用结果
+                        $lockFile = sys_get_temp_dir() . '/ss_variant_' . substr($identityHash, 0, 24) . '.lock';
+                        $lk = @fopen($lockFile, 'c');
+                        $locked = $lk ? flock($lk, LOCK_EX | LOCK_NB) : false;
+                        if (!$locked) {
+                            // 已有请求在渲染：最多等 30 秒复用其结果
+                            for ($w = 0; $w < 30; $w++) {
+                                sleep(1);
+                                $again = dbFetchOne($db,
+                                    'SELECT variant_name, sha256, file_size FROM material_download_variants WHERE material_id=? AND user_id=? AND username=? AND material_revision=?',
+                                    [$id, $uid, $username, $revision]);
+                                if ($again && (string)$again['variant_name'] === $expectedVariant) {
+                                    $variantName = (string)$again['variant_name'];
+                                    $variantSha = (string)$again['sha256'];
+                                    break;
+                                }
+                            }
+                            if ($lk) fclose($lk);
+                            if ($variantName === '') {
+                                jsonOut(false, '专属水印文件正在生成中，请稍候几秒后重试');
+                            }
+                        } else {
+                            $variantName = $expectedVariant;
+                            // 传输层错误重试 1 次（每次渲染可能耗时较久，不做多次重复渲染）
+                            $variantRes = _bridge_storage('/storage/prepare-variant', [
+                                'stored_name' => $mat['stored_name'], 'variant_name' => $variantName,
+                                'username' => $username, 'user_id' => $uid,
+                            ], 1, 190);
+                            if (!$variantRes['ok']) {
+                                flock($lk, LOCK_UN);
+                                fclose($lk);
+                                $reason = $variantRes['error'] ?: ($variantRes['status'] === 0 ? '存储桥连接超时' : '存储后端不可用');
+                                jsonOut(false, "服务端准备专属水印文件失败：{$reason}。请稍后重试，若连续失败请联系管理员。");
+                            }
+                            $variantData = $variantRes['data'];
+                            $variantSha = (string)($variantData['sha256'] ?? '');
+                            $variantSize = (int)($variantData['size'] ?? 0);
+                            if ($variantSha === '' || $variantSize <= 0 || ($variantData['variant_name'] ?? '') !== $variantName) {
+                                flock($lk, LOCK_UN);
+                                fclose($lk);
+                                jsonOut(false, '服务端专属水印文件校验失败，请稍后重试');
+                            }
+                            dbQuery($db,
+                                "INSERT INTO material_download_variants(material_id,user_id,username,material_revision,variant_name,sha256,file_size) VALUES(?,?,?,?,?,?,?) ON CONFLICT(material_id,user_id,username,material_revision) DO UPDATE SET variant_name=excluded.variant_name,sha256=excluded.sha256,file_size=excluded.file_size,updated_at=CURRENT_TIMESTAMP",
+                                [$id, $uid, $username, $revision, $variantName, $variantSha, $variantSize]
+                            );
+                            flock($lk, LOCK_UN);
+                            fclose($lk);
                         }
-                        $variantData = $variantRes['data'];
-                        $variantSha = (string)($variantData['sha256'] ?? '');
-                        $variantSize = (int)($variantData['size'] ?? 0);
-                        if ($variantSha === '' || $variantSize <= 0 || ($variantData['variant_name'] ?? '') !== $variantName) {
-                            jsonOut(false, '服务端专属水印文件校验失败，请稍后重试');
-                        }
-                        dbQuery($db,
-                            "INSERT INTO material_download_variants(material_id,user_id,username,material_revision,variant_name,sha256,file_size) VALUES(?,?,?,?,?,?,?) ON CONFLICT(material_id,user_id,username,material_revision) DO UPDATE SET variant_name=excluded.variant_name,sha256=excluded.sha256,file_size=excluded.file_size,updated_at=CURRENT_TIMESTAMP",
-                            [$id, $uid, $username, $revision, $variantName, $variantSha, $variantSize]
-                        );
                     }
                 }
                 if (!isset($_SESSION['download_tokens']) || !is_array($_SESSION['download_tokens'])) {

@@ -208,6 +208,13 @@ onMounted(async () => {
   border-radius: 12px;
   background: linear-gradient(120deg, #e9f1ff, #f5fbff);
 }
+:global(html.dark) .hero {
+  background: linear-gradient(120deg, rgba(59, 130, 246, 0.16), rgba(39, 210, 191, 0.08));
+  border: 1px solid var(--n-border-color);
+}
+:global(html.dark) .eyebrow {
+  color: #7aa7ff;
+}
 .eyebrow { margin: 0 0 8px; color: #3b82f6; font-size: 13px; }
 .hero h1 { margin: 0; font-size: 28px; }
 .muted { color: var(--n-text-color-3); font-size: 13px; }

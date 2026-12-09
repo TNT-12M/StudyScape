@@ -1,6 +1,8 @@
 <template>
   <AppPage show-footer>
-    <n-card title="个人资料" :bordered="false">
+    <n-collapse :default-expanded-names="['profile']" display-directive="show" class="profile-collapse">
+      <n-collapse-item title="个人资料" name="profile">
+    <n-card :bordered="false">
       <n-form
         ref="formRef"
         :model="form"
@@ -78,10 +80,14 @@
         </n-space>
       </n-form>
     </n-card>
+      </n-collapse-item>
 
-    <CheckinCard style="margin-top: 16px; max-width: 520px;" />
+      <n-collapse-item title="每日签到" name="checkin">
+        <CheckinCard style="max-width: 520px;" />
+      </n-collapse-item>
 
-    <n-card title="学境壁纸" :bordered="false" style="margin-top: 16px;">
+      <n-collapse-item title="学境壁纸" name="wallpaper">
+    <n-card :bordered="false">
       <n-alert type="info" :show-icon="false" style="margin-bottom: 14px;">
         壁纸会显示在学习中心左侧导航栏。
       </n-alert>
@@ -159,8 +165,10 @@
         </n-button>
       </n-space>
     </n-card>
+      </n-collapse-item>
 
-    <n-card title="修改密码" :bordered="false" style="margin-top: 16px;">
+      <n-collapse-item title="修改密码" name="password">
+    <n-card :bordered="false">
       <n-form
         ref="pwdFormRef"
         :model="pwdForm"
@@ -194,6 +202,8 @@
         </n-space>
       </n-form>
     </n-card>
+      </n-collapse-item>
+    </n-collapse>
   </AppPage>
 </template>
 

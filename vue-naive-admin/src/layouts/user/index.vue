@@ -85,6 +85,7 @@
               </n-button>
             </n-space>
           </n-popover>
+          <ThemeModeSwitch />
           <SessionProfileLink to="/app/profile" />
           <n-button quaternary size="small" @click="logout">
             退出
@@ -201,6 +202,14 @@
             <span>🤝</span> 加入学境
           </RouterLink>
 
+          <div class="drawer-section-title">
+            外观
+          </div>
+          <div class="drawer-theme-row">
+            <span class="drawer-theme-text">主题模式</span>
+            <ThemeModeSwitch />
+          </div>
+
           <RouterLink v-if="session.isAdmin" to="/StudyScape" class="drawer-admin-link" @click="mobileDrawerShow = false">
             <span>⚙️</span> 管理后台
           </RouterLink>
@@ -241,6 +250,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { phpNotificationApi } from '@/api/php-modules'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { SessionProfileLink } from '@/layouts/components'
+import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { usePrefsStore, useSessionStore } from '@/store'
 import FirstLoginGuide from '@/views/user/components/FirstLoginGuide.vue'
 
@@ -559,6 +569,16 @@ async function logout() {
 }
 .drawer-admin-link {
   margin-top: 8px;
+}
+.drawer-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+}
+.drawer-theme-text {
+  font-size: 14px;
+  color: var(--n-text-color);
 }
 .drawer-logout {
   margin-top: 16px;
