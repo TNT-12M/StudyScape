@@ -82,7 +82,7 @@ function loadSmtpConfig(): ?array {
  * 使用 SMTP 发送纯文本邮件（支持 STARTTLS）
  * 返回 [true, ''] 或 [false, '错误信息']
  */
-function smtpSendMail(string $to, string $subject, string $body): array {
+function smtpSendMail(string $to, string $subject, string $body, bool $isHtml = false): array {
     $cfg = loadSmtpConfig();
     if (!$cfg) return [false, '邮件服务未配置'];
 
@@ -114,7 +114,7 @@ function smtpSendMail(string $to, string $subject, string $body): array {
     $headers[] = "Reply-To: $fromEncoded <$replyTo>";
     $headers[] = "Return-Path: <$user>";
     $headers[] = "MIME-Version: 1.0";
-    $headers[] = "Content-Type: text/plain; charset=UTF-8";
+    $headers[] = "Content-Type: " . ($isHtml ? 'text/html' : 'text/plain') . "; charset=UTF-8";
     $headers[] = "Content-Transfer-Encoding: base64";
     $headers[] = "X-Mailer: StudyScape/1.0";
     // 通知类邮件标识，降低垃圾箱评分

@@ -947,13 +947,18 @@ if ($action) {
                 $nick = htmlspecialchars($payload['nick'] ?? $boundEmail, ENT_QUOTES, 'UTF-8');
                 $urlSafe = htmlspecialchars($confirmUrl, ENT_QUOTES, 'UTF-8');
                 $subject = '【StudyScape】会员激活确认';
-                $body = '<p>你好 ' . $nick . '：</p>'
-                      . '<p>你正在激活 StudyScape 会员（' . $dur . ' 天）。请点击下方链接确认激活：</p>'
-                      . '<p><a href="' . $urlSafe . '">' . $urlSafe . '</a></p>'
-                      . '<p>链接 24 小时内有效，仅可使用一次。点击后在打开的页面中点击「确认激活」即可生效。</p>'
-                      . '<p>如果不是你本人操作，请忽略此邮件。</p>';
-                $ok = @smtpSendMail($boundEmail, $subject, $body);
-                if (!$ok) {
+                $body = '<div style="max-width:520px;margin:0 auto;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">'
+                      . '<h2 style="font-size:20px;margin:0 0 12px;">会员激活确认</h2>'
+                      . '<p style="margin:0 0 10px;">你好 ' . $nick . '：</p>'
+                      . '<p style="margin:0 0 16px;">你正在激活 StudyScape 会员（<b>' . $dur . ' 天</b>）。请点击下方按钮确认激活：</p>'
+                      . '<p style="margin:0 0 16px;"><a href="' . $urlSafe . '" style="display:inline-block;padding:12px 28px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">确认激活会员</a></p>'
+                      . '<p style="margin:0 0 8px;font-size:13px;color:#6b7280;">若按钮无法点击，请复制以下链接到浏览器打开：</p>'
+                      . '<p style="margin:0 0 16px;font-size:13px;word-break:break-all;"><a href="' . $urlSafe . '" style="color:#2563eb;">' . $urlSafe . '</a></p>'
+                      . '<p style="margin:0 0 8px;font-size:13px;color:#6b7280;">链接 24 小时内有效，仅可使用一次。点击后在新页面点击「确认激活」即可生效。</p>'
+                      . '<p style="margin:0;font-size:13px;color:#6b7280;">如果不是你本人操作，请忽略此邮件。</p>'
+                      . '</div>';
+                $send = smtpSendMail($boundEmail, $subject, $body, true);
+                if (empty($send[0])) {
                     dbQuery($db, "DELETE FROM member_email_tokens WHERE token=?", [$token]);
                     jsonOut(false, '确认邮件发送失败，请稍后重试');
                 }
