@@ -1,12 +1,16 @@
 <template>
   <AppPage>
-    <n-space vertical size="large">
+    <NSpace vertical size="large">
       <n-card title="资料筛选" segmented>
         <template #header-extra>
-          <n-space>
-            <n-button v-if="session.can('material_manage')" @click="showCatModal = true">分类管理</n-button>
-            <n-button v-if="session.can('material_manage')" type="primary" @click="showUpload = !showUpload">{{ showUpload ? '收起上传' : '上传资料' }}</n-button>
-          </n-space>
+          <NSpace>
+            <NButton v-if="session.can('material_manage')" @click="showCatModal = true">
+              分类管理
+            </NButton>
+            <NButton v-if="session.can('material_manage')" type="primary" @click="showUpload = !showUpload">
+              {{ showUpload ? '收起上传' : '上传资料' }}
+            </NButton>
+          </NSpace>
         </template>
         <n-form inline>
           <n-form-item label="学段">
@@ -21,12 +25,14 @@
           <n-form-item label="关键词">
             <n-input v-model:value="filters.keyword" clearable style="width:220px" @keyup.enter="loadMaterials" />
           </n-form-item>
-          <n-button type="primary" @click="loadMaterials">搜索</n-button>
+          <NButton type="primary" @click="loadMaterials">
+            搜索
+          </NButton>
         </n-form>
 
         <!-- 批量上传面板 -->
         <n-card v-if="showUpload" size="small" class="upload-panel">
-          <n-space vertical size="medium" style="width: 100%">
+          <NSpace vertical size="medium" style="width: 100%">
             <div class="upload-top-row">
               <n-upload
                 multiple
@@ -35,10 +41,14 @@
                 :custom-request="() => {}"
                 @before-upload="handleBeforeUpload"
               >
-                <n-button type="primary">选择文件（可多选）</n-button>
-                <template #tip>支持 PDF / Word / Excel / PPT / TXT / MD，单文件最大 50MB，一次最多 20 个</template>
+                <NButton type="primary">
+                  选择文件（可多选）
+                </NButton>
+                <template #tip>
+                  支持 PDF / Word / Excel / PPT / TXT / MD，单文件最大 50MB，一次最多 20 个
+                </template>
               </n-upload>
-              <n-space wrap>
+              <NSpace wrap>
                 <n-form-item label="统一学段" label-placement="left" style="margin-bottom: 0">
                   <n-select v-model:value="batchForm.education_level" :options="levelOptions" style="width: 120px" @update:value="applyBatchEducation" />
                 </n-form-item>
@@ -48,10 +58,12 @@
                 <n-form-item label="统一科目" label-placement="left" style="margin-bottom: 0">
                   <n-input v-model:value="batchForm.subject" placeholder="可选" style="width: 130px" @update:value="applyBatchSubject" />
                 </n-form-item>
-              </n-space>
+              </NSpace>
             </div>
 
-            <n-alert v-if="!fileItems.length" type="info" :show-icon="false">尚未选择文件（支持 PDF/Word/Excel/PPT/TXT/图片，也支持 ZIP/RAR/7z 压缩包自动解压）</n-alert>
+            <n-alert v-if="!fileItems.length" type="info" :show-icon="false">
+              尚未选择文件（支持 PDF/Word/Excel/PPT/TXT/图片，也支持 ZIP/RAR/7z 压缩包自动解压）
+            </n-alert>
 
             <n-alert v-if="hasArchiveItems" type="warning" :show-icon="true" style="margin-bottom: 8px">
               这些文件来自压缩包解压，请确认学段/分类/科目后点击"批量入库"（后端统一 move + INSERT）
@@ -60,13 +72,19 @@
             <div v-else class="file-list">
               <div v-for="(item, index) in fileItems" :key="item.uid" class="file-item">
                 <div class="file-item-main">
-                  <div class="file-icon">📄</div>
+                  <div class="file-icon">
+                    📄
+                  </div>
                   <div class="file-info">
                     <div style="display:flex;align-items:center;gap:6px">
                       <n-input v-model:value="item.filename" size="small" placeholder="文件名" class="file-name-input" />
-                      <n-tag v-if="item._isArchiveItem" size="small" round bordered>压缩包解压</n-tag>
+                      <NTag v-if="item._isArchiveItem" size="small" round bordered>
+                        压缩包解压
+                      </NTag>
                     </div>
-                    <div class="file-meta">{{ formatSize(item.size ?? item.file?.size) }} · {{ item.file?.type || guessType(item.filename) }}</div>
+                    <div class="file-meta">
+                      {{ formatSize(item.size ?? item.file?.size) }} · {{ item.file?.type || guessType(item.filename) }}
+                    </div>
                   </div>
                 </div>
                 <div class="file-item-fields">
@@ -74,23 +92,27 @@
                   <n-select v-model:value="item.category_id" :options="getItemCategoryOptions(item)" clearable size="small" placeholder="分类" style="width: 110px" />
                   <n-input v-model:value="item.subject" size="small" placeholder="科目" style="width: 110px" />
                   <n-input v-model:value="item.description" size="small" placeholder="说明（可选）" style="flex: 1; min-width: 120px" />
-                  <n-button size="small" text type="error" @click="removeFile(index)">移除</n-button>
+                  <NButton size="small" text type="error" @click="removeFile(index)">
+                    移除
+                  </NButton>
                 </div>
                 <div v-if="item.status" class="file-item-status">
-                  <n-tag :type="item.status === 'success' ? 'success' : item.status === 'uploading' ? 'info' : 'error'" size="small">
+                  <NTag :type="item.status === 'success' ? 'success' : item.status === 'uploading' ? 'info' : 'error'" size="small">
                     {{ statusText(item) }}
-                  </n-tag>
+                  </NTag>
                 </div>
               </div>
             </div>
 
-            <n-space justify="end" v-if="fileItems.length">
-              <n-button @click="clearAll">清空</n-button>
-              <n-button type="primary" :loading="uploading" :disabled="!canUpload" @click="startBatchUpload">
+            <NSpace v-if="fileItems.length" justify="end">
+              <NButton @click="clearAll">
+                清空
+              </NButton>
+              <NButton type="primary" :loading="uploading" :disabled="!canUpload" @click="startBatchUpload">
                 {{ hasArchiveItems ? '批量入库' : '批量上传' }}（{{ fileItems.length }} 个）
-              </n-button>
-            </n-space>
-          </n-space>
+              </NButton>
+            </NSpace>
+          </NSpace>
         </n-card>
       </n-card>
 
@@ -101,38 +123,55 @@
           :loading="loading"
           :scroll-x="1100"
           :pagination="pagination"
+          remote
           @update:page="onPageChange"
           @update:page-size="onPageSizeChange"
         />
       </n-card>
-    </n-space>
+    </NSpace>
 
     <!-- 编辑资料 -->
     <n-modal v-model:show="showEditor" preset="card" title="编辑资料信息" style="width:560px">
       <n-form :model="editForm" label-placement="left" label-width="90">
-        <n-form-item label="文件名"><n-input v-model:value="editForm.filename" /></n-form-item>
-        <n-form-item label="学段"><n-select v-model:value="editForm.education_level" :options="levelOptions" @update:value="loadCategories" /></n-form-item>
-        <n-form-item label="分类"><n-select v-model:value="editForm.category_id" :options="editCategoryOptions" clearable placeholder="请选择分类" /></n-form-item>
-        <n-form-item label="科目"><n-input v-model:value="editForm.subject" /></n-form-item>
-        <n-form-item label="说明"><n-input v-model:value="editForm.description" type="textarea" :rows="3" /></n-form-item>
+        <n-form-item label="文件名">
+          <n-input v-model:value="editForm.filename" />
+        </n-form-item>
+        <n-form-item label="学段">
+          <n-select v-model:value="editForm.education_level" :options="levelOptions" @update:value="loadCategories" />
+        </n-form-item>
+        <n-form-item label="分类">
+          <n-select v-model:value="editForm.category_id" :options="editCategoryOptions" clearable placeholder="请选择分类" />
+        </n-form-item>
+        <n-form-item label="科目">
+          <n-input v-model:value="editForm.subject" />
+        </n-form-item>
+        <n-form-item label="说明">
+          <n-input v-model:value="editForm.description" type="textarea" :rows="3" />
+        </n-form-item>
       </n-form>
       <template #footer>
-        <n-space justify="end">
-          <n-button @click="showEditor = false">取消</n-button>
-          <n-button type="primary" @click="saveEdit">保存</n-button>
-        </n-space>
+        <NSpace justify="end">
+          <NButton @click="showEditor = false">
+            取消
+          </NButton>
+          <NButton type="primary" @click="saveEdit">
+            保存
+          </NButton>
+        </NSpace>
       </template>
     </n-modal>
 
     <!-- 分类管理 -->
     <n-modal v-model:show="showCatModal" preset="card" title="资料分类管理" style="width:600px">
-      <n-space vertical style="width:100%">
-        <n-space>
+      <NSpace vertical style="width:100%">
+        <NSpace>
           <n-select v-model:value="catFilterLevel" :options="levelOptions" style="width:120px" @update:value="loadCategories" />
           <n-input v-model:value="newCatName" placeholder="新分类名称" style="width:160px" @keyup.enter="addCategory" />
-          <n-input-number v-model:value="newCatSort" :min="0" placeholder="排序" style="width:100px" />
-          <n-button type="primary" :loading="catAdding" @click="addCategory">添加分类</n-button>
-        </n-space>
+          <NInputNumber v-model:value="newCatSort" :min="0" placeholder="排序" style="width:100px" />
+          <NButton type="primary" :loading="catAdding" @click="addCategory">
+            添加分类
+          </NButton>
+        </NSpace>
         <n-data-table
           :columns="catColumns"
           :data="filteredCatList"
@@ -140,27 +179,35 @@
           :bordered="false"
           size="small"
         />
-      </n-space>
+      </NSpace>
     </n-modal>
 
     <!-- 编辑分类 -->
     <n-modal v-model:show="showCatEditModal" preset="card" title="编辑分类" style="width:420px">
       <n-form :model="catEditForm" label-placement="left" label-width="80">
-        <n-form-item label="分类名称"><n-input v-model:value="catEditForm.name" /></n-form-item>
-        <n-form-item label="排序"><n-input-number v-model:value="catEditForm.sort_order" :min="0" style="width:100%" /></n-form-item>
+        <n-form-item label="分类名称">
+          <n-input v-model:value="catEditForm.name" />
+        </n-form-item>
+        <n-form-item label="排序">
+          <NInputNumber v-model:value="catEditForm.sort_order" :min="0" style="width:100%" />
+        </n-form-item>
       </n-form>
       <template #footer>
-        <n-space justify="end">
-          <n-button @click="showCatEditModal = false">取消</n-button>
-          <n-button type="primary" :loading="catSaving" @click="saveCategoryEdit">保存</n-button>
-        </n-space>
+        <NSpace justify="end">
+          <NButton @click="showCatEditModal = false">
+            取消
+          </NButton>
+          <NButton type="primary" :loading="catSaving" @click="saveCategoryEdit">
+            保存
+          </NButton>
+        </NSpace>
       </template>
     </n-modal>
   </AppPage>
 </template>
 
 <script setup>
-import { NButton, NSpace, NTag, NInputNumber } from 'naive-ui'
+import { NButton, NInputNumber, NSpace, NTag } from 'naive-ui'
 import { phpMaterialsApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store'
 import { formatDate } from '@/views/user/components/question-utils'
@@ -217,7 +264,8 @@ const categoryOptions = computed(() => {
 })
 // 分类管理弹窗按学段过滤后的列表
 const filteredCatList = computed(() => {
-  if (!catFilterLevel.value) return categories.value
+  if (!catFilterLevel.value)
+    return categories.value
   return categories.value.filter(c => c.education_level === catFilterLevel.value)
 })
 const editCategoryOptions = computed(() => {
@@ -245,7 +293,8 @@ function refreshItemCategories(item) {
   // 学段变化后，如果当前分类不属于新学段，清空
   if (item.category_id) {
     const exists = categories.value.find(c => c.id === item.category_id && c.education_level === item.education_level)
-    if (!exists) item.category_id = null
+    if (!exists)
+      item.category_id = null
   }
 }
 
@@ -258,7 +307,9 @@ const columns = [
   { title: '下载', key: 'downloads', width: 70 },
   { title: '上传时间', key: 'uploaded_at', width: 170, render: row => formatDate(row.uploaded_at) },
   {
-    title: '操作', key: 'actions', width: 260,
+    title: '操作',
+    key: 'actions',
+    width: 260,
     render: row => h(NSpace, null, {
       default: () => [
         h(NButton, { size: 'small', type: 'primary', onClick: () => download(row) }, { default: () => '下载' }),
@@ -276,7 +327,9 @@ const catColumns = [
   { title: '排序', key: 'sort_order', width: 80 },
   { title: '资料数', key: 'material_count', width: 80 },
   {
-    title: '操作', key: 'actions', width: 180,
+    title: '操作',
+    key: 'actions',
+    width: 180,
     render: row => h(NSpace, null, {
       default: () => [
         h(NButton, { size: 'small', onClick: () => editCategory(row) }, { default: () => '编辑' }),
@@ -304,20 +357,22 @@ function onPageSizeChange(pageSize) {
   loadMaterials()
 }
 
-const ALLOWED_EXTS = ['pdf','doc','docx','txt','md','xls','xlsx','ppt','pptx','zip','rar','7z','jpg','jpeg','png','gif','webp','bmp','mp4','mp3']
-const ARCHIVE_EXTS = ['zip','rar','7z']
+const ALLOWED_EXTS = ['pdf', 'doc', 'docx', 'txt', 'md', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'rar', '7z', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'mp4', 'mp3']
+const ARCHIVE_EXTS = ['zip', 'rar', '7z']
 
 async function handleBeforeUpload({ file }) {
   const f = file.file
-  if (!f) return false
+  if (!f)
+    return false
   // 跳过重复（含已展开的 archive item）
-  if (fileItems.value.some(it => it.filename === f.name && !it._isArchiveItem)) return false
+  if (fileItems.value.some(it => it.filename === f.name && !it._isArchiveItem))
+    return false
   // 大小检查（压缩包 200MB, 普通 50MB）
   const ext = f.name.split('.').pop().toLowerCase()
   const isArchive = ARCHIVE_EXTS.includes(ext)
   const maxSize = isArchive ? 200 * 1024 * 1024 : 50 * 1024 * 1024
   if (f.size > maxSize) {
-    message.warning(`文件 ${f.name} 超过 ${Math.round(maxSize/1024/1024)}MB，已跳过`)
+    message.warning(`文件 ${f.name} 超过 ${Math.round(maxSize / 1024 / 1024)}MB，已跳过`)
     return false
   }
   if (!ALLOWED_EXTS.includes(ext)) {
@@ -343,10 +398,10 @@ async function handleBeforeUpload({ file }) {
       for (const finfo of data.files) {
         fileItems.value.push({
           uid: ++uidCounter,
-          _isArchiveItem: true,              // 标记: 不是直接上传的 file
-          _archiveToken: data.token,         // 后端临时目录 token
+          _isArchiveItem: true, // 标记: 不是直接上传的 file
+          _archiveToken: data.token, // 后端临时目录 token
           filename: finfo.filename,
-          file: null,                        // 没有原生 File 对象
+          file: null, // 没有原生 File 对象
           education_level: data.education_level_default || batchForm.education_level,
           category_id: batchForm.category_id || null,
           subject: data.subject_default || batchForm.subject || '',
@@ -357,7 +412,8 @@ async function handleBeforeUpload({ file }) {
         })
       }
       message.success(`✓ ${f.name} 解压成功，${data.files.length} 个文件待入库`)
-    } catch (e) {
+    }
+    catch (e) {
       message.error(`解压失败: ${e.message || e}`)
     }
     return false
@@ -387,31 +443,42 @@ function clearAll() {
 }
 
 function applyBatchEducation(value) {
-  fileItems.value.forEach(item => {
+  fileItems.value.forEach((item) => {
     item.education_level = value
     refreshItemCategories(item)
   })
 }
 
 function applyBatchCategory(value) {
-  fileItems.value.forEach(item => { item.category_id = value })
+  fileItems.value.forEach((item) => {
+    item.category_id = value
+  })
 }
 
 function applyBatchSubject(value) {
-  fileItems.value.forEach(item => { item.subject = value })
+  fileItems.value.forEach((item) => {
+    item.subject = value
+  })
 }
 
 function statusText(item) {
-  if (item.status === 'uploading') return '上传中...'
-  if (item.status === 'success') return '成功'
-  if (item.status === 'error') return item.errorMsg || '失败'
+  if (item.status === 'uploading')
+    return '上传中...'
+  if (item.status === 'success')
+    return '成功'
+  if (item.status === 'error')
+    return item.errorMsg || '失败'
   return ''
 }
 
 async function startBatchUpload() {
-  if (!fileItems.value.length) return
+  if (!fileItems.value.length)
+    return
   const invalid = fileItems.value.find(it => !it.education_level)
-  if (invalid) { message.warning('请为所有文件选择学段'); return }
+  if (invalid) {
+    message.warning('请为所有文件选择学段')
+    return
+  }
 
   uploading.value = true
   let successCount = 0
@@ -426,7 +493,8 @@ async function startBatchUpload() {
     // 按 token 分组（可能多个压缩包）
     const byToken = {}
     for (const ai of archiveItems) {
-      if (!byToken[ai._archiveToken]) byToken[ai._archiveToken] = []
+      if (!byToken[ai._archiveToken])
+        byToken[ai._archiveToken] = []
       byToken[ai._archiveToken].push(ai)
     }
     for (const [token, items] of Object.entries(byToken)) {
@@ -447,9 +515,13 @@ async function startBatchUpload() {
         successCount += n
         // 标记为 success
         for (const ai of items) ai.status = 'success'
-      } catch (e) {
+      }
+      catch (e) {
         failCount += items.length
-        for (const ai of items) { ai.status = 'error'; ai.errorMsg = e.message || '批量入库失败' }
+        for (const ai of items) {
+          ai.status = 'error'
+          ai.errorMsg = e.message || '批量入库失败'
+        }
       }
     }
   }
@@ -469,7 +541,8 @@ async function startBatchUpload() {
       })
       item.status = 'success'
       successCount++
-    } catch (error) {
+    }
+    catch (error) {
       item.status = 'error'
       item.errorMsg = error.message || '上传失败'
       failCount++
@@ -481,7 +554,8 @@ async function startBatchUpload() {
     message.success(`完成：成功 ${successCount} 个${failCount ? `，失败 ${failCount} 个` : ''}`)
     fileItems.value = fileItems.value.filter(it => it.status !== 'success')
     loadMaterials()
-  } else {
+  }
+  else {
     message.error(`全部失败，请检查`)
   }
 }
@@ -495,14 +569,17 @@ async function loadMaterials() {
       page_size: pagination.pageSize,
     })
     const data = result.data || {}
-    materials.value = (data.materials || []).map(m => {
+    materials.value = (data.materials || []).map((m) => {
       const cat = categories.value.find(c => c.id === m.category_id)
       return { ...m, category_name: cat?.name || '' }
     })
     subjects.value = data.subjects || []
-    if (!categories.value.length) categories.value = dedupeCategories(data.categories || [])
-    if (typeof data.total === 'number') pagination.itemCount = data.total
-  } catch (error) { message.error(error.message) }
+    if (!categories.value.length)
+      categories.value = dedupeCategories(data.categories || [])
+    if (typeof data.total === 'number')
+      pagination.itemCount = data.total
+  }
+  catch (error) { message.error(error.message) }
   finally { loading.value = false }
 }
 
@@ -511,7 +588,8 @@ function dedupeCategories(list) {
   const seen = new Set()
   const out = []
   for (const c of list) {
-    if (!c || seen.has(c.id)) continue
+    if (!c || seen.has(c.id))
+      continue
     seen.add(c.id)
     out.push({ ...c, name: (c.name || '').trim() })
   }
@@ -525,23 +603,27 @@ async function loadCategories() {
     const result = await phpMaterialsApi.categoryList({ education_level: '' })
     categories.value = dedupeCategories(result.data?.categories || [])
     // 更新资料列表的分类名
-    materials.value = materials.value.map(m => {
+    materials.value = materials.value.map((m) => {
       const cat = categories.value.find(c => c.id === m.category_id)
       return { ...m, category_name: cat?.name || '' }
     })
-  } catch (error) { message.error(error.message) }
+  }
+  catch (error) { message.error(error.message) }
 }
 
 function formatSize(value) {
   let size = Number(value) || 0
   const units = ['B', 'KB', 'MB', 'GB']
   let index = 0
-  while (size >= 1024 && index < units.length - 1) { size /= 1024; index++ }
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024
+    index++
+  }
   return `${size.toFixed(index ? 1 : 0)} ${units[index]}`
 }
 
 function guessType(filename) {
-  const map = { pdf: 'PDF 文档', doc: 'Word 文档', docx: 'Word 文档', xls: 'Excel 表格', xlsx: 'Excel 表格', ppt: 'PPT 演示', pptx: 'PPT 演示', txt: '文本', md: 'Markdown', zip: '压缩包', rar: '压缩包', '7z': '压缩包', jpg: '图片', jpeg: '图片', png: '图片', gif: '图片', webp: '图片' }
+  const map = { 'pdf': 'PDF 文档', 'doc': 'Word 文档', 'docx': 'Word 文档', 'xls': 'Excel 表格', 'xlsx': 'Excel 表格', 'ppt': 'PPT 演示', 'pptx': 'PPT 演示', 'txt': '文本', 'md': 'Markdown', 'zip': '压缩包', 'rar': '压缩包', '7z': '压缩包', 'jpg': '图片', 'jpeg': '图片', 'png': '图片', 'gif': '图片', 'webp': '图片' }
   const ext = (filename || '').split('.').pop().toLowerCase()
   return map[ext] || `${ext.toUpperCase()} 文件`
 }
@@ -551,7 +633,8 @@ async function download(row) {
     const result = await phpMaterialsApi.token(row.id)
     const url = phpMaterialsApi.downloadUrl(result.data.download_token)
     window.open(url, '_blank', 'noopener')
-  } catch (error) { message.error(error.message) }
+  }
+  catch (error) { message.error(error.message) }
 }
 
 function openEdit(row) {
@@ -579,7 +662,8 @@ async function saveEdit() {
     message.success('资料信息已更新')
     showEditor.value = false
     await loadMaterials()
-  } catch (error) { message.error(error.message) }
+  }
+  catch (error) { message.error(error.message) }
 }
 
 function remove(row) {
@@ -593,7 +677,8 @@ function remove(row) {
         await phpMaterialsApi.remove(row.id)
         message.success('已删除')
         await loadMaterials()
-      } catch (error) { message.error(error.message) }
+      }
+      catch (error) { message.error(error.message) }
     },
   })
 }
@@ -601,7 +686,8 @@ function remove(row) {
 // ===== 分类管理 =====
 async function addCategory() {
   const name = newCatName.value.trim()
-  if (!name) return message.warning('请输入分类名称')
+  if (!name)
+    return message.warning('请输入分类名称')
   catAdding.value = true
   try {
     await phpMaterialsApi.categoryAdd({
@@ -613,7 +699,8 @@ async function addCategory() {
     newCatName.value = ''
     newCatSort.value = 0
     await loadCategories()
-  } catch (error) { message.error(error.message) }
+  }
+  catch (error) { message.error(error.message) }
   finally { catAdding.value = false }
 }
 
@@ -627,7 +714,8 @@ function editCategory(row) {
 }
 
 async function saveCategoryEdit() {
-  if (!catEditForm.name.trim()) return message.warning('分类名称不能为空')
+  if (!catEditForm.name.trim())
+    return message.warning('分类名称不能为空')
   catSaving.value = true
   try {
     await phpMaterialsApi.categoryUpdate({
@@ -638,7 +726,8 @@ async function saveCategoryEdit() {
     message.success('分类已更新')
     showCatEditModal.value = false
     await loadCategories()
-  } catch (error) { message.error(error.message) }
+  }
+  catch (error) { message.error(error.message) }
   finally { catSaving.value = false }
 }
 
@@ -653,7 +742,8 @@ function deleteCategory(row) {
         await phpMaterialsApi.categoryRemove(row.id)
         message.success('分类已删除')
         await loadCategories()
-      } catch (error) { message.error(error.message) }
+      }
+      catch (error) { message.error(error.message) }
     },
   })
 }
@@ -665,8 +755,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.upload-panel { margin-top: 16px; }
-.upload-panel :deep(.n-card__content) { padding-bottom: 4px; }
+.upload-panel {
+  margin-top: 16px;
+}
+.upload-panel :deep(.n-card__content) {
+  padding-bottom: 4px;
+}
 
 .upload-top-row {
   display: flex;
@@ -701,11 +795,18 @@ onMounted(async () => {
   flex: 1 1 280px;
 }
 
-.file-icon { font-size: 22px; }
+.file-icon {
+  font-size: 22px;
+}
 
-.file-info { flex: 1; min-width: 0; }
+.file-info {
+  flex: 1;
+  min-width: 0;
+}
 
-.file-name-input { width: 100%; }
+.file-name-input {
+  width: 100%;
+}
 
 .file-meta {
   font-size: 12px;
@@ -720,5 +821,7 @@ onMounted(async () => {
   flex: 2 1 450px;
 }
 
-.file-item-status { flex: 0 0 auto; }
+.file-item-status {
+  flex: 0 0 auto;
+}
 </style>

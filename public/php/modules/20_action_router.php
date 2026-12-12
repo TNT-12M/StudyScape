@@ -564,7 +564,7 @@ if ($action) {
                 $password = $_POST['password'] ?? '';
                 
                 if (empty($username) || empty($password)) {
-                    recordLoginFail();
+                    recordLoginFail($username);
                     $status = getLoginThrottleStatus();
                     jsonOut(false, "用户名或密码错误，还可尝试 {$status['remaining']} 次", [
                         'throttle' => $status,
@@ -573,7 +573,7 @@ if ($action) {
                 // 快速校验用户名格式（失败也算一次错误尝试，防止枚举）
                 // 允许中英文、数字、下划线、emoji，以及邮箱登录的 @ 和 .
                 if (!preg_match('/^[\x{4e00}-\x{9fa5}a-zA-Z0-9_@.\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]+$/u', $username)) {
-                    recordLoginFail();
+                    recordLoginFail($username);
                     $status = getLoginThrottleStatus();
                     $msg = $status['locked']
                         ? "登录尝试次数过多，请 " . (int)ceil($status['lock_left'] / 60) . " 分钟后再试"
@@ -584,7 +584,7 @@ if ($action) {
                 $u = dbFetchOne($db, "SELECT * FROM users WHERE username=?", [$username]);
                 
                 if (!$u || !passwordMatches((string)$u['password'], $password)) {
-                    recordLoginFail();
+                    recordLoginFail($username);
                     $status = getLoginThrottleStatus();
                     $msg = $status['locked']
                         ? "登录尝试次数过多，请 " . (int)ceil($status['lock_left'] / 60) . " 分钟后再试"
@@ -597,7 +597,7 @@ if ($action) {
                 }
 
                 if (!$u['is_active']) {
-                    recordLoginFail();
+                    recordLoginFail($username);
                     $status = getLoginThrottleStatus();
                     jsonOut(false, "账号已被禁用，请联系管理员", ['throttle' => $status]);
                 }

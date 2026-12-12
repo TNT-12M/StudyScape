@@ -140,10 +140,15 @@ function log_admin_action(string $action, $target_uid = null): void {
 }
 
 // ===== P0-A4: 登录限流（Session + IP 文件双通道） =====
-define('LOGIN_THROTTLE_SESSION_MAX', 5);     // 会话级：5 次失败
-define('LOGIN_THROTTLE_SESSION_LOCK', 300);  // 会话级：锁 5 分钟
-define('LOGIN_THROTTLE_IP_MAX', 20);         // IP 级：5 分钟内 20 次
-define('LOGIN_THROTTLE_IP_LOCK', 1800);      // IP 级：锁 30 分钟
+// 设计原则：优先放行正常用户的手滑输错，仅对"明显是机器/脚本在乱试"的行为加锁。
+// 判定维度：① 5 分钟内同 IP 累计失败次数（兜底）② 60 秒内突发失败次数 ③ 5 分钟内尝试的不同用户名数（枚举特征）
+define('LOGIN_THROTTLE_SESSION_MAX', 10);    // 会话级：累计 10 次失败才短锁
+define('LOGIN_THROTTLE_SESSION_LOCK', 60);   // 会话级：仅锁 60 秒，避免正常用户被长时间拦在门外
+define('LOGIN_THROTTLE_IP_MAX', 30);         // IP 级：5 分钟内累计 30 次失败（兜底阈值，明显高于正常手滑）
+define('LOGIN_THROTTLE_IP_LOCK', 300);       // IP 级：锁 5 分钟（原 30 分钟过重）
+define('LOGIN_THROTTLE_BURST_WINDOW', 60);   // 突发判定窗口：60 秒
+define('LOGIN_THROTTLE_BURST_MAX', 8);       // 60 秒内失败 8 次 → 判定为脚本爆破
+define('LOGIN_THROTTLE_USER_DIVERSITY_MAX', 8); // 5 分钟内尝试 8 个不同用户名 → 判定为账号枚举
 
 // 邮箱验证码发码防护常量
 define('EMAIL_CODE_DAILY_MAX', 15);           // 每邮箱每用途每天最多 15 次
@@ -210,29 +215,46 @@ function getLoginThrottleStatus(): array {
     ];
 }
 
-function recordLoginFail(): void {
-    // 会话级计数
+function recordLoginFail(?string $username = null): void {
+    // 会话级计数：仅当累计失败达到阈值才短时间锁定，避免手滑一两次就被拦
     $_SESSION['login_fail_count'] = ($_SESSION['login_fail_count'] ?? 0) + 1;
     if ($_SESSION['login_fail_count'] >= LOGIN_THROTTLE_SESSION_MAX) {
         $_SESSION['login_lock_until'] = time() + LOGIN_THROTTLE_SESSION_LOCK;
     }
-    // IP 级（文件）
+    // IP 级（文件）：记录失败时间点与尝试过的用户名，用于行为判定
     $file = loginThrottleIpFile();
     $now  = time();
-    $data = ['fails' => [], 'lock_until' => 0];
+    $data = ['fails' => [], 'usernames' => [], 'lock_until' => 0];
     if (is_file($file)) {
         $raw = @json_decode(@file_get_contents($file), true);
         if (is_array($raw)) {
             $data = array_replace($data, $raw);
-            if (!is_array($data['fails'])) $data['fails'] = [];
+            if (!is_array($data['fails'] ?? null)) $data['fails'] = [];
+            if (!is_array($data['usernames'] ?? null)) $data['usernames'] = [];
         }
     }
     // 清理过期记录（5 分钟内）
     $data['fails'] = array_values(array_filter($data['fails'], function ($t) use ($now) {
         return ($now - $t) < 300;
     }));
+    foreach ($data['usernames'] as $name => $t) {
+        if (($now - (int)$t) >= 300) unset($data['usernames'][$name]);
+    }
     $data['fails'][] = $now;
-    if (count($data['fails']) >= LOGIN_THROTTLE_IP_MAX) {
+    if ($username !== null && $username !== '') {
+        $data['usernames'][$username] = $now;
+    }
+
+    // 行为判定：突发高频（脚本爆破特征）或 用户名离散度高（枚举特征）才判定为明显恶意
+    $burst = 0;
+    foreach ($data['fails'] as $t) {
+        if (($now - $t) < LOGIN_THROTTLE_BURST_WINDOW) $burst++;
+    }
+    $distinctUsers = count($data['usernames']);
+    $obviousAttack = ($burst >= LOGIN_THROTTLE_BURST_MAX)
+        || ($distinctUsers >= LOGIN_THROTTLE_USER_DIVERSITY_MAX);
+
+    if (count($data['fails']) >= LOGIN_THROTTLE_IP_MAX || $obviousAttack) {
         $data['lock_until'] = $now + LOGIN_THROTTLE_IP_LOCK;
     }
     @file_put_contents($file, json_encode($data, JSON_UNESCAPED_UNICODE));
