@@ -277,15 +277,18 @@ function authSlideVerify(string $purpose, bool $clearOnSuccess = true): bool {
     return $valid;
 }
 
-// 弹窗式 captcha_verify 成功后在 session 里打一个 passed 标记（10min 有效，一次性消耗）
-function checkCaptchaPassed(string $purpose): bool {
+// 弹窗式 captcha_verify 成功后在 session 里打一个 passed 标记（10min 有效）
+// 默认一次性消耗；$consume=false 时只校验不消耗（供 send_email_code 等前置步骤复用）
+function checkCaptchaPassed(string $purpose, bool $consume = true): bool {
     $key = 'captcha_passed_' . $purpose;
     if (empty($_SESSION[$key])) return false;
     if (time() - (int)$_SESSION[$key] > 600) {
         unset($_SESSION[$key]);
         return false;
     }
-    unset($_SESSION[$key]); // 一次性消耗
+    if ($consume) {
+        unset($_SESSION[$key]); // 一次性消耗
+    }
     return true;
 }
 
@@ -448,9 +451,9 @@ if ($action) {
                     jsonOut(false, '请求过于频繁，请稍后再试');
                 }
 
-                // --- 第三层：滑动验证码校验 (reset 流程已在 lookup_reset_email 消耗过 forgot_email, 这里跳过) ---
+                // --- 第三层：滑动验证码校验（只校验不消耗，把一次性消费留给 register/reset） ---
                 if ($purpose === 'register') {
-                    if (!checkCaptchaPassed('register')) jsonOut(false, '请先完成滑动验证');
+                    if (!checkCaptchaPassed('register', false)) jsonOut(false, '请先完成滑动验证');
                 }
 
                 // --- 第四层：per-IP 去重邮箱检查（防轮换伪造邮箱绕过 per-email 冷却） ---
@@ -523,7 +526,7 @@ if ($action) {
                 if (empty($username) || empty($email) || empty($password) || empty($emailCode)) {
                     jsonOut(false, "请完整填写注册信息+验证码");
                 }
-                // 滑动验证码二次校验（backend_only 模式幂等，和 send_email_code 共用 session）
+                // 滑动验证码最终校验（一次性消费；send_email_code 只校验不消耗）
                 if (!checkCaptchaPassed('register')) jsonOut(false, '请先完成滑动验证');
 
                 if (!validateEmail($email)) {
