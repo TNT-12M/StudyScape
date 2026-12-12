@@ -66,6 +66,9 @@ $csrfBypass = [
     'admin_danger_challenge',
     'clear_users',
     'reset_db',
+    // 会员邮件确认：落地页可能未登录，token 本身即凭证（一次性、24h 过期）
+    'member_confirm_preview',
+    'member_confirm',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

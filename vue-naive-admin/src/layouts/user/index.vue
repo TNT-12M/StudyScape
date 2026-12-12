@@ -44,6 +44,9 @@
         <RouterLink to="/app/about" active-class="is-active">
           <span class="nav-icon">🤝</span><span class="nav-text">加入学境</span>
         </RouterLink>
+        <RouterLink to="/app/member/activate" active-class="is-active">
+          <span class="nav-icon">💎</span><span class="nav-text">激活会员</span>
+        </RouterLink>
         <RouterLink v-if="session.isAdmin" to="/StudyScape" class="nav-admin-link" active-class="is-active">
           <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
         </RouterLink>
@@ -195,6 +198,9 @@
           <RouterLink to="/app/profile" active-class="is-active" @click="mobileDrawerShow = false">
             <span>👤</span> 个人资料
           </RouterLink>
+          <RouterLink to="/app/member/activate" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>💎</span> 激活会员
+          </RouterLink>
           <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💬</span> 开发者反馈
           </RouterLink>
@@ -248,9 +254,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { phpNotificationApi } from '@/api/php-modules'
+import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { SessionProfileLink } from '@/layouts/components'
-import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { usePrefsStore, useSessionStore } from '@/store'
 import FirstLoginGuide from '@/views/user/components/FirstLoginGuide.vue'
 

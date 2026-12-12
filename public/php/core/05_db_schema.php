@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 19;
+$MIGRATION_VERSION = 20;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -531,4 +531,57 @@ _runOnce($db, 19, '媒体转码队列', function() use ($db) {
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_transcode_status ON knowledge_transcode_jobs(status, created_at)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_transcode_user ON knowledge_transcode_jobs(user_id, created_at DESC)");
+});
+
+// v20: 会员激活码功能
+// - users 表增加 is_member / member_until 字段
+// - member_codes: 激活码主表（密文 + 状态 + 绑定用户）
+// - member_email_tokens: 邮件确认一次性 token
+_runOnce($db, 20, '会员激活码：users 会员字段 + 激活码表 + 确认 token 表', function() use ($db) {
+    // users 表加列（幂等）
+    $res = $db->query("PRAGMA table_info(users)");
+    $cols = [];
+    if ($res) while ($c = $res->fetchArray(SQLITE3_ASSOC)) $cols[] = strtolower($c['name']);
+    if (!in_array('is_member', $cols, true)) {
+        $db->exec("ALTER TABLE users ADD COLUMN is_member INTEGER NOT NULL DEFAULT 0");
+    }
+    if (!in_array('member_until', $cols, true)) {
+        $db->exec("ALTER TABLE users ADD COLUMN member_until DATETIME");
+    }
+
+    // 激活码主表：code 是密文（含昵称/邮箱/绑定信息），DB 存权威状态
+    $db->exec("CREATE TABLE IF NOT EXISTS member_codes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        user_id INTEGER NOT NULL,
+        nickname TEXT NOT NULL DEFAULT '',
+        email TEXT NOT NULL DEFAULT '',
+        duration_days INTEGER NOT NULL DEFAULT 0,
+        code_expires_at DATETIME NOT NULL,
+        status INTEGER NOT NULL DEFAULT 0,
+        created_by INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        activated_at DATETIME,
+        activated_by INTEGER
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_member_codes_user ON member_codes(user_id)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_member_codes_status ON member_codes(status)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_member_codes_code ON member_codes(code)");
+
+    // 邮件确认一次性 token
+    $db->exec("CREATE TABLE IF NOT EXISTS member_email_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        token TEXT NOT NULL UNIQUE,
+        code_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        email TEXT NOT NULL DEFAULT '',
+        nickname TEXT NOT NULL DEFAULT '',
+        duration_days INTEGER NOT NULL DEFAULT 0,
+        status INTEGER NOT NULL DEFAULT 0,
+        expires_at DATETIME NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        used_at DATETIME
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_member_email_tokens_token ON member_email_tokens(token)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_member_email_tokens_code ON member_email_tokens(code_id)");
 });

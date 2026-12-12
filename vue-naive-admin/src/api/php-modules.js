@@ -262,3 +262,13 @@ export const phpAdminApi = {
   revokeContentAdmin: user_id => phpAction('revoke_content_admin', { user_id }),
   removeUser: user_id => phpAction('delete_user', { user_id }),
 }
+
+export const phpMemberApi = {
+  userOptions: () => phpAction('member_user_options'),
+  generate: data => phpAction('member_generate', data),
+  list: data => phpAction('member_list', data),
+  revoke: code_id => phpAction('member_revoke', { code_id }),
+  request: data => phpAction('member_request', data),
+  preview: token => phpAction('member_confirm_preview', { token }, { bypassCsrf: true }),
+  confirm: token => phpAction('member_confirm', { token }, { bypassCsrf: true }),
+}

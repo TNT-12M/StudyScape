@@ -2,84 +2,99 @@
   <AppPage show-footer>
     <n-collapse :default-expanded-names="['profile']" display-directive="show" class="profile-collapse">
       <n-collapse-item title="个人资料" name="profile">
-    <n-card :bordered="false">
-      <n-form
-        ref="formRef"
-        :model="form"
-        :rules="rules"
-        label-placement="left"
-        label-width="90"
-        require-mark-placement="right-hanging"
-        @submit.prevent="save"
-      >
-        <n-grid :cols="1" :y-gap="18">
-          <n-gi>
-            <n-form-item label="头像" path="avatar">
-              <n-space align="center" :wrap="true">
-                <n-avatar round :size="72" :src="avatarPreview" @error="onAvatarPreviewError">
-                  <template v-if="!avatarPreview">
-                    {{ initial }}
-                  </template>
-                </n-avatar>
-                <div class="avatar-controls">
-                  <n-input
-                    v-model:value="avatarInput"
-                    clearable
-                    maxlength="512"
-                    show-count
-                    :placeholder="localAvatar ? '已使用上传的头像；如需改用外链，请粘贴图片 URL' : '可粘贴图片 URL，或点击「上传图片」'"
-                    style="width: min(520px, 100%)"
-                    @update:value="onAvatarInput"
-                  />
-                  <n-space align="center">
-                    <n-button size="small" :loading="uploadingAvatar" @click="pickAvatarFile">
-                      上传图片
-                    </n-button>
-                    <n-tag v-if="localAvatar" size="small" type="success">
-                      已使用上传的头像
-                    </n-tag>
-                    <span class="avatar-tip">支持 JPG / PNG / WEBP，≤2MB，自动压缩为 256×256</span>
+        <n-card :bordered="false">
+          <n-form
+            ref="formRef"
+            :model="form"
+            :rules="rules"
+            label-placement="left"
+            label-width="90"
+            require-mark-placement="right-hanging"
+            @submit.prevent="save"
+          >
+            <n-grid :cols="1" :y-gap="18">
+              <n-gi>
+                <n-form-item label="头像" path="avatar">
+                  <n-space align="center" :wrap="true">
+                    <n-avatar round :size="72" :src="avatarPreview" @error="onAvatarPreviewError">
+                      <template v-if="!avatarPreview">
+                        {{ initial }}
+                      </template>
+                    </n-avatar>
+                    <div class="avatar-controls">
+                      <n-input
+                        v-model:value="avatarInput"
+                        clearable
+                        maxlength="512"
+                        show-count
+                        :placeholder="localAvatar ? '已使用上传的头像；如需改用外链，请粘贴图片 URL' : '可粘贴图片 URL，或点击「上传图片」'"
+                        style="width: min(520px, 100%)"
+                        @update:value="onAvatarInput"
+                      />
+                      <n-space align="center">
+                        <n-button size="small" :loading="uploadingAvatar" @click="pickAvatarFile">
+                          上传图片
+                        </n-button>
+                        <n-tag v-if="localAvatar" size="small" type="success">
+                          已使用上传的头像
+                        </n-tag>
+                        <span class="avatar-tip">支持 JPG / PNG / WEBP，≤2MB，自动压缩为 256×256</span>
+                      </n-space>
+                      <span v-if="avatarLoadFailed" class="avatar-error">头像加载失败，请检查网络后重新上传，或保存后重试</span>
+                      <input
+                        id="avatar-file-input"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                        @change="onAvatarFileChange"
+                      >
+                    </div>
                   </n-space>
-                  <span v-if="avatarLoadFailed" class="avatar-error">头像加载失败，请检查网络后重新上传，或保存后重试</span>
-                  <input
-                    id="avatar-file-input"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    hidden
-                    @change="onAvatarFileChange"
-                  >
-                </div>
-              </n-space>
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="用户名" path="username">
-              <n-input v-model:value="form.username" maxlength="20" show-count placeholder="中英文/数字/下划线，最多20字，每月可改 5 次" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="性别" path="gender">
-              <n-select v-model:value="form.gender" :options="genderOptions" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="年级" path="grade">
-              <n-select v-model:value="form.grade" clearable :options="gradeOptions" placeholder="请选择年级" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="邮箱">
-              <n-input :value="session.user?.email || ''" disabled />
-            </n-form-item>
-          </n-gi>
-        </n-grid>
-        <n-space justify="end">
-          <n-button attr-type="submit" type="primary" :loading="saving">
-            保存资料
-          </n-button>
-        </n-space>
-      </n-form>
-    </n-card>
+                </n-form-item>
+              </n-gi>
+              <n-gi>
+                <n-form-item label="用户名" path="username">
+                  <n-input v-model:value="form.username" maxlength="20" show-count placeholder="中英文/数字/下划线，最多20字，每月可改 5 次" />
+                </n-form-item>
+              </n-gi>
+              <n-gi>
+                <n-form-item label="性别" path="gender">
+                  <n-select v-model:value="form.gender" :options="genderOptions" />
+                </n-form-item>
+              </n-gi>
+              <n-gi>
+                <n-form-item label="年级" path="grade">
+                  <n-select v-model:value="form.grade" clearable :options="gradeOptions" placeholder="请选择年级" />
+                </n-form-item>
+              </n-gi>
+              <n-gi>
+                <n-form-item label="邮箱">
+                  <n-input :value="session.user?.email || ''" disabled />
+                </n-form-item>
+              </n-gi>
+              <n-gi>
+                <n-form-item label="会员状态">
+                  <n-space align="center">
+                    <n-tag v-if="session.user?.is_member" type="success" size="small">
+                      💎 会员
+                    </n-tag>
+                    <n-tag v-else size="small">
+                      普通用户
+                    </n-tag>
+                    <span v-if="session.user?.is_member && session.user?.member_until" class="member-tip">
+                      有效期至 {{ session.user.member_until }}
+                    </span>
+                  </n-space>
+                </n-form-item>
+              </n-gi>
+            </n-grid>
+            <n-space justify="end">
+              <n-button attr-type="submit" type="primary" :loading="saving">
+                保存资料
+              </n-button>
+            </n-space>
+          </n-form>
+        </n-card>
       </n-collapse-item>
 
       <n-collapse-item title="每日签到" name="checkin">
@@ -87,121 +102,121 @@
       </n-collapse-item>
 
       <n-collapse-item title="学境壁纸" name="wallpaper">
-    <n-card :bordered="false">
-      <n-alert type="info" :show-icon="false" style="margin-bottom: 14px;">
-        壁纸会显示在学习中心左侧导航栏。
-      </n-alert>
-      <!-- 管理员上传区（仅管理员可见按钮） -->
-      <div v-if="session.isAdmin" class="wp-admin-bar">
-        <span class="wp-admin-hint">管理员可上传自定义壁纸：</span>
-        <n-button size="small" :loading="wpUploading" @click="pickWallpaperFile">
-          上传壁纸
-        </n-button>
-        <n-button size="small" ghost :loading="wpRefreshing" @click="loadWallpaperList">
-          刷新列表
-        </n-button>
-        <input
-          id="wallpaper-file-input"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          hidden
-          @change="onWallpaperFileChange"
-        >
-      </div>
-      <!-- 壁纸列表：内置 + 管理员上传的 -->
-      <div class="wallpaper-grid">
-        <!-- 默认深色 -->
-        <div class="wallpaper-item" :class="{ active: wpDraft === '' }" @click="wpDraft = ''">
-          <div class="wp-thumb wp-default">
-            默认
-          </div>
-          <span>默认深色</span>
-        </div>
-        <!-- 内置壁纸 -->
-        <div
-          v-for="bw in wpBuiltIn" :key="`bi-${bw.id}`" class="wallpaper-item"
-          :class="{ active: wpDraft === bw.filename }"
-          @click="wpDraft = bw.filename"
-        >
-          <div class="wp-thumb">
-            <img
-              v-if="bw.filename && !wpFailed[bw.filename]"
-              :src="wallpaperSrc(bw.filename)" alt=""
-              @error="wpFailed[bw.filename] = true"
+        <n-card :bordered="false">
+          <n-alert type="info" :show-icon="false" style="margin-bottom: 14px;">
+            壁纸会显示在学习中心左侧导航栏。
+          </n-alert>
+          <!-- 管理员上传区（仅管理员可见按钮） -->
+          <div v-if="session.isAdmin" class="wp-admin-bar">
+            <span class="wp-admin-hint">管理员可上传自定义壁纸：</span>
+            <n-button size="small" :loading="wpUploading" @click="pickWallpaperFile">
+              上传壁纸
+            </n-button>
+            <n-button size="small" ghost :loading="wpRefreshing" @click="loadWallpaperList">
+              刷新列表
+            </n-button>
+            <input
+              id="wallpaper-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              @change="onWallpaperFileChange"
             >
-            <span v-else>{{ bw.filename ? bw.filename.replace('wallpaper-', '') : '默认' }}</span>
           </div>
-          <span>{{ bw.display_name }}</span>
-        </div>
-        <!-- 管理员上传的壁纸 -->
-        <div
-          v-for="uw in wpUploads" :key="`up-${uw.id}`"
-          class="wallpaper-item upload-item"
-          :class="{ active: wpDraft === uw.filename }"
-          @click="wpDraft = uw.filename"
-        >
-          <div class="wp-thumb">
-            <img
-              v-if="!wpFailed[uw.filename]"
-              :src="wallpaperSrc(uw.filename)" alt=""
-              @error="wpFailed[uw.filename] = true"
+          <!-- 壁纸列表：内置 + 管理员上传的 -->
+          <div class="wallpaper-grid">
+            <!-- 默认深色 -->
+            <div class="wallpaper-item" :class="{ active: wpDraft === '' }" @click="wpDraft = ''">
+              <div class="wp-thumb wp-default">
+                默认
+              </div>
+              <span>默认深色</span>
+            </div>
+            <!-- 内置壁纸 -->
+            <div
+              v-for="bw in wpBuiltIn" :key="`bi-${bw.id}`" class="wallpaper-item"
+              :class="{ active: wpDraft === bw.filename }"
+              @click="wpDraft = bw.filename"
             >
-            <span v-else>?</span>
-            <button
-              v-if="session.isAdmin"
-              class="wp-delete-btn"
-              title="删除此壁纸"
-              @click.stop="deleteWallpaper(uw)"
+              <div class="wp-thumb">
+                <img
+                  v-if="bw.filename && !wpFailed[bw.filename]"
+                  :src="wallpaperSrc(bw.filename)" alt=""
+                  @error="wpFailed[bw.filename] = true"
+                >
+                <span v-else>{{ bw.filename ? bw.filename.replace('wallpaper-', '') : '默认' }}</span>
+              </div>
+              <span>{{ bw.display_name }}</span>
+            </div>
+            <!-- 管理员上传的壁纸 -->
+            <div
+              v-for="uw in wpUploads" :key="`up-${uw.id}`"
+              class="wallpaper-item upload-item"
+              :class="{ active: wpDraft === uw.filename }"
+              @click="wpDraft = uw.filename"
             >
-              ×
-            </button>
+              <div class="wp-thumb">
+                <img
+                  v-if="!wpFailed[uw.filename]"
+                  :src="wallpaperSrc(uw.filename)" alt=""
+                  @error="wpFailed[uw.filename] = true"
+                >
+                <span v-else>?</span>
+                <button
+                  v-if="session.isAdmin"
+                  class="wp-delete-btn"
+                  title="删除此壁纸"
+                  @click.stop="deleteWallpaper(uw)"
+                >
+                  ×
+                </button>
+              </div>
+              <span :title="uw.filename">{{ uw.display_name || '上传壁纸' }}</span>
+            </div>
           </div>
-          <span :title="uw.filename">{{ uw.display_name || '上传壁纸' }}</span>
-        </div>
-      </div>
-      <n-space justify="end" style="margin-top: 14px;">
-        <n-button type="primary" :loading="wpSaving" @click="saveWallpaper">
-          保存壁纸
-        </n-button>
-      </n-space>
-    </n-card>
+          <n-space justify="end" style="margin-top: 14px;">
+            <n-button type="primary" :loading="wpSaving" @click="saveWallpaper">
+              保存壁纸
+            </n-button>
+          </n-space>
+        </n-card>
       </n-collapse-item>
 
       <n-collapse-item title="修改密码" name="password">
-    <n-card :bordered="false">
-      <n-form
-        ref="pwdFormRef"
-        :model="pwdForm"
-        :rules="pwdRules"
-        label-placement="left"
-        label-width="100"
-        require-mark-placement="right-hanging"
-        @submit.prevent="changePassword"
-      >
-        <n-grid :cols="1" :y-gap="18">
-          <n-gi>
-            <n-form-item label="当前密码" path="old_password">
-              <n-input v-model:value="pwdForm.old_password" type="password" show-password-on="mousedown" placeholder="请输入当前密码" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="新密码" path="new_password">
-              <n-input v-model:value="pwdForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 6 位" />
-            </n-form-item>
-          </n-gi>
-          <n-gi>
-            <n-form-item label="确认新密码" path="confirm_password">
-              <n-input v-model:value="pwdForm.confirm_password" type="password" show-password-on="mousedown" placeholder="再次输入新密码" />
-            </n-form-item>
-          </n-gi>
-        </n-grid>
-        <n-space justify="end">
-          <n-button attr-type="submit" type="primary" :loading="pwdSaving">
-            修改密码
-          </n-button>
-        </n-space>
-      </n-form>
-    </n-card>
+        <n-card :bordered="false">
+          <n-form
+            ref="pwdFormRef"
+            :model="pwdForm"
+            :rules="pwdRules"
+            label-placement="left"
+            label-width="100"
+            require-mark-placement="right-hanging"
+            @submit.prevent="changePassword"
+          >
+            <n-grid :cols="1" :y-gap="18">
+              <n-gi>
+                <n-form-item label="当前密码" path="old_password">
+                  <n-input v-model:value="pwdForm.old_password" type="password" show-password-on="mousedown" placeholder="请输入当前密码" />
+                </n-form-item>
+              </n-gi>
+              <n-gi>
+                <n-form-item label="新密码" path="new_password">
+                  <n-input v-model:value="pwdForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 6 位" />
+                </n-form-item>
+              </n-gi>
+              <n-gi>
+                <n-form-item label="确认新密码" path="confirm_password">
+                  <n-input v-model:value="pwdForm.confirm_password" type="password" show-password-on="mousedown" placeholder="再次输入新密码" />
+                </n-form-item>
+              </n-gi>
+            </n-grid>
+            <n-space justify="end">
+              <n-button attr-type="submit" type="primary" :loading="pwdSaving">
+                修改密码
+              </n-button>
+            </n-space>
+          </n-form>
+        </n-card>
       </n-collapse-item>
     </n-collapse>
   </AppPage>
@@ -645,6 +660,10 @@ async function save() {
   gap: 8px;
 }
 .avatar-tip {
+  font-size: 12px;
+  color: var(--n-text-color-3);
+}
+.member-tip {
   font-size: 12px;
   color: var(--n-text-color-3);
 }

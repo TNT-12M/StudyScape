@@ -25,6 +25,9 @@
         <RouterLink v-if="session.isRoot" to="/StudyScape/users" @click="closeOnMobile">
           <span class="menu-icon">👥</span><span class="menu-text">用户授权</span>
         </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/member" @click="closeOnMobile">
+          <span class="menu-icon">💎</span><span class="menu-text">会员管理</span>
+        </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/questions" @click="closeOnMobile">
           <span class="menu-icon">📚</span><span class="menu-text">题库管理</span>
         </RouterLink>
@@ -200,6 +203,7 @@ async function clearNotification(id) {
   catch { /* 静默失败 */ }
 }
 async function clearAllNotifications() {
+  // eslint-disable-next-line no-alert
   if (!confirm('确认清空所有通知吗？（公告不会被清除）'))
     return
   try {

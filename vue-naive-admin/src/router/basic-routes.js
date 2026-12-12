@@ -37,7 +37,14 @@ export const basicRoutes = [
       { name: 'AppAbout', path: 'about', component: () => import('@/views/user/about/index.vue'), meta: { title: '加入学境' } },
       { name: 'AppAttempts', path: 'attempts', component: () => import('@/views/user/attempts/index.vue'), meta: { title: '学习记录' } },
       { name: 'AppProfile', path: 'profile', component: () => import('@/views/shared/profile/index.vue'), meta: { title: '个人资料' } },
+      { name: 'AppMemberActivate', path: 'member/activate', component: () => import('@/views/user/member/activate.vue'), meta: { title: '激活会员' } },
     ],
+  },
+  {
+    name: 'MemberConfirm',
+    path: '/member/confirm',
+    component: () => import('@/views/user/member/confirm.vue'),
+    meta: { title: '会员激活确认', layout: 'empty', public: true },
   },
   {
     path: '/user/material-requests',
@@ -52,6 +59,7 @@ export const basicRoutes = [
     children: [
       { name: 'AdminDashboard', path: '', component: () => import('@/views/admin/dashboard/index.vue'), meta: { title: '工作台' } },
       { name: 'AdminUsers', path: 'users', component: () => import('@/views/admin/users/index.vue'), meta: { title: '用户管理', requiresRoot: true } },
+      { name: 'AdminMember', path: 'member', component: () => import('@/views/admin/member/index.vue'), meta: { title: '会员管理', requiresRoot: true } },
       { name: 'AdminQuestions', path: 'questions', component: () => import('@/views/admin/questions/index.vue'), meta: { title: '题库管理', requiresPermission: 'question_view' } },
       { name: 'AdminKnowledge', path: 'knowledge', component: () => import('@/views/admin/knowledge/index.vue'), meta: { title: '知识点管理', requiresPermission: 'knowledge_manage' } },
       { name: 'AdminPapers', path: 'papers', component: () => import('@/views/admin/papers/index.vue'), meta: { title: '组卷管理', requiresRoot: true } },

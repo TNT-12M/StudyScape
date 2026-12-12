@@ -2,9 +2,13 @@
   <AppPage show-footer>
     <div class="hero">
       <div>
-        <p class="eyebrow">学习中心</p>
-        <h1>欢迎回来，{{ session.user?.username }}</h1>
-        <p class="muted">继续完成今天的练习，稳步积累每一次进步。</p>
+        <p class="eyebrow">
+          学习中心
+        </p>
+        <h1>{{ session.user?.is_member ? `欢迎会员用户，${session.user?.nickname || session.user?.username}` : `欢迎回来，${session.user?.username}` }}</h1>
+        <p class="muted">
+          {{ session.user?.is_member ? (session.user?.member_until ? `会员有效期至 ${session.user.member_until}` : '尊贵的会员用户') : '继续完成今天的练习，稳步积累每一次进步。' }}
+        </p>
       </div>
       <n-space>
         <n-button type="primary" size="large" @click="router.push('/app/practice')">
@@ -21,8 +25,12 @@
     <n-grid :cols="4" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
       <n-gi v-for="item in stats" :key="item.label" span="4 m:2 l:1">
         <n-card size="small">
-          <div class="stat-label">{{ item.label }}</div>
-          <div class="stat-value">{{ item.value }}</div>
+          <div class="stat-label">
+            {{ item.label }}
+          </div>
+          <div class="stat-value">
+            {{ item.value }}
+          </div>
         </n-card>
       </n-gi>
     </n-grid>
@@ -31,7 +39,7 @@
       <n-gi span="2 l:1">
         <n-card title="题库分布" segmented>
           <div v-if="subjectData.length" class="chart-wrap">
-            <v-chart class="subject-chart" :option="subjectOption" autoresize />
+            <VChart class="subject-chart" :option="subjectOption" autoresize />
           </div>
           <n-empty v-else description="暂无题库数据" />
         </n-card>
@@ -39,7 +47,7 @@
       <n-gi span="2 l:1">
         <n-card title="资料分布" segmented>
           <div v-if="materialData.length" class="chart-wrap">
-            <v-chart class="subject-chart" :option="materialOption" autoresize />
+            <VChart class="subject-chart" :option="materialOption" autoresize />
           </div>
           <n-empty v-else description="暂无资料数据" />
         </n-card>
@@ -51,9 +59,13 @@
         <n-list-item v-for="paper in overview.published_papers" :key="paper.id">
           <div>
             <b>{{ paper.name }}</b>
-            <div class="muted">{{ paper.question_count }} 题 · {{ paper.duration_minutes }} 分钟</div>
+            <div class="muted">
+              {{ paper.question_count }} 题 · {{ paper.duration_minutes }} 分钟
+            </div>
           </div>
-          <n-button size="small" @click="router.push('/app/papers')">查看</n-button>
+          <n-button size="small" @click="router.push('/app/papers')">
+            查看
+          </n-button>
         </n-list-item>
       </n-list>
       <n-empty v-else description="暂无已发布试卷" />
@@ -62,16 +74,16 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { PieChart } from 'echarts/charts'
+import { LegendComponent, TitleComponent, TooltipComponent } from 'echarts/components'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { PieChart } from 'echarts/charts'
-import { TitleComponent, TooltipComponent, LegendComponent } from 'echarts/components'
+import { computed, onMounted, reactive } from 'vue'
 import VChart from 'vue-echarts'
+import { useRouter } from 'vue-router'
 import { phpPublicApi } from '@/api/php-modules'
-import { useSessionStore } from '@/store'
 import DailyQuote from '@/components/common/DailyQuote.vue'
+import { useSessionStore } from '@/store'
 
 use([CanvasRenderer, PieChart, TitleComponent, TooltipComponent, LegendComponent])
 
@@ -215,16 +227,46 @@ onMounted(async () => {
 :global(html.dark) .eyebrow {
   color: #7aa7ff;
 }
-.eyebrow { margin: 0 0 8px; color: #3b82f6; font-size: 13px; }
-.hero h1 { margin: 0; font-size: 28px; }
-.muted { color: var(--n-text-color-3); font-size: 13px; }
-.stat-label { color: var(--n-text-color-3); font-size: 13px; }
-.stat-value { margin-top: 8px; font-size: 28px; font-weight: 700; color: var(--n-primary-color); }
-.mt-16 { margin-top: 16px; }
-.chart-wrap { width: 100%; }
-.subject-chart { width: 100%; height: 280px; }
+.eyebrow {
+  margin: 0 0 8px;
+  color: #3b82f6;
+  font-size: 13px;
+}
+.hero h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.muted {
+  color: var(--n-text-color-3);
+  font-size: 13px;
+}
+.stat-label {
+  color: var(--n-text-color-3);
+  font-size: 13px;
+}
+.stat-value {
+  margin-top: 8px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--n-primary-color);
+}
+.mt-16 {
+  margin-top: 16px;
+}
+.chart-wrap {
+  width: 100%;
+}
+.subject-chart {
+  width: 100%;
+  height: 280px;
+}
 @media (max-width: 768px) {
-  .hero { flex-direction: column; align-items: flex-start; }
-  .subject-chart { height: 240px; }
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .subject-chart {
+    height: 240px;
+  }
 }
 </style>
