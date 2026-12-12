@@ -29,6 +29,8 @@ import struct
 import subprocess
 import logging
 import traceback
+import gc
+import ctypes
 import hashlib as _hashlib
 import base64 as _b64
 
@@ -37,8 +39,7 @@ from config import (
     BRIDGE_REMOTE_HOST, BRIDGE_REMOTE_PORT,
     STORAGE_ROOT, KEY_FILE,
 )
-import material_watermark
-import ocr_watermark
+import material_watermark  # 仅使用 sha256_file；所有 MuPDF 重操作走 _run_pymupdf 子进程
 SERVER_HOST = BRIDGE_REMOTE_HOST  # 兼容旧代码里的变量名
 SERVER_PORT = BRIDGE_REMOTE_PORT
 PIPELINE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "exam_pipeline.py")
@@ -64,6 +65,10 @@ MINERU_SERVICE = "mineru-flash"
 MINERU_COLD_START_WAIT = 15
 IDLE_SUSPEND_SECONDS = 300
 WS_IDLE_TIMEOUT = 10  # 帧读取时相邻数据块的最大间隔（同时用于驱动心跳）
+MAX_FRAME_BYTES = 256 * 1024 * 1024  # 单帧上限，防止畸形/异常长度一次性吃光内存
+STORAGE_CONCURRENCY = 2  # 同时处理的存储任务上限（每个任务可能携带几十 MB base64）
+RSS_SELF_LIMIT_MB = 3000  # 自身 RSS 超过该值则主动退出，由 systemd 拉起，保护整机
+OCR_DIR = os.path.dirname(os.path.abspath(__file__))
 
 _SEND_LOCK = asyncio.Lock()  # 心跳与任务进度并发写帧时防止交错
 
@@ -229,7 +234,7 @@ async def _ping_loop(writer, interval=10):
 
 async def _read_exact(reader, n):
     """分块读取 n 字节，只对「块间空闲」计时，避免大帧被总时长超时中断"""
-    buf = b""
+    buf = bytearray()
     while len(buf) < n:
         try:
             chunk = await asyncio.wait_for(reader.read(min(n - len(buf), 65536)), timeout=WS_IDLE_TIMEOUT)
@@ -239,8 +244,8 @@ async def _read_exact(reader, n):
             raise ConnectionError("帧读取中断（连接可能已失效）")
         if not chunk:
             raise ConnectionError("连接关闭")
-        buf += chunk
-    return buf
+        buf.extend(chunk)
+    return bytes(buf)
 
 
 async def _ws_read_frame(reader):
@@ -254,6 +259,9 @@ async def _ws_read_frame(reader):
         length = struct.unpack(">H", await _read_exact(reader, 2))[0]
     elif length == 127:
         length = struct.unpack(">Q", await _read_exact(reader, 8))[0]
+
+    if length > MAX_FRAME_BYTES:
+        raise ConnectionError(f"帧长度异常: {length} 字节，超过上限 {MAX_FRAME_BYTES}")
 
     mask_key = await _read_exact(reader, 4) if masked else b""
     payload = await _read_exact(reader, length) if length > 0 else b""
@@ -286,6 +294,105 @@ async def _ws_text_recv(reader, writer):
 async def _ws_text_send(writer, text):
     """发 text frame (客户端带 MASK)"""
     await _ws_send_frame(writer, OPCODE_TEXT, text)
+
+
+# ======================= 内存回收 / 子进程隔离 =======================
+try:
+    _LIBC = ctypes.CDLL("libc.so.6")
+except Exception:
+    _LIBC = None
+
+
+def _rss_mb():
+    try:
+        with open("/proc/self/status", "r") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024.0
+    except OSError:
+        pass
+    return 0.0
+
+
+def _reclaim():
+    """主动归还内存：gc + malloc_trim，缓解 glibc arena 只涨不降"""
+    gc.collect()
+    if _LIBC is not None:
+        try:
+            _LIBC.malloc_trim(0)
+        except Exception:
+            pass
+
+
+def _guard_rss():
+    rss = _rss_mb()
+    if rss > RSS_SELF_LIMIT_MB:
+        log.error(f"⚠️ 自身内存 {rss:.0f}MB 超过阈值 {RSS_SELF_LIMIT_MB}MB，主动退出等待 systemd 重启")
+        logging.shutdown()
+        os._exit(1)
+
+
+# PyMuPDF/MuPDF 的内存池不会把内存还给操作系统，因此所有 MuPDF 操作都放到
+# 一次性子进程里执行，子进程退出时内存被系统完整回收，主进程 RSS 保持稳定。
+_PYMUPDF_RUNNER = r'''
+import sys, json
+sys.path.insert(0, sys.argv[1])
+import ocr_watermark as _o
+import material_watermark as _m
+_ops = {
+    "ocr_prepare": _o.prepare_ocr_input,
+    "mw_platform": _m.render_platform_watermark,
+    "mw_user": _m.render_user_watermark,
+    "mw_source_sha": _m.platform_source_sha256,
+    "mw_validate": _m.validate_pdf,
+}
+_result = _ops[sys.argv[2]](*json.loads(sys.argv[3]))
+sys.stdout.write("__RESULT__" + json.dumps(_result, ensure_ascii=False))
+'''
+
+PYMUPDF_TIMEOUT = 600
+
+
+async def _run_pymupdf(op, *args):
+    """在独立子进程中执行 MuPDF 相关操作，返回 JSON 反序列化后的结果"""
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, "-c", _PYMUPDF_RUNNER, OCR_DIR, op, json.dumps(list(args)),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), PYMUPDF_TIMEOUT)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise RuntimeError(f"{op} 超时 ({PYMUPDF_TIMEOUT}s)")
+    if proc.returncode != 0:
+        raise RuntimeError(f"{op} 子进程失败 rc={proc.returncode}: {err.decode('utf-8', 'replace')[-300:]}")
+    text = out.decode("utf-8", "replace")
+    marker = text.rfind("__RESULT__")
+    if marker < 0:
+        raise RuntimeError(f"{op} 子进程无结果输出: {text[-300:]}")
+    return json.loads(text[marker + len("__RESULT__"):])
+
+
+_TASKS = set()
+
+
+def _task_done(task):
+    _TASKS.discard(task)
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc:
+        log.error(f"后台任务异常: {type(exc).__name__}: {exc}")
+
+
+def _spawn(coro):
+    """创建后台任务并保留强引用，避免任务被 GC 回收且异常可观测"""
+    task = asyncio.create_task(coro)
+    _TASKS.add(task)
+    task.add_done_callback(_task_done)
+    return task
 
 
 # ======================= JSON 帧 (认证握手) =======================
@@ -340,44 +447,53 @@ async def run_worker():
 
             loop_lock = asyncio.Lock()
             last_idle_check = 0
-            asyncio.create_task(_ping_loop(writer))
+            ping_task = asyncio.create_task(_ping_loop(writer))
 
-            while True:
-                now = time.time()
+            try:
+                while True:
+                    now = time.time()
 
-                if now - last_idle_check > 60:
-                    _check_idle_suspend()
-                    last_idle_check = now
+                    if now - last_idle_check > 60:
+                        _check_idle_suspend()
+                        last_idle_check = now
 
+                    try:
+                        msg = await FrameProto.recv(reader, writer)
+                    except asyncio.TimeoutError:
+                        continue
+
+                    if msg is None:
+                        log.warning("连接关闭")
+                        break
+
+                    mtype = msg.get("type")
+
+                    if mtype == "PONG":
+                        continue
+
+                    if mtype == "TASK":
+                        jid = msg.get("job_id")
+                        task_data = msg.get("data", {})
+                        log.info(f"📥 收到任务 {jid}: {task_data.get('filename', '?')}")
+                        _spawn(handle_task(writer, reader, jid, task_data, loop_lock))
+
+                    elif mtype == "STORAGE_TASK":
+                        req_id = msg.get("request_id")
+                        storage_data = msg.get("data", {})
+                        log.info(f"💾 STORAGE  {req_id}: {storage_data.get('action')} {storage_data.get('stored_name', '?')}")
+                        _spawn(_handle_storage_limited(writer, req_id, storage_data))
+
+                    elif mtype == "CLOSE":
+                        log.info("服务端关闭连接")
+                        break
+            finally:
+                ping_task.cancel()
                 try:
-                    msg = await FrameProto.recv(reader, writer)
-                except asyncio.TimeoutError:
-                    continue
-
-                if msg is None:
-                    log.warning("连接关闭")
-                    break
-
-                mtype = msg.get("type")
-
-                if mtype == "PONG":
-                    continue
-
-                if mtype == "TASK":
-                    jid = msg.get("job_id")
-                    task_data = msg.get("data", {})
-                    log.info(f"📥 收到任务 {jid}: {task_data.get('filename', '?')}")
-                    asyncio.create_task(handle_task(writer, reader, jid, task_data, loop_lock))
-
-                elif mtype == "STORAGE_TASK":
-                    req_id = msg.get("request_id")
-                    storage_data = msg.get("data", {})
-                    log.info(f"💾 STORAGE  {req_id}: {storage_data.get('action')} {storage_data.get('stored_name', '?')}")
-                    asyncio.create_task(handle_storage(writer, req_id, storage_data))
-
-                elif mtype == "CLOSE":
-                    log.info("服务端关闭连接")
-                    break
+                    writer.close()
+                    await writer.wait_closed()
+                except Exception:
+                    pass
+                _reclaim()
 
         except asyncio.CancelledError:
             break
@@ -404,6 +520,15 @@ def _safe_path(root_dir, filename):
     if not real_full.startswith(real_root):
         return None
     return full
+
+
+_STORAGE_SEM = asyncio.Semaphore(STORAGE_CONCURRENCY)
+
+
+async def _handle_storage_limited(writer, req_id, data):
+    """限制同时处理的存储任务数量，避免多个大 base64 载荷同时驻留内存"""
+    async with _STORAGE_SEM:
+        await handle_storage(writer, req_id, data)
 
 
 async def handle_storage(writer, req_id, data):
@@ -460,9 +585,7 @@ async def handle_storage(writer, req_id, data):
             if not title:
                 await reply({"ok": False, "error": "PDF 平台水印缺少 title"})
                 return
-            existing_source_sha = await asyncio.to_thread(
-                material_watermark.platform_source_sha256, safe_fp,
-            )
+            existing_source_sha = await _run_pymupdf("mw_source_sha", safe_fp)
             if existing_source_sha:
                 await reply({
                     "ok": True, "exists": True, "source_sha256": existing_source_sha,
@@ -472,11 +595,10 @@ async def handle_storage(writer, req_id, data):
             source_sha = current_sha
             staging_fp = _safe_path(HOME_STAGING_DIR, f"{req_id}.pdf")
             try:
-                await asyncio.to_thread(
-                    material_watermark.render_platform_watermark,
-                    safe_fp, staging_fp, title,
+                await _run_pymupdf(
+                    "mw_platform", safe_fp, staging_fp, title,
                 )
-                if not material_watermark.validate_pdf(staging_fp):
+                if not await _run_pymupdf("mw_validate", staging_fp):
                     raise RuntimeError("平台水印结果校验失败，保留原文件")
                 final_sha = await asyncio.to_thread(material_watermark.sha256_file, staging_fp)
                 final_size = os.path.getsize(staging_fp)
@@ -500,6 +622,8 @@ async def handle_storage(writer, req_id, data):
                 await reply({"ok": False, "error": "缺 file_b64"})
                 return
             raw = base64.b64decode(file_b64, validate=True)
+            del file_b64
+            data.pop("file_b64", None)
             source_sha = hashlib.sha256(raw).hexdigest()
             if expected_sha and not hmac.compare_digest(source_sha, expected_sha):
                 await reply({"ok": False, "error": f"SHA256 mismatch expected={expected_sha} actual={source_sha}"})
@@ -514,9 +638,8 @@ async def handle_storage(writer, req_id, data):
                 with open(staging_fp, "wb") as stream:
                     stream.write(raw)
                 try:
-                    await asyncio.to_thread(
-                        material_watermark.render_platform_watermark,
-                        staging_fp, safe_fp, title,
+                    await _run_pymupdf(
+                        "mw_platform", staging_fp, safe_fp, title,
                     )
                 except Exception:
                     try:
@@ -557,9 +680,9 @@ async def handle_storage(writer, req_id, data):
             if not os.path.isfile(safe_fp):
                 await reply({"ok": False, "error": "平台水印文件不存在"})
                 return
-            await asyncio.to_thread(
-                material_watermark.render_user_watermark,
-                safe_fp, variant_fp, data.get("username", ""), data.get("user_id", ""),
+            await _run_pymupdf(
+                "mw_user", safe_fp, variant_fp,
+                data.get("username", ""), data.get("user_id", ""),
             )
             variant_sha = await asyncio.to_thread(material_watermark.sha256_file, variant_fp)
             await reply({
@@ -624,6 +747,9 @@ async def handle_storage(writer, req_id, data):
             await reply({"ok": False, "error": str(e)[:200]})
         except:
             pass
+    finally:
+        _reclaim()
+        _guard_rss()
 
 
 # ======================= 任务处理 =======================
@@ -680,6 +806,9 @@ async def _handle_export_pdf(writer, job_id, task_data):
             await FrameProto.send(writer, {"type": "RESULT", "job_id": job_id, "error": str(e)[:200]})
         except:
             pass
+    finally:
+        _reclaim()
+        _guard_rss()
 
 
 async def _handle_ocr(writer, job_id, task_data):
@@ -710,14 +839,20 @@ async def _handle_ocr(writer, job_id, task_data):
 
         with open(tmp_in, "wb") as f:
             f.write(base64.b64decode(file_b64))
+        base64_kb = len(file_b64) // 1024
+        del file_b64
+        task_data.pop("file_b64", None)
+        _inner_data = task_data.get("data")
+        if isinstance(_inner_data, dict):
+            _inner_data.pop("file_b64", None)
 
-        preprocess_risk = ocr_watermark.prepare_ocr_input(tmp_in, tmp_clean)
+        preprocess_risk = await _run_pymupdf("ocr_prepare", tmp_in, tmp_clean)
         with open(tmp_risk, "w", encoding="utf-8") as f:
             json.dump(preprocess_risk, f, ensure_ascii=False)
         pipeline_input = tmp_clean if os.path.isfile(tmp_clean) else tmp_in
 
         log.info(
-            f"  处理 {filename} ({len(file_b64)//1024}KB base64) → {pipeline_input}; "
+            f"  处理 {filename} ({base64_kb}KB base64) → {pipeline_input}; "
             f"preprocess={preprocess_risk['status']} removed={preprocess_risk['removed_count']} "
             f"suspicious={preprocess_risk['suspicious_count']}"
         )
@@ -748,7 +883,7 @@ async def _handle_ocr(writer, job_id, task_data):
                         continue
                     _progress_lines.append(line)
                     if len(_progress_lines) > 30:
-                        _progress_lines[-30:]
+                        del _progress_lines[:-30]
                     new_stage = None
                     progress_hint = None
                     if "[MinerU] 提交" in line:
@@ -822,6 +957,8 @@ async def _handle_ocr(writer, job_id, task_data):
                     os.remove(path)
             except OSError as cleanup_error:
                 log.warning(f"  临时文件清理失败 {path}: {cleanup_error}")
+        _reclaim()
+        _guard_rss()
 
 
 if __name__ == "__main__":
