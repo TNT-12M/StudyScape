@@ -1,7 +1,9 @@
 <template>
   <AppPage>
     <n-space vertical size="large">
-      <n-alert v-if="loadError" type="warning" closable>{{ loadError }}</n-alert>
+      <n-alert v-if="loadError" type="warning" closable>
+        {{ loadError }}
+      </n-alert>
 
       <DailyQuote />
 
@@ -9,31 +11,64 @@
       <n-grid :cols="4" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
         <n-gi v-for="item in statCards" :key="item.label" span="4 s:2 m:1">
           <div class="stat-card" :style="{ '--accent': item.color }">
-            <div class="stat-icon" :style="{ background: item.color + '20', color: item.color }">
+            <div class="stat-icon" :style="{ background: `${item.color}20`, color: item.color }">
               <span v-html="item.icon" />
             </div>
             <div class="stat-info">
-              <div class="stat-label">{{ item.label }}</div>
-              <div class="stat-value">{{ item.valueText }}</div>
-              <div v-if="item.sub" class="stat-sub">{{ item.sub }}</div>
+              <div class="stat-label">
+                {{ item.label }}
+              </div>
+              <div class="stat-value">
+                {{ item.valueText }}
+              </div>
+              <div v-if="item.sub" class="stat-sub">
+                {{ item.sub }}
+              </div>
             </div>
           </div>
         </n-gi>
       </n-grid>
 
       <!-- 图表区：访问趋势 -->
-      <n-card title="近 7 日访问趋势" segmented>
+      <n-card :title="`近 ${trendDays} 天访问趋势`" segmented>
         <template #header-extra>
           <div class="chart-legend">
-            <span class="legend-item"><i class="legend-dot" style="background:#3C2ECA" />访问量</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#27D2BF" />独立用户</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#3C2ECA" />浏览量</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#27D2BF" />访客数</span>
+            <n-radio-group v-model:value="trendDays" size="small" class="trend-switch" @update:value="loadStatistics">
+              <n-radio-button :value="7">
+                7 天
+              </n-radio-button>
+              <n-radio-button :value="30">
+                30 天
+              </n-radio-button>
+              <n-radio-button :value="90">
+                90 天
+              </n-radio-button>
+            </n-radio-group>
           </div>
         </template>
         <div class="chart-wrap">
-          <v-chart v-if="trendRows.length" class="trend-chart" :option="trendOption" autoresize />
+          <VChart v-if="trendRows.length" class="trend-chart" :option="trendOption" autoresize />
           <n-empty v-else-if="!loading" description="暂无趋势数据" />
           <n-skeleton v-else text :round="false" />
         </div>
+      </n-card>
+
+      <!-- 本月运行总结 -->
+      <n-card :title="`本月运行总结（${monthSummary.month || '本月'}）`" segmented>
+        <n-grid :cols="4" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
+          <n-gi v-for="item in monthItems" :key="item.label" span="2 m:1">
+            <div class="month-stat">
+              <div class="month-value" :style="{ color: item.color }">
+                {{ item.value }}
+              </div>
+              <div class="month-label">
+                {{ item.label }}
+              </div>
+            </div>
+          </n-gi>
+        </n-grid>
       </n-card>
 
       <!-- 题库分布 + 资料分布 -->
@@ -41,7 +76,7 @@
         <n-gi span="2 m:1">
           <n-card title="题库构成" segmented>
             <div class="chart-wrap chart-wrap--sm">
-              <v-chart v-if="subjectData.length" class="subject-chart" :option="subjectOption" autoresize />
+              <VChart v-if="subjectData.length" class="subject-chart" :option="subjectOption" autoresize />
               <n-skeleton v-else-if="loading" text :round="false" />
             </div>
           </n-card>
@@ -49,7 +84,7 @@
         <n-gi span="2 m:1">
           <n-card title="资料构成" segmented>
             <div class="chart-wrap chart-wrap--sm">
-              <v-chart v-if="materialSubjectData.length" class="subject-chart" :option="materialSubjectOption" autoresize />
+              <VChart v-if="materialSubjectData.length" class="subject-chart" :option="materialSubjectOption" autoresize />
               <n-skeleton v-else-if="loading" text :round="false" />
             </div>
           </n-card>
@@ -65,7 +100,7 @@
             class="shortcut-item"
             @click="router.push(item.path)"
           >
-            <div class="shortcut-icon" :style="{ color: item.color, background: item.color + '18' }">
+            <div class="shortcut-icon" :style="{ color: item.color, background: `${item.color}18` }">
               <span v-html="item.icon" />
             </div>
             <span class="shortcut-label">{{ item.label }}</span>
@@ -88,7 +123,7 @@
             </n-button>
             <n-tooltip trigger="hover" placement="bottom">
               <template #trigger>
-                <n-button size="small" :loading="secScanningFull" @click="forceScan" quaternary>
+                <n-button size="small" :loading="secScanningFull" quaternary @click="forceScan">
                   完整扫描
                 </n-button>
               </template>
@@ -114,16 +149,28 @@
         <n-space vertical size="medium">
           <div class="sec-summary">
             <div class="sec-stat sec-stat--warn">
-              <div class="sec-stat-value">{{ secStatus.total_abnormal ?? 0 }}</div>
-              <div class="sec-stat-label">异常 IP 总数</div>
+              <div class="sec-stat-value">
+                {{ secStatus.total_abnormal ?? 0 }}
+              </div>
+              <div class="sec-stat-label">
+                异常 IP 总数
+              </div>
             </div>
             <div class="sec-stat sec-stat--danger">
-              <div class="sec-stat-value">{{ secStatus.high_risk ?? 0 }}</div>
-              <div class="sec-stat-label">高度可疑</div>
+              <div class="sec-stat-value">
+                {{ secStatus.high_risk ?? 0 }}
+              </div>
+              <div class="sec-stat-label">
+                高度可疑
+              </div>
             </div>
             <div class="sec-stat sec-stat--info">
-              <div class="sec-stat-value">{{ secStatus.total_ip_count ?? '-' }}</div>
-              <div class="sec-stat-label">总 IP 数</div>
+              <div class="sec-stat-value">
+                {{ secStatus.total_ip_count ?? '-' }}
+              </div>
+              <div class="sec-stat-label">
+                总 IP 数
+              </div>
             </div>
           </div>
           <n-data-table
@@ -152,20 +199,28 @@
       >
         <div style="padding: 16px 20px; border-bottom: 1px solid var(--n-border-color); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
           <div>
-            <div style="font-weight:600; font-size:15px;">IP {{ logDrawerIp }} — 请求日志</div>
+            <div style="font-weight:600; font-size:15px;">
+              IP {{ logDrawerIp }} — 请求日志
+            </div>
             <div style="font-size:12px; color:var(--n-text-color-3); margin-top:4px;">
               日志文件：{{ logDrawerFile || '未检测到' }} | 共匹配 {{ logDrawerTotal.toLocaleString() }} 条，当前显示最后 {{ logLines.length }} 条
               <span style="margin-left:12px; opacity:.7;">按 Esc 或点右上角 ✕ 关闭</span>
             </div>
           </div>
           <n-space>
-            <n-button size="small" @click="copyLogs" :disabled="!logLines.length">📋 一键复制全部</n-button>
-            <n-button size="small" type="primary" ghost @click="downloadLogs" :disabled="!logLines.length">⬇️ 下载 .log 文件</n-button>
-            <n-button size="small" @click="logDrawerVisible=false">❌ 关闭</n-button>
+            <n-button size="small" :disabled="!logLines.length" @click="copyLogs">
+              📋 一键复制全部
+            </n-button>
+            <n-button size="small" type="primary" ghost :disabled="!logLines.length" @click="downloadLogs">
+              ⬇️ 下载 .log 文件
+            </n-button>
+            <n-button size="small" @click="logDrawerVisible = false">
+              ❌ 关闭
+            </n-button>
           </n-space>
         </div>
         <div v-if="logDrawerTotal > logLines.length" style="padding:12px 20px; border-bottom:1px solid var(--n-border-color);">
-          <n-button size="small" @click="loadMoreLogs" :loading="logLoading">
+          <n-button size="small" :loading="logLoading" @click="loadMoreLogs">
             加载更多（已显示 {{ logLines.length }} / {{ logDrawerTotal }}）
           </n-button>
         </div>
@@ -184,19 +239,19 @@
 </template>
 
 <script setup>
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { LineChart, PieChart, BarChart } from 'echarts/charts'
+import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import {
+  GridComponent,
+  LegendComponent,
   TitleComponent,
   TooltipComponent,
-  LegendComponent,
-  GridComponent,
 } from 'echarts/components'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import VChart from 'vue-echarts'
 import { phpAdminApi } from '@/api/php-modules'
-import { useSessionStore } from '@/store'
 import DailyQuote from '@/components/common/DailyQuote.vue'
+import { useSessionStore } from '@/store'
 
 use([CanvasRenderer, LineChart, PieChart, BarChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent])
 
@@ -208,29 +263,48 @@ const statistics = ref({})
 
 const shortcuts = computed(() => {
   const items = []
-  if (session.isRoot) items.push({ label: '用户管理', path: '/StudyScape/users', icon: '👥', color: '#3C2ECA' })
+  if (session.isRoot)
+    items.push({ label: '用户管理', path: '/StudyScape/users', icon: '👥', color: '#3C2ECA' })
   items.push({ label: '题库管理', path: '/StudyScape/questions', icon: '📚', color: '#FF7A45' })
-  if (session.isRoot) items.push({ label: '考试管理', path: '/StudyScape/papers', icon: '📝', color: '#6C5CE7' })
+  if (session.isRoot)
+    items.push({ label: '考试管理', path: '/StudyScape/papers', icon: '📝', color: '#6C5CE7' })
   items.push({ label: '资料管理', path: '/StudyScape/materials', icon: '📁', color: '#27D2BF' })
   items.push({ label: 'OCR 审核', path: '/StudyScape/ocr', icon: '🔍', color: '#F6A623' })
-  if (session.isRoot) items.push({ label: '反馈处理', path: '/StudyScape/feedback', icon: '💬', color: '#E8463A' })
+  if (session.isRoot)
+    items.push({ label: '反馈处理', path: '/StudyScape/feedback', icon: '💬', color: '#E8463A' })
   return items
+})
+
+const trendDays = ref(7)
+
+const monthSummary = computed(() => statistics.value.month_summary || {})
+
+const monthItems = computed(() => {
+  const m = monthSummary.value
+  return [
+    { label: '本月浏览量', value: numberValue(m.pv).toLocaleString(), color: '#3C2ECA' },
+    { label: '本月访客数', value: numberValue(m.uv).toLocaleString(), color: '#27D2BF' },
+    { label: '本月新增用户', value: numberValue(m.new_users).toLocaleString(), color: '#FF7A45' },
+    { label: '本月刷题量', value: numberValue(m.answers).toLocaleString(), color: '#F6A623' },
+  ]
 })
 
 const statCards = computed(() => {
   const data = statistics.value
   const today = data.today || {}
   const summary = data.summary || {}
-  const uv7d = numberValue(summary.uv_7d ?? data.uv_7d)
-  const todayUv = numberValue(today.uv ?? data.today_uv)
   return [
-    { label: '用户总数', value: numberValue(data.user_count ?? data.users ?? data.total_users), icon: '👥', color: '#3C2ECA', sub: '累计注册用户' },
+    { label: '用户总数', value: numberValue(data.user_count ?? data.users ?? data.total_users), icon: '👥', color: '#3C2ECA', sub: `在线 ${numberValue(data.online_count)} 人` },
+    { label: '在线用户', value: numberValue(data.online_count), icon: '🟢', color: '#27D2BF', sub: '最近 10 分钟活跃' },
     { label: '题目总数', value: numberValue(data.question_count ?? data.questions ?? data.total_questions), icon: '📚', color: '#FF7A45', sub: `${numberValue(data.subject_count ?? data.subjects)} 个科目` },
-    { label: '今日访问量', value: todayUv, icon: '📈', color: '#27D2BF', sub: uv7d > 0 ? `近7日 ${uv7d} 次` : '暂无近7日数据' },
+    { label: '资料数', value: numberValue(data.material_count), icon: '📁', color: '#6C5CE7', sub: `累计下载 ${numberValue(data.download_count).toLocaleString()} 次` },
+    { label: '刷题量', value: numberValue(data.answer_count), icon: '✍️', color: '#F6A623', sub: `${numberValue(data.attempt_count).toLocaleString()} 次练习` },
+    { label: '今日浏览', value: numberValue(today.pv), icon: '📈', color: '#1DC981', sub: `今日访客 ${numberValue(today.uv)}` },
+    { label: '近 7 日浏览', value: numberValue(summary.pv_7d), icon: '📊', color: '#9B59B6', sub: `近 7 日访客 ${numberValue(summary.uv_7d)}` },
     { label: '待处理反馈', value: numberValue(data.feedback_open_count), icon: '💬', color: '#E8463A', sub: '需要及时回复' },
   ].map(item => ({
     ...item,
-    valueText: item.value >= 10000 ? (item.value / 10000).toFixed(1) + 'w' : item.value.toLocaleString(),
+    valueText: item.value >= 10000 ? `${(item.value / 10000).toFixed(1)}w` : item.value.toLocaleString(),
   }))
 })
 
@@ -279,7 +353,11 @@ const trendOption = computed(() => {
         itemStyle: { color: '#3C2ECA', borderWidth: 2, borderColor: '#fff' },
         areaStyle: {
           color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
             colorStops: [
               { offset: 0, color: 'rgba(60, 46, 202, 0.22)' },
               { offset: 1, color: 'rgba(60, 46, 202, 0.02)' },
@@ -300,7 +378,11 @@ const trendOption = computed(() => {
         itemStyle: { color: '#27D2BF', borderWidth: 2, borderColor: '#fff' },
         areaStyle: {
           color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
             colorStops: [
               { offset: 0, color: 'rgba(39, 210, 191, 0.18)' },
               { offset: 1, color: 'rgba(39, 210, 191, 0.02)' },
@@ -324,7 +406,8 @@ const subjectData = computed(() => {
   }
   // 没有数据时给个示例结构，让图表不空
   const total = numberValue(statistics.value.question_count ?? statistics.value.questions)
-  if (total > 0) return [{ name: '题目总数', value: total }]
+  if (total > 0)
+    return [{ name: '题目总数', value: total }]
   return []
 })
 
@@ -378,7 +461,8 @@ const materialSubjectData = computed(() => {
     }))
   }
   const total = numberValue(statistics.value.material_count)
-  if (total > 0) return [{ name: '资料总数', value: total }]
+  if (total > 0)
+    return [{ name: '资料总数', value: total }]
   return []
 })
 
@@ -423,7 +507,8 @@ const materialSubjectOption = computed(() => ({
 }))
 
 function numberValue(value) {
-  if (Array.isArray(value) || typeof value === 'object') return 0
+  if (Array.isArray(value) || typeof value === 'object')
+    return 0
   return Number(value) || 0
 }
 
@@ -432,8 +517,8 @@ function normalizeTrend(data) {
   if (Array.isArray(source)) {
     return source.map((item, index) => ({
       date: item.date ?? item.day ?? item.label ?? `第 ${index + 1} 天`,
-      visits: numberValue(item.uv ?? item.visits ?? item.visit_count ?? item.count ?? item.value),
-      users: numberValue(item.users ?? item.user_count ?? item.unique_users ?? item.uv),
+      visits: numberValue(item.pv ?? item.uv ?? item.visits ?? item.visit_count ?? item.count ?? item.value),
+      users: numberValue(item.uv ?? item.users ?? item.user_count ?? item.unique_users),
     }))
   }
   if (source && typeof source === 'object') {
@@ -450,7 +535,7 @@ async function loadStatistics() {
   loading.value = true
   loadError.value = ''
   try {
-    const result = await phpAdminApi.accessStats()
+    const result = await phpAdminApi.accessStats({ days: trendDays.value })
     statistics.value = result.data?.statistics || result.data?.stats || result.data || {}
   }
   catch (error) {
@@ -489,51 +574,60 @@ const secTotal = ref(0)
 
 const secColumns = [
   { title: 'IP 地址', key: 'ip', width: 150 },
-  { title: '风险等级', key: 'risk_level', width: 100, render: row => {
-    if (row.risk_level === 'high') return h('n-tag', { type: 'error', size: 'small', round: true }, { default: () => '高度可疑' })
+  { title: '风险等级', key: 'risk_level', width: 100, render: (row) => {
+    if (row.risk_level === 'high')
+      return h('n-tag', { type: 'error', size: 'small', round: true }, { default: () => '高度可疑' })
     return h('n-tag', { type: 'warning', size: 'small', round: true }, { default: () => '异常' })
-  }},
-  { title: '触发场景', key: 'scenarios', width: 200, render: row => {
+  } },
+  { title: '触发场景', key: 'scenarios', width: 200, render: (row) => {
     const scenarioNames = {
-      'api_rate_abuse': 'API速率滥用',
-      'path_scanning': '路径扫描',
-      'high_total_volume': '高请求量',
-      'scan_pattern_dense': '扫描特征密集',
+      api_rate_abuse: 'API速率滥用',
+      path_scanning: '路径扫描',
+      high_total_volume: '高请求量',
+      scan_pattern_dense: '扫描特征密集',
     }
     let list = []
     if (Array.isArray(row.scenarios)) {
       list = row.scenarios
-    } else if (typeof row.scenarios === 'string' && row.scenarios) {
-      try { list = JSON.parse(row.scenarios) } catch { list = [] }
     }
-    if (!list.length) return h('span', { style: 'color: var(--n-text-color-3)' }, '-')
+    else if (typeof row.scenarios === 'string' && row.scenarios) {
+      try {
+        list = JSON.parse(row.scenarios)
+      }
+      catch {
+        list = []
+      }
+    }
+    if (!list.length)
+      return h('span', { style: 'color: var(--n-text-color-3)' }, '-')
     return h('div', { class: 'sec-scenarios' }, list.map(sid =>
       h('n-tag', {
         size: 'small',
         type: sid === 'path_scanning' || sid === 'scan_pattern_dense' ? 'error' : 'warning',
         style: 'margin-right: 4px; margin-bottom: 4px;',
         round: true,
-      }, { default: () => scenarioNames[sid] || sid })
+      }, { default: () => scenarioNames[sid] || sid }),
     ))
-  }},
+  } },
   { title: 'API 请求', key: 'api_count', width: 90, render: row => row.api_count?.toLocaleString() },
   { title: '扫描特征', key: 'scan_count', width: 90, render: row => row.scan_count?.toLocaleString() },
   { title: '404 次数', key: 'status_404', width: 90, render: row => row.status_404?.toLocaleString() },
   { title: '总请求', key: 'total_count', width: 90, render: row => row.total_count?.toLocaleString() },
   { title: '地理位置', key: 'location', ellipsis: { tooltip: true } },
-  { title: '关联用户', key: 'users', width: 160, render: row => {
-    if (!row.users?.length) return h('span', { style: 'color: var(--n-text-color-3)' }, '无')
+  { title: '关联用户', key: 'users', width: 160, render: (row) => {
+    if (!row.users?.length)
+      return h('span', { style: 'color: var(--n-text-color-3)' }, '无')
     return h('div', { class: 'sec-users' }, row.users.map(u =>
-      h('n-tag', { size: 'small', style: 'margin-right: 4px; margin-bottom: 4px;' }, { default: () => u.username })
+      h('n-tag', { size: 'small', style: 'margin-right: 4px; margin-bottom: 4px;' }, { default: () => u.username }),
     ))
-  }},
+  } },
   { title: '最近活跃', key: 'last_seen', width: 150, render: row => formatTimeAgo(row.last_seen) },
   {
     title: '操作',
     key: 'actions',
     width: 220,
     fixed: 'right',
-    render: row => {
+    render: (row) => {
       const children = []
       if (row.banned) {
         children.push(h('n-tag', { type: 'error', size: 'small', round: true, style: 'margin-right:6px;' }, { default: () => '已封禁' }))
@@ -544,7 +638,8 @@ const secColumns = [
           loading: banLoadingMap[row.ip],
           onClick: () => handleUnban(row),
         }, { default: () => '解封' }))
-      } else {
+      }
+      else {
         children.push(h('n-button', {
           size: 'small',
           type: 'error',
@@ -570,21 +665,31 @@ const secPaginationProps = computed(() => ({
   pageSize: secPageSize.value,
   itemCount: secTotal.value,
   showSizePicker: false,
-  onChange: (page) => { secPage.value = page; loadSecIpList() },
+  onChange: (page) => {
+    secPage.value = page
+    loadSecIpList()
+  },
 }))
 
 function formatTimeAgo(t) {
-  if (!t) return '-'
+  if (!t)
+    return '-'
   try {
     const d = new Date(t.replace(' ', 'T'))
-    if (isNaN(d.getTime())) return t
+    if (isNaN(d.getTime()))
+      return t
     const now = new Date()
     const diff = (now - d) / 1000
-    if (diff < 0) return t.slice(5, 16)
-    if (diff < 60) return '刚刚'
-    if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`
-    if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`
-    if (diff < 86400 * 7) return `${Math.floor(diff / 86400)} 天前`
+    if (diff < 0)
+      return t.slice(5, 16)
+    if (diff < 60)
+      return '刚刚'
+    if (diff < 3600)
+      return `${Math.floor(diff / 60)} 分钟前`
+    if (diff < 86400)
+      return `${Math.floor(diff / 3600)} 小时前`
+    if (diff < 86400 * 7)
+      return `${Math.floor(diff / 86400)} 天前`
     return t.slice(0, 16) // YYYY-MM-DD HH:mm
   }
   catch {
@@ -593,12 +698,14 @@ function formatTimeAgo(t) {
 }
 
 function formatScanTime(t) {
-  if (!t) return '从未扫描'
+  if (!t)
+    return '从未扫描'
   return formatTimeAgo(t)
 }
 
 async function loadSecStatus() {
-  if (!session.isRoot) return
+  if (!session.isRoot)
+    return
   try {
     const result = await phpAdminApi.securityScanStatus()
     secStatus.value = result.data || {}
@@ -609,7 +716,8 @@ async function loadSecStatus() {
 }
 
 async function loadSecIpList() {
-  if (!session.isRoot) return
+  if (!session.isRoot)
+    return
   secLoading.value = true
   try {
     const result = await phpAdminApi.securityIpList({
@@ -631,7 +739,7 @@ async function loadSecIpList() {
 async function quickScan() {
   secScanning.value = true
   try {
-    const result = await phpAdminApi.securityScanQuick()
+    await phpAdminApi.securityScanQuick()
     await loadSecStatus()
     await loadSecIpList()
     const count = secStatus.value.total_abnormal ?? 0
@@ -653,7 +761,7 @@ async function forceScan() {
     $message.success(result.launch_info || '完整扫描已启动，正在后台处理...')
     // 打印调试信息到 console
     if (result.debug) {
-      console.log('[安全扫描调试信息]', result.debug)
+      console.warn('[安全扫描调试信息]', result.debug)
     }
     // 轮询扫描状态，直到完成或超时
     // 注意：扫描中只查状态，不刷列表，避免频繁请求
@@ -671,9 +779,10 @@ async function forceScan() {
           if (status === 'finished') {
             const count = secStatus.value.total_abnormal ?? 0
             $message.success(count > 0 ? `扫描完成，发现 ${count} 个异常 IP` : '扫描完成，未发现异常 IP')
-          } else {
+          }
+          else {
             const reason = secStatus.value.last_scan?.result_info || '未知原因'
-            $message.warning('扫描失败：' + reason)
+            $message.warning(`扫描失败：${reason}`)
           }
           secScanningFull.value = false
           return
@@ -681,12 +790,14 @@ async function forceScan() {
         // 继续轮询（只查状态，不刷列表，减少请求次数）
         if (Date.now() - startTime < maxWait) {
           setTimeout(poll, interval)
-        } else {
+        }
+        else {
           // 超时了
           secScanningFull.value = false
           $message.warning('扫描仍在进行中（补充地理位置信息较慢），请稍后刷新查看')
         }
-      } catch (e) {
+      }
+      catch (e) {
         console.error('轮询扫描状态出错:', e)
         secScanningFull.value = false
       }
@@ -730,12 +841,15 @@ function handleBan(row) {
           $message.success(res.message || `IP ${row.ip} 已成功封禁`)
           // 刷新列表以更新 banned 状态
           await loadSecIpList()
-        } else {
+        }
+        else {
           $message.error(res.message || '封禁失败')
         }
-      } catch (e) {
+      }
+      catch (e) {
         $message.error(e.message || '封禁请求失败')
-      } finally {
+      }
+      finally {
         banLoadingMap[row.ip] = false
       }
     },
@@ -755,12 +869,15 @@ function handleUnban(row) {
         if (res.success) {
           $message.success(res.message || `IP ${row.ip} 已解封`)
           await loadSecIpList()
-        } else {
+        }
+        else {
           $message.error(res.message || '解封失败')
         }
-      } catch (e) {
+      }
+      catch (e) {
         $message.error(e.message || '解封请求失败')
-      } finally {
+      }
+      finally {
         banLoadingMap[row.ip] = false
       }
     },
@@ -785,12 +902,15 @@ async function fetchIpLogs() {
       logDrawerTotal.value = data.total || 0
       logDrawerFile.value = data.log_file || ''
       logLines.value = data.lines || []
-    } else {
+    }
+    else {
       $message.error(res.message || '加载日志失败')
     }
-  } catch (e) {
+  }
+  catch (e) {
     $message.error(e.message || '日志请求失败')
-  } finally {
+  }
+  finally {
     logLoading.value = false
   }
 }
@@ -814,7 +934,13 @@ function copyLogs() {
     ta.value = text
     document.body.appendChild(ta)
     ta.select()
-    try { document.execCommand('copy'); $message.success('已复制到剪贴板') } catch { $message.error('复制失败') }
+    try {
+      document.execCommand('copy')
+      $message.success('已复制到剪贴板')
+    }
+    catch {
+      $message.error('复制失败')
+    }
     document.body.removeChild(ta)
   })
 }
@@ -838,11 +964,15 @@ function downloadLogs() {
 }
 
 function formatSize(bytes) {
-  if (!bytes) return '0 B'
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB'
-  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB'
+  if (!bytes)
+    return '0 B'
+  if (bytes < 1024)
+    return `${bytes} B`
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
 }
 
 // 管理员才加载安全数据
@@ -862,7 +992,9 @@ if (session.isRoot) {
   background: var(--n-color);
   border-radius: 12px;
   border: 1px solid var(--n-border-color);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
   overflow: hidden;
 }
 .stat-card::before {
@@ -888,7 +1020,10 @@ if (session.isRoot) {
   font-size: 22px;
   flex-shrink: 0;
 }
-.stat-info { flex: 1; min-width: 0; }
+.stat-info {
+  flex: 1;
+  min-width: 0;
+}
 .stat-label {
   font-size: 13px;
   color: var(--n-text-color-3);
@@ -950,7 +1085,9 @@ if (session.isRoot) {
   padding: 12px;
   border-radius: 10px;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
   border: 1px solid var(--n-border-color);
 }
 .shortcut-item:hover {
@@ -1008,13 +1145,13 @@ if (session.isRoot) {
   margin-top: 4px;
 }
 .sec-stat--warn .sec-stat-value {
-  color: #F6A623;
+  color: #f6a623;
 }
 .sec-stat--danger .sec-stat-value {
-  color: #E8463A;
+  color: #e8463a;
 }
 .sec-stat--info .sec-stat-value {
-  color: #3C2ECA;
+  color: #3c2eca;
 }
 .sec-users {
   display: flex;
@@ -1022,12 +1159,25 @@ if (session.isRoot) {
 }
 
 @media (max-width: 640px) {
-  .trend-chart { height: 240px; }
-  .chart-wrap--sm .subject-chart { height: 240px; }
-  .stat-value { font-size: 20px; }
-  .sec-summary { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .sec-stat { padding: 12px 8px; }
-  .sec-stat-value { font-size: 22px; }
+  .trend-chart {
+    height: 240px;
+  }
+  .chart-wrap--sm .subject-chart {
+    height: 240px;
+  }
+  .stat-value {
+    font-size: 20px;
+  }
+  .sec-summary {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .sec-stat {
+    padding: 12px 8px;
+  }
+  .sec-stat-value {
+    font-size: 22px;
+  }
 }
 
 /* IP 日志抽屉 */
@@ -1043,5 +1193,24 @@ if (session.isRoot) {
   white-space: pre;
   word-break: break-all;
   tab-size: 2;
+}
+.trend-switch {
+  margin-left: 10px;
+}
+.month-stat {
+  padding: 14px 10px;
+  text-align: center;
+  background: rgba(128, 128, 128, 0.06);
+  border-radius: 10px;
+}
+.month-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.month-label {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--n-text-color-3);
 }
 </style>

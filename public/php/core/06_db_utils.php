@@ -462,6 +462,10 @@ try {
         PRIMARY KEY (stat_date, visitor_hash)
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_site_visit_visitors_date ON site_visit_daily_visitors(stat_date)");
+    // 老库补 PV 列（PV=浏览量，UV=独立访客）
+    try { $db->exec('ALTER TABLE site_visit_daily ADD COLUMN pv_count INTEGER NOT NULL DEFAULT 0'); } catch (Throwable $ignored) {}
+    // 用户最近活跃时间（在线人数统计）
+    try { $db->exec('ALTER TABLE users ADD COLUMN last_seen_at DATETIME'); } catch (Throwable $ignored) {}
     $db->exec("CREATE TABLE IF NOT EXISTS site_visit_rate_limits (
         bucket_key TEXT PRIMARY KEY,
         window_start INTEGER NOT NULL,

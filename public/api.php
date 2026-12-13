@@ -38,6 +38,9 @@ require_once __DIR__ . '/php/core/14_quality_check.php';    // 题库质量质�
 
 // ===== 业务模块 =====
 require_once __DIR__ . '/php/modules/21_import_helpers.php'; // importExtractQuestions, pcvl*, examB*
+
+// 登录用户活跃时间（在线人数统计，60 秒限频）
+if (isLoggedIn()) touchUserPresence();
 require_once __DIR__ . '/php/modules/22_knowledge_actions.php'; // 知识点学习 / 真人讲解 handlers
 require_once __DIR__ . '/php/modules/20_action_router.php';  // TOP: switch (needs EVERYTHING above ✅)
 require_once __DIR__ . '/php/modules/00_fallback.php';       // fallback (needs jsonOut ✅)

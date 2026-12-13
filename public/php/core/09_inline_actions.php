@@ -9,6 +9,9 @@ function recordSiteVisit(): void {
         $hash = siteVisitorHash($visitor, $date);
         if (!siteRateAllowed('visit:' . substr($hash, 0, 48), 2, 60)) return;
         $db->exec('BEGIN IMMEDIATE');
+        // PV：每次访问都累加
+        $db->exec("INSERT INTO site_visit_daily(stat_date, uv_count, pv_count, updated_at) VALUES('" . SQLite3::escapeString($date) . "', 0, 1, CURRENT_TIMESTAMP) ON CONFLICT(stat_date) DO UPDATE SET pv_count=pv_count+1, updated_at=CURRENT_TIMESTAMP");
+        // UV：同一访客当天只计一次
         $stmt = $db->prepare('INSERT OR IGNORE INTO site_visit_daily_visitors(stat_date, visitor_hash) VALUES(?, ?)');
         $stmt->bindValue(1, $date, SQLITE3_TEXT);
         $stmt->bindValue(2, $hash, SQLITE3_TEXT);
@@ -20,6 +23,21 @@ function recordSiteVisit(): void {
     } catch (Throwable $e) {
         try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
         error_log('site visit failed: ' . $e->getMessage());
+    }
+}
+
+// 记录登录用户的最近活跃时间（60 秒内只写一次，用于在线人数统计）
+function touchUserPresence(): void {
+    global $db;
+    $uid = (int)($_SESSION['uid'] ?? 0);
+    if ($uid <= 0) return;
+    $now = time();
+    if ($now - (int)($_SESSION['presence_at'] ?? 0) < 60) return;
+    $_SESSION['presence_at'] = $now;
+    try {
+        dbQuery($db, 'UPDATE users SET last_seen_at=CURRENT_TIMESTAMP WHERE id=?', [$uid]);
+    } catch (Throwable $e) {
+        error_log('touch presence failed: ' . $e->getMessage());
     }
 }
 

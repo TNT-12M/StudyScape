@@ -245,8 +245,8 @@ export const phpWritingMaterialApi = {
 
 export const phpAdminApi = {
   panel: () => phpAction('get_admin_panel'),
-  accessStats: () => phpAction('admin_access_stats', {}, { bypassCsrf: true }),
-  statistics: () => phpAction('admin_access_stats', {}, { bypassCsrf: true }),
+  accessStats: data => phpAction('admin_access_stats', data || {}, { bypassCsrf: true }),
+  statistics: data => phpAction('admin_access_stats', data || {}, { bypassCsrf: true }),
   securityScanStatus: () => phpAction('security_scan_status', {}, { bypassCsrf: true }),
   securityScanQuick: () => phpAction('security_scan_quick', {}),
   securityScanForce: () => phpAction('security_scan_force', {}),

@@ -2238,7 +2238,7 @@ if ($action) {
                     ]);
                 }
                 $trend = [];
-                $todayUv = 0; $uv7d = 0; $peak = ['date' => null, 'uv' => 0];
+                $todayUv = 0; $todayPv = 0; $uv7d = 0; $pv7d = 0; $uvPeriod = 0; $pvPeriod = 0; $monthSummary = []; $peak = ['date' => null, 'uv' => 0];
                 // 题库分布（科目维度）
                 $bySubjectRows = dbFetchAll($db, 'SELECT subject, COUNT(*) AS c FROM questions GROUP BY subject ORDER BY c DESC LIMIT 8');
                 $by_subject = [];
@@ -2258,19 +2258,36 @@ if ($action) {
                 foreach ($matSubjRows as $r) {
                     $material_by_subject[] = ['subject' => $r['subject'] ?: '未分类', 'count' => (int)$r['c']];
                 }
+                $days = (int)($_POST['days'] ?? 7);
+                if (!in_array($days, [7, 30, 90], true)) $days = 7;
                 if (isRoot()) {
-                    for ($i = 6; $i >= 0; $i--) {
+                    for ($i = $days - 1; $i >= 0; $i--) {
                         $date = $today->modify('-' . $i . ' days')->format('Y-m-d');
-                        $row = dbFetchOne($db, 'SELECT uv_count FROM site_visit_daily WHERE stat_date=?', [$date]);
-                        $trend[] = ['date' => $date, 'label' => substr($date, 5), 'uv' => (int)($row['uv_count'] ?? 0)];
+                        $row = dbFetchOne($db, 'SELECT uv_count, pv_count FROM site_visit_daily WHERE stat_date=?', [$date]);
+                        $trend[] = ['date' => $date, 'label' => substr($date, 5), 'uv' => (int)($row['uv_count'] ?? 0), 'pv' => (int)($row['pv_count'] ?? 0)];
                     }
-                    $todayUv = (int)($trend[6]['uv'] ?? 0);
-                    $uv7d = array_sum(array_column($trend, 'uv'));
+                    $lastPoint = $trend[$days - 1] ?? ['uv' => 0, 'pv' => 0];
+                    $todayUv = (int)$lastPoint['uv'];
+                    $todayPv = (int)$lastPoint['pv'];
+                    $uvPeriod = array_sum(array_column($trend, 'uv'));
+                    $pvPeriod = array_sum(array_column($trend, 'pv'));
+                    $last7 = array_slice($trend, -7);
+                    $uv7d = array_sum(array_column($last7, 'uv'));
+                    $pv7d = array_sum(array_column($last7, 'pv'));
                     foreach ($trend as $point) { if ((int)$point['uv'] > (int)$peak['uv']) $peak = $point; }
                     $open = dbFetchOne($db, "SELECT COUNT(*) AS c FROM user_feedback WHERE status IN ('open','processing')");
                     $metrics['feedback_open_count'] = (int)($open['c'] ?? 0);
+                    $metrics['attempt_count'] = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM exam_attempts')['c'] ?? 0);
+                    $metrics['answer_count'] = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM exam_answers')['c'] ?? 0);
+                    $metrics['online_count'] = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM users WHERE last_seen_at IS NOT NULL AND last_seen_at >= datetime('now','-10 minutes')")['c'] ?? 0);
+                    $monthStart = $today->format('Y-m-01');
+                    $monthPv = (int)(dbFetchOne($db, 'SELECT COALESCE(SUM(pv_count),0) AS c FROM site_visit_daily WHERE stat_date >= ?', [$monthStart])['c'] ?? 0);
+                    $monthUv = (int)(dbFetchOne($db, 'SELECT COALESCE(SUM(uv_count),0) AS c FROM site_visit_daily WHERE stat_date >= ?', [$monthStart])['c'] ?? 0);
+                    $monthNewUsers = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM users WHERE date(created_at) >= ?', [$monthStart])['c'] ?? 0);
+                    $monthAnswers = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM exam_answers a JOIN exam_attempts t ON t.id=a.attempt_id WHERE date(t.started_at) >= ?', [$monthStart])['c'] ?? 0);
+                    $monthSummary = ['month' => $today->format('Y-m'), 'pv' => $monthPv, 'uv' => $monthUv, 'new_users' => $monthNewUsers, 'answers' => $monthAnswers];
                 }
-                jsonOut(true, '', array_merge($metrics, ['timezone' => 'Asia/Shanghai', 'today' => ['date' => $today->format('Y-m-d'), 'uv' => $todayUv], 'summary' => ['uv_7d' => $uv7d, 'average_uv' => round($uv7d / 7, 2), 'peak_uv' => (int)$peak['uv'], 'peak_date' => $peak['date']], 'trend' => $trend, 'by_subject' => $by_subject, 'by_type' => $by_type, 'material_by_subject' => $material_by_subject]));
+                jsonOut(true, '', array_merge($metrics, ['timezone' => 'Asia/Shanghai', 'days' => $days, 'today' => ['date' => $today->format('Y-m-d'), 'uv' => $todayUv, 'pv' => $todayPv], 'summary' => ['uv_7d' => $uv7d, 'pv_7d' => $pv7d, 'uv_period' => $uvPeriod, 'pv_period' => $pvPeriod, 'average_uv' => round($uvPeriod / $days, 2), 'peak_uv' => (int)$peak['uv'], 'peak_date' => $peak['date']], 'month_summary' => $monthSummary, 'trend' => $trend, 'by_subject' => $by_subject, 'by_type' => $by_type, 'material_by_subject' => $material_by_subject]));
                 break;
 
             // ==================== 安全监控 ====================
