@@ -1,5 +1,13 @@
 <template>
-  <NModal v-model:show="show" preset="card" title="欢迎来到学境" class="guide-modal" :mask-closable="false" :closable="false">
+  <NModal
+    v-model:show="show"
+    preset="card"
+    title="欢迎来到学境"
+    class="guide-modal"
+    :style="{ width: 'min(520px, 92vw)' }"
+    :mask-closable="false"
+    :closable="false"
+  >
     <div v-if="videoUrl" class="video-slot">
       <template v-if="isVideoFile">
         <video :src="videoUrl" controls preload="metadata" />
@@ -85,9 +93,6 @@ onMounted(loadState)
 </script>
 
 <style scoped>
-.guide-modal :deep(.n-modal-card) {
-  width: min(560px, 92vw);
-}
 .video-slot {
   margin-bottom: 16px;
   border-radius: 10px;
