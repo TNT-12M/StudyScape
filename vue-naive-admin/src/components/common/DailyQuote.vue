@@ -41,6 +41,8 @@
 </template>
 
 <script setup>
+import { phpWritingMaterialApi } from '@/api/php-modules'
+
 // 每日一言组件：浏览器端直接请求 hitokoto.cn，按本地日期缓存
 // 选 c(漫画) d(文学) i(互联网) k(哲学)，鼓励学习励志类
 const HITOKOTO_URL = 'https://v1.hitokoto.cn/?c=c&c=d&c=i&c=k&encode=json'
@@ -191,9 +193,40 @@ async function fetchEnglishQuote() {
   }
 }
 
-onMounted(() => {
+// 管理员在后台切换为「手动素材」时，直接展示手动素材；否则沿用在线 API
+async function initMaterials() {
+  try {
+    const result = await phpWritingMaterialApi.public()
+    const data = result.data || {}
+    if (data.mode === 'manual') {
+      const zh = data.zh
+      const en = data.en
+      if (zh?.content) {
+        quote.value = String(zh.content).trim()
+        from.value = String(zh.author || '').trim()
+      }
+      else {
+        apply(pickFallback())
+      }
+      if (en?.content) {
+        englishQuote.value = String(en.content).trim()
+        englishTranslation.value = String(en.translation || '').trim()
+      }
+      else {
+        applyEnglish(ENGLISH_FALLBACKS[new Date().getDate() % ENGLISH_FALLBACKS.length])
+      }
+      loading.value = false
+      englishLoading.value = false
+      return
+    }
+  }
+  catch { /* 接口异常时回退到在线 API */ }
   fetchQuote()
   fetchEnglishQuote()
+}
+
+onMounted(() => {
+  initMaterials()
 })
 </script>
 

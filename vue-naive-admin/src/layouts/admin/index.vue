@@ -49,6 +49,9 @@
         <RouterLink v-if="session.isRoot" to="/StudyScape/announcements" @click="closeOnMobile">
           <span class="menu-icon">📢</span><span class="menu-text">公告管理</span>
         </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/writing" @click="closeOnMobile">
+          <span class="menu-icon">📝</span><span class="menu-text">作文素材</span>
+        </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/ocr" @click="closeOnMobile">
           <span class="menu-icon">🔍</span><span class="menu-text">智能 OCR 审核</span>
         </RouterLink>

@@ -2057,6 +2057,85 @@ if ($action) {
                 break;
 
             // ---------- 公告管理（仅 root） ----------
+            // ===== 作文素材：API/手动模式 + 手动素材管理 =====
+            case 'writing_material_public':
+                if (!getUid()) jsonOut(false, '请先登录');
+                $wmMode = appSettingGet('writing_material_mode', 'api') === 'manual' ? 'manual' : 'api';
+                $wmPayload = ['mode' => $wmMode, 'zh' => null, 'en' => null];
+                if ($wmMode === 'manual') {
+                    $wmDay = (int)date('Ymd');
+                    foreach (['zh', 'en'] as $wmLang) {
+                        $wmRows = dbFetchAll($db, 'SELECT id, content, translation, author FROM writing_materials WHERE lang=? AND is_active=1 ORDER BY id ASC', [$wmLang]);
+                        if ($wmRows) {
+                            $wmRow = $wmRows[$wmDay % count($wmRows)];
+                            $wmPayload[$wmLang] = [
+                                'content' => (string)$wmRow['content'],
+                                'translation' => (string)$wmRow['translation'],
+                                'author' => (string)$wmRow['author'],
+                            ];
+                        }
+                    }
+                }
+                jsonOut(true, '', $wmPayload);
+                break;
+
+            case 'admin_writing_material_list':
+                requireRoot();
+                $wmItems = dbFetchAll($db, 'SELECT id, lang, content, translation, author, is_active, created_at, updated_at FROM writing_materials ORDER BY id DESC');
+                foreach ($wmItems as &$wmItem) {
+                    $wmItem['is_active'] = (bool)$wmItem['is_active'];
+                    foreach (['created_at', 'updated_at'] as $wmField) {
+                        if ($wmItem[$wmField] !== null) $wmItem[$wmField] = formatDbUtcTimestamp($wmItem[$wmField]);
+                    }
+                }
+                unset($wmItem);
+                jsonOut(true, '', [
+                    'items' => $wmItems,
+                    'mode' => appSettingGet('writing_material_mode', 'api') === 'manual' ? 'manual' : 'api',
+                ]);
+                break;
+
+            case 'admin_writing_material_save':
+                $wmAdminUid = requireRoot();
+                $wmId = (int)($_POST['id'] ?? 0);
+                $wmLang = trim((string)($_POST['lang'] ?? 'zh')) === 'en' ? 'en' : 'zh';
+                $wmContent = trim((string)($_POST['content'] ?? ''));
+                $wmTranslation = trim((string)($_POST['translation'] ?? ''));
+                $wmAuthor = trim((string)($_POST['author'] ?? ''));
+                $wmActive = (int)($_POST['is_active'] ?? 1) ? 1 : 0;
+                if ($wmContent === '') jsonOut(false, '素材内容不能为空');
+                if (mb_strlen($wmContent) > 2000) jsonOut(false, '素材内容不能超过 2000 字');
+                if (mb_strlen($wmTranslation) > 2000) jsonOut(false, '译文不能超过 2000 字');
+                if (mb_strlen($wmAuthor) > 60) jsonOut(false, '出处不能超过 60 字');
+                if ($wmId > 0) {
+                    if (!dbFetchOne($db, 'SELECT id FROM writing_materials WHERE id=?', [$wmId])) jsonOut(false, '素材不存在');
+                    dbQuery($db, 'UPDATE writing_materials SET lang=?, content=?, translation=?, author=?, is_active=?, updated_at=CURRENT_TIMESTAMP WHERE id=?', [$wmLang, $wmContent, $wmTranslation, $wmAuthor, $wmActive, $wmId]);
+                    log_admin_action('update_writing_material', $wmAdminUid, ['id' => $wmId]);
+                    jsonOut(true, '素材已更新', ['id' => $wmId]);
+                }
+                dbQuery($db, 'INSERT INTO writing_materials(lang, content, translation, author, is_active, created_by) VALUES(?, ?, ?, ?, ?, ?)', [$wmLang, $wmContent, $wmTranslation, $wmAuthor, $wmActive, $wmAdminUid]);
+                $wmNewId = (int)$db->lastInsertRowID();
+                log_admin_action('create_writing_material', $wmAdminUid, ['id' => $wmNewId]);
+                jsonOut(true, '素材已添加', ['id' => $wmNewId]);
+                break;
+
+            case 'admin_writing_material_delete':
+                $wmAdminUid = requireRoot();
+                $wmDelId = (int)($_POST['id'] ?? 0);
+                if ($wmDelId <= 0) jsonOut(false, '参数错误');
+                dbQuery($db, 'DELETE FROM writing_materials WHERE id=?', [$wmDelId]);
+                log_admin_action('delete_writing_material', $wmAdminUid, ['id' => $wmDelId]);
+                jsonOut(true, '素材已删除');
+                break;
+
+            case 'admin_writing_material_mode':
+                $wmAdminUid = requireRoot();
+                $wmNewMode = trim((string)($_POST['mode'] ?? 'api')) === 'manual' ? 'manual' : 'api';
+                appSettingSet('writing_material_mode', $wmNewMode);
+                log_admin_action('set_writing_material_mode', $wmAdminUid, ['mode' => $wmNewMode]);
+                jsonOut(true, $wmNewMode === 'manual' ? '已切换为手动素材' : '已切换为调用 API');
+                break;
+
             case 'admin_announcement_list':
                 $adminUid = requireRoot();
                 $page = max(1, (int)($_POST['page'] ?? 1));

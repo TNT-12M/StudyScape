@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 20;
+$MIGRATION_VERSION = 21;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -584,4 +584,20 @@ _runOnce($db, 20, '会员激活码：users 会员字段 + 激活码表 + 确认 
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_member_email_tokens_token ON member_email_tokens(token)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_member_email_tokens_code ON member_email_tokens(code_id)");
+});
+
+_runOnce($db, 21, '作文素材手动库 writing_materials', function() use ($db) {
+    // 手动素材：纯文本，支持 emoji 等 Unicode 字符（SQLite TEXT 按 UTF-8 存储）
+    $db->exec("CREATE TABLE IF NOT EXISTS writing_materials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lang TEXT NOT NULL DEFAULT 'zh',
+        content TEXT NOT NULL DEFAULT '',
+        translation TEXT NOT NULL DEFAULT '',
+        author TEXT NOT NULL DEFAULT '',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_writing_materials_lang ON writing_materials(lang, is_active)");
 });

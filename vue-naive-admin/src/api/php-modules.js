@@ -235,6 +235,14 @@ export const phpAdminAnnouncementApi = {
   publish: id => phpAction('admin_announcement_publish', { id }),
 }
 
+export const phpWritingMaterialApi = {
+  public: () => phpAction('writing_material_public', {}),
+  adminList: () => phpAction('admin_writing_material_list', {}),
+  save: data => phpAction('admin_writing_material_save', data),
+  remove: id => phpAction('admin_writing_material_delete', { id }),
+  setMode: mode => phpAction('admin_writing_material_mode', { mode }),
+}
+
 export const phpAdminApi = {
   panel: () => phpAction('get_admin_panel'),
   accessStats: () => phpAction('admin_access_stats', {}, { bypassCsrf: true }),
