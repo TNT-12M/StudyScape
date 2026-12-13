@@ -298,8 +298,35 @@ function refreshItemCategories(item) {
   }
 }
 
+function startFileNameMarquee(e) {
+  const cell = e.currentTarget
+  const text = cell.firstElementChild
+  if (!text)
+    return
+  const distance = text.scrollWidth - cell.clientWidth
+  if (distance <= 0)
+    return
+  text.style.setProperty('--marquee-distance', `-${distance}px`)
+  text.style.animation = `file-name-marquee ${Math.max(2, distance / 40)}s linear infinite alternate`
+}
+
+function stopFileNameMarquee(e) {
+  const text = e.currentTarget.firstElementChild
+  if (text)
+    text.style.animation = ''
+}
+
 const columns = [
-  { title: '文件名', key: 'filename', ellipsis: { tooltip: true } },
+  {
+    title: '文件名',
+    key: 'filename',
+    render: row => h('div', {
+      class: 'file-name-cell',
+      title: row.filename,
+      onMouseenter: startFileNameMarquee,
+      onMouseleave: stopFileNameMarquee,
+    }, [h('span', { class: 'file-name-text' }, row.filename || '-')]),
+  },
   { title: '学段', key: 'education_level', render: row => row.education_level === 'senior' ? '高中' : '初中', width: 80 },
   { title: '分类', key: 'category_name', width: 100, render: row => row.category_name ? h('n-tag', { size: 'small' }, { default: () => row.category_name }) : '-' },
   { title: '科目', key: 'subject', width: 100 },
@@ -823,5 +850,22 @@ onMounted(async () => {
 
 .file-item-status {
   flex: 0 0 auto;
+}
+:deep(.file-name-cell) {
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:deep(.file-name-text) {
+  display: inline-block;
+}
+@keyframes file-name-marquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(var(--marquee-distance, 0));
+  }
 }
 </style>
