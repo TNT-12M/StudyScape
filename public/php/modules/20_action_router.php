@@ -849,24 +849,21 @@ if ($action) {
 
                 $now = memberNowUtc();
                 $codeExpiresAt = gmdate('Y-m-d H:i:s', strtotime($now . ' UTC') + $codeExpireHours * 3600);
-                // 先插占位行拿 id（code 有 UNIQUE 约束，用随机临时值避免冲突）
-                $tmpCode = 'tmp_' . bin2hex(random_bytes(8));
+                // 生成 20 位随机短码（绑定信息以 member_codes 表为准），冲突则重试
+                $code = '';
+                for ($i = 0; $i < 5; $i++) {
+                    $candidate = memberGenerateShortCode();
+                    if (!dbFetchOne($db, "SELECT id FROM member_codes WHERE code=?", [$candidate])) {
+                        $code = $candidate;
+                        break;
+                    }
+                }
+                if ($code === '') jsonOut(false, '激活码生成失败，请重试');
                 dbQuery($db, "INSERT INTO member_codes (code, user_id, nickname, email, duration_days, code_expires_at, status, created_by, created_at) VALUES (?,?,?,?,?,?,0,?,?)",
-                    [$tmpCode, $userId, $nickname, $email, $durationDays, $codeExpiresAt, getUid(), $now]);
+                    [$code, $userId, $nickname, $email, $durationDays, $codeExpiresAt, getUid(), $now]);
                 $codeId = (int)$db->lastInsertRowID();
-
-                $payload = [
-                    'uid' => $userId,
-                    'nick' => $nickname,
-                    'mail' => $email,
-                    'dur' => $durationDays,
-                    'cid' => $codeId,
-                    'nonce' => bin2hex(random_bytes(8)),
-                ];
-                $code = memberEncryptCode($payload);
-                dbQuery($db, "UPDATE member_codes SET code=? WHERE id=?", [$code, $codeId]);
                 log_admin_action('member_generate', $userId);
-                jsonOut(true, '生成成功', ['code_id' => $codeId, 'code' => $code, 'nickname' => $nickname, 'email' => $email]);
+                jsonOut(true, '生成成功', ['code_id' => $codeId, 'code' => $code, 'display' => memberFormatCode($code), 'nickname' => $nickname, 'email' => $email]);
                 break;
 
             // 后台：激活码列表
@@ -909,11 +906,25 @@ if ($action) {
                 if ($code === '') jsonOut(false, '请输入激活码');
                 if (!siteRateAllowed('member_req_user_' . $uid, 1, 60)) jsonOut(false, '操作过于频繁，请稍后再试');
 
-                $payload = memberDecryptCode($code);
-                if ($payload === null) jsonOut(false, '激活码无效或已被篡改');
-                $codeId = (int)($payload['cid'] ?? 0);
-                $boundEmail = trim((string)($payload['mail'] ?? ''));
-                if ($codeId <= 0 || $boundEmail === '') jsonOut(false, '激活码无效');
+                // 优先按短码查库；查不到再兼容旧版长密文码
+                $row = null;
+                if (strlen($code) <= 40) {
+                    $norm = memberNormalizeCode($code);
+                    if ($norm !== '') {
+                        $row = dbFetchOne($db, "SELECT id, status, code_expires_at, user_id, duration_days, nickname, email FROM member_codes WHERE code=?", [$norm]);
+                    }
+                }
+                if (!$row) {
+                    $legacy = memberDecryptCode($code);
+                    $legacyId = $legacy !== null ? (int)($legacy['cid'] ?? 0) : 0;
+                    if ($legacyId > 0) {
+                        $row = dbFetchOne($db, "SELECT id, status, code_expires_at, user_id, duration_days, nickname, email FROM member_codes WHERE id=?", [$legacyId]);
+                    }
+                }
+                if (!$row) jsonOut(false, '激活码无效或已被篡改');
+                $codeId = (int)$row['id'];
+                $boundEmail = trim((string)($row['email'] ?? ''));
+                if ($boundEmail === '') jsonOut(false, '激活码无效');
 
                 $me = dbFetchOne($db, "SELECT email, is_member, member_until FROM users WHERE id=?", [$uid]);
                 if (!$me) jsonOut(false, '用户不存在');
@@ -924,8 +935,6 @@ if ($action) {
                 // 已是有效会员
                 if (memberIsActive($me)) jsonOut(false, '你已经是会员，无需重复激活');
 
-                $row = dbFetchOne($db, "SELECT id, status, code_expires_at, user_id, duration_days, nickname, email FROM member_codes WHERE id=? AND code=?", [$codeId, $code]);
-                if (!$row) jsonOut(false, '激活码不存在');
                 $status = (int)$row['status'];
                 if ($status === 1) jsonOut(false, '该激活码已被使用');
                 if ($status === 2) jsonOut(false, '该激活码已作废');
@@ -944,7 +953,7 @@ if ($action) {
                 // 发确认邮件（hash 路由；确认页在顶层 /member/confirm，public 不要求登录）
                 $siteUrl = appSiteUrl();
                 $confirmUrl = $siteUrl . '/StudyScape/#/member/confirm?token=' . urlencode($token);
-                $nick = htmlspecialchars($payload['nick'] ?? $boundEmail, ENT_QUOTES, 'UTF-8');
+                $nick = htmlspecialchars($row['nickname'] ?: $boundEmail, ENT_QUOTES, 'UTF-8');
                 $urlSafe = htmlspecialchars($confirmUrl, ENT_QUOTES, 'UTF-8');
                 $subject = '【StudyScape】会员激活确认';
                 $body = '<div style="max-width:520px;margin:0 auto;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">'

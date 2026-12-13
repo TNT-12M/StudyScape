@@ -12,7 +12,7 @@
           <n-input
             v-model:value="code"
             type="textarea"
-            placeholder="粘贴激活码"
+            placeholder="粘贴激活码（如 ABCD-EFGH-2345-6789-JKLM，字母不区分大小写）"
             :autosize="{ minRows: 3, maxRows: 6 }"
           />
         </n-form-item>

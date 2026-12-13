@@ -235,7 +235,7 @@ async function generate() {
       duration_days: days,
       code_expire_hours: form.value.code_expire_hours,
     })
-    resultCode.value = res.data?.code || ''
+    resultCode.value = res.data?.display || res.data?.code || ''
     resultUser.value = (res.data?.nickname || '') + (res.data?.email ? `（${res.data.email}）` : '')
     // 计算展示过期时间（小时）
     const exp = new Date(Date.now() + form.value.code_expire_hours * 3600 * 1000)
@@ -248,9 +248,17 @@ async function generate() {
   finally { generating.value = false }
 }
 
+function formatCode(code) {
+  const raw = String(code || '')
+  if (raw.length === 20 && /^[A-Z0-9]+$/.test(raw))
+    return raw.replace(/(.{4})(?=.)/g, '$1-')
+  return raw
+}
+
 async function copyCode(code) {
   if (!code)
     return
+  code = formatCode(code)
   try {
     await navigator.clipboard.writeText(code)
     $message.success('激活码已复制到剪贴板')

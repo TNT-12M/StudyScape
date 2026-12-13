@@ -32,6 +32,31 @@ function memberBase64UrlDecode(string $data): ?string {
     return $raw === false ? null : $raw;
 }
 
+// 短码字符集：去掉易混淆的 0 / O / 1 / I，共 32 个字符
+const MEMBER_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const MEMBER_CODE_LENGTH = 20;
+
+// 生成随机短码（20 字符 ≈ 100 bit 熵；绑定信息以数据库为准）
+function memberGenerateShortCode(): string {
+    $alphabet = MEMBER_CODE_ALPHABET;
+    $max = strlen($alphabet) - 1;
+    $code = '';
+    for ($i = 0; $i < MEMBER_CODE_LENGTH; $i++) {
+        $code .= $alphabet[random_int(0, $max)];
+    }
+    return $code;
+}
+
+// 归一化用户输入的短码：去空格/横线，统一大写
+function memberNormalizeCode(string $code): string {
+    return preg_replace('/[^A-Z0-9]/', '', strtoupper(trim($code))) ?? '';
+}
+
+// 展示用：每 4 位加一个横线，方便手抄
+function memberFormatCode(string $code): string {
+    return trim(chunk_split($code, 4, '-'), '-');
+}
+
 // 加密生成激活码密文
 function memberEncryptCode(array $payload): string {
     $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
