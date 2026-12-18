@@ -73,8 +73,13 @@ try {
         $db->exec("INSERT INTO schema_migrations(version) VALUES('education_level_category_v1')");
         $db->exec('COMMIT');
     }
-    $db->exec("UPDATE questions SET education_level='junior' WHERE education_level IS NULL OR education_level='' OR education_level NOT IN ('junior','senior')");
-    $db->exec("UPDATE questions SET category=question_type WHERE category IS NULL OR category='' OR category NOT IN ('single','multiple','judge','fill','multi_fill','short')");
+    // 历史数据规范化只需执行一次：十万级题目全表 UPDATE 放到每次请求会导致所有接口卡顿 1s+
+    $normMigration = dbFetchOne($db, "SELECT version FROM schema_migrations WHERE version='questions_level_category_normalize_v1'");
+    if (!$normMigration) {
+        $db->exec("UPDATE questions SET education_level='junior' WHERE education_level IS NULL OR education_level='' OR education_level NOT IN ('junior','senior')");
+        $db->exec("UPDATE questions SET category=question_type WHERE category IS NULL OR category='' OR category NOT IN ('single','multiple','judge','fill','multi_fill','short')");
+        $db->exec("INSERT OR IGNORE INTO schema_migrations(version) VALUES('questions_level_category_normalize_v1')");
+    }
     $db->exec("UPDATE materials SET education_level='junior' WHERE education_level IS NULL OR education_level='' OR education_level NOT IN ('junior','senior')");
     $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_education_level ON questions(education_level)");
     $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_level_subject ON questions(education_level, subject)");
