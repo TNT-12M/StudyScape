@@ -83,10 +83,73 @@ function normalizeMathText(text) {
   return source
 }
 
+// 去掉 \rlap{...} / \llap{...} / \clap{...} 这类 KaTeX 不支持的包装命令，保留其中内容
+function stripLatexWrapper(source, command) {
+  const needle = `\\${command}`
+  let out = ''
+  let i = 0
+  while (i < source.length) {
+    const idx = source.indexOf(needle, i)
+    if (idx === -1) {
+      out += source.slice(i)
+      break
+    }
+    const after = idx + needle.length
+    if (/[a-z]/i.test(source[after] || '')) {
+      out += source.slice(i, after)
+      i = after
+      continue
+    }
+    let j = after
+    while (source[j] === ' ' || source[j] === '\t')
+      j++
+    if (source[j] !== '{') {
+      out += source.slice(i, after)
+      i = after
+      continue
+    }
+    let depth = 0
+    let end = -1
+    for (let k = j; k < source.length; k++) {
+      const ch = source[k]
+      if (ch === '\\') {
+        k++
+        continue
+      }
+      if (ch === '{') {
+        depth++
+      }
+      else if (ch === '}') {
+        depth--
+        if (depth === 0) {
+          end = k
+          break
+        }
+      }
+    }
+    if (end === -1) {
+      out += source.slice(i, after)
+      i = after
+      continue
+    }
+    out += source.slice(i, idx) + source.slice(j + 1, end)
+    i = end + 1
+  }
+  return out
+}
+
 // KaTeX 不支持 \xlongequal（来自 chemfig/extarrows 语料），在渲染前归一化为等价原语：
 // 单参数 \xlongequal{A} → 等号上方写 A；双参数 \xlongequal{A}{B} → 上 A 下 B；空参数即普通等号
 function normalizeLatex(text) {
   let source = String(text ?? '')
+  // OCR 语料中偶见 \rlap / \llap / \clap（KaTeX 不支持），剥掉包装只保留内容
+  if (/\\(?:rlap|llap|clap)\s*\{/.test(source)) {
+    source = stripLatexWrapper(source, 'rlap')
+    source = stripLatexWrapper(source, 'llap')
+    source = stripLatexWrapper(source, 'clap')
+  }
+  // \rlap{_{113}}^{\wedge 278} 这类 OCR 核素写法：去掉误识别的 \wedge
+  source = source.replace(/\^\{\\wedge([^{}]*)\}/g, (_, inner) => `^{${inner.trim()}}`)
   if (!source.includes('\\xlongequal'))
     return source
   const wrapText = value => (/[\u4E00-\u9FA5]/.test(value) ? `\\text{${value}}` : value)
@@ -97,30 +160,127 @@ function normalizeLatex(text) {
   return source
 }
 
+function isBareMathStart(text, i) {
+  const ch = text[i]
+  if (ch === '\\') {
+    const next = text[i + 1] || ''
+    // \( \[ 属于定界符，不当作裸公式起点
+    return /[a-z]/i.test(next)
+  }
+  if (ch === '^' || ch === '_')
+    return /[a-z0-9({]/i.test(text[i + 1] || '')
+  return false
+}
+
+function findBareMathEnd(text, start) {
+  let depth = 0
+  let i = start
+  while (i < text.length) {
+    const ch = text[i]
+    if (ch === '\\') {
+      let j = i + 1
+      if (j < text.length && /[a-z]/i.test(text[j])) {
+        while (j < text.length && /[a-z]/i.test(text[j]))
+          j++
+      }
+      else {
+        j++
+      }
+      i = j
+      continue
+    }
+    if (ch === '{') {
+      depth++
+      i++
+      continue
+    }
+    if (ch === '}') {
+      if (depth === 0)
+        break
+      depth--
+      i++
+      continue
+    }
+    // 花括号内允许中文等任意字符（如 \text{一定条件}）
+    if (depth > 0) {
+      i++
+      continue
+    }
+    if (ch === '<' || ch === '$')
+      break
+    if (!/[\w+\-*/=()[\]<>|~!^\s%:.]/.test(ch))
+      break
+    i++
+  }
+  let end = i
+  while (end > start && /\s/.test(text[end - 1]))
+    end--
+  return end
+}
+
+function wrapBareMathChunk(text) {
+  let out = ''
+  let i = 0
+  while (i < text.length) {
+    if (isBareMathStart(text, i)) {
+      const end = findBareMathEnd(text, i)
+      const raw = text.slice(i, end)
+      const trimmed = raw.trimEnd()
+      if (trimmed.length >= 2) {
+        out += `\\(${trimmed}\\)${raw.slice(trimmed.length)}`
+        i = end
+        continue
+      }
+    }
+    out += text[i]
+    i++
+  }
+  return out
+}
+
+// 把裸 LaTeX（无 $ 定界符）包成 \(...\)；已带定界符的片段与 HTML 标签原样跳过
 function wrapBareMath(text) {
-  // 已有分隔符则不处理
-  if (MATH_DELIMITER_RE.test(text))
-    return text
-  // 安全版：以数学特征开头，中间填充字符不含 \ ^ _（避免与特征起始符重叠导致回溯）
-  // 结构：MIDDLE (FILLER MIDDLE)* FILLER*  ——  O(n)，无灾难性回溯
-  // 注意：^ _ 后必须紧跟字母/数字/括号才算上下标（排除填空题"______"这类纯下划线）
-  const MIDDLE = '(?:\\\\[a-z]+(?:\\{[^{}]*\\})*|\\^[a-z0-9(]|_[a-z0-9(])'
-  const FILLER = '[a-z0-9+\\-*/=()[\\]{}<>.|~\\s]'
-  // MIDDLE 必须以反斜杠 / ^ / _ 起始，FILLER 字符类不含这三个起始符，交换字符不会产生新的 MIDDLE 起点
-  // eslint-disable-next-line regexp/no-super-linear-backtracking
-  const re = new RegExp(`${MIDDLE}(?:${FILLER}*${MIDDLE})*${FILLER}*`, 'gi')
-  return text.replace(re, (match) => {
-    const trimmed = match.trim()
-    if (!trimmed || trimmed.length < 2)
-      return match
-    return `\\(${trimmed}\\)`
-  })
+  const source = String(text ?? '')
+  let out = ''
+  let chunk = ''
+  let i = 0
+  const flush = () => {
+    if (chunk) {
+      out += wrapBareMathChunk(chunk)
+      chunk = ''
+    }
+  }
+  while (i < source.length) {
+    const ch = source[i]
+    if (ch === '<') {
+      const end = source.indexOf('>', i)
+      if (end !== -1) {
+        flush()
+        out += source.slice(i, end + 1)
+        i = end + 1
+        continue
+      }
+    }
+    if (source.startsWith('$$', i) || source.startsWith('\\(', i) || source.startsWith('\\[', i)) {
+      const close = source.startsWith('$$', i) ? '$$' : (source.startsWith('\\(', i) ? '\\)' : '\\]')
+      const end = source.indexOf(close, i + 2)
+      if (end !== -1) {
+        flush()
+        out += source.slice(i, end + 2)
+        i = end + 2
+        continue
+      }
+    }
+    chunk += ch
+    i++
+  }
+  flush()
+  return out
 }
 
 export function renderMathInHtml(value) {
   let source = normalizeMathText(String(value ?? ''))
-  if (!MATH_DELIMITER_RE.test(source))
-    source = wrapBareMath(source)
+  source = wrapBareMath(source)
   if (!MATH_DELIMITER_RE.test(source))
     return source
   const wrapper = document.createElement('div')
@@ -145,6 +305,11 @@ export function renderMathInHtml(value) {
   catch {
     return source
   }
+  // 仍有无法解析的公式时降级成纯文本，避免页面出现红色错误源码
+  wrapper.querySelectorAll('.katex-error').forEach((node) => {
+    const fallback = (node.textContent || '').replace(/\\([a-z]+)/gi, '$1')
+    node.replaceWith(document.createTextNode(fallback))
+  })
   return wrapper.innerHTML
 }
 
