@@ -275,7 +275,7 @@ const previewContent = computed(() => {
   return renderRichText(content)
 })
 const rules = { subject: { required: true, message: '请输入科目' }, education_level: { required: true, message: '请选择学段' }, content: { required: true, message: '请输入题干' }, correct_answer: { required: true, message: '请输入答案' } }
-const columns = [{ type: 'selection' }, { title: '展开', key: 'expand', width: 60, render: row => h(NButton, { size: 'small', quaternary: true, onClick: () => toggleExpand(row.id) }, { default: () => expandedRowKeys.value.includes(row.id) ? '收起' : '展开' }) }, { title: 'ID', key: 'id', width: 70 }, { title: '科目', key: 'subject', width: 100 }, { title: '学段', key: 'education_level', render: row => row.education_level === 'senior' ? '高中' : '初中', width: 80 }, { title: '题型', key: 'question_type', render: row => labelOf(row.question_type), width: 100 }, { title: '题干摘要', key: 'content', width: 500, render: row => h('span', { class: 'question-summary', title: plainSummary(row.content, 240) }, plainSummary(row.content, 120)) }, { title: '难度', key: 'difficulty', width: 75 }, { title: '分值', key: 'points', width: 70 }, { title: '质量', key: 'quality', width: 130, render: (row) => {
+const columns = [{ type: 'selection' }, { title: '展开', key: 'expand', width: 60, render: row => h(NButton, { size: 'small', quaternary: true, onClick: () => toggleExpand(row.id) }, { default: () => expandedRowKeys.value.includes(row.id) ? '收起' : '展开' }) }, { title: 'ID', key: 'id', width: 70 }, { title: '科目', key: 'subject', width: 100 }, { title: '学段', key: 'education_level', render: row => row.education_level === 'senior' ? '高中' : '初中', width: 80 }, { title: '题型', key: 'question_type', render: row => labelOf(row.question_type), width: 100 }, { title: '题干摘要', key: 'content', width: 500, render: row => h('div', { class: 'question-summary question-summary--rich', title: plainSummary(row.content, 240), innerHTML: summaryHtml(row.content) }) }, { title: '难度', key: 'difficulty', width: 75 }, { title: '分值', key: 'points', width: 70 }, { title: '质量', key: 'quality', width: 130, render: (row) => {
   const q = row.quality || 'good'
   const map = { good: { type: 'success', label: '✅ 正常' }, poor: { type: 'warning', label: '⚠️ 瑕疵' }, trash: { type: 'error', label: '❌ 坏题' } }
   const cfg = map[q] || map.good
@@ -317,6 +317,12 @@ function renderFullContent(value) {
   if (!content.trim())
     return '<span style="color:var(--n-text-color-3)">暂无内容</span>'
   return renderRichText(content)
+}
+function summaryHtml(value) {
+  const source = String(value || '').replace(/<img\b[^>]*>/gi, '')
+  if (!source.trim())
+    return '<span class="question-placeholder">暂无题干内容</span>'
+  return renderRichText(source)
 }
 function plainSummary(value, limit = 120) {
   const source = String(value || '')
@@ -795,6 +801,14 @@ onMounted(async () => {
   line-height: 1.55;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+.question-summary--rich {
+  max-height: 6.4em;
+  overflow: hidden;
+}
+.question-summary--rich :deep(.katex-display) {
+  margin: 0.2em 0;
+  overflow: hidden;
 }
 .question-preview {
   min-height: 150px;
