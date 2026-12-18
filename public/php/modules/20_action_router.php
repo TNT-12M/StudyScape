@@ -2240,7 +2240,7 @@ if ($action) {
                 $trend = [];
                 $todayUv = 0; $todayPv = 0; $uv7d = 0; $pv7d = 0; $uvPeriod = 0; $pvPeriod = 0; $monthSummary = []; $peak = ['date' => null, 'uv' => 0];
                 // 题库分布（科目维度）
-                $bySubjectRows = dbFetchAll($db, 'SELECT subject, COUNT(*) AS c FROM questions GROUP BY subject ORDER BY c DESC LIMIT 8');
+                $bySubjectRows = dbFetchAll($db, 'SELECT subject, COUNT(*) AS c FROM questions GROUP BY subject ORDER BY c DESC');
                 $by_subject = [];
                 foreach ($bySubjectRows as $r) {
                     $by_subject[] = ['subject' => $r['subject'] ?: '未分类', 'count' => (int)$r['c']];
@@ -2253,7 +2253,7 @@ if ($action) {
                     $by_type[] = ['type' => $r['question_type'], 'label' => $typeLabels[$r['question_type']] ?? $r['question_type'], 'count' => (int)$r['c']];
                 }
                 // 资料分布（科目维度）
-                $matSubjRows = dbFetchAll($db, 'SELECT subject, COUNT(*) AS c FROM materials GROUP BY subject ORDER BY c DESC LIMIT 8');
+                $matSubjRows = dbFetchAll($db, 'SELECT subject, COUNT(*) AS c FROM materials GROUP BY subject ORDER BY c DESC');
                 $material_by_subject = [];
                 foreach ($matSubjRows as $r) {
                     $material_by_subject[] = ['subject' => $r['subject'] ?: '未分类', 'count' => (int)$r['c']];
