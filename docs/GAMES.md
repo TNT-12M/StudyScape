@@ -14,7 +14,8 @@
   ```
   留空时使用内置示例题。父页面也可 `iframe.contentWindow.SS_PK.setQuestions([...])` 注入。
 - 框架已含：抢答锁、倒计时、按键（Q/P、1-4、A-D）、计分、连胜展示、音效（WebAudio 合成）、结算页、移动端布局。
-- 待填：真实题目、可能的分学科题库与结果上报。
+- 站内 PK 页可从 StudyScape 题库按学科/学段/难度取单选题（`game_pk_questions`，后端把 `correct_answer` 映射成选项下标），再通过 `SS_PK.setQuestions()` 注入；也可切回内置示例题。
+- 待填：更多题型（多选/填空）、结果上报与服务端判分。
 
 ## 2. 化学小岛（Vue + 后端进度）
 
@@ -30,15 +31,18 @@
 - 实时进度：每答一题就调用 `game_island_save_progress`（状态 `playing`），结算时按得分 ≥60 记为 `cleared`；`best_score` 只升不降。
 - 打卡：每天一次，奖励积分来自 `platform.island_checkin_points`（默认 5），写入 `point_logs`。
 - 榜单：按通关关卡数 → 最好成绩之和 → 打卡次数排序，返回前 20 与我的排名。
-- 接口：`game_island_bootstrap`、`game_island_leaderboard`（GET），`game_island_save_progress`、`game_island_checkin`（POST）。
+- 成就：登岛第一步、三星旅人、半岛之主、满星岛主、连续打卡 3/7 天、高分探索者，全部由现有进度实时计算，不额外存状态。
+- 打卡日历：近 14 天逐日标记，今日高亮。
+- 今日推荐：自动定位第一个未通关的已解锁关卡，一键跳转。
+- 接口：`game_island_bootstrap`、`game_island_leaderboard`、`game_pk_questions`（GET），`game_island_save_progress`、`game_island_checkin`（POST）。
 
 ## 3. 验证
 
-`_gh/ss/games-e2e.ps1`（本地 PHP server 8099）：初始化、解锁规则、保存进度、最好成绩不回退、榜单、打卡发积分、重复打卡拒绝、GET 写操作拒绝、第二关通关。当前 15/15 通过。
+`_gh/ss/games-e2e.ps1`（本地 PHP server 8099）：初始化、成就与打卡日历、解锁规则、保存进度、最好成绩不回退、今日推荐、榜单、打卡发积分、重复打卡拒绝、GET 写操作拒绝、第二关通关、PK 题库取题与答案下标。当前 20/20 通过。
 
 ## 4. 已知边界
 
-- 目前都是单机/本地玩法，没有实时对战房间、匹配或 WebSocket。
+- 目前都是单机/本地玩法，没有实时对战房间、匹配或 WebSocket；PK 答案在浏览器端判定，不做防作弊。
 - 化学小岛题目是前端配置；后续可迁到后端题库并按知识点自动取题。
 - PK 擂台赛没有服务端计分与防作弊；适合课堂同屏或娱乐。
 - 小岛榜单是站内全站榜，暂未做赛季/班级维度。

@@ -64,6 +64,11 @@
       <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
         <n-gi>
           <n-card title="关卡挑战" :bordered="false">
+            <template #header-extra>
+              <n-button v-if="recommendation" size="small" type="warning" ghost @click="openRecommendation">
+                今日推荐：{{ recommendation.node_name }} · 第 {{ recommendation.level }} 关
+              </n-button>
+            </template>
             <template v-if="selected">
               <n-space align="center" size="small" style="margin-bottom:12px">
                 <span class="selected-icon" :style="{ background: `${selected.color}22`, borderColor: selected.color }">{{ selected.icon }}</span>
@@ -136,6 +141,38 @@
           </n-card>
         </n-gi>
       </n-grid>
+
+      <n-card :bordered="false" title="小岛成就">
+        <template #header-extra>
+          <n-tag size="small" type="success">
+            已获得 {{ achievements.earned }} / {{ achievements.total }}
+          </n-tag>
+        </template>
+        <n-grid :cols="isMobile ? 2 : 4" :x-gap="12" :y-gap="12">
+          <n-gi v-for="item in achievements.items" :key="item.key">
+            <div class="achievement" :class="{ done: item.done }">
+              <span class="ach-icon">{{ item.icon }}</span>
+              <div class="ach-main">
+                <b>{{ item.name }}</b>
+                <div class="muted">
+                  {{ item.desc }}
+                </div>
+              </div>
+            </div>
+          </n-gi>
+        </n-grid>
+        <n-divider />
+        <div class="muted" style="margin-bottom:8px">
+          近 14 天打卡
+        </div>
+        <div class="checkin-strip">
+          <div v-for="d in checkinDays" :key="d.date" class="checkin-day" :class="{ checked: d.checked, today: d.is_today }">
+            <span class="cd-label">{{ d.label }}</span>
+            <span class="cd-dot">{{ d.checked ? '✓' : '·' }}</span>
+            <span class="cd-week">{{ d.weekday }}</span>
+          </div>
+        </div>
+      </n-card>
     </n-space>
 
     <!-- 答题弹窗 -->
@@ -226,6 +263,9 @@ const myRank = ref(0)
 const points = ref(0)
 const selectedKey = ref('')
 const checkingIn = ref(false)
+const achievements = reactive({ items: [], earned: 0, total: 0 })
+const checkinDays = ref([])
+const recommendation = ref(null)
 
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
 const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
@@ -262,6 +302,9 @@ async function load() {
     leaderboard.value = data.leaderboard || []
     myRank.value = Number(data.my_rank || 0)
     points.value = Number(data.points || 0)
+    Object.assign(achievements, data.achievements || { items: [], earned: 0, total: 0 })
+    checkinDays.value = data.checkin_days || []
+    recommendation.value = data.recommendation || null
     if (!selectedKey.value && nodes.value.length)
       selectedKey.value = nodes.value[0].key
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
@@ -275,6 +318,16 @@ function selectNode(node) {
   selectedKey.value = node.key
   if (!node.unlocked)
     $message.info('先完成上一站至少一个关卡')
+}
+
+function openRecommendation() {
+  if (!recommendation.value)
+    return
+  const node = nodes.value.find(n => n.key === recommendation.value.node_key)
+  if (!node)
+    return
+  selectedKey.value = node.key
+  startLevel(recommendation.value.level)
 }
 
 async function doCheckin() {
@@ -602,5 +655,65 @@ onMounted(load)
   .node-stars {
     font-size: 9px;
   }
+}
+.achievement {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px dashed var(--n-border-color);
+  border-radius: 10px;
+  opacity: 0.55;
+  height: 100%;
+}
+.achievement.done {
+  opacity: 1;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--n-primary-color) 45%, var(--n-border-color));
+  background: color-mix(in srgb, var(--n-primary-color) 6%, transparent);
+}
+.ach-icon {
+  font-size: 26px;
+  flex-shrink: 0;
+}
+.ach-main {
+  min-width: 0;
+}
+.ach-main b {
+  font-size: 13.5px;
+}
+.checkin-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.checkin-day {
+  flex: 0 0 auto;
+  width: 52px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 8px;
+  padding: 6px 4px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--n-text-color-3);
+}
+.checkin-day.checked {
+  border-color: var(--n-primary-color);
+  color: var(--n-primary-color);
+  background: color-mix(in srgb, var(--n-primary-color) 8%, transparent);
+}
+.checkin-day.today {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--n-primary-color) 25%, transparent);
+}
+.cd-dot {
+  font-size: 14px;
+  font-weight: 700;
+}
+.cd-week {
+  font-size: 10px;
 }
 </style>

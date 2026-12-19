@@ -111,3 +111,49 @@ function gameIslandLeaderboard($db, int $limit = 20): array {
     unset($r);
     return $rows;
 }
+
+// 小岛成就：只根据已有进度/打卡实时计算，不额外存状态
+function gameIslandAchievements($db, int $uid): array {
+    $agg = gameIslandAggregate($db, $uid);
+    $streak = gameIslandStreak($db, $uid);
+    $perNode = dbFetchAll($db, "SELECT node_key, COUNT(*) AS c FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared' GROUP BY node_key", [$uid]);
+    $threeStarNodes = 0;
+    foreach ($perNode as $row) { if ((int)$row['c'] >= 3) $threeStarNodes++; }
+    $defs = [
+        ['key' => 'first_step',  'name' => '登岛第一步', 'desc' => '通关任意 1 关',      'icon' => '🌱', 'done' => $agg['cleared'] >= 1],
+        ['key' => 'three_star',  'name' => '三星旅人',   'desc' => '任意一站 3 关全通',  'icon' => '⭐', 'done' => $threeStarNodes >= 1],
+        ['key' => 'half_island', 'name' => '半岛之主',   'desc' => '累计通关 9 关',      'icon' => '🧭', 'done' => $agg['cleared'] >= 9],
+        ['key' => 'master',      'name' => '满星岛主',   'desc' => '累计通关 18 关',     'icon' => '👑', 'done' => $agg['cleared'] >= 18],
+        ['key' => 'streak3',     'name' => '三日不断更', 'desc' => '连续打卡 3 天',      'icon' => '🔥', 'done' => $streak >= 3],
+        ['key' => 'streak7',     'name' => '七日守岛人', 'desc' => '连续打卡 7 天',      'icon' => '💎', 'done' => $streak >= 7],
+        ['key' => 'score240',    'name' => '高分探索者', 'desc' => '小岛积分 ≥ 240',     'icon' => '🚀', 'done' => $agg['score'] >= 240],
+    ];
+    $earned = 0;
+    foreach ($defs as $d) { if ($d['done']) $earned++; }
+    return ['items' => $defs, 'earned' => $earned, 'total' => count($defs)];
+}
+
+// 近 N 天打卡日历（北京时间）
+function gameIslandCheckinDays($db, int $uid, int $days = 14): array {
+    $days = max(1, min(60, $days));
+    $tz = new DateTimeZone('Asia/Shanghai');
+    $start = (new DateTimeImmutable('today', $tz))->modify('-' . ($days - 1) . ' days');
+    $rows = dbFetchAll($db, 'SELECT checkin_date FROM game_checkins WHERE user_id=? AND game_key=\'island\' AND checkin_date>=?', [$uid, $start->format('Y-m-d')]);
+    $checked = [];
+    foreach ($rows as $r) $checked[(string)$r['checkin_date']] = true;
+    $today = (new DateTimeImmutable('today', $tz))->format('Y-m-d');
+    $out = [];
+    $weekday = ['一', '二', '三', '四', '五', '六', '日'];
+    for ($i = 0; $i < $days; $i++) {
+        $d = $start->modify('+' . $i . ' days');
+        $key = $d->format('Y-m-d');
+        $out[] = [
+            'date' => $key,
+            'label' => $d->format('m-d'),
+            'weekday' => '周' . $weekday[(int)$d->format('N') - 1],
+            'checked' => isset($checked[$key]),
+            'is_today' => $key === $today,
+        ];
+    }
+    return $out;
+}
