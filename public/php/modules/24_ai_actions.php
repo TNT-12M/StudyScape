@@ -4,7 +4,8 @@
 function aiActionHandles(string $action): bool {
     return in_array($action, [
         'ai_status', 'ai_conversations', 'ai_conversation', 'ai_conversation_create',
-        'ai_conversation_delete', 'ai_chat',
+        'ai_conversation_delete', 'ai_chat', 'admin_ai_config', 'admin_ai_config_save',
+        'admin_ai_models',
     ], true);
 }
 
@@ -34,9 +35,52 @@ function aiRollbackChatAttempt($db, int $uid, int $conversationId, int $messageI
     }
 }
 
+function aiMaskedApiKey(string $key): string {
+    $length = strlen($key);
+    if ($length === 0) return '';
+    if ($length <= 8) return str_repeat('*', $length);
+    return substr($key, 0, 4) . str_repeat('*', min(12, $length - 8)) . substr($key, -4);
+}
+
+function aiModelsRequest(string $baseUrl, string $apiKey): array {
+    if (!function_exists('curl_init')) return ['ok' => false, 'message' => '服务器未启用 cURL'];
+    $ch = curl_init(rtrim($baseUrl, '/') . '/models');
+    curl_setopt_array($ch, [
+        CURLOPT_HTTPGET => true,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey, 'Accept: application/json'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 30,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_MAXREDIRS => 0,
+    ]);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($body === false || $status < 200 || $status >= 300) {
+        return ['ok' => false, 'message' => $status > 0 ? '模型服务返回 HTTP ' . $status : '模型服务网络请求失败'];
+    }
+    $decoded = json_decode($body, true);
+    if (!is_array($decoded)) return ['ok' => false, 'message' => '模型服务返回格式无效'];
+    $items = isset($decoded['data']) && is_array($decoded['data']) ? $decoded['data'] : $decoded;
+    $models = [];
+    foreach ($items as $item) {
+        $id = is_array($item) ? trim((string)($item['id'] ?? '')) : trim((string)$item);
+        if ($id !== '' && strlen($id) <= AI_MODEL_MAX_LENGTH) $models[$id] = true;
+    }
+    $models = array_keys($models);
+    sort($models, SORT_STRING);
+    return ['ok' => true, 'models' => $models];
+}
+
 function aiAction($db, string $action): void {
+    $adminRead = $action === 'admin_ai_config';
+    $adminWrite = in_array($action, ['admin_ai_config_save', 'admin_ai_models'], true);
     $read = in_array($action, ['ai_status', 'ai_conversations', 'ai_conversation'], true);
-    if ($action === 'ai_chat') {
+    if ($adminRead || $adminWrite) {
+        aiRequireMethod($adminRead ? 'GET' : 'POST');
+        $uid = requireRoot();
+    } elseif ($action === 'ai_chat') {
         if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') aiChatFail('请使用 POST');
         if (!isLoggedIn()) aiChatFail('请先登录');
         $uid = (int)getUid();
@@ -47,6 +91,73 @@ function aiAction($db, string $action): void {
     }
 
     switch ($action) {
+        case 'admin_ai_config': {
+            $config = aiConfig();
+            [$startUtc, $endUtc] = chinaTodayUtcBounds();
+            $stats = dbFetchOne($db, "SELECT COUNT(*) AS success_count, COUNT(DISTINCT user_id) AS user_count
+                FROM ai_messages WHERE role='assistant' AND created_at>=? AND created_at<?", [$startUtc, $endUtc]) ?: [];
+            jsonOut(true, '', [
+                'configured' => $config['api_key'] !== '',
+                'api_key_masked' => aiMaskedApiKey($config['api_key']),
+                'base_url' => $config['base_url'],
+                'model' => $config['model'],
+                'today_success_count' => (int)($stats['success_count'] ?? 0),
+                'today_user_count' => (int)($stats['user_count'] ?? 0),
+                'usage_date' => platformChinaDate(),
+            ]);
+            break;
+        }
+
+        case 'admin_ai_config_save': {
+            $apiKey = trim((string)($_POST['api_key'] ?? ''));
+            $baseUrl = trim((string)($_POST['base_url'] ?? ''));
+            $model = trim((string)($_POST['model'] ?? ''));
+            if (strlen($apiKey) > AI_API_KEY_MAX_LENGTH) jsonOut(false, 'API key 过长');
+            if ($baseUrl === '' || strlen($baseUrl) > AI_BASE_URL_MAX_LENGTH) jsonOut(false, 'Base URL 长度无效');
+            if ($model === '' || mb_strlen($model, 'UTF-8') > AI_MODEL_MAX_LENGTH) jsonOut(false, '模型名称长度无效');
+            $parts = parse_url($baseUrl);
+            if ($parts === false || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
+                || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+                jsonOut(false, 'Base URL 必须是有效的 http(s) 地址');
+            }
+            $baseUrl = rtrim($baseUrl, '/');
+            $settings = aiSettings();
+            $encrypted = (string)($settings['api_key_encrypted'] ?? '');
+            if ($apiKey !== '') $encrypted = aiEncryptApiKey($apiKey);
+            dbQuery($db, "INSERT INTO ai_settings(id, api_key_encrypted, base_url, model, updated_by, updated_at)
+                VALUES(1,?,?,?,?,CURRENT_TIMESTAMP)
+                ON CONFLICT(id) DO UPDATE SET api_key_encrypted=excluded.api_key_encrypted,
+                    base_url=excluded.base_url, model=excluded.model, updated_by=excluded.updated_by,
+                    updated_at=CURRENT_TIMESTAMP", [$encrypted, $baseUrl, $model, $uid]);
+            $config = aiConfig();
+            jsonOut(true, 'AI 配置已保存', [
+                'configured' => $config['api_key'] !== '',
+                'api_key_masked' => aiMaskedApiKey($config['api_key']),
+                'base_url' => $config['base_url'],
+                'model' => $config['model'],
+            ]);
+            break;
+        }
+
+        case 'admin_ai_models': {
+            $apiKey = trim((string)($_POST['api_key'] ?? ''));
+            $baseUrl = trim((string)($_POST['base_url'] ?? ''));
+            if (strlen($apiKey) > AI_API_KEY_MAX_LENGTH) jsonOut(false, 'API key 过长');
+            if ($baseUrl === '') $baseUrl = aiConfig()['base_url'];
+            if (strlen($baseUrl) > AI_BASE_URL_MAX_LENGTH) jsonOut(false, 'Base URL 过长');
+            $parts = parse_url($baseUrl);
+            if ($parts === false || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
+                || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+                jsonOut(false, 'Base URL 必须是有效的 http(s) 地址');
+            }
+            if ($apiKey === '') $apiKey = aiConfig()['api_key'];
+            if ($apiKey === '') jsonOut(false, '请先配置 API key');
+            $result = aiModelsRequest($baseUrl, $apiKey);
+            if (!$result['ok']) jsonOut(false, $result['message']);
+            jsonOut(true, '', ['models' => $result['models']]);
+            break;
+        }
+
         case 'ai_status': {
             $date = platformChinaDate();
             $used = (int)(dbFetchOne($db, 'SELECT used_count FROM ai_usage_daily WHERE user_id=? AND usage_date=?', [$uid, $date])['used_count'] ?? 0);

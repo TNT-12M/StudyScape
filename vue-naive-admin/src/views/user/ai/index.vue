@@ -83,7 +83,8 @@
                   {{ messageRole(item) === 'user' ? '我' : 'AI' }}
                 </div>
                 <div class="message-body">
-                  {{ messageContent(item) }}<span v-if="generating && index === messages.length - 1 && messageRole(item) === 'assistant'" class="cursor">▍</span>
+                  <div class="message-content" v-html="renderRichText(messageContent(item))" />
+                  <span v-if="generating && index === messages.length - 1 && messageRole(item) === 'assistant'" class="cursor">▍</span>
                 </div>
               </div>
             </div>
@@ -440,11 +441,24 @@ onBeforeUnmount(stopGeneration)
 .message-body {
   max-width: 82%;
   padding: 10px 14px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.7;
   border-radius: 12px;
   background: var(--n-color-modal);
+}
+.message-content :deep(p) {
+  margin: 0 0 0.75em;
+}
+.message-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+.message-content :deep(pre) {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+.message-content :deep(img) {
+  max-width: 100%;
 }
 .message.user .message-body {
   color: #fff;

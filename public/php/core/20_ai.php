@@ -37,19 +37,89 @@ _runOnce($db, 33, 'AI 答疑：会话、消息与每日用量', function () use 
     $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_usage_user_date ON ai_usage_daily(user_id, usage_date)");
 });
 
+_runOnce($db, 34, 'AI 答疑：管理配置', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS ai_settings (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        api_key_encrypted TEXT NOT NULL DEFAULT '',
+        base_url TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        updated_by INTEGER,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("INSERT OR IGNORE INTO ai_settings(id, api_key_encrypted, base_url, model) VALUES(1, '', '', '')");
+});
+
 const AI_DAILY_LIMIT = 10;
 const AI_MESSAGE_MAX_LENGTH = 2000;
 const AI_CONTEXT_MAX_MESSAGES = 20;
 const AI_CONTEXT_MAX_LENGTH = 24000;
+const AI_API_KEY_MAX_LENGTH = 4096;
+const AI_BASE_URL_MAX_LENGTH = 2048;
+const AI_MODEL_MAX_LENGTH = 200;
+const AI_KEY_CIPHERTEXT_PREFIX = 'v1:';
+
+function aiEncryptionKey(): string {
+    return sodium_crypto_generichash(
+        'studyscape.ai.api-key.v1',
+        loadPasswordKey(),
+        SODIUM_CRYPTO_SECRETBOX_KEYBYTES
+    );
+}
+
+function aiEncryptApiKey(string $apiKey): string {
+    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $ciphertext = sodium_crypto_secretbox($apiKey, $nonce, aiEncryptionKey());
+    return AI_KEY_CIPHERTEXT_PREFIX . base64_encode($nonce . $ciphertext);
+}
+
+function aiDecryptApiKey(string $encrypted): string {
+    if ($encrypted === '') return '';
+    if (!str_starts_with($encrypted, AI_KEY_CIPHERTEXT_PREFIX)) {
+        throw new RuntimeException('AI API key 密文版本无效');
+    }
+    $packed = base64_decode(substr($encrypted, strlen(AI_KEY_CIPHERTEXT_PREFIX)), true);
+    if ($packed === false || strlen($packed) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+        throw new RuntimeException('AI API key 密文格式无效');
+    }
+    $nonce = substr($packed, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $plaintext = sodium_crypto_secretbox_open(
+        substr($packed, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES),
+        $nonce,
+        aiEncryptionKey()
+    );
+    if ($plaintext === false) throw new RuntimeException('AI API key 密文无法解密');
+    return $plaintext;
+}
+
+function aiSettings(): array {
+    global $db;
+    return dbFetchOne($db, 'SELECT api_key_encrypted, base_url, model, updated_by, updated_at FROM ai_settings WHERE id=1') ?: [];
+}
 
 function aiConfig(): array {
-    $key = getenv('AI_API_KEY');
-    $baseUrl = getenv('AI_BASE_URL');
-    $model = getenv('AI_MODEL');
+    $envKey = getenv('AI_API_KEY');
+    $envBaseUrl = getenv('AI_BASE_URL');
+    $envModel = getenv('AI_MODEL');
+    $settings = aiSettings();
+    $key = '';
+    if ((string)($settings['api_key_encrypted'] ?? '') !== '') {
+        try {
+            $key = trim(aiDecryptApiKey((string)$settings['api_key_encrypted']));
+        } catch (Throwable $e) {
+            $key = '';
+        }
+    }
+    if ($key === '') $key = $envKey === false ? '' : trim($envKey);
+    $baseUrl = trim((string)($settings['base_url'] ?? ''));
+    if ($baseUrl === '') $baseUrl = $envBaseUrl === false ? '' : trim($envBaseUrl);
+    if ($baseUrl === '') $baseUrl = 'https://ai.88wk.org/v1';
+    $model = trim((string)($settings['model'] ?? ''));
+    if ($model === '') $model = $envModel === false ? '' : trim($envModel);
+    if ($model === '') $model = 'gpt-6.1-sol';
     return [
-        'api_key' => $key === false ? '' : trim($key),
-        'base_url' => rtrim($baseUrl === false || trim($baseUrl) === '' ? 'https://ai.88wk.org/v1' : trim($baseUrl), '/'),
-        'model' => $model === false || trim($model) === '' ? 'gpt-6.1-sol' : trim($model),
+        'api_key' => $key,
+        'base_url' => rtrim($baseUrl, '/'),
+        'model' => $model,
     ];
 }
 

@@ -23,6 +23,12 @@ export const phpAiApi = {
   chat: (data, options = {}) => phpStreamPost('ai_chat', data, options),
 }
 
+export const phpAdminAiApi = {
+  get: () => phpAction('admin_ai_config', {}, { method: 'GET' }),
+  save: data => phpAction('admin_ai_config_save', data),
+  fetchModels: data => phpAction('admin_ai_models', data),
+}
+
 export const phpVisitApi = {
   record: () => phpAction('record_visit', {}, { bypassCsrf: true }),
 }
