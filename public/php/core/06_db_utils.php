@@ -85,6 +85,11 @@ try {
     $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_level_subject ON questions(education_level, subject)");
     $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_match_key ON questions(match_key)");
     $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_source_qid ON questions(source_qid)");
+    // 题库导入查重是 WHERE content=? AND subject=? AND education_level=?，而 content 无索引：
+    // 同科目同学段的上万行要逐条比对全文，实测 11 万行时导入降到约 1 题/秒且随库增长继续变慢。
+    // 这里建 length(content) 表达式索引，配合查询侧补一个 length(content)=length(?) 条件即可走索引查找。
+    // 纯增量对象，删掉索引或回退代码都不影响正确性（见 PR 的回滚说明）。
+    $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_dedup ON questions(subject, education_level, length(content))");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_materials_education_level ON materials(education_level)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_materials_level_subject ON materials(education_level, subject)");
 
@@ -267,7 +272,38 @@ try {
             dbQuery($db, "UPDATE users SET email=?, role='root', is_initial_root=1, is_admin=1, is_approved=1, is_active=1 WHERE id=?", ['44175149@qq.com', (int)$lian['id']]);
         } else {
             // 按安装约定：只要初始 lian 不存在，就自动补建为 root。
-            dbQuery($db, "INSERT INTO users(username,email,password,role,is_initial_root,is_admin,is_approved,is_active) VALUES(?,?,?,?,1,1,1,1)", ['lian', '44175149@qq.com', encryptPassword('lian120208'), 'root']);
+            // 口令不再硬编码（仓库里任何人都能读到，等于公开初始 root 的密码）：
+            // 优先取环境变量 INITIAL_ADMIN_PASSWORD，否则随机生成并落盘到密码密钥同目录。
+            $adminPass = trim((string)(getenv('INITIAL_ADMIN_PASSWORD') !== false ? getenv('INITIAL_ADMIN_PASSWORD') : ''));
+            $passIsRandom = false;
+            if (strlen($adminPass) < 8) {
+                // 去掉易混淆字符与引号，避免手工抄错
+                $alphabet = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#%_=+-';
+                $adminPass = '';
+                $alphaMax = strlen($alphabet) - 1;
+                for ($i = 0; $i < 20; $i++) {
+                    $adminPass .= $alphabet[random_int(0, $alphaMax)];
+                }
+                $passIsRandom = true;
+            }
+            dbQuery($db, "INSERT INTO users(username,email,password,role,is_initial_root,is_admin,is_approved,is_active) VALUES(?,?,?,?,1,1,1,1)", ['lian', '44175149@qq.com', encryptPassword($adminPass), 'root']);
+            if ($passIsRandom) {
+                $credDir = dirname((string)passwordKeyPath());
+                $credFile = $credDir . DIRECTORY_SEPARATOR . 'initial-admin-credentials.txt';
+                if (!is_dir($credDir)) {
+                    @mkdir($credDir, 0700, true);
+                }
+                $written = @file_put_contents($credFile, "lian / {$adminPass}\n首次安装自动生成，请登录后立刻修改；本文件不在版本库内（runtime/ 已被 .gitignore 忽略）\n") !== false;
+                if ($written) {
+                    @chmod($credFile, 0600);
+                    error_log('StudyScape: 初始管理员口令已写入 ' . $credFile);
+                } else {
+                    // 不把口令写进日志。此时账号已建但口令未知：
+                    // 删除该 lian 账号，设置 INITIAL_ADMIN_PASSWORD 后重启即可重建。
+                    error_log('StudyScape: 初始管理员口令无法写入 ' . $credFile . '，请删除 lian 账号后设置 INITIAL_ADMIN_PASSWORD 环境变量重启重建');
+                }
+            }
+            unset($adminPass, $alphabet, $alphaMax, $i);
         }
         $db->exec("INSERT INTO schema_migrations(version) VALUES('roles_password_feedback_v1')");
         $db->exec('COMMIT');

@@ -15,6 +15,10 @@
 - 协作规范 `CONTRIBUTING.md`、发布流程 `docs/RELEASE.md`、PR 模板；本更新日志。
 - 部署脚本 `deploy/deploy-release.sh`（按 tag 部署：快照数据库 → 切 tag → 构建 → reload → 健康检查，失败自动回滚）与 `deploy/rollback.sh`（回滚，可选连数据库快照一起恢复）。
 
+### 安全
+
+- 初始 root 不再硬编码口令：`06_db_utils.php` 里补建 `lian` 时改为读环境变量 `INITIAL_ADMIN_PASSWORD`，未设置则随机生成 20 位口令并写入 `runtime/initial-admin-credentials.txt`（0600，不入库）。同步删除 `START-HERE.md` 中印出的管理员明文口令。
+
 ## [0.1.0] - 2026-12-19
 
 首个基线版本：把 2026-12-19 之前的 `main`（`a7db146`）标记为 v0.1.0。此后所有改动一律「分支 → PR → release」交付，不再直接推主分支或直接改线上。
