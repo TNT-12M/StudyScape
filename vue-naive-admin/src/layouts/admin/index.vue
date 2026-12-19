@@ -1,6 +1,7 @@
 <template>
   <div
     class="admin-shell"
+    :class="{ 'has-wallpaper': prefs.wallpaperUrl }"
     :style="prefs.wallpaperUrl ? { '--ss-wallpaper': `url(${prefs.wallpaperUrl})` } : undefined"
   >
     <!-- 全屏不透明全局壁纸：与用户端同一套显示层 -->
@@ -347,6 +348,11 @@ async function logout() {
   flex-direction: column;
   flex: 1;
   overflow: hidden;
+  background: var(--n-color-embedded);
+}
+.admin-shell.has-wallpaper .admin-main {
+  background: color-mix(in srgb, var(--n-color-embedded) 68%, transparent);
+  backdrop-filter: blur(2px);
 }
 .admin-header {
   height: 60px;
@@ -388,10 +394,29 @@ async function logout() {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  max-width: 1400px;
   width: 100%;
   padding: 24px 28px;
   box-sizing: border-box;
+}
+.admin-content :deep(.app-page) {
+  min-height: 100%;
+  background: transparent;
+}
+.admin-content :deep(.app-page > main) {
+  width: min(100%, 1400px);
+  margin: 0 auto;
+}
+.admin-content :deep(.n-card) {
+  background: color-mix(in srgb, var(--n-color) 92%, transparent);
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(10px);
+}
+.admin-shell.has-wallpaper .admin-content :deep(.n-card) {
+  background: color-mix(in srgb, var(--n-color) 76%, transparent);
+}
+.admin-content :deep(.n-data-table),
+.admin-content :deep(.n-list) {
+  background: transparent;
 }
 
 /* 移动端菜单按钮 */
