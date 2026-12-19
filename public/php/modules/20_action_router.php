@@ -2896,7 +2896,7 @@ if ($action) {
                 foreach ($normalized as &$q) {
                     // 从源头清洗 OCR 题号前缀
                     $q['content'] = normalizeQuestionContent($q['content'] ?? '');
-                    $exists = dbFetchOne($db, 'SELECT id FROM questions WHERE content=? AND subject=? AND education_level=? LIMIT 1', [$q['content'], $q['subject'], $q['education_level']]);
+                    $exists = dbFetchOne($db, 'SELECT id FROM questions WHERE content=? AND subject=? AND education_level=? AND length(content)=length(?) LIMIT 1', [$q['content'], $q['subject'], $q['education_level'], $q['content']]);
                     if ($exists) { $skipped++; continue; }
                     $opts = !empty($q['options']) ? json_encode($q['options'], JSON_UNESCAPED_UNICODE) : null;
                     dbQuery($db, 'INSERT INTO questions(subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, is_html, match_key, source_qid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [$q['subject'], $q['question_type'], $q['category'] ?? $q['question_type'], $q['education_level'], $q['content'], $opts, $q['correct_answer'] ?? '', $q['explanation'] ?? '', $q['difficulty'] ?? 3, $q['points'] ?? 1, !empty($q['is_html']) ? 1 : 0, '', $q['_pcvl_qid'] ?? '']);
@@ -3640,7 +3640,7 @@ if ($action) {
                     $db->exec('BEGIN IMMEDIATE');
                     $matchKey = 'special_' . hash('sha256', (string)($data['source'] ?? '') . '|' . $subject . '|' . $educationLevel);
                     foreach ($preparedQuestions as [$sourceId, $content, $type, $category, $options, $answer, $explanation, $difficulty]) {
-                        $dup = dbFetchOne($db, 'SELECT id FROM questions WHERE content=? AND subject=? AND education_level=? LIMIT 1', [$content, $subject, $educationLevel]);
+                        $dup = dbFetchOne($db, 'SELECT id FROM questions WHERE content=? AND subject=? AND education_level=? AND length(content)=length(?) LIMIT 1', [$content, $subject, $educationLevel, $content]);
                         if ($dup) {
                             $stats['skipped']++;
                         } else {
@@ -3828,8 +3828,8 @@ if ($action) {
                             continue;
                         }
                         // 查重：相同题干 + 科目 + 学段
-                        $dup = dbFetchOne($db, "SELECT id, correct_answer, explanation FROM questions WHERE content=? AND subject=? AND education_level=? LIMIT 1",
-                            [$q['content'], $q['subject'], $q['education_level']]);
+                        $dup = dbFetchOne($db, "SELECT id, correct_answer, explanation FROM questions WHERE content=? AND subject=? AND education_level=? AND length(content)=length(?) LIMIT 1",
+                            [$q['content'], $q['subject'], $q['education_level'], $q['content']]);
                         if ($dup) {
                             // 如果新导入的数据有答案而旧数据没有，更新答案
                             $needUpdate = false;
