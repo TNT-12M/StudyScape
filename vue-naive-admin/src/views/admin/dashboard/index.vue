@@ -36,10 +36,10 @@
             <n-tag :type="platformStats.quota_enabled ? 'warning' : 'success'" size="small">
               限额{{ platformStats.quota_enabled ? '已开启' : '未开启' }}
             </n-tag>
-            <n-button size="tiny" @click="router.push('/StudyScape/operations')">
+            <n-button size="tiny" @click="router.push('/StudyScape/center/operations')">
               运营中心
             </n-button>
-            <n-button size="tiny" @click="router.push('/StudyScape/audit')">
+            <n-button size="tiny" @click="router.push('/StudyScape/center/audit')">
               审核中心
             </n-button>
           </n-space>

@@ -23,17 +23,8 @@
         <RouterLink v-if="session.isRoot" to="/StudyScape/member" @click="closeOnMobile">
           <span class="menu-icon">💎</span><span class="menu-text">会员管理</span>
         </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/operations" @click="closeOnMobile">
+        <RouterLink v-if="session.isAdmin" to="/StudyScape/center" @click="closeOnMobile">
           <span class="menu-icon">🛠️</span><span class="menu-text">运营中心</span>
-        </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/audit" @click="closeOnMobile">
-          <span class="menu-icon">🛡️</span><span class="menu-text">审核中心</span>
-        </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/community" @click="closeOnMobile">
-          <span class="menu-icon">💬</span><span class="menu-text">社区管理</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/practice-analysis" @click="closeOnMobile">
-          <span class="menu-icon">🧮</span><span class="menu-text">刷题分析</span>
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/questions" @click="closeOnMobile">
           <span class="menu-icon">📚</span><span class="menu-text">题库管理</span>
@@ -65,11 +56,8 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/ocr" @click="closeOnMobile">
           <span class="menu-icon">🔍</span><span class="menu-text">智能 OCR 审核</span>
         </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/settings" @click="closeOnMobile">
-          <span class="menu-icon">🧭</span><span class="menu-text">引导设置</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/qr" @click="closeOnMobile">
-          <span class="menu-icon">📱</span><span class="menu-text">二维码管理</span>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/site" @click="closeOnMobile">
+          <span class="menu-icon">⚙️</span><span class="menu-text">站点设置</span>
         </RouterLink>
       </nav>
       <RouterLink class="back-user" to="/app" @click="closeOnMobile">

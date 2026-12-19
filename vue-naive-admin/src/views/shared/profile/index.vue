@@ -97,10 +97,6 @@
         </n-card>
       </n-collapse-item>
 
-      <n-collapse-item title="每日签到" name="checkin">
-        <CheckinCard style="max-width: 520px;" />
-      </n-collapse-item>
-
       <n-collapse-item title="学境壁纸" name="wallpaper">
         <n-card :bordered="false">
           <n-alert type="info" :show-icon="false" style="margin-bottom: 14px;">
@@ -333,7 +329,6 @@
 import { communityApi } from '@/api/community'
 import { phpProfileApi, phpSettingsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
-import CheckinCard from '@/components/common/CheckinCard.vue'
 import { usePlatformStore, usePrefsStore, useSessionStore } from '@/store'
 
 const session = useSessionStore()

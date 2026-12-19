@@ -13,6 +13,9 @@
         <span>学习的新境界</span>
       </div>
       <nav class="user-menu" aria-label="用户导航">
+        <div class="nav-section">
+          学习
+        </div>
         <RouterLink to="/app" exact-active-class="is-active">
           <span class="nav-icon">🏠</span><span class="nav-text">学习首页</span>
         </RouterLink>
@@ -28,6 +31,10 @@
         <RouterLink to="/app/papers" active-class="is-active">
           <span class="nav-icon">📝</span><span class="nav-text">在线考试</span>
         </RouterLink>
+
+        <div class="nav-section">
+          资源
+        </div>
         <RouterLink to="/app/materials" active-class="is-active">
           <span class="nav-icon">📁</span><span class="nav-text">资料中心</span>
         </RouterLink>
@@ -37,15 +44,27 @@
         <RouterLink to="/app/questions" active-class="is-active">
           <span class="nav-icon">📚</span><span class="nav-text">题库浏览</span>
         </RouterLink>
-        <RouterLink to="/app/feedback" active-class="is-active">
-          <span class="nav-icon">💬</span><span class="nav-text">开发者反馈</span>
+        <RouterLink to="/app/writing" active-class="is-active">
+          <span class="nav-icon">✍️</span><span class="nav-text">作文素材</span>
         </RouterLink>
-        <RouterLink to="/app/about" active-class="is-active">
-          <span class="nav-icon">🤝</span><span class="nav-text">加入学境</span>
+
+        <div class="nav-section">
+          社区
+        </div>
+        <RouterLink to="/app/community" active-class="is-active">
+          <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
         </RouterLink>
-        <RouterLink to="/app/member/activate" active-class="is-active">
-          <span class="nav-icon">💎</span><span class="nav-text">激活会员</span>
+        <RouterLink to="/app/community/messages" active-class="is-active">
+          <span class="nav-icon">✉️</span><span class="nav-text">私信</span>
+          <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
         </RouterLink>
+        <RouterLink to="/app/games" active-class="is-active">
+          <span class="nav-icon">🎮</span><span class="nav-text">学习小游戏</span>
+        </RouterLink>
+
+        <div class="nav-section">
+          我的
+        </div>
         <RouterLink to="/app/vip" active-class="is-active">
           <span class="nav-icon">✨</span><span class="nav-text">VIP 中心</span>
         </RouterLink>
@@ -55,26 +74,16 @@
         <RouterLink to="/app/uploads" active-class="is-active">
           <span class="nav-icon">📤</span><span class="nav-text">我的上传</span>
         </RouterLink>
-        <RouterLink to="/app/writing" active-class="is-active">
-          <span class="nav-icon">📝</span><span class="nav-text">作文素材</span>
+        <RouterLink to="/app/feedback" active-class="is-active">
+          <span class="nav-icon">💡</span><span class="nav-text">开发者反馈</span>
         </RouterLink>
-        <RouterLink to="/app/community" active-class="is-active">
-          <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
+        <RouterLink to="/app/about" active-class="is-active">
+          <span class="nav-icon">🤝</span><span class="nav-text">加入学境</span>
         </RouterLink>
-        <RouterLink to="/app/games" active-class="is-active">
-          <span class="nav-icon">🎮</span><span class="nav-text">学习小游戏</span>
-        </RouterLink>
-        <RouterLink to="/app/community/messages" active-class="is-active">
-          <span class="nav-icon">✉️</span><span class="nav-text">私信</span>
-          <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
-        </RouterLink>
-        <RouterLink v-if="session.isAdmin" to="/StudyScape" class="nav-admin-link" active-class="is-active">
+        <RouterLink v-if="session.isAdmin" to="/StudyScape" active-class="is-active">
           <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
         </RouterLink>
       </nav>
-      <RouterLink v-if="session.isAdmin" class="back-admin" to="/StudyScape">
-        <span class="nav-icon">⚙️</span><span class="nav-text">进入管理后台</span>
-      </RouterLink>
     </aside>
 
     <!-- ============ MAIN CONTENT ============ -->
@@ -221,9 +230,6 @@
           </RouterLink>
           <RouterLink to="/app/profile" active-class="is-active" @click="mobileDrawerShow = false">
             <span>👤</span> 个人资料
-          </RouterLink>
-          <RouterLink to="/app/member/activate" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>💎</span> 激活会员
           </RouterLink>
           <RouterLink to="/app/vip" active-class="is-active" @click="mobileDrawerShow = false">
             <span>✨</span> VIP 中心
@@ -464,6 +470,17 @@ async function logout() {
   flex-direction: column;
   gap: 4px;
 }
+.nav-section {
+  padding: 14px 14px 2px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #7f8ba3;
+  text-transform: uppercase;
+  user-select: none;
+}
+.nav-section:first-child {
+  padding-top: 2px;
+}
 .user-menu a {
   display: flex;
   align-items: center;
@@ -488,21 +505,6 @@ async function logout() {
 }
 .user-menu a:hover,
 .user-menu a.is-active {
-  color: #fff;
-  background: #2a3957;
-}
-.back-admin {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  color: #b9c3d6;
-  text-decoration: none;
-  border-radius: 6px;
-  font-size: 13px;
-}
-.back-admin:hover {
   color: #fff;
   background: #2a3957;
 }
