@@ -24,6 +24,11 @@
         </n-input>
       </n-space>
       <n-alert v-if="error" type="error" :title="error" closable class="mt-16" @close="error = ''" />
+      <n-alert v-if="access" type="info" :show-icon="false" class="mt-16">
+        普通用户今日还可免费下载 {{ access.free_remaining }} 份 VIP 资料查看
+        <template v-if="access.vip_active">（你已是 VIP，可下载全部资料）</template>
+        ；每日下载额度 {{ quota?.download?.used ?? 0 }} / {{ quota?.download?.limit ?? '不限' }}。
+      </n-alert>
       <n-spin :show="loading">
         <div class="summary muted">
           共 {{ pagination.total }} 份资料
@@ -51,12 +56,15 @@
                 <n-tag v-if="material.subject" size="small" type="success">
                   {{ material.subject }}
                 </n-tag>
+                <n-tag v-if="material.access_level === 'vip'" size="small" type="warning">
+                  💎 VIP 专区
+                </n-tag>
                 <span>{{ formatSize(material.file_size) }}</span>
               </n-space>
               <div class="material-footer">
                 <span class="muted">更新于 {{ formatDate(material.updated_at || material.uploaded_at) }}</span>
-                <n-button type="primary" size="small" :loading="downloading === material.id" @click="download(material)">
-                  下载
+                <n-button type="primary" size="small" :loading="downloading === material.id" :disabled="material.needs_vip && !material.can_download" @click="download(material)">
+                  {{ material.needs_vip && !material.can_download ? 'VIP 专享' : '下载' }}
                 </n-button>
               </div>
             </n-card>
@@ -81,6 +89,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { phpMaterialsApi } from '@/api/php-modules'
+import { platformApi } from '@/api/platform'
 import { useSessionStore } from '@/store/modules/session'
 import { formatDate } from '@/views/user/components/question-utils'
 
@@ -93,6 +102,8 @@ const categories = ref([])
 const loading = ref(false)
 const downloading = ref(null)
 const error = ref('')
+const access = ref(null)
+const quota = ref(null)
 const pagination = reactive({ page: 1, pageSize: 12, total: 0 })
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
 const subjectOptions = computed(() => subjects.value.map(subject => ({ label: subject, value: subject })))
@@ -159,6 +170,8 @@ async function loadMaterials() {
     categories.value = dedupeCategories(data.categories || [])
     subjects.value = data.subjects || []
     pagination.total = Number(data.total) || 0
+    access.value = data.access || null
+    quota.value = (await platformApi.quotaStatus()).data || null
     materials.value = (data.materials || []).map((m) => {
       const cat = categories.value.find(c => c.id === m.category_id)
       return { ...m, category_name: cat?.name || '' }

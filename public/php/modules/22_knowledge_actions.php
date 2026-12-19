@@ -545,6 +545,7 @@ function knowledgeActionDetail($db): void {
         }
     }
 
+    platformStatsBump('knowledge_viewed');
     jsonOut(true, '', [
         'knowledge' => $knowledge,
         'materials' => $materials,
@@ -2010,6 +2011,7 @@ function knowledgeMediaIsHls(array $row): bool {
 
 function knowledgeMediaVisible($db, array $row, int $uid): bool {
     if (isAdmin() || (int)$row['uploaded_by'] === $uid) return true;
+    if ((string)$row['purpose'] === 'course') return courseMediaVisible($db, $row, $uid);
     $mediaUrl = knowledgeMediaUrlForToken((string)$row['access_token']);
     if ((string)$row['purpose'] === 'material') {
         return (bool)dbFetchOne($db,
@@ -2035,11 +2037,17 @@ function knowledgeMediaTicketSecret(): string {
         if (strlen($secret) >= 32) return $secret;
     }
     if (!is_dir($dir)) @mkdir($dir, 0755, true);
-    if (!is_dir($dir) || !is_writable($dir)) knowledgeMediaAbort(500, '媒体凭证密钥不可写');
     $secret = bin2hex(random_bytes(32));
-    if (@file_put_contents($path, $secret, LOCK_EX) === false) knowledgeMediaAbort(500, '媒体凭证密钥保存失败');
+    // Windows 下 is_writable() 并不可靠（ACL 可写也可能返回 false），以实际写入结果为准
+    if (@file_put_contents($path, $secret, LOCK_EX) === false) {
+        $existing = is_file($path) ? trim((string)@file_get_contents($path)) : '';
+        if (strlen($existing) >= 32) return $existing;
+        knowledgeMediaAbort(500, '媒体凭证密钥保存失败');
+    }
     @chmod($path, 0600);
-    return $secret;
+    // 并发首次创建时以落盘内容为准，避免两个进程各用不同密钥导致票据互不认
+    $stored = trim((string)@file_get_contents($path));
+    return strlen($stored) >= 32 ? $stored : $secret;
 }
 
 function knowledgeMediaTicketSign(string $token, int $uid, int $exp): string {
@@ -2149,8 +2157,8 @@ function knowledgeActionUploadMedia($db): void {
     if (!isLoggedIn()) jsonOut(false, '请先登录');
     $uid = (int)getUid();
     $purpose = strtolower(trim((string)($_POST['purpose'] ?? 'material')));
-    if (!in_array($purpose, ['material', 'explanation'], true)) jsonOut(false, '上传用途无效');
-    if ($purpose === 'material') {
+    if (!in_array($purpose, ['material', 'explanation', 'course'], true)) jsonOut(false, '上传用途无效');
+    if ($purpose === 'material' || $purpose === 'course') {
         requireContentPermission('knowledge_manage');
     }
 
@@ -2209,7 +2217,7 @@ function knowledgeActionUploadMedia($db): void {
     }
 
     $rateKey = 'knowledge_media_' . $purpose . '_' . $uid;
-    $limit = $purpose === 'material' ? 20 : 6;
+    $limit = in_array($purpose, ['material', 'course'], true) ? 20 : 6;
     if (!siteRateAllowed($rateKey, $limit, 3600)) jsonOut(false, '上传过于频繁，请稍后再试');
 
     $dir = knowledgeMediaStorageDir();
@@ -2250,6 +2258,7 @@ function knowledgeActionUploadMedia($db): void {
     jsonOut(true, '媒体已上传，正在转码', [
         'job_id' => $jobId,
         'status' => 'processing',
+        'token' => $token,
         'filename' => $originalName,
         'size' => $size,
         'mime_type' => $format['mime'],

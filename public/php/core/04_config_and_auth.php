@@ -349,10 +349,8 @@ function checkEmailIpDiversity(string $ip, string $email): array {
 }
 
 function encryptPassword(string $password): string {
-    global $passwordKey;
-    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-    $cipher = sodium_crypto_secretbox($password, $nonce, $passwordKey);
-    return 'enc:v1:' . base64_encode($nonce . $cipher);
+    // 新口令一律用单向哈希（bcrypt/argon2，由 PHP 默认算法决定），不再可逆
+    return password_hash($password, PASSWORD_DEFAULT);
 }
 
 function decryptPassword(string $stored): ?string {
@@ -375,5 +373,15 @@ function passwordMatches(string $stored, string $candidate): bool {
         $plain = decryptPassword($stored);
         return $plain !== null && hash_equals($plain, $candidate);
     }
+    if (str_starts_with($stored, '$')) {
+        return password_verify($candidate, $stored);
+    }
     return hash_equals($stored, $candidate);
+}
+
+// 老格式（可逆密文 / 明文）或哈希参数过期时需要升级
+function passwordNeedsRehash(string $stored): bool {
+    if ($stored === '') return false;
+    if (!str_starts_with($stored, '$')) return true;
+    return password_needs_rehash($stored, PASSWORD_DEFAULT);
 }

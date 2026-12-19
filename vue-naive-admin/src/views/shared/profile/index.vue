@@ -104,7 +104,7 @@
       <n-collapse-item title="学境壁纸" name="wallpaper">
         <n-card :bordered="false">
           <n-alert type="info" :show-icon="false" style="margin-bottom: 14px;">
-            壁纸会显示在学习中心左侧导航栏。
+            壁纸会全屏铺满整个网站（用户端与管理后台），固定 cover 显示，内容区浮于其上。
           </n-alert>
           <!-- 管理员上传区（仅管理员可见按钮） -->
           <div v-if="session.isAdmin" class="wp-admin-bar">
@@ -123,6 +123,32 @@
               @change="onWallpaperFileChange"
             >
           </div>
+          <!-- 普通用户投稿（root 审核后进入公共壁纸库） -->
+          <div class="wp-admin-bar">
+            <span class="wp-admin-hint">你也可以投稿壁纸，审核通过后全站可选：</span>
+            <n-button size="small" :loading="wpSubmitting" @click="pickUserWallpaper">
+              投稿壁纸
+            </n-button>
+            <input
+              id="user-wallpaper-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              @change="onUserWallpaperChange"
+            >
+            <span class="wp-admin-hint">≤ {{ platform.wallpapers?.max_size_mb || 2 }}MB，建议 1920px 宽</span>
+          </div>
+          <n-list v-if="wpMine.length" size="small" style="margin-bottom: 12px;">
+            <n-list-item v-for="m in wpMine" :key="m.id">
+              <n-space align="center" size="small">
+                <n-tag size="tiny" :type="m.status === 'approved' ? 'success' : m.status === 'rejected' ? 'error' : 'warning'">
+                  {{ m.status === 'approved' ? '已通过' : m.status === 'rejected' ? '已驳回' : '审核中' }}
+                </n-tag>
+                <span>{{ m.display_name || m.filename }}</span>
+                <span v-if="m.review_note" class="wp-admin-hint">备注：{{ m.review_note }}</span>
+              </n-space>
+            </n-list-item>
+          </n-list>
           <!-- 壁纸列表：内置 + 管理员上传的 -->
           <div class="wallpaper-grid">
             <!-- 默认深色 -->
@@ -182,6 +208,65 @@
         </n-card>
       </n-collapse-item>
 
+      <n-collapse-item title="账号与身份" name="account">
+        <n-card :bordered="false">
+          <n-descriptions :column="1" label-placement="left" size="small">
+            <n-descriptions-item label="用户 ID">
+              #{{ session.user?.id }}（系统分配、全库唯一，可用于后台查询）
+            </n-descriptions-item>
+            <n-descriptions-item label="VIP 状态">
+              <n-space align="center" size="small">
+                <n-tag v-if="platform.vipActive" type="warning" size="small">
+                  VIP {{ platform.vipLevel }} 级 · 剩余 {{ platform.user?.vip?.days_left || 0 }} 天
+                </n-tag>
+                <n-tag v-else size="small">
+                  普通用户
+                </n-tag>
+                <n-button size="tiny" @click="router.push('/app/vip')">
+                  前往 VIP 中心
+                </n-button>
+              </n-space>
+            </n-descriptions-item>
+            <n-descriptions-item label="头像框">
+              <n-space align="center" size="small">
+                <span v-if="platform.user?.avatar_frame?.key">{{ platform.user.avatar_frame.name }}</span>
+                <span v-else class="wp-admin-hint">未佩戴</span>
+                <n-button size="tiny" @click="router.push('/app/vip')">
+                  更换头像框
+                </n-button>
+              </n-space>
+            </n-descriptions-item>
+          </n-descriptions>
+          <n-form label-placement="left" label-width="90" style="margin-top: 14px; max-width: 520px;">
+            <n-form-item label="身份选择">
+              <n-space align="center">
+                <n-select
+                  v-model:value="identityDraft"
+                  clearable
+                  :options="identityOptions"
+                  placeholder="学生 / 教师 / 家长"
+                  style="width: 220px"
+                />
+                <n-button size="small" type="primary" :loading="identitySaving" @click="saveIdentity">
+                  保存
+                </n-button>
+              </n-space>
+            </n-form-item>
+          </n-form>
+        </n-card>
+      </n-collapse-item>
+
+      <n-collapse-item title="免责声明" name="disclaimer">
+        <n-card :bordered="false">
+          <p class="disclaimer-text">
+            {{ platform.disclaimerText || '本站内容仅供学习参考。' }}
+          </p>
+          <p class="wp-admin-hint">
+            如对内容有异议，请通过「开发者反馈」联系管理员。
+          </p>
+        </n-card>
+      </n-collapse-item>
+
       <n-collapse-item title="修改密码" name="password">
         <n-card :bordered="false">
           <n-form
@@ -224,11 +309,13 @@
 
 <script setup>
 import { phpProfileApi, phpSettingsApi } from '@/api/php-modules'
+import { platformApi } from '@/api/platform'
 import CheckinCard from '@/components/common/CheckinCard.vue'
-import { usePrefsStore, useSessionStore } from '@/store'
+import { usePlatformStore, usePrefsStore, useSessionStore } from '@/store'
 
 const session = useSessionStore()
 const prefs = usePrefsStore()
+const platform = usePlatformStore()
 const router = useRouter()
 const wpDraft = ref('')
 const wpSaving = ref(false)
@@ -237,6 +324,57 @@ const wpBuiltIn = ref([])
 const wpUploads = ref([])
 const wpUploading = ref(false)
 const wpRefreshing = ref(false)
+const wpSubmitting = ref(false)
+
+// ===== 账号与身份 =====
+const identityDraft = ref('')
+const identitySaving = ref(false)
+const identityOptions = computed(() => (platform.identityOptions || []).map(v => ({ label: v, value: v })))
+const wpMine = computed(() => platform.wallpapers?.mine || [])
+
+watch(() => platform.user?.identity_type, (value) => {
+  identityDraft.value = value || ''
+}, { immediate: true })
+
+async function saveIdentity() {
+  identitySaving.value = true
+  try {
+    await platformApi.saveIdentity(identityDraft.value || '')
+    await platform.refresh()
+    await session.refresh()
+    $message.success('身份已保存')
+  }
+  catch (error) { $message.error(error.message || '保存失败') }
+  finally { identitySaving.value = false }
+}
+
+function pickUserWallpaper() {
+  document.getElementById('user-wallpaper-input')?.click()
+}
+async function onUserWallpaperChange(event) {
+  const input = event.target
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file)
+    return
+  if (!/^image\/(?:jpeg|png|webp)$/.test(file.type)) {
+    $message.warning('仅支持 JPG / PNG / WEBP 格式')
+    return
+  }
+  const maxMb = Number(platform.wallpapers?.max_size_mb || 2)
+  if (file.size > maxMb * 1024 * 1024) {
+    $message.warning(`图片不能超过 ${maxMb}MB`)
+    return
+  }
+  wpSubmitting.value = true
+  try {
+    await platformApi.submitWallpaper(file)
+    $message.success('已提交审核，通过后全站可选')
+    await platform.refresh()
+  }
+  catch (error) { $message.error(error.message || '投稿失败') }
+  finally { wpSubmitting.value = false }
+}
 
 function wallpaperSrc(name) {
   return `${import.meta.env.BASE_URL}assets/wallpapers/${name}.jpg`
@@ -361,6 +499,7 @@ watch(() => prefs.wallpaper, (value) => {
 
 onMounted(() => {
   loadWallpaperList()
+  platform.load()
 })
 const formRef = ref(null)
 const saving = ref(false)

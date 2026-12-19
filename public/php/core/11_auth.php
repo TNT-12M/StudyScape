@@ -27,7 +27,8 @@ function currentUser(): ?array {
     global $db;
     $uid = (int)($_SESSION['user_id'] ?? 0);
     if ($uid <= 0 || !isset($db)) return null;
-    $user = dbFetchOne($db, "SELECT id, username, email, nickname, avatar, gender, grade, role, is_initial_root, is_admin, is_active, is_approved FROM users WHERE id=?", [$uid]);
+    $user = dbFetchOne($db, "SELECT id, username, email, nickname, avatar, gender, grade, role, is_initial_root, is_admin, is_active, is_approved,
+        points, is_member, member_until, vip_source, identity_type, avatar_frame FROM users WHERE id=?", [$uid]);
     if (!$user || !(int)$user['is_active']) {
         unset($_SESSION['user_id'], $_SESSION['username'], $_SESSION['is_admin'], $_SESSION['is_approved'], $_SESSION['role']);
         return null;

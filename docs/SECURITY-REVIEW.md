@@ -1,0 +1,51 @@
+# 安全审查与加固记录
+
+审查范围：平台运营底座（`16_platform.php` / `25_*` / `26_*`）、课程系统（`17_courses.php` / `27_*`）、媒体鉴权与前端富文本渲染的共享路径。
+结论按「发现 → 处理」记录；未修项写明原因和残余风险。
+
+## 已修复
+
+| # | 严重度 | 位置 | 问题 | 处理 |
+| --- | --- | --- | --- | --- |
+| 1 | 高 | `25_platform_user_actions.php`、`27_course_actions.php` | 写接口同时接受 GET；CSRF 只校验 POST，攻击者可诱导已登录用户用 GET 改状态（身份、限额、积分兑换等） | 增加 `platformRequirePostForWrite()` / `courseRequirePostForWrite()`：除白名单读接口外一律要求 POST；端到端测试新增「GET 不能执行写操作」 |
+| 2 | 高 | `04_config_and_auth.php` | 用户口令用可逆的 sodium secretbox 保存，数据库 + 密钥文件同时泄露即可还原全部明文口令 | 新口令改用 `password_hash(PASSWORD_DEFAULT)`；`passwordMatches()` 兼容旧密文/明文；登录成功时自动升级为哈希；`06_db_utils` 的遗留迁移排除已是哈希的口令，避免二次哈希锁死账号 |
+| 3 | 中高 | `vue-naive-admin/src/views/user/components/question-utils.js` | 富文本消毒是黑名单 + `innerHTML`，存在 mXSS / 未列出的危险标签绕过风险，而全站大量 `v-html` 依赖它 | 改为 DOMParser 惰性文档 + 标签/属性白名单（与后端允许标签一致），只保留安全的 `img/src` |
+| 4 | 中 | `vue-naive-admin/src/views/admin/audit/index.vue` | 审核详情用 `innerHTML` 解析不可信内容，`<img onerror>` 可在管理员页面执行 | 改用 DOMParser 惰性文档，只取 `textContent` |
+| 5 | 中 | `16_platform.php` | 积分/VIP 先读后写且读在事务外，并发发放会互相覆盖（丢失更新） | `platformPointChange` / `platformVipGrant` / `platformVipRevoke` 的读改写放进 `BEGIN IMMEDIATE` 事务 |
+| 6 | 中 | `16_platform.php`、`20_action_router.php`、`27_course_actions.php` | 限额「先判断后计数」存在并发竞争，可超出每日上限 | 改为条件自增（`WHERE count < limit`）并在创建作答前占位，失败退还；下载与课程练习同样处理 |
+| 7 | 低 | `16_platform.php` | 审核项可被两个管理员同时处理，可能重复入库 | 完成状态更新加 `AND status='pending'` 并检查影响行数；提交前复核状态 |
+| 8 | 中 | `25_platform_user_actions.php` | 壁纸投稿：无频率限制；解码前不校验尺寸（解压炸弹）；审核时直接拼接数据库文件名 | 每日 5 次限流；先 `getimagesize` 限 4096×4096/16MP 再解码；文件名强制 `pending_<uid>_<hex>.jpg`；审核用条件更新防重复搬运 |
+| 9 | 中 | `27_course_actions.php` | 课时可绑定任意媒体 token，内容管理员可能把他人私有讲解视频挂到课程变相公开 | 保存时只接受 `purpose='course'` 的媒体；播放时 `courseMediaVisible()` 再按已发布课程 + 试看/VIP 判定 |
+| 10 | 低 | `20_action_router.php` | 资料存储名用 `uniqid()`，可预测且可能撞名 | 改为 `mat_` + `random_bytes(16)` |
+| 11 | 低 | `22_knowledge_actions.php` | 媒体票据密钥首次并发创建时，不同进程可能各用不同密钥 | 写盘后回读文件内容作为权威密钥 |
+| 12 | 可用性 | `22_knowledge_actions.php` | Windows 上 `is_writable()` 对可写目录返回 false，媒体票据直接 500 | 以实际写入结果为准，失败再回退读已有文件 |
+| 13 | 功能 | `20_action_router.php` | `knowledge_media_ticket` 未注册，前端拿播放凭证报「未知操作」 | 补上 case |
+
+## 加固后仍存在的边界（未修 / 需产品决策）
+
+| 项 | 说明 |
+| --- | --- |
+| 支付与备案 | 未接入在线支付；VIP 只来自后台发放、积分兑换、签到与活动，符合当前排期。 |
+| 管理员自审 | root 可以审核自己的上传。当前只有一个 root，强制互审会阻塞运营；团队扩大后可加「审核人 ≠ 提交人」。 |
+| HLS 分片鉴权开销 | 每个分片都会做一次可见性校验；已为 `lessons(video_token)`、媒体 token 建索引，并把非 VIP 课程提前返回。 |
+| SQLite 并发 | WAL + `busy_timeout=30s`，写事务仍会串行；高并发写（批量导入）时可能等待。 |
+| 上传体积 | 普通接口 2MB、大文件入口 50MB，由 Nginx/PHP 配置决定；课程长视频建议继续走转码后的 HLS。 |
+| 口令强度 | 注册仅要求长度 ≥ 6，未做弱口令黑名单；建议后续加。 |
+| 双因素 | 管理员账号没有 2FA；建议后续加。 |
+| GET 读接口 | 排行榜、课程列表等读接口不做 CSRF 校验（无状态变更），符合设计。 |
+
+## 复现验证
+
+```bash
+# PHP 语法
+find public/php -name '*.php' -exec php -l {} \; | grep -v 'No syntax errors'
+
+# 前端
+cd vue-naive-admin && npm run build
+
+# 后端端到端（本地 PHP server 8099 + 测试库）
+pwsh -File ../_gh/ss/platform-e2e.ps1   # 含 GET 写操作拒绝用例
+php ../_gh/ss/create-test-user.php .
+pwsh -File ../_gh/ss/quota-e2e.ps1       # 普通用户限额 / VIP 资料
+pwsh -File ../_gh/ss/course-e2e.ps1      # 课程 / 视频鉴权 / 进度 / 练习
+```

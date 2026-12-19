@@ -16,6 +16,15 @@
         <n-form-item label="题型">
           <n-select v-model:value="filters.qtype" clearable :options="questionTypeOptions" placeholder="全部题型" style="width: 150px" @update:value="search" />
         </n-form-item>
+        <n-form-item label="难度">
+          <n-select v-model:value="filters.difficulty" clearable :options="difficultyOptions" placeholder="全部难度" style="width: 130px" @update:value="search" />
+        </n-form-item>
+        <n-form-item label="标签">
+          <n-select v-model:value="filters.tag" clearable filterable :options="tagOptions" placeholder="全部标签" style="width: 160px" @update:value="search" />
+        </n-form-item>
+        <n-form-item label="教材单元">
+          <n-select v-model:value="filters.textbook_unit" clearable filterable :options="unitOptions" placeholder="全部单元" style="width: 190px" @update:value="search" />
+        </n-form-item>
         <n-form-item label="关键词">
           <n-input v-model:value="filters.keyword" clearable placeholder="搜索题干或解析" style="width: 240px" @keyup.enter="search" />
         </n-form-item>
@@ -28,6 +37,7 @@
 
       <n-alert v-if="error" type="error" :title="error" closable class="alert" @close="error = ''" />
       <n-spin :show="loading">
+        <n-skeleton v-if="loading && !questions.length" text :repeat="8" style="margin-bottom: 16px;" />
         <n-data-table
           :columns="columns"
           :data="questions"
@@ -48,6 +58,7 @@
 <script setup>
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import { phpQuestionsApi } from '@/api/php-modules'
+import { platformApi } from '@/api/platform'
 import { useSessionStore } from '@/store/modules/session'
 import { renderOption, renderRichText } from '@/views/user/components/question-utils'
 
@@ -56,7 +67,8 @@ const questions = ref([])
 const subjects = ref([])
 const loading = ref(false)
 const error = ref('')
-const filters = reactive({ education_level: '', subject: '', qtype: '', keyword: '' })
+const filters = reactive({ education_level: '', subject: '', qtype: '', keyword: '', difficulty: null, tag: null, textbook_unit: null })
+const filterOptions = ref({ difficulties: [], tags: [], textbook_units: [] })
 const pagination = reactive({ page: 1, pageSize: 10, itemCount: 0, pageCount: 0, showSizePicker: true, pageSizes: [10, 20, 50] })
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
 const questionTypeOptions = [
@@ -68,6 +80,12 @@ const questionTypeOptions = [
   { label: '简答题', value: 'short' },
 ]
 const subjectOptions = computed(() => subjects.value.map(subject => ({ label: subject, value: subject })))
+const difficultyOptions = computed(() => (filterOptions.value.difficulties || []).map(d => ({ label: d.label, value: d.value })))
+const tagOptions = computed(() => (filterOptions.value.tags || []).map(t => ({ label: `${t.name} (${t.use_count})`, value: t.name })))
+const unitOptions = computed(() => (filterOptions.value.textbook_units || []).map(u => ({
+  label: [u.textbook_version, u.textbook_unit, u.textbook_chapter].filter(Boolean).join(' · '),
+  value: u.textbook_unit,
+})))
 const columns = [
   { title: 'ID', key: 'id', width: 80, fixed: 'left' },
   { title: '科目', key: 'subject', width: 120 },
@@ -145,6 +163,9 @@ onMounted(async () => {
   if (session.defaultEducationLevel) {
     filters.education_level = session.defaultEducationLevel
   }
+  platformApi.questionFilters()
+    .then(res => { filterOptions.value = res.data || filterOptions.value })
+    .catch(() => {})
   await loadSubjects()
   await loadQuestions()
 })

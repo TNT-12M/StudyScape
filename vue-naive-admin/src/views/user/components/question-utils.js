@@ -313,23 +313,101 @@ export function renderMathInHtml(value) {
   return wrapper.innerHTML
 }
 
+// 白名单消毒：与后端 sanitizeHtmlContent 允许的标签保持一致。
+// 用 DOMParser 的惰性文档解析，整个过程不执行脚本、不加载资源。
+const SANITIZE_ALLOWED_TAGS = new Set([
+  'img',
+  'div',
+  'span',
+  'p',
+  'br',
+  'hr',
+  'table',
+  'thead',
+  'tbody',
+  'tr',
+  'td',
+  'th',
+  'ul',
+  'ol',
+  'li',
+  'strong',
+  'em',
+  'b',
+  'i',
+  'u',
+  'sub',
+  'sup',
+  'pre',
+  'code',
+  'blockquote',
+])
+const SANITIZE_DROP_TAGS = new Set([
+  'script',
+  'style',
+  'iframe',
+  'object',
+  'embed',
+  'link',
+  'meta',
+  'base',
+  'form',
+  'input',
+  'button',
+  'textarea',
+  'select',
+  'svg',
+  'math',
+  'template',
+  'noscript',
+])
+const SANITIZE_ALLOWED_ATTRS = {
+  img: new Set(['src', 'alt', 'width', 'height']),
+  td: new Set(['colspan', 'rowspan']),
+  th: new Set(['colspan', 'rowspan']),
+}
+const SANITIZE_GLOBAL_ATTRS = new Set(['class'])
+
 export function sanitizeHtml(value) {
   const source = String(value ?? '')
   if (!/<[a-z][\s\S]*>/i.test(source))
     return escapeHtml(source)
-  const wrapper = document.createElement('div')
-  wrapper.innerHTML = source
-  wrapper.querySelectorAll('script,style,iframe,form,input,button,object,embed,link,meta,base').forEach(node => node.remove())
-  wrapper.querySelectorAll('*').forEach((node) => {
-    Array.from(node.attributes).forEach((attribute) => {
+  const doc = new DOMParser().parseFromString(source, 'text/html')
+  sanitizeNode(doc.body)
+  return doc.body.innerHTML
+}
+
+function sanitizeNode(parent) {
+  for (const node of Array.from(parent.childNodes)) {
+    if (node.nodeType === Node.TEXT_NODE)
+      continue
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      node.remove()
+      continue
+    }
+    const tag = node.tagName.toLowerCase()
+    if (SANITIZE_DROP_TAGS.has(tag)) {
+      node.remove()
+      continue
+    }
+    if (!SANITIZE_ALLOWED_TAGS.has(tag)) {
+      // 未知标签只保留文字，避免把危险标签“搬”进安全区
+      node.replaceWith(node.ownerDocument.createTextNode(node.textContent || ''))
+      continue
+    }
+    for (const attribute of Array.from(node.attributes)) {
       const name = attribute.name.toLowerCase()
       const attrValue = attribute.value.trim().toLowerCase()
-      if (name.startsWith('on') || ((name === 'src' || name === 'href') && (attrValue.startsWith('javascript:') || attrValue.startsWith('data:text/html')))) {
+      const allowed = SANITIZE_ALLOWED_ATTRS[tag]?.has(name) || SANITIZE_GLOBAL_ATTRS.has(name)
+      if (!allowed) {
         node.removeAttribute(attribute.name)
+        continue
       }
-    })
-  })
-  return wrapper.innerHTML
+      if (name === 'src' && !/^(?:https?:\/\/|\/|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(attrValue))
+        node.removeAttribute(attribute.name)
+    }
+    sanitizeNode(node)
+  }
 }
 
 // 统一的富文本渲染：HTML 题先消毒，纯文本题转义并保留换行，最后渲染公式

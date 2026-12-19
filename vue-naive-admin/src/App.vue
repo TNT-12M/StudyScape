@@ -29,6 +29,7 @@
 
               <LayoutSetting v-if="layoutSettingVisible" class="fixed right-2 top-1/2 z-999 hidden 2xl:block" />
             </router-view>
+            <DisclaimerConsent />
           </n-loading-bar-provider>
         </n-notification-provider>
       </n-dialog-provider>
@@ -40,6 +41,7 @@
 import { darkTheme, dateZhCN, zhCN } from 'naive-ui'
 import { LayoutSetting } from '@/components'
 import { useAppStore, useTabStore } from '@/store'
+import DisclaimerConsent from '@/views/user/components/DisclaimerConsent.vue'
 import { layoutSettingVisible } from './settings'
 
 const layouts = new Map()

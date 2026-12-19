@@ -237,6 +237,7 @@ export const phpAdminAnnouncementApi = {
 
 export const phpWritingMaterialApi = {
   public: () => phpAction('writing_material_public', {}),
+  list: data => phpAction('writing_material_list', data, { method: 'GET' }),
   adminList: () => phpAction('admin_writing_material_list', {}),
   save: data => phpAction('admin_writing_material_save', data),
   remove: id => phpAction('admin_writing_material_delete', { id }),

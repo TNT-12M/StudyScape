@@ -311,7 +311,12 @@ try {
     $db->exec("UPDATE users SET role='root', is_admin=1, is_initial_root=1 WHERE username='lian'");
     $db->exec("UPDATE users SET role='root' WHERE is_admin=1 AND role='user'");
     // 历史数据库中的裸密码只在启动迁移时读取一次，之后统一改写为密文。
-    $legacyUsers = dbFetchAll($db, "SELECT id, password FROM users WHERE password NOT LIKE 'enc:v1:%'");
+    // 已经是单向哈希（$2y$/$argon2...）的口令绝不能再次哈希，否则用户将无法登录。
+    $legacyUsers = dbFetchAll($db, "SELECT id, password FROM users
+        WHERE password NOT LIKE 'enc:v1:%'
+          AND password NOT LIKE '$2y$%'
+          AND password NOT LIKE '$2a$%'
+          AND password NOT LIKE '\$argon2%'");
     if ($legacyUsers) {
         $db->exec('BEGIN IMMEDIATE');
         foreach ($legacyUsers as $legacyUser) {

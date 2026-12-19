@@ -12,9 +12,15 @@
                 </n-gi>
                 <n-gi span="2 m:1"><n-form-item label="题目数量" path="count"><n-input-number v-model:value="form.count" :min="1" :max="50" /></n-form-item>
                 </n-gi>
+                <n-gi span="2 m:1">
+                  <n-form-item label="难度">
+                    <n-select v-model:value="form.difficulty" clearable :options="difficultyOptions" placeholder="不限难度" />
+                  </n-form-item>
+                </n-gi>
                 <n-gi span="2 m:1"><n-form-item label="时长（分钟）"><n-input-number v-model:value="form.duration_minutes" :min="0" :max="240" :step="5" /><span class="form-hint">0 表示不限时</span></n-form-item>
                 </n-gi>
               </n-grid>
+              <n-skeleton v-if="starting" text :repeat="3" style="margin: 8px 0 16px;" />
               <n-space justify="end"><n-button type="primary" :loading="starting" :disabled="!subjectOptions.length" @click="startPractice">开始随机抽题</n-button></n-space>
             </n-form>
           </n-tab-pane>
@@ -25,13 +31,14 @@
       </n-card>
     </div>
 
-    <AttemptRunner v-else-if="view === 'doing'" :title="`自由刷题 · ${currentSubject || '综合'}`" :questions="questions" :duration="attemptDuration" :started-at="startedAt" :submitting="submitting" :storage-key="draftKey" @submit="submitPractice" />
-    <ResultPanel v-else :title="`自由刷题 · ${currentSubject || '结果'}`" :attempt="resultData.attempt" :questions="resultData.questions" :summary="resultData.summary" :saving="savingGrade" @back="backToList" @save="saveGrades" />
+    <AttemptRunner v-else-if="view === 'doing'" :title="`自由刷题 · ${currentSubject || '综合'}`" :questions="questions" :duration="attemptDuration" :started-at="startedAt" :submitting="submitting" :storage-key="draftKey" :attempt-id="currentAttemptId || 0" @submit="submitPractice" />
+    <ResultPanel v-else :title="`自由刷题 · ${currentSubject || '结果'}`" :attempt="resultData.attempt" :questions="resultData.questions" :summary="resultData.summary" :saving="savingGrade" @back="backToList" @retry="retryPractice" @save="saveGrades" />
   </AppPage>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useSessionStore } from '@/store/modules/session'
 import { phpExamApi, phpPracticeApi } from '@/api/php-modules'
 import AttemptRunner from '@/views/user/components/AttemptRunner.vue'
@@ -39,6 +46,7 @@ import ResultPanel from '@/views/user/components/ResultPanel.vue'
 import AttemptTable from '@/views/user/components/AttemptTable.vue'
 
 const session = useSessionStore()
+const route = useRoute()
 const view = ref('list')
 const tab = ref('config')
 const loading = ref(false)
@@ -54,8 +62,9 @@ const currentSubject = ref('')
 const attemptDuration = ref(0)
 const startedAt = ref('')
 const formRef = ref(null)
-const form = reactive({ education_level: null, subject: null, count: 10, duration_minutes: 0 })
+const form = reactive({ education_level: null, subject: null, count: 10, duration_minutes: 0, difficulty: null })
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
+const difficultyOptions = [{ label: '基础', value: 1 }, { label: '中等', value: 2 }, { label: '困难', value: 3 }]
 const rules = { education_level: { required: true, message: '请选择学段', trigger: 'change' }, subject: { required: true, message: '请选择科目', trigger: 'change' } }
 const subjectOptions = computed(() => subjects.value.map(subject => ({ label: subject, value: subject })))
 const practiceAttempts = computed(() => attempts.value.filter(attempt => !attempt.paper_id))
@@ -156,6 +165,7 @@ async function saveGrades(grades) {
 }
 
 function backToList() { view.value = 'list'; tab.value = 'history'; loadPage() }
+function retryPractice() { view.value = 'list'; tab.value = 'config' }
 
 onMounted(async () => {
   if (session.defaultEducationLevel) {
@@ -163,6 +173,9 @@ onMounted(async () => {
     loadSubjects()
   }
   loadPage()
+  const attemptId = Number(route.query.attempt)
+  if (attemptId > 0)
+    resumeAttempt({ id: attemptId })
 })
 </script>
 

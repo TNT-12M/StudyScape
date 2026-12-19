@@ -148,6 +148,18 @@
         <n-form-item label="说明">
           <n-input v-model:value="editForm.description" type="textarea" :rows="3" />
         </n-form-item>
+        <n-form-item label="访问级别">
+          <n-select
+            v-model:value="editForm.access_level"
+            :options="[{ label: '免费', value: 'free' }, { label: 'VIP 专区', value: 'vip' }]"
+          />
+        </n-form-item>
+        <n-form-item label="资料备注">
+          <n-input v-model:value="editForm.remark" type="textarea" :rows="2" maxlength="1000" show-count />
+        </n-form-item>
+        <n-form-item label="来源登记">
+          <n-input v-model:value="editForm.source_note" placeholder="公开资料来源 / 链接，便于追溯" maxlength="500" />
+        </n-form-item>
       </n-form>
       <template #footer>
         <NSpace justify="end">
@@ -209,6 +221,7 @@
 <script setup>
 import { NButton, NInputNumber, NSpace, NTag } from 'naive-ui'
 import { phpMaterialsApi } from '@/api/php-modules'
+import { platformApi } from '@/api/platform'
 import { useSessionStore } from '@/store'
 import { formatDate } from '@/views/user/components/question-utils'
 
@@ -233,7 +246,7 @@ const catEditForm = reactive({ id: null, name: '', sort_order: 0 })
 
 const filters = reactive({ education_level: '', category_id: null, subject: '', keyword: '' })
 const batchForm = reactive({ education_level: 'junior', category_id: null, subject: '' })
-const editForm = reactive({ id: null, filename: '', education_level: 'junior', category_id: null, subject: '', description: '' })
+const editForm = reactive({ id: null, filename: '', education_level: 'junior', category_id: null, subject: '', description: '', access_level: 'free', remark: '', source_note: '' })
 const catFilterLevel = ref('junior')
 const newCatName = ref('')
 const newCatSort = ref(0)
@@ -330,6 +343,7 @@ const columns = [
   { title: '学段', key: 'education_level', render: row => row.education_level === 'senior' ? '高中' : '初中', width: 80 },
   { title: '分类', key: 'category_name', width: 100, render: row => row.category_name ? h('n-tag', { size: 'small' }, { default: () => row.category_name }) : '-' },
   { title: '科目', key: 'subject', width: 100 },
+  { title: '访问', key: 'access_level', width: 90, render: row => h(NTag, { size: 'small', type: row.access_level === 'vip' ? 'warning' : 'default' }, { default: () => (row.access_level === 'vip' ? 'VIP' : '免费') }) },
   { title: '大小', key: 'file_size', render: row => formatSize(row.file_size), width: 100 },
   { title: '下载', key: 'downloads', width: 70 },
   { title: '上传时间', key: 'uploaded_at', width: 170, render: row => formatDate(row.uploaded_at) },
@@ -672,6 +686,9 @@ function openEdit(row) {
     category_id: row.category_id || null,
     subject: row.subject || '',
     description: row.description || '',
+    access_level: row.access_level || 'free',
+    remark: row.remark || '',
+    source_note: row.source_note || '',
   })
   showEditor.value = true
 }
@@ -685,6 +702,12 @@ async function saveEdit() {
       category_id: editForm.category_id || 0,
       subject: editForm.subject,
       description: editForm.description,
+    })
+    await platformApi.adminMaterialMetaSave({
+      material_id: editForm.id,
+      access_level: editForm.access_level,
+      remark: editForm.remark,
+      source_note: editForm.source_note,
     })
     message.success('资料信息已更新')
     showEditor.value = false

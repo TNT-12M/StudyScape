@@ -11,6 +11,9 @@
       :poster="poster"
       class="hybrid-video-el"
       @contextmenu.prevent
+      @timeupdate="onTimeUpdate"
+      @ended="$emit('ended')"
+      @loadedmetadata="onLoadedMetadata"
     />
     <audio
       v-else
@@ -20,6 +23,9 @@
       controlslist="nodownload noplaybackrate"
       class="hybrid-video-el hybrid-audio-el"
       @contextmenu.prevent
+      @timeupdate="onTimeUpdate"
+      @ended="$emit('ended')"
+      @loadedmetadata="onLoadedMetadata"
     />
     <div v-if="watermark && kind !== 'audio'" class="hybrid-watermark">
       {{ watermark }}
@@ -39,7 +45,25 @@ const props = defineProps({
   src: { type: String, default: '' },
   poster: { type: String, default: '' },
   kind: { type: String, default: 'video' },
+  startAt: { type: Number, default: 0 },
 })
+const emit = defineEmits(['timeupdate', 'ended'])
+
+function onLoadedMetadata(event) {
+  const el = event?.target
+  if (!el || !props.startAt)
+    return
+  const duration = Number(el.duration) || 0
+  if (props.startAt > 2 && (!duration || props.startAt < duration - 5))
+    el.currentTime = props.startAt
+}
+
+function onTimeUpdate(event) {
+  const el = event?.target
+  if (!el)
+    return
+  emit('timeupdate', Math.floor(Number(el.currentTime) || 0), Math.floor(Number(el.duration) || 0))
+}
 
 const session = useSessionStore()
 const mediaRef = ref(null)

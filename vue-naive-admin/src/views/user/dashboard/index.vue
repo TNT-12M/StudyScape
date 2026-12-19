@@ -20,6 +20,39 @@
       </n-space>
     </div>
 
+    <n-card size="small" class="mt-16">
+      <n-space align="center" justify="space-between" :wrap="true">
+        <n-space align="center" :size="14" :wrap="true">
+          <n-tag v-if="platform.vipActive" type="warning" size="small">
+            ✨ VIP {{ platform.vipLevel }} 级 · 剩余 {{ platform.user?.vip?.days_left || 0 }} 天
+          </n-tag>
+          <n-tag v-else size="small">
+            普通用户
+          </n-tag>
+          <span class="muted">积分 {{ platform.points }}</span>
+          <span class="muted">用户 ID #{{ session.user?.id }}</span>
+          <n-tag v-if="platform.identity" size="small" type="info">
+            {{ platform.identity }}
+          </n-tag>
+          <span v-if="platform.quotaEnabled" class="muted">
+            今日刷题 {{ platform.quota?.practice?.used ?? 0 }}/{{ platform.quota?.practice?.limit ?? 0 }} ·
+            下载 {{ platform.quota?.download?.used ?? 0 }}/{{ platform.quota?.download?.limit ?? 0 }}
+          </span>
+        </n-space>
+        <n-space>
+          <n-button size="small" @click="router.push('/app/vip')">
+            VIP 中心
+          </n-button>
+          <n-button size="small" @click="router.push('/app/uploads')">
+            我的上传
+          </n-button>
+          <n-button v-if="platform.activityEnabled" size="small" @click="router.push('/app/activity')">
+            一周岁活动
+          </n-button>
+        </n-space>
+      </n-space>
+    </n-card>
+
     <DailyQuote class="mt-16" />
 
     <n-grid :cols="4" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
@@ -83,12 +116,13 @@ import VChart from 'vue-echarts'
 import { useRouter } from 'vue-router'
 import { phpPublicApi } from '@/api/php-modules'
 import DailyQuote from '@/components/common/DailyQuote.vue'
-import { useSessionStore } from '@/store'
+import { usePlatformStore, useSessionStore } from '@/store'
 
 use([CanvasRenderer, PieChart, TitleComponent, TooltipComponent, LegendComponent])
 
 const router = useRouter()
 const session = useSessionStore()
+const platform = usePlatformStore()
 
 const overview = reactive({ stats: {}, subjects: [], by_subject: [], published_papers: [], materials: [] })
 
@@ -202,6 +236,7 @@ const subjectOption = computed(() => ({
 }))
 
 onMounted(async () => {
+  platform.load()
   try {
     Object.assign(overview, (await phpPublicApi.overview()).data || {})
   }

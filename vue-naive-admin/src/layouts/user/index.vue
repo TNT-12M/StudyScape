@@ -1,17 +1,13 @@
 <template>
-  <div class="user-shell" :class="{ 'is-mobile': isMobile, 'is-tablet': isTablet }">
+  <div
+    class="user-shell"
+    :class="{ 'is-mobile': isMobile, 'is-tablet': isTablet }"
+    :style="prefs.wallpaperUrl ? { '--ss-wallpaper': `url(${prefs.wallpaperUrl})` } : undefined"
+  >
+    <!-- 全屏不透明全局壁纸：固定 cover 铺满视口，内容浮于其上 -->
+    <div class="ss-wallpaper-layer" aria-hidden="true" />
     <!-- ============ DESKTOP: 侧边栏 ============ -->
-    <aside
-      v-if="!isMobile"
-      class="user-sidebar"
-      :style="prefs.wallpaperUrl
-        ? {
-          backgroundImage: `linear-gradient(rgba(15,26,40,.72), rgba(15,26,40,.9)), url(${prefs.wallpaperUrl})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }
-        : undefined"
-    >
+    <aside v-if="!isMobile" class="user-sidebar">
       <div class="user-brand">
         <strong>学境・StudyScape</strong>
         <span>学习的新境界</span>
@@ -25,6 +21,9 @@
         </RouterLink>
         <RouterLink to="/app/knowledge" active-class="is-active">
           <span class="nav-icon">🧠</span><span class="nav-text">知识点学习</span>
+        </RouterLink>
+        <RouterLink to="/app/courses" active-class="is-active">
+          <span class="nav-icon">🎓</span><span class="nav-text">课程中心</span>
         </RouterLink>
         <RouterLink to="/app/papers" active-class="is-active">
           <span class="nav-icon">📝</span><span class="nav-text">在线考试</span>
@@ -46,6 +45,18 @@
         </RouterLink>
         <RouterLink to="/app/member/activate" active-class="is-active">
           <span class="nav-icon">💎</span><span class="nav-text">激活会员</span>
+        </RouterLink>
+        <RouterLink to="/app/vip" active-class="is-active">
+          <span class="nav-icon">✨</span><span class="nav-text">VIP 中心</span>
+        </RouterLink>
+        <RouterLink v-if="platform.activityEnabled" to="/app/activity" active-class="is-active">
+          <span class="nav-icon">🎂</span><span class="nav-text">一周岁活动</span>
+        </RouterLink>
+        <RouterLink to="/app/uploads" active-class="is-active">
+          <span class="nav-icon">📤</span><span class="nav-text">我的上传</span>
+        </RouterLink>
+        <RouterLink to="/app/writing" active-class="is-active">
+          <span class="nav-icon">📝</span><span class="nav-text">作文素材</span>
         </RouterLink>
         <RouterLink v-if="session.isAdmin" to="/StudyScape" class="nav-admin-link" active-class="is-active">
           <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
@@ -172,6 +183,9 @@
           <RouterLink to="/app/knowledge" active-class="is-active" @click="mobileDrawerShow = false">
             <span>🧠</span> 知识点学习
           </RouterLink>
+          <RouterLink to="/app/courses" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🎓</span> 课程中心
+          </RouterLink>
           <RouterLink to="/app/papers" active-class="is-active" @click="mobileDrawerShow = false">
             <span>📝</span> 在线考试
           </RouterLink>
@@ -200,6 +214,18 @@
           </RouterLink>
           <RouterLink to="/app/member/activate" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💎</span> 激活会员
+          </RouterLink>
+          <RouterLink to="/app/vip" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>✨</span> VIP 中心
+          </RouterLink>
+          <RouterLink v-if="platform.activityEnabled" to="/app/activity" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🎂</span> 一周岁活动
+          </RouterLink>
+          <RouterLink to="/app/uploads" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>📤</span> 我的上传
+          </RouterLink>
+          <RouterLink to="/app/writing" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>📝</span> 作文素材
           </RouterLink>
           <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💬</span> 开发者反馈
@@ -257,7 +283,7 @@ import { phpNotificationApi } from '@/api/php-modules'
 import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { SessionProfileLink } from '@/layouts/components'
-import { usePrefsStore, useSessionStore } from '@/store'
+import { usePlatformStore, usePrefsStore, useSessionStore } from '@/store'
 import FirstLoginGuide from '@/views/user/components/FirstLoginGuide.vue'
 
 const { isMobile, isTablet } = useIsMobile()
@@ -265,6 +291,7 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const prefs = usePrefsStore()
+const platform = usePlatformStore()
 
 const notifications = ref([])
 const unreadCount = ref(0)
@@ -289,6 +316,7 @@ const routeTitleMap = {
   '/app': '学习首页',
   '/app/practice': '在线刷题',
   '/app/knowledge': '知识点学习',
+  '/app/courses': '课程中心',
   '/app/knowledge/notes': '我的笔记',
   '/app/knowledge/wrong': '错题回顾',
   '/app/papers': '在线考试',
@@ -299,6 +327,10 @@ const routeTitleMap = {
   '/app/about': '加入学境',
   '/app/profile': '个人资料',
   '/app/attempts': '我的作答',
+  '/app/vip': 'VIP 中心',
+  '/app/activity': '一周岁活动',
+  '/app/uploads': '我的上传',
+  '/app/writing': '作文素材',
 }
 const currentTitle = computed(() => {
   const path = route.path
@@ -316,6 +348,7 @@ const currentTitle = computed(() => {
 onMounted(() => {
   loadNotifications()
   prefs.load()
+  platform.load()
 })
 
 async function logout() {
@@ -331,14 +364,28 @@ async function logout() {
   height: 100%;
   min-height: 100%;
   display: flex;
-  background: var(--n-color);
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+/* 全局壁纸层：固定、cover 铺满视口，不拦截点击 */
+.ss-wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--ss-wallpaper, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .user-sidebar {
   width: 232px;
   flex: 0 0 232px;
   min-height: 100vh;
   padding: 26px 14px;
-  background: #172033;
+  background: rgba(23, 32, 51, 0.82);
+  backdrop-filter: blur(8px);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -420,7 +467,8 @@ async function logout() {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--n-border-color);
-  background: var(--n-color);
+  background: color-mix(in srgb, var(--n-color) 78%, transparent);
+  backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -465,7 +513,8 @@ async function logout() {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--n-border-color);
-  background: var(--n-color);
+  background: color-mix(in srgb, var(--n-color) 78%, transparent);
+  backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -502,7 +551,8 @@ async function logout() {
   right: 0;
   height: 58px;
   display: flex;
-  background: var(--n-color);
+  background: color-mix(in srgb, var(--n-color) 82%, transparent);
+  backdrop-filter: blur(10px);
   border-top: 1px solid var(--n-border-color);
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
   z-index: 100;

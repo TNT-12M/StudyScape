@@ -362,6 +362,15 @@ function zxfSlideBgCrop(string $dataUri, int $targetW, int $targetH): string {
 
 if ($action) {
     try {
+        // 平台运营接口（platform_* / admin_platform_*）在统一分发器里处理，不进入下面的巨型 switch
+        if (platformActionHandles((string)$action)) {
+            platformAction($db, (string)$action);
+            exit;
+        }
+        if (courseActionHandles((string)$action)) {
+            courseAction($db, (string)$action);
+            exit;
+        }
         switch ($action) {
             // ==================== 滑动验证码生成（auth 通用，purpose 区分 session） ====================
             // purpose: register | forgot_email | reset
@@ -522,6 +531,10 @@ if ($action) {
                 $email = sanitizeInput($_POST['email'] ?? '');
                 $password = $_POST['password'] ?? '';
                 $emailCode = trim($_POST['email_code'] ?? '');
+                $identityType = trim((string)($_POST['identity_type'] ?? ''));
+                if ($identityType !== '' && !in_array($identityType, platformIdentityOptions(), true)) {
+                    jsonOut(false, '身份选项无效');
+                }
 
                 if (empty($username) || empty($email) || empty($password) || empty($emailCode)) {
                     jsonOut(false, "请完整填写注册信息+验证码");
@@ -544,8 +557,9 @@ if ($action) {
                 }
 
                 // 初始 root 已在启动迁移阶段固定创建为 lian，普通注册不再自动升权。
-                dbQuery($db, "INSERT INTO users(username, email, password, role, is_initial_root, is_approved, is_admin, is_active, email_verified, last_login_ip, last_login_time) VALUES(?, ?, ?, 'user', 0, 1, 0, 1, 1, ?, ?)",
-                    [$username, $email, encryptPassword($password), $_SERVER['REMOTE_ADDR'] ?? '', date('Y-m-d H:i:s')]);
+                dbQuery($db, "INSERT INTO users(username, email, password, role, is_initial_root, is_approved, is_admin, is_active, email_verified, last_login_ip, last_login_time, identity_type) VALUES(?, ?, ?, 'user', 0, 1, 0, 1, 1, ?, ?, ?)",
+                    [$username, $email, encryptPassword($password), $_SERVER['REMOTE_ADDR'] ?? '', date('Y-m-d H:i:s'), $identityType]);
+                platformStatsBump('user_registered');
                 jsonOut(true, "注册成功，可直接登录");
                 break;
 
@@ -591,8 +605,8 @@ if ($action) {
                         : "用户名或密码错误，还可尝试 {$status['remaining']} 次";
                     jsonOut(false, $msg, ['throttle' => $status]);
                 }
-                // 兼容历史明文账号：验证成功后立即改写为密文。
-                if (!str_starts_with((string)$u['password'], 'enc:v1:')) {
+                // 兼容历史账号：验证成功后把可逆密文/明文升级为单向哈希
+                if (passwordNeedsRehash((string)$u['password'])) {
                     dbQuery($db, "UPDATE users SET password=? WHERE id=?", [encryptPassword($password), (int)$u['id']]);
                 }
 
@@ -626,6 +640,7 @@ if ($action) {
                     $u['id']
                 ]);
 
+                platformStatsBump('user_login');
                 jsonOut(true, "登录成功", [
                     'user' => [
                         'id' => $u['id'],
@@ -787,7 +802,7 @@ if ($action) {
             // ==================== 检查会话 ====================
             case 'check_session':
                 if (isLoggedIn()) {
-                    $u = dbFetchOne($db, "SELECT id, username, email, nickname, avatar, gender, grade, role, is_initial_root, is_admin, is_approved, is_active, is_member, member_until, created_at, last_login FROM users WHERE id=?", [getUid()]);
+                    $u = dbFetchOne($db, "SELECT id, username, email, nickname, avatar, gender, grade, role, is_initial_root, is_admin, is_approved, is_active, is_member, member_until, points, vip_source, identity_type, avatar_frame, created_at, last_login FROM users WHERE id=?", [getUid()]);
                     if ($u && (int)$u['is_active']) {
                         $u['role'] = $u['username'] === 'lian' ? 'root' : ($u['role'] ?? ((int)$u['is_admin'] ? 'root' : 'user'));
                         $u['is_initial_root'] = $u['username'] === 'lian' ? 1 : (int)($u['is_initial_root'] ?? 0);
@@ -1138,7 +1153,8 @@ if ($action) {
                     dbQuery($db, 'INSERT INTO checkin_records(user_id, checkin_date, points_awarded, streak_days, captcha_token) VALUES(?,?,?,?,?)', [
                         $uid, $todayStr, $award, $streak, substr(bin2hex(random_bytes(8)), 0, 16),
                     ]);
-                    dbQuery($db, 'UPDATE users SET points = points + ? WHERE id=?', [$award, $uid]);
+                    // 积分统一走流水（不直接改 users.points）
+                    platformPointChange($uid, $award, '每日签到', 'checkin', 'checkin', 0, $uid, false);
                     $db->exec('COMMIT');
                 } catch (Throwable $e) {
                     try { $db->exec('ROLLBACK'); } catch (Throwable $_) {}
@@ -1149,12 +1165,26 @@ if ($action) {
                     jsonOut(false, '签到失败，请稍后重试');
                 }
 
+                // 连续签到奖励 VIP（天数/周期都来自后台配置）
+                $vipGranted = null;
+                $vipDays = platformSettingInt('platform.vip_checkin_days', 14);
+                $vipStreak = platformSettingInt('platform.vip_checkin_streak', 30);
+                if ($vipDays > 0 && $vipStreak > 0 && $streak % $vipStreak === 0) {
+                    try {
+                        $vipGranted = platformVipGrant($uid, $vipDays, 'checkin', $uid, "连续签到 {$streak} 天奖励");
+                        notifyUser($uid, 'vip', '连续签到奖励', "连续签到 {$streak} 天，已获得 {$vipDays} 天 VIP！");
+                    } catch (Throwable $e) {
+                        error_log('checkin vip reward failed: ' . $e->getMessage());
+                    }
+                }
                 $user = dbFetchOne($db, 'SELECT points FROM users WHERE id=?', [$uid]);
-                jsonOut(true, '签到成功，获得 ' . $award . ' 积分！', [
+                platformStatsBump('checkin');
+                jsonOut(true, '签到成功，获得 ' . $award . ' 积分！' . ($vipGranted ? " 连续签到 {$streak} 天，额外获得 {$vipDays} 天 VIP！" : ''), [
                     'awarded'      => $award,
                     'streak'       => $streak,
                     'total_points' => (int)($user['points'] ?? 0),
                     'next_bonus'   => min($streak + 1, 7),
+                    'vip_granted'  => $vipGranted,
                 ]);
                 break;
 
@@ -1350,14 +1380,7 @@ if ($action) {
                 $userRow = dbFetchOne($db, 'SELECT password, username FROM users WHERE id=?', [$uid]);
                 if (!$userRow) jsonOut(false, '用户不存在');
                 $storedPwd = $userRow['password'] ?? '';
-                $oldPwdValid = false;
-                if (str_starts_with($storedPwd, 'enc:v1:')) {
-                    $decrypted = @decryptPassword($storedPwd);
-                    if ($decrypted !== false && $decrypted === $oldPassword) $oldPwdValid = true;
-                } elseif ($storedPwd !== '') {
-                    if ($storedPwd === $oldPassword) $oldPwdValid = true;
-                }
-                if (!$oldPwdValid) {
+                if (!passwordMatches((string)$storedPwd, $oldPassword)) {
                     jsonOut(false, '旧密码不正确');
                 }
 
@@ -1535,7 +1558,7 @@ if ($action) {
                 $size = max(1, min(100, (int)($_POST['page_size'] ?? 20)));
                 $status = trim((string)($_POST['status'] ?? ''));
                 $keyword = trim((string)($_POST['keyword'] ?? ''));
-                $where = ['1=1']; $args = [];
+                $where = [isAdmin() ? '1=1' : "COALESCE(audit_status,'approved')='approved'"]; $args = [];
                 if (in_array($status, ['open', 'processing', 'resolved', 'closed'], true)) { $where[] = 'f.status=?'; $args[] = $status; }
                 if ($keyword !== '') { $where[] = '(f.content LIKE ? OR f.contact LIKE ? OR u.username LIKE ?)'; $like = '%' . $keyword . '%'; array_push($args, $like, $like, $like); }
                 $whereSql = implode(' AND ', $where);
@@ -2086,6 +2109,33 @@ if ($action) {
                     }
                 }
                 jsonOut(true, '', $wmPayload);
+                break;
+
+            // 作文素材库：用户端浏览全部已发布素材（分页 + 语言 + 关键词）
+            case 'writing_material_list':
+                if (!getUid()) jsonOut(false, '请先登录');
+                $wmLang = trim((string)($_POST['lang'] ?? $_GET['lang'] ?? ''));
+                if (!in_array($wmLang, ['zh', 'en'], true)) $wmLang = '';
+                $wmKeyword = sanitizeInput($_POST['keyword'] ?? $_GET['keyword'] ?? '');
+                $wmPage = max(1, (int)($_POST['page'] ?? $_GET['page'] ?? 1));
+                $wmSize = max(1, min(50, (int)($_POST['page_size'] ?? $_GET['page_size'] ?? 20)));
+                $wmWhere = ['is_active=1']; $wmArgs = [];
+                if ($wmLang !== '') { $wmWhere[] = 'lang=?'; $wmArgs[] = $wmLang; }
+                if ($wmKeyword !== '') { $wmWhere[] = '(content LIKE ? OR translation LIKE ? OR author LIKE ?)'; $wmArgs[] = "%{$wmKeyword}%"; $wmArgs[] = "%{$wmKeyword}%"; $wmArgs[] = "%{$wmKeyword}%"; }
+                $wmWhereSql = implode(' AND ', $wmWhere);
+                $wmTotal = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM writing_materials WHERE {$wmWhereSql}", $wmArgs)['c'] ?? 0);
+                $wmRows = dbFetchAll($db, "SELECT id, lang, content, translation, author, created_at FROM writing_materials WHERE {$wmWhereSql} ORDER BY id DESC LIMIT ? OFFSET ?", array_merge($wmArgs, [$wmSize, ($wmPage - 1) * $wmSize]));
+                foreach ($wmRows as &$wmRow) {
+                    $wmRow['created_at'] = formatDbUtcTimestamp($wmRow['created_at'] ?? '');
+                }
+                unset($wmRow);
+                jsonOut(true, '', [
+                    'items' => $wmRows,
+                    'total' => $wmTotal,
+                    'page' => $wmPage,
+                    'page_size' => $wmSize,
+                    'mode' => appSettingGet('writing_material_mode', 'api') === 'manual' ? 'manual' : 'api',
+                ]);
                 break;
 
             case 'admin_writing_material_list':
@@ -3194,6 +3244,12 @@ if ($action) {
                 $category  = validateQuestionCategory($_GET['category'] ?? $_POST['category'] ?? '', '');
                 $quality   = trim((string)($_GET['quality'] ?? $_POST['quality'] ?? ''));
                 if (!in_array($quality, ['', 'good', 'poor', 'trash', 'problem'], true)) $quality = '';
+                // 需求 #19/#18：难度、标签、考频、教材单元筛选
+                $difficulty = (int)($_GET['difficulty'] ?? $_POST['difficulty'] ?? 0);
+                if ($difficulty < 1 || $difficulty > 3) $difficulty = 0;
+                $frequencyMin = max(0, (int)($_GET['frequency_min'] ?? $_POST['frequency_min'] ?? 0));
+                $tagName = sanitizeInput($_GET['tag'] ?? $_POST['tag'] ?? '');
+                $textbookUnit = sanitizeInput($_GET['textbook_unit'] ?? $_POST['textbook_unit'] ?? '');
                 $page      = max(1, (int)($_GET['page']   ?? $_POST['page']   ?? 1));
                 $page_size = max(1, min(100, (int)($_GET['page_size'] ?? $_POST['page_size'] ?? 10)));
 
@@ -3205,12 +3261,16 @@ if ($action) {
                 if ($category !== '') { $where[] = 'category = ?'; $params[] = $category; }
                 if ($quality === 'problem') { $where[] = "quality IN ('poor', 'trash')"; }
                 elseif ($quality !== '') { $where[] = 'quality = ?'; $params[] = $quality; }
+                if ($difficulty > 0) { $where[] = 'difficulty = ?'; $params[] = $difficulty; }
+                if ($frequencyMin > 0) { $where[] = 'COALESCE(frequency,0) >= ?'; $params[] = $frequencyMin; }
+                if ($tagName !== '') { $where[] = 'id IN (SELECT qt.question_id FROM question_tags qt JOIN tags t ON t.id=qt.tag_id WHERE t.name=?)'; $params[] = $tagName; }
+                if ($textbookUnit !== '') { $where[] = 'textbook_unit = ?'; $params[] = $textbookUnit; }
                 if ($keyword !== '')  { $where[] = '(content LIKE ? OR explanation LIKE ?)'; $params[] = "%$keyword%"; $params[] = "%$keyword%"; }
                 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
                 $total = (int)dbFetchOne($db, "SELECT COUNT(*) AS c FROM questions $whereSql", $params)['c'];
                 $offset = ($page - 1) * $page_size;
-                $rows = dbFetchAll($db, "SELECT id, subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, created_at, is_html, quality, quality_flags, quality_scanned_at FROM questions $whereSql ORDER BY id DESC LIMIT ? OFFSET ?", array_merge($params, [$page_size, $offset]));
+                $rows = dbFetchAll($db, "SELECT id, subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, created_at, is_html, quality, quality_flags, quality_scanned_at, remark, frequency, textbook_version, textbook_unit, textbook_chapter FROM questions $whereSql ORDER BY id DESC LIMIT ? OFFSET ?", array_merge($params, [$page_size, $offset]));
 
                 // 反序列化 options
                 $items = array_map(function($r){
@@ -4142,6 +4202,7 @@ if ($action) {
                     @$db->exec('ROLLBACK');
                     jsonOut(false, "开始失败：" . $e->getMessage());
                 }
+                platformStatsBump('exam_started');
 
                 $questions = examB_loadQuestionsForStudent($db, $links);
                 $attempt = examB_getAttemptRow($db, $aid);
@@ -4385,21 +4446,60 @@ if ($action) {
             case 'practice_start':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
                 $uid = getUid();
+                // 每日限额：总开关关闭时不拦截；开启后按后台口径计数
+                platformQuotaGate((int)$uid, 'practice');
+                $practiceQuota = platformQuotaInfo((int)$uid, 'practice');
+                $practiceQuotaReserved = false;
+                if (platformSetting('platform.quota_practice_mode', 'start') !== 'submit') {
+                    if (!platformQuotaConsume((int)$uid, 'practice', !$practiceQuota['exempt'])) {
+                        jsonOut(false, '今日刷题次数已用完，请明天再来或开通 VIP');
+                    }
+                    $practiceQuotaReserved = true;
+                }
                 $rawEducationLevel = trim((string)($_POST['education_level'] ?? ''));
                 if ($rawEducationLevel === '') jsonOut(false, '请先选择学段');
                 $educationLevel = validateEducationLevel($rawEducationLevel);
                 $subject = sanitizeInput($_POST['subject'] ?? '');
                 $count   = (int)($_POST['count'] ?? 10);
                 $dur     = (int)($_POST['duration_minutes'] ?? 0);
+                $difficulty = (int)($_POST['difficulty'] ?? 0);
+                // 指定题目（举一反三 / 课程联动练习）：最多 50 道，去重后练习
+                $customIds = $_POST['question_ids'] ?? '';
+                $customIdList = [];
+                if ($customIds !== '' && $customIds !== null) {
+                    $decoded = is_array($customIds) ? $customIds : json_decode((string)$customIds, true);
+                    if (!is_array($decoded)) $decoded = explode(',', (string)$customIds);
+                    foreach ($decoded as $v) {
+                        $v = (int)$v;
+                        if ($v > 0 && !in_array($v, $customIdList, true)) $customIdList[] = $v;
+                    }
+                    $customIdList = array_slice($customIdList, 0, 50);
+                    if (!$customIdList) jsonOut(false, '指定题目列表无效');
+                }
 
                 if ($subject === '') jsonOut(false, "请选择科目");
                 if ($count < 1 || $count > 50) jsonOut(false, "题目数量必须在1-50之间");
                 if ($dur < 0) $dur = 0;
+                if ($difficulty < 0 || $difficulty > 3) $difficulty = 0;
 
-                $rows = dbFetchAll($db,
-                    "SELECT id FROM questions WHERE education_level=? AND subject=? ORDER BY RANDOM() LIMIT ?",
-                    [$educationLevel, $subject, $count]
-                );
+                if ($customIdList) {
+                    $in = implode(',', array_fill(0, count($customIdList), '?'));
+                    $rows = dbFetchAll($db,
+                        "SELECT id FROM questions WHERE id IN ({$in}) AND education_level=? AND subject=?",
+                        array_merge($customIdList, [$educationLevel, $subject])
+                    );
+                    if (!$rows) jsonOut(false, "指定的题目不存在或不属于该学段/科目");
+                } elseif ($difficulty > 0) {
+                    $rows = dbFetchAll($db,
+                        "SELECT id FROM questions WHERE education_level=? AND subject=? AND difficulty=? ORDER BY RANDOM() LIMIT ?",
+                        [$educationLevel, $subject, $difficulty, $count]
+                    );
+                } else {
+                    $rows = dbFetchAll($db,
+                        "SELECT id FROM questions WHERE education_level=? AND subject=? ORDER BY RANDOM() LIMIT ?",
+                        [$educationLevel, $subject, $count]
+                    );
+                }
                 if (!$rows) jsonOut(false, "该科目暂无题目");
 
                 try {
@@ -4415,8 +4515,10 @@ if ($action) {
                     $db->exec('COMMIT');
                 } catch (Exception $e) {
                     @$db->exec('ROLLBACK');
+                    if ($practiceQuotaReserved) platformQuotaRefund((int)$uid, 'practice');
                     jsonOut(false, "开始失败：" . $e->getMessage());
                 }
+                platformStatsBump('practice_started');
 
                 // 返回题目（不含 correct_answer）
                 $ids = array_column($rows, 'id');
@@ -4460,6 +4562,9 @@ if ($action) {
                 if (!$att) jsonOut(false, "无权限或作答不存在");
                 if ($att['attempt_type'] !== 'practice') jsonOut(false, "此作答非自由刷题，请走考试提交流程");
                 if ($att['status'] === 'submitted') jsonOut(false, "已提交，不可重复提交");
+                if (platformSetting('platform.quota_practice_mode', 'start') === 'submit') {
+                    platformQuotaGate((int)$uid, 'practice');
+                }
 
                 $answersRaw = $_POST['answers'] ?? '';
                 $answers = json_decode($answersRaw, true);
@@ -4512,6 +4617,12 @@ if ($action) {
                 try {
                     examB_runAutoGrade($db, $aid);
                 } catch (Exception $e) {}
+                if (platformSetting('platform.quota_practice_mode', 'start') === 'submit') {
+                    $submitQuota = platformQuotaInfo((int)$uid, 'practice');
+                    if (!platformQuotaConsume((int)$uid, 'practice', !$submitQuota['exempt'])) {
+                        error_log('practice submit quota race: user ' . $uid . ' over daily limit');
+                    }
+                }
 
                 $msg = $overdue ? "已超时，系统强制提交" : "提交成功";
                 jsonOut(true, $msg, ['attempt_id' => $aid, 'overdue' => $overdue]);
@@ -4611,7 +4722,7 @@ if ($action) {
                     $limitArgs = [$pageSize, $offset];
                 }
 
-                $rows = dbFetchAll($db, "SELECT id, filename, file_size, mime_type, subject, description, uploaded_at, updated_at, downloads, education_level, category_id FROM materials WHERE $wSql ORDER BY id DESC{$limitSql}", array_merge($args, $limitArgs));
+                $rows = dbFetchAll($db, "SELECT id, filename, file_size, mime_type, subject, description, uploaded_at, updated_at, downloads, education_level, category_id, access_level, remark, source_note, audit_status FROM materials WHERE $wSql ORDER BY id DESC{$limitSql}", array_merge($args, $limitArgs));
                 // 科目选项跟随学段/分类过滤，避免选择高中后仍出现初中科目
                 $subjectWhere = ["subject IS NOT NULL AND subject <> ''"];
                 $subjectArgs = [];
@@ -4622,9 +4733,13 @@ if ($action) {
                 $catWhere = ''; $catArgs = [];
                 if ($educationLevel !== '') { $catWhere = 'WHERE education_level=?'; $catArgs[] = $educationLevel; }
                 $categories = dbFetchAll($db, "SELECT id, name, education_level, sort_order FROM material_categories {$catWhere} ORDER BY sort_order ASC, id ASC", $catArgs);
+                $materialAccess = platformMaterialAccessInfo((int)getUid(), ['access_level' => 'vip']);
                 foreach ($rows as &$r) {
                     $r['file_size'] = (int)$r['file_size'];
                     $r['downloads'] = (int)$r['downloads'];
+                    $r['access_level'] = ($r['access_level'] ?? 'free') === 'vip' ? 'vip' : 'free';
+                    $r['needs_vip'] = $r['access_level'] === 'vip' && !$materialAccess['vip_active'] && !$materialAccess['is_admin'];
+                    $r['can_download'] = !$r['needs_vip'] || $materialAccess['free_remaining'] > 0;
                     // 保持 UTC 字符串，由前端根据本地时区转换显示
                 }
                 unset($r);
@@ -4637,6 +4752,7 @@ if ($action) {
                     'total' => $total,
                     'page' => $page,
                     'page_size' => $pageSize > 0 ? $pageSize : $total,
+                    'access' => $materialAccess,
                 ]);
                 break;
 
@@ -4699,7 +4815,8 @@ if ($action) {
 
                 // 安全存储文件名
                 $matDir = __DIR__ . '/../../../materials';
-                $stored = uniqid('mat_', true) . '.' . $ext;
+                // 用 CSPRNG 而不是 uniqid：时间可预测，且更不容易撞名
+                $stored = 'mat_' . bin2hex(random_bytes(16)) . '.' . $ext;
                 $stored = preg_replace('/[^A-Za-z0-9._-]/', '', $stored);
 
                 // ===== 所有资料统一走 bridge；PDF 成功加平台水印后才发布 =====
@@ -5126,11 +5243,16 @@ if ($action) {
             // ---------- 申请下载 token（登录即可；一次性；5 分钟有效） ----------
             case 'material_get_token':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
+                platformQuotaGate((int)getUid(), 'download');
                 $id = (int)($_POST['id'] ?? 0);
                 if ($id <= 0) jsonOut(false, "参数错误");
                 $mat = dbFetchOne($db, "SELECT * FROM materials WHERE id=?", [$id]);
                 if (!$mat) jsonOut(false, "资料不存在");
                 $uid = (int)getUid();
+                $access = platformMaterialAccessInfo($uid, $mat);
+                if (!$access['allowed']) {
+                    jsonOut(false, "该资料为 VIP 资料，免费份数已用完，开通 VIP 后可下载", ['access' => $access]);
+                }
                 $user = dbFetchOne($db, "SELECT id, username FROM users WHERE id=?", [$uid]);
                 if (!$user || trim((string)$user['username']) === '') jsonOut(false, '无法读取当前用户身份，请重新登录');
                 $username = (string)$user['username'];
@@ -5237,6 +5359,7 @@ if ($action) {
                     'username' => $username,
                     'expires' => $now + 300, // 5 分钟
                     'uid' => $uid,
+                    'access_level' => (string)($mat['access_level'] ?? 'free'),
                 ];
                 jsonOut(true, "", ['download_token' => $token]);
                 break;
@@ -5281,6 +5404,15 @@ if ($action) {
                     include __DIR__ . '/../../error.php';
                     exit;
                 }
+                $quotaInfo = platformQuotaInfo((int)getUid(), 'download');
+                if (!$quotaInfo['exempt'] && (int)$quotaInfo['remaining'] <= 0) {
+                    http_response_code(429);
+                    $http_status = 429;
+                    $title = '今日下载次数已用完';
+                    $message = '普通用户每日下载有限额，明天再来或开通 VIP 享受更多次数。';
+                    include __DIR__ . '/../../error.php';
+                    exit;
+                }
                 // ★ token 不一次性消费 — 留 5 分钟宽限让 iOS Safari 重试/预检
                 // unset($_SESSION['download_tokens'][$token]);  // 之前注释掉, 改为过期自动清理
 
@@ -5321,6 +5453,31 @@ if ($action) {
                 $localAbs = $matDir . DIRECTORY_SEPARATOR . $storedName;
                 $useLocal = !$isPdf && ($node === '' || $node === 'local') && is_file($localAbs);
                 $filename = (string)($info['filename'] ?? 'download');
+
+                // 下载时再校验一次 VIP/免费份数，防止先生成多个 token 再一起下载
+                $accessNow = platformMaterialAccessInfo((int)getUid(), ['access_level' => (string)($info['access_level'] ?? 'free')]);
+                if (!$accessNow['allowed']) {
+                    http_response_code(403);
+                    $http_status = 403;
+                    $title = 'VIP 资料';
+                    $message = '免费份数已用完，开通 VIP 后可下载该资料。';
+                    include __DIR__ . '/../../error.php';
+                    exit;
+                }
+
+                // 到这里文件/专属水印已就绪，才真正消耗今日下载额度与免费份数
+                if (!platformQuotaConsume((int)getUid(), 'download', !$quotaInfo['exempt'])) {
+                    http_response_code(429);
+                    $http_status = 429;
+                    $title = '今日下载次数已用完';
+                    $message = '普通用户每日下载有限额，明天再来或开通 VIP 享受更多次数。';
+                    include __DIR__ . '/../../error.php';
+                    exit;
+                }
+                platformStatsBump('material_downloaded');
+                if ($accessNow['needs_vip']) {
+                    platformMaterialRecordAccess((int)getUid(), (int)($info['material_id'] ?? 0), 'free');
+                }
 
                 if (!$useLocal) {
                     // 流式直传：边从桥读边发给用户，不落地 tmp，立即开始下载
@@ -5381,6 +5538,7 @@ if ($action) {
             case 'knowledge_my_explanations':    knowledgeActionMyExplanations($db); break;
             case 'knowledge_upload_media':       knowledgeActionUploadMedia($db); break;
             case 'knowledge_media':              knowledgeActionMediaStream($db); break;
+            case 'knowledge_media_ticket':       knowledgeActionMediaTicket($db); break;
 
             // ==================== 知识点学习（内容管理员） ====================
             case 'admin_knowledge_list':   adminKnowledgeActionList($db); break;

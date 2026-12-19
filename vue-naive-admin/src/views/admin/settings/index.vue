@@ -37,14 +37,27 @@
           </n-button>
         </n-space>
       </n-card>
+
+      <n-card title="免责声明" segmented>
+        <n-alert type="default" :show-icon="false" style="white-space: pre-wrap">
+          {{ platform.disclaimerText || '暂无免责声明文本。' }}
+        </n-alert>
+        <template #header-extra>
+          <n-button size="small" @click="$router.push('/StudyScape/operations')">
+            修改文案（运营中心）
+          </n-button>
+        </template>
+      </n-card>
     </n-space>
   </AppPage>
 </template>
 
 <script setup>
 import { phpAdminGuideApi } from '@/api/php-modules'
+import { usePlatformStore } from '@/store'
 
 const message = window.$message
+const platform = usePlatformStore()
 const loading = ref(false)
 const saving = ref(false)
 const enabled = ref(true)
@@ -98,7 +111,10 @@ async function save() {
   finally { saving.value = false }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  platform.load()
+})
 </script>
 
 <style scoped>

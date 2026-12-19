@@ -1,19 +1,14 @@
 <template>
-  <div class="admin-shell">
+  <div
+    class="admin-shell"
+    :style="prefs.wallpaperUrl ? { '--ss-wallpaper': `url(${prefs.wallpaperUrl})` } : undefined"
+  >
+    <!-- 全屏不透明全局壁纸：与用户端同一套显示层 -->
+    <div class="ss-wallpaper-layer" aria-hidden="true" />
     <!-- 移动端遮罩 -->
     <div v-if="mobileSidebarOpen" class="sidebar-mask" @click="mobileSidebarOpen = false" />
 
-    <aside
-      class="admin-sidebar"
-      :class="{ 'is-open': mobileSidebarOpen }"
-      :style="prefs.wallpaperUrl
-        ? {
-          backgroundImage: `linear-gradient(rgba(15,26,40,.72), rgba(15,26,40,.9)), url(${prefs.wallpaperUrl})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }
-        : undefined"
-    >
+    <aside class="admin-sidebar" :class="{ 'is-open': mobileSidebarOpen }">
       <div class="admin-logo">
         <span class="logo-icon">📚</span>
         <span class="logo-text">学境・管理</span>
@@ -28,11 +23,23 @@
         <RouterLink v-if="session.isRoot" to="/StudyScape/member" @click="closeOnMobile">
           <span class="menu-icon">💎</span><span class="menu-text">会员管理</span>
         </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/operations" @click="closeOnMobile">
+          <span class="menu-icon">🛠️</span><span class="menu-text">运营中心</span>
+        </RouterLink>
+        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/audit" @click="closeOnMobile">
+          <span class="menu-icon">🛡️</span><span class="menu-text">审核中心</span>
+        </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/practice-analysis" @click="closeOnMobile">
+          <span class="menu-icon">🧮</span><span class="menu-text">刷题分析</span>
+        </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/questions" @click="closeOnMobile">
           <span class="menu-icon">📚</span><span class="menu-text">题库管理</span>
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/knowledge" @click="closeOnMobile">
           <span class="menu-icon">🧠</span><span class="menu-text">知识点管理</span>
+        </RouterLink>
+        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/courses" @click="closeOnMobile">
+          <span class="menu-icon">🎓</span><span class="menu-text">课程管理</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/papers" @click="closeOnMobile">
           <span class="menu-icon">📝</span><span class="menu-text">考试管理</span>
@@ -149,12 +156,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { phpNotificationApi } from '@/api/php-modules'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { SessionProfileLink } from '@/layouts/components'
-import { usePrefsStore, useSessionStore } from '@/store'
+import { usePlatformStore, usePrefsStore, useSessionStore } from '@/store'
 
 const router = useRouter()
 const route = useRoute()
 const session = useSessionStore()
 const prefs = usePrefsStore()
+const platform = usePlatformStore()
 const { isMobile } = useIsMobile()
 const notifications = ref([])
 const unreadCount = ref(0)
@@ -219,6 +227,7 @@ async function clearAllNotifications() {
 onMounted(() => {
   loadNotifications()
   prefs.load()
+  platform.load()
 })
 
 async function logout() {
@@ -233,8 +242,19 @@ async function logout() {
   min-height: 100vh;
   display: flex;
   overflow: hidden;
-  background: var(--n-color);
+  background: transparent;
   position: relative;
+  isolation: isolate;
+}
+.ss-wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--ss-wallpaper, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .admin-sidebar {
   width: 220px;
@@ -244,7 +264,8 @@ async function logout() {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background: #172033;
+  background: rgba(23, 32, 51, 0.82);
+  backdrop-filter: blur(8px);
   color: #fff;
   transition: transform 0.25s ease;
   z-index: 100;
@@ -324,7 +345,8 @@ async function logout() {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--n-border-color);
-  background: var(--n-color);
+  background: color-mix(in srgb, var(--n-color) 78%, transparent);
+  backdrop-filter: blur(10px);
   font-weight: 600;
 }
 .header-left {

@@ -1,21 +1,24 @@
 <template>
   <button class="profile-link" type="button" :aria-label="`打开${displayName}的个人资料`" @click="router.push(to)">
-    <n-avatar
-      round
-      :size="36"
-      :src="avatarSrc"
-      @error="avatarSrc = ''"
-    >
-      <template v-if="!avatarSrc">
-        {{ initial }}
-      </template>
-    </n-avatar>
+    <span class="avatar-wrap" :style="platform.frameStyle">
+      <n-avatar
+        round
+        :size="36"
+        :src="avatarSrc"
+        @error="avatarSrc = ''"
+      >
+        <template v-if="!avatarSrc">
+          {{ initial }}
+        </template>
+      </n-avatar>
+      <span v-if="platform.vipActive" class="vip-crown">VIP</span>
+    </span>
     <span class="profile-link__name">{{ displayName }}</span>
   </button>
 </template>
 
 <script setup>
-import { useSessionStore } from '@/store'
+import { usePlatformStore, useSessionStore } from '@/store'
 
 const props = defineProps({
   to: {
@@ -26,6 +29,7 @@ const props = defineProps({
 
 const router = useRouter()
 const session = useSessionStore()
+const platform = usePlatformStore()
 const avatarSrc = ref('')
 
 const displayName = computed(() => session.user?.nickname?.trim() || session.user?.username || '用户')
@@ -62,5 +66,24 @@ watch(() => props.to, () => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.avatar-wrap {
+  display: inline-flex;
+  border-radius: 50%;
+  position: relative;
+  line-height: 0;
+}
+.vip-crown {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f5c542, #ff9f43);
+  color: #3a2500;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  pointer-events: none;
 }
 </style>

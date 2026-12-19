@@ -29,6 +29,18 @@
       </div>
     </n-card>
 
+    <n-card title="学科介绍" :bordered="false" class="about-card" style="margin-top:16px">
+      <n-alert type="info" :show-icon="false" class="intro">
+        学境覆盖初中与高中全学段，题库、知识点、试卷与资料按学科组织；具体可用科目以资料中心和题库筛选中的实际数据为准。
+      </n-alert>
+      <div class="subject-grid">
+        <div v-for="item in subjectIntro" :key="item.name" class="subject-item">
+          <strong>{{ item.icon }} {{ item.name }}</strong>
+          <p>{{ item.desc }}</p>
+        </div>
+      </div>
+    </n-card>
+
     <n-modal
       v-model:show="showPreview"
       preset="card"
@@ -56,6 +68,18 @@ const previewKey = ref('wechat-group')
 const qrItems = [
   { key: 'wechat-group', title: '学境学习群', desc: '和同学一起刷题打卡，遇到问题群里互相讨论。' },
   { key: 'official-account', title: '学境公众号', desc: '关注后接收资料更新、考试提醒与学习方法。' },
+]
+
+const subjectIntro = [
+  { name: '语文', icon: '📖', desc: '阅读理解、古诗文、作文素材与错题整理。' },
+  { name: '数学', icon: '📐', desc: '按学段与难度刷题，错题可回看解析。' },
+  { name: '英语', icon: '🔤', desc: '词汇、语法、阅读与写作素材。' },
+  { name: '物理', icon: '🧲', desc: '概念、实验与计算题分层练习。' },
+  { name: '化学', icon: '⚗️', desc: '方程式、实验现象与推断题。' },
+  { name: '生物', icon: '🧬', desc: '知识点图谱、图解与选择题。' },
+  { name: '道德与法治', icon: '⚖️', desc: '时政、法律常识与材料分析。' },
+  { name: '历史', icon: '🏛️', desc: '时间线、史料阅读与选择题。' },
+  { name: '地理', icon: '🌏', desc: '地图判读、区域分析与综合题。' },
 ]
 
 const previewTitle = computed(() => (previewKey.value === 'wechat-group' ? '学境学习群' : '学境公众号'))
@@ -88,6 +112,22 @@ function openPreview(item) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+}
+.subject-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.subject-item {
+  border: 1px solid var(--n-border-color);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.subject-item p {
+  margin: 6px 0 0;
+  color: var(--n-text-color-3);
+  font-size: 12.5px;
+  line-height: 1.7;
 }
 .qr-card {
   border: 1px solid var(--n-border-color);
@@ -173,6 +213,9 @@ function openPreview(item) {
   .qr-frame {
     width: 180px;
     height: 180px;
+  }
+  .subject-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

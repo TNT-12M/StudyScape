@@ -29,6 +29,56 @@
         </n-gi>
       </n-grid>
 
+      <!-- 平台运营（积分 / VIP / 限额 / 审核 / 功能使用） -->
+      <n-card title="平台运营概览" segmented>
+        <template #header-extra>
+          <n-space>
+            <n-tag :type="platformStats.quota_enabled ? 'warning' : 'success'" size="small">
+              限额{{ platformStats.quota_enabled ? '已开启' : '未开启' }}
+            </n-tag>
+            <n-button size="tiny" @click="router.push('/StudyScape/operations')">
+              运营中心
+            </n-button>
+            <n-button size="tiny" @click="router.push('/StudyScape/audit')">
+              审核中心
+            </n-button>
+          </n-space>
+        </template>
+        <n-grid :cols="4" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
+          <n-gi span="2 m:1">
+            <div class="month-stat">
+              <div class="month-value">{{ platformStats.totals?.online ?? 0 }}</div>
+              <div class="month-label">当前在线</div>
+            </div>
+          </n-gi>
+          <n-gi span="2 m:1">
+            <div class="month-stat">
+              <div class="month-value">{{ platformStats.totals?.today_uv ?? 0 }} / {{ platformStats.totals?.today_pv ?? 0 }}</div>
+              <div class="month-label">今日访客 / 浏览</div>
+            </div>
+          </n-gi>
+          <n-gi span="2 m:1">
+            <div class="month-stat">
+              <div class="month-value">{{ platformStats.totals?.vip_users ?? 0 }}</div>
+              <div class="month-label">VIP 用户</div>
+            </div>
+          </n-gi>
+          <n-gi span="2 m:1">
+            <div class="month-stat">
+              <div class="month-value">{{ pendingAudit }}</div>
+              <div class="month-label">待审核内容</div>
+            </div>
+          </n-gi>
+        </n-grid>
+        <n-data-table
+          size="small"
+          :columns="platformTrendColumns"
+          :data="platformStats.trend || []"
+          :pagination="false"
+          style="margin-top:14px"
+        />
+      </n-card>
+
       <!-- 图表区：访问趋势 -->
       <n-card :title="`近 ${trendDays} 天访问趋势`" segmented>
         <template #header-extra>
@@ -250,6 +300,7 @@ import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import VChart from 'vue-echarts'
 import { phpAdminApi } from '@/api/php-modules'
+import { platformApi } from '@/api/platform'
 import DailyQuote from '@/components/common/DailyQuote.vue'
 import { useSessionStore } from '@/store'
 
@@ -260,6 +311,24 @@ const session = useSessionStore()
 const loading = ref(false)
 const loadError = ref('')
 const statistics = ref({})
+const platformStats = ref({})
+const pendingAudit = computed(() => {
+  const counts = platformStats.value.audit_counts || {}
+  return Object.values(counts).reduce((sum, item) => sum + Number(item?.pending || 0), 0)
+})
+const platformTrendColumns = [
+  { title: '日期', key: 'date', width: 110 },
+  { title: '访客', key: 'uv', width: 80 },
+  { title: '浏览', key: 'pv', width: 80 },
+  { title: '刷题', key: 'practice', width: 80 },
+  { title: '下载', key: 'download', width: 80 },
+  { title: '考试', key: 'exam', width: 80 },
+  { title: '知识学习', key: 'knowledge', width: 90 },
+  { title: '登录', key: 'login', width: 80 },
+  { title: '签到', key: 'checkin', width: 80 },
+  { title: '积分', key: 'points', width: 80 },
+  { title: '审核提交', key: 'audit', width: 90 },
+]
 
 const shortcuts = computed(() => {
   const items = []
@@ -546,7 +615,18 @@ async function loadStatistics() {
   }
 }
 
-onMounted(loadStatistics)
+async function loadPlatformStats() {
+  try {
+    const result = await platformApi.adminStats({ days: 7 })
+    platformStats.value = result.data || {}
+  }
+  catch { /* 平台统计失败不阻断原看板 */ }
+}
+
+onMounted(() => {
+  loadStatistics()
+  loadPlatformStats()
+})
 
 // ========== 安全监控 ==========
 const secStatus = ref({})

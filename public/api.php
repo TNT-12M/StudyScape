@@ -35,9 +35,14 @@ require_once __DIR__ . '/php/core/09_inline_actions.php';    // TOP: record_visi
 require_once __DIR__ . '/php/core/11_auth.php';              // isLoggedIn / requireAdmin (lazy)
 require_once __DIR__ . '/php/core/13_csrf.php';              // CSRF bypass + 校验 (lazy)
 require_once __DIR__ . '/php/core/14_quality_check.php';    // 题库质量质检 (qualityScanQuestion, bulkScan, trash, restore)
+require_once __DIR__ . '/php/core/16_platform.php';         // 平台运营底座：配置/积分/VIP/限额/统计/审核
+require_once __DIR__ . '/php/core/17_courses.php';          // 课程系统：课程/课时/进度/关联
 
 // ===== 业务模块 =====
 require_once __DIR__ . '/php/modules/21_import_helpers.php'; // importExtractQuestions, pcvl*, examB*
+require_once __DIR__ . '/php/modules/25_platform_user_actions.php';  // 平台运营 · 用户端
+require_once __DIR__ . '/php/modules/26_platform_admin_actions.php'; // 平台运营 · 管理端
+require_once __DIR__ . '/php/modules/27_course_actions.php';         // 课程系统 · 用户端 + 管理端
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();

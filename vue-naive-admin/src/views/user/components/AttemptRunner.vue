@@ -7,6 +7,7 @@
           <div class="muted">共 {{ questions.length }} 题<span v-if="duration"> · {{ duration }} 分钟</span><span v-else> · 不限时</span></div>
         </div>
         <n-space align="center">
+          <span v-if="lastSaved" class="muted">已自动保存 {{ lastSaved }}</span>
           <n-tag :type="remaining <= 60 && duration ? 'error' : remaining <= 300 && duration ? 'warning' : 'info'" size="large">
             {{ timerText }}
           </n-tag>
@@ -50,6 +51,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import QuestionCard from './QuestionCard.vue'
 import { answerIsFilled, normalizeAnswer, parseDbDate } from './question-utils'
+import { platformApi } from '@/api/platform'
 
 const props = defineProps({
   title: { type: String, default: '答题' },
@@ -58,6 +60,7 @@ const props = defineProps({
   startedAt: { type: [String, Date], default: '' },
   submitting: { type: Boolean, default: false },
   storageKey: { type: String, default: '' },
+  attemptId: { type: Number, default: 0 },
 })
 const emit = defineEmits(['submit', 'saved'])
 
@@ -65,7 +68,9 @@ const answers = ref({})
 const currentIndex = ref(0)
 const remaining = ref(props.duration > 0 ? props.duration * 60 : 0)
 const questionRefs = ref([])
+const lastSaved = ref('')
 let timer
+let autosaveTimer
 let autoSubmitted = false
 
 const answeredCount = computed(() => props.questions.filter(question => answerIsFilled(question, answers.value)).length)
@@ -77,8 +82,13 @@ const timerText = computed(() => {
 
 watch(() => props.questions, initialiseAnswers, { immediate: true })
 watch(() => [props.duration, props.startedAt], startTimer, { immediate: true })
+watch(answers, () => {
+  if (!props.attemptId) return
+  clearTimeout(autosaveTimer)
+  autosaveTimer = setTimeout(pushDraft, 1500)
+}, { deep: true })
 onMounted(() => nextTick(() => loadDraft()))
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => { clearInterval(timer); clearTimeout(autosaveTimer) })
 
 function initialiseAnswers(questions) {
   const initial = {}
@@ -102,13 +112,33 @@ function startTimer() {
   timer = window.setInterval(tick, 1000)
 }
 
-function loadDraft() {
-  if (!props.storageKey) return
+async function loadDraft() {
+  if (props.storageKey) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(props.storageKey) || 'null')
+      if (saved && typeof saved === 'object') answers.value = { ...answers.value, ...saved }
+    }
+    catch {}
+  }
+  if (!props.attemptId) return
   try {
-    const saved = JSON.parse(localStorage.getItem(props.storageKey) || 'null')
-    if (saved && typeof saved === 'object') answers.value = { ...answers.value, ...saved }
+    const result = await platformApi.getPracticeDraft(props.attemptId)
+    const serverAnswers = result.data?.answers
+    if (serverAnswers && typeof serverAnswers === 'object' && Object.keys(serverAnswers).length)
+      answers.value = { ...answers.value, ...serverAnswers }
+    lastSaved.value = result.data?.updated_at || ''
   }
   catch {}
+}
+
+async function pushDraft() {
+  if (!props.attemptId) return
+  try {
+    const result = await platformApi.autosavePractice({ attempt_id: props.attemptId, answers: answers.value })
+    lastSaved.value = result.data?.saved_at || ''
+    emit('saved', answers.value)
+  }
+  catch { /* 自动保存失败不打断作答 */ }
 }
 
 function saveDraft() {
