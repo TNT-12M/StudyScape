@@ -214,14 +214,19 @@ async function clearNotification(id) {
   catch { /* 静默失败 */ }
 }
 async function clearAllNotifications() {
-  // eslint-disable-next-line no-alert
-  if (!confirm('确认清空所有通知吗？（公告不会被清除）'))
-    return
-  try {
-    await phpNotificationApi.clear(0, 'admin')
-    await loadNotifications()
-  }
-  catch { /* 静默失败 */ }
+  $dialog.warning({
+    title: '清空通知',
+    content: '确认清空所有通知吗？（公告不会被清除）',
+    positiveText: '清空',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        await phpNotificationApi.clear(0, 'admin')
+        await loadNotifications()
+      }
+      catch { /* 静默失败 */ }
+    },
+  })
 }
 
 onMounted(() => {

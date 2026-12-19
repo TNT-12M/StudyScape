@@ -8,6 +8,9 @@
         </div>
         <n-space align="center">
           <span v-if="lastSaved" class="muted">已自动保存 {{ lastSaved }}</span>
+          <n-tag v-if="saveError" size="small" type="warning">
+            自动保存失败，草稿仍在本地
+          </n-tag>
           <n-tag :type="remaining <= 60 && duration ? 'error' : remaining <= 300 && duration ? 'warning' : 'info'" size="large">
             {{ timerText }}
           </n-tag>
@@ -69,6 +72,7 @@ const currentIndex = ref(0)
 const remaining = ref(props.duration > 0 ? props.duration * 60 : 0)
 const questionRefs = ref([])
 const lastSaved = ref('')
+const saveError = ref(false)
 let timer
 let autosaveTimer
 let autoSubmitted = false
@@ -136,9 +140,10 @@ async function pushDraft() {
   try {
     const result = await platformApi.autosavePractice({ attempt_id: props.attemptId, answers: answers.value })
     lastSaved.value = result.data?.saved_at || ''
+    saveError.value = false
     emit('saved', answers.value)
   }
-  catch { /* 自动保存失败不打断作答 */ }
+  catch { saveError.value = true }
 }
 
 function saveDraft() {
@@ -156,9 +161,19 @@ function scrollToQuestion(index) {
 }
 function submit(forced = false) {
   if (!forced && answeredCount.value < props.questions.length) {
-    const confirmed = window.confirm(`共 ${props.questions.length} 题，已作答 ${answeredCount.value} 题，确认提交？`)
-    if (!confirmed) return
+    $dialog.warning({
+      title: '确认提交',
+      content: `共 ${props.questions.length} 题，已作答 ${answeredCount.value} 题，确认提交？`,
+      positiveText: '提交',
+      negativeText: '继续作答',
+      onPositiveClick: () => doSubmit(forced),
+    })
+    return
   }
+  doSubmit(forced)
+}
+
+function doSubmit(forced) {
   clearInterval(timer)
   emit('submit', { ...answers.value }, forced)
 }

@@ -11,7 +11,7 @@
       <div class="qr-grid">
         <div v-for="item in qrItems" :key="item.key" class="qr-card" @click="openPreview(item)">
           <div class="qr-frame">
-            <img v-if="!failed[item.key]" :src="qrSrc(item.key)" :alt="item.title" @error="onImgError(item.key)">
+            <img v-if="!failed[item.key]" :src="qrSrc(item.key)" :alt="item.title" loading="lazy" decoding="async" @error="onImgError(item.key)">
             <div v-else class="qr-placeholder">
               <span>二维码待上传</span>
               <small>{{ item.key }}</small>
@@ -48,7 +48,7 @@
       style="width: min(420px, 92vw)"
     >
       <div class="qr-preview">
-        <img v-if="previewSrc && !failed[previewKey]" :src="previewSrc" :alt="previewTitle" @error="onImgError(previewKey)">
+        <img v-if="previewSrc && !failed[previewKey]" :src="previewSrc" :alt="previewTitle" loading="lazy" decoding="async" @error="onImgError(previewKey)">
         <div v-else class="qr-placeholder">
           <span>二维码待上传</span>
           <small>{{ previewKey }}</small>

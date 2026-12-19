@@ -66,7 +66,7 @@
             <n-card size="small" :class="{ excluded: !question.included }">
               <template #header><n-space align="center"><n-checkbox v-model:checked="question.included">保留第 {{ index + 1 }} 题</n-checkbox><n-tag>{{ question.question_type || '题目' }}</n-tag></n-space></template>
               <div v-for="(image, imageIndex) in question.images || []" :key="imageIndex" class="candidate-item" :class="image.decision === 'accepted' ? 'candidate-keep' : 'candidate-remove'">
-                <img v-if="image.base64" class="question-image" :src="imageSrc(image.base64)" alt="题目图片">
+                <img v-if="image.base64" class="question-image" :src="imageSrc(image.base64)" alt="题目图片" loading="lazy" decoding="async">
                 <n-radio-group v-model:value="image.decision" size="small">
                   <n-radio-button value="accepted">保留</n-radio-button>
                   <n-radio-button value="remove">移除</n-radio-button>
@@ -75,7 +75,7 @@
               <div v-if="question.question_image_candidates?.length" class="candidate-section">
                 <div class="candidate-title">候选图片（{{ question.question_image_candidates.length }} 张）</div>
                 <div v-for="(candidate, candidateIndex) in question.question_image_candidates" :key="candidateIndex" class="candidate-item" :class="`candidate-${candidate.decision}`">
-                  <img v-if="candidate.base64" class="question-image" :src="imageSrc(candidate.base64)" alt="候选题目图片">
+                  <img v-if="candidate.base64" class="question-image" :src="imageSrc(candidate.base64)" alt="候选题目图片" loading="lazy" decoding="async">
                   <div class="candidate-meta">
                     <n-space size="small" align="center">
                       <n-tag v-if="candidate.risk_score != null" size="small" type="warning">风险 {{ candidate.risk_score }}</n-tag>

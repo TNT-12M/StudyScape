@@ -61,6 +61,7 @@ function installResponseInterceptors(client) {
           const error = new Error(body.message || '请求失败')
           error.response = response
           error.legacy = body
+          handleAuthExpired(error.message)
           throw error
         }
         return body
@@ -74,12 +75,26 @@ function installResponseInterceptors(client) {
           ? data.message
           : '文件超过服务器上传上限（普通接口 2MB，题库/资料/OCR 为 50MB），请压缩或分批提交'
       }
+      else if (!error.response) {
+        error.message = '网络连接失败，请检查网络后重试'
+      }
       return Promise.reject(error)
     },
   )
 }
 installResponseInterceptors(api)
 installResponseInterceptors(bigApi)
+
+// 会话过期时给出明确提示并回到登录页，避免用户只看到一串「请先登录」
+function handleAuthExpired(message) {
+  if (!/请先登录|会话已失效|登录已过期/.test(String(message || '')))
+    return
+  const hash = String(window.location.hash || '')
+  if (/^#\/(login|welcome)/.test(hash))
+    return
+  try { window.$message?.warning('登录已过期，请重新登录') } catch {}
+  window.location.hash = '#/login'
+}
 
 export async function phpAction(action, payload = {}, options = {}) {
   const method = (options.method || 'POST').toUpperCase()

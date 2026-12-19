@@ -98,7 +98,16 @@ async function showPaper(id) {
 
 async function startExam() {
   if (!selectedPaper.value?.id) return
-  if (!window.confirm('开始考试后计时将启动，确认开始？')) return
+  $dialog.warning({
+    title: '开始考试',
+    content: '开始考试后计时将启动，确认开始？',
+    positiveText: '开始',
+    negativeText: '取消',
+    onPositiveClick: () => doStartExam(),
+  })
+}
+
+async function doStartExam() {
   starting.value = true
   try {
     const result = await phpExamApi.start(selectedPaper.value.id)

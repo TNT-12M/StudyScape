@@ -105,7 +105,7 @@
             </n-card>
           </n-gi>
 
-          <n-gi span="1 2">
+          <n-gi span="1 m:2">
             <n-card :bordered="false">
               <template #header>
                 <n-space align="center" size="small">
@@ -126,7 +126,8 @@
                 </n-space>
               </template>
 
-              <div v-if="locked" class="locked-box">
+              <n-skeleton v-if="lessonLoading" text :repeat="8" />
+              <div v-else-if="locked" class="locked-box">
                 <div class="locked-icon">
                   🔒
                 </div>
@@ -168,6 +169,22 @@
                   <span class="muted">观看 {{ watchedSeconds }} 秒</span>
                 </div>
                 <div v-if="lesson.content_html" class="lesson-content" v-html="renderRichText(lesson.content_html)" />
+                <template v-if="lessonMaterials.length">
+                  <n-divider />
+                  <div class="lesson-practice-title">
+                    课时资料
+                  </div>
+                  <n-list size="small">
+                    <n-list-item v-for="m in lessonMaterials" :key="m.id">
+                      <n-thing :title="m.filename" :description="`${formatSize(m.file_size)}${m.access_level === 'vip' ? ' · VIP 专区' : ''}`" />
+                      <template #suffix>
+                        <n-button size="small" :loading="downloadingId === m.id" @click="downloadMaterial(m)">
+                          下载
+                        </n-button>
+                      </template>
+                    </n-list-item>
+                  </n-list>
+                </template>
                 <n-divider />
                 <n-space align="center" justify="space-between">
                   <div>
@@ -197,6 +214,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { courseApi } from '@/api/courses'
+import { phpMaterialsApi } from '@/api/php-modules'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { renderRichText } from '@/views/user/components/question-utils'
 import HybridVideoPlayer from '@/views/user/knowledge/components/HybridVideoPlayer.vue'
@@ -225,6 +243,7 @@ const lessonGroups = computed(() => {
 const progress = ref({ lesson_total: 0, lesson_completed: 0, percent: 0 })
 const lesson = ref(null)
 const locked = ref(false)
+const lessonLoading = ref(false)
 const playbackUrl = ref('')
 const prevId = ref(null)
 const nextId = ref(null)
@@ -232,6 +251,8 @@ const questionCount = ref(0)
 const progressStatus = ref('learning')
 const watchedSeconds = ref(0)
 const resumePosition = ref(0)
+const lessonMaterials = ref([])
+const downloadingId = ref(null)
 const savingProgress = ref(false)
 const startingPractice = ref(false)
 const currentLessonId = ref(0)
@@ -268,6 +289,7 @@ async function openLesson(item) {
   locked.value = false
   lesson.value = null
   playbackUrl.value = ''
+  lessonLoading.value = true
   try {
     const res = await courseApi.lesson(item.id)
     const data = res.data || {}
@@ -286,8 +308,10 @@ async function openLesson(item) {
     lastPosition = Number(data.progress?.last_position || 0)
     resumePosition.value = lastPosition
     lastSavedAt = lastPosition
+    lessonMaterials.value = data.materials || []
   }
   catch (e) { $message.error(e.message || '课时加载失败') }
+  finally { lessonLoading.value = false }
 }
 
 function openLessonById(id) {
@@ -346,6 +370,38 @@ async function startPractice() {
   }
   catch (e) { $message.error(e.message || '开始练习失败') }
   finally { startingPractice.value = false }
+}
+
+function formatSize(size) {
+  let value = Number(size) || 0
+  const units = ['B', 'KB', 'MB', 'GB']
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index += 1
+  }
+  return `${value.toFixed(index ? 1 : 0)} ${units[index]}`
+}
+
+async function downloadMaterial(material) {
+  downloadingId.value = material.id
+  try {
+    const result = await phpMaterialsApi.token(material.id)
+    const token = result.data?.download_token
+    if (!token)
+      throw new Error('下载授权失败')
+    let iframe = document.getElementById('course-material-download-frame')
+    if (!iframe) {
+      iframe = document.createElement('iframe')
+      iframe.id = 'course-material-download-frame'
+      iframe.style.display = 'none'
+      document.body.appendChild(iframe)
+    }
+    iframe.src = phpMaterialsApi.downloadUrl(token)
+    $message.success('已开始下载')
+  }
+  catch (error) { $message.error(error.message || '下载失败') }
+  finally { downloadingId.value = null }
 }
 </script>
 

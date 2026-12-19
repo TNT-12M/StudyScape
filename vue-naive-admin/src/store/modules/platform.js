@@ -8,6 +8,10 @@ export const usePlatformStore = defineStore('platform', {
     user: null,
     quota: null,
     wallpapers: null,
+    consentData: null,
+    consentPending: false,
+    consentChecked: false,
+    consentLoading: null,
     loaded: false,
     loading: null,
   }),
@@ -46,6 +50,26 @@ export const usePlatformStore = defineStore('platform', {
     async refresh() {
       this.loaded = false
       return this.load(true)
+    },
+    // 免责声明状态：全局只请求一次，弹窗与引导共用
+    async ensureConsent(force = false) {
+      if (this.consentChecked && !force)
+        return this.consentData
+      if (this.consentLoading)
+        return this.consentLoading
+      this.consentLoading = platformApi.consentStatus()
+        .then((res) => {
+          this.consentData = res.data || null
+          this.consentPending = !this.consentData?.agreed
+          this.consentChecked = true
+          return this.consentData
+        })
+        .catch(() => {
+          this.consentChecked = true
+          return null
+        })
+        .finally(() => { this.consentLoading = null })
+      return this.consentLoading
     },
   },
 })

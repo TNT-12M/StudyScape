@@ -1,6 +1,6 @@
 <template>
   <AppPage>
-    <n-space vertical size="large">
+    <NSpace vertical size="large">
       <n-alert type="info" :show-icon="false">
         限额总开关默认关闭；所有价格、阈值、奖励都是配置项，修改后点「保存」生效。
       </n-alert>
@@ -9,20 +9,20 @@
         <!-- ==================== 1. 平台配置 ==================== -->
         <n-tab-pane name="config" tab="平台配置">
           <n-spin :show="settingsLoading">
-            <n-space vertical size="large">
+            <NSpace vertical size="large">
               <n-card title="限额总开关" size="small" segmented>
-                <n-space align="center" justify="space-between" :wrap="true" :size="12">
+                <NSpace align="center" justify="space-between" :wrap="true" :size="12">
                   <n-alert :type="quotaEnabled ? 'success' : 'warning'" :show-icon="false" style="flex: 1; min-width: 260px">
                     当前状态：{{ quotaEnabled ? '已开启 · 按每日限额执行' : '已关闭 · 全量放行' }}
                     <template v-if="serverNow">
                       · 服务器时间 {{ serverNow }}
                     </template>
                   </n-alert>
-                  <n-space align="center" :size="8">
+                  <NSpace align="center" :size="8">
                     <n-switch :value="quotaEnabled" :loading="quotaSaving" @update:value="toggleQuota" />
                     <span class="muted">{{ quotaEnabled ? '限额开启' : '限额关闭' }}</span>
-                  </n-space>
-                </n-space>
+                  </NSpace>
+                </NSpace>
               </n-card>
 
               <template v-if="settingsLoaded">
@@ -47,88 +47,101 @@
                 </n-card>
 
                 <n-card size="small">
-                  <n-space justify="end">
+                  <NSpace justify="end">
                     <n-popconfirm @positive-click="resetToDefaults">
                       <template #trigger>
-                        <n-button>填入默认值</n-button>
+                        <NButton>填入默认值</NButton>
                       </template>
                       把全部配置项填成系统默认值（仍需点保存才写入），确定？
                     </n-popconfirm>
-                    <n-button type="primary" :loading="settingsSaving" @click="saveSettings">
+                    <NButton type="primary" :loading="settingsSaving" @click="saveSettings">
                       保存配置
-                    </n-button>
-                  </n-space>
+                    </NButton>
+                  </NSpace>
                 </n-card>
               </template>
-            </n-space>
+            </NSpace>
           </n-spin>
         </n-tab-pane>
 
         <!-- ==================== 2. 用户与发放 ==================== -->
         <n-tab-pane name="users" tab="用户与发放">
-          <n-space vertical size="large">
+          <NSpace vertical size="large">
             <n-card title="用户列表" size="small" segmented>
               <template #header-extra>
-                <n-space>
+                <NSpace>
                   <n-input v-model:value="userKeyword" clearable placeholder="用户名 / 昵称 / ID" style="width: 200px" @keyup.enter="loadUsers" />
-                  <n-button @click="loadUsers">
+                  <NButton @click="loadUsers">
                     搜索
-                  </n-button>
-                </n-space>
+                  </NButton>
+                </NSpace>
               </template>
               <n-data-table :columns="userColumns" :data="users" :loading="userLoading" :row-key="row => row.id" :pagination="{ pageSize: 10 }" size="small" bordered />
             </n-card>
 
             <n-card title="积分流水" size="small" segmented>
               <template #header-extra>
-                <n-space align="center">
-                  <n-tag size="small" :bordered="false">
+                <NSpace align="center">
+                  <NTag size="small" :bordered="false">
                     共 {{ pointsLogPager.total }} 条
-                  </n-tag>
+                  </NTag>
                   <n-input-number v-model:value="pointsLogUserId" clearable placeholder="用户 ID" :min="1" style="width: 130px" @update:value="resetPointsLogs" />
-                  <n-button @click="loadPointsLogs">
+                  <NButton @click="loadPointsLogs">
                     刷新
-                  </n-button>
-                </n-space>
+                  </NButton>
+                </NSpace>
               </template>
               <n-data-table remote :columns="pointsLogColumns" :data="pointsLogs" :loading="pointsLogLoading" :pagination="pointsLogPagination" size="small" bordered />
             </n-card>
 
             <n-card title="VIP 流水" size="small" segmented>
               <template #header-extra>
-                <n-space align="center">
+                <NSpace align="center">
                   <n-input-number v-model:value="vipLogUserId" clearable placeholder="用户 ID" :min="1" style="width: 130px" @update:value="resetVipLogs" />
-                  <n-button @click="loadVipLogs">
+                  <NButton @click="loadVipLogs">
                     刷新
-                  </n-button>
-                </n-space>
+                  </NButton>
+                </NSpace>
               </template>
               <n-data-table :columns="vipLogColumns" :data="vipLogs" :loading="vipLogLoading" size="small" bordered />
-              <n-space justify="end" align="center" style="margin-top: 12px">
-                <n-button size="small" :disabled="vipLogPage <= 1" @click="prevVipLogPage">
+              <NSpace justify="end" align="center" style="margin-top: 12px">
+                <NButton size="small" :disabled="vipLogPage <= 1" @click="prevVipLogPage">
                   上一页
-                </n-button>
-                <n-tag size="small" :bordered="false">
+                </NButton>
+                <NTag size="small" :bordered="false">
                   第 {{ vipLogPage }} 页
-                </n-tag>
-                <n-button size="small" :disabled="!vipLogHasNext" @click="nextVipLogPage">
+                </NTag>
+                <NButton size="small" :disabled="!vipLogHasNext" @click="nextVipLogPage">
                   下一页
-                </n-button>
-              </n-space>
+                </NButton>
+              </NSpace>
             </n-card>
-          </n-space>
+
+            <n-card title="限额日志（拦截 / 豁免）" size="small" segmented>
+              <template #header-extra>
+                <NSpace align="center">
+                  <n-input-number v-model:value="quotaLogUserId" clearable placeholder="用户 ID" :min="1" style="width: 130px" />
+                  <n-select v-model:value="quotaLogAction" clearable :options="quotaLogActionOptions" placeholder="全部动作" style="width: 150px" />
+                  <NButton @click="loadQuotaLogs">
+                    刷新
+                  </NButton>
+                </NSpace>
+              </template>
+              <n-data-table :columns="quotaLogColumns" :data="quotaLogs" :loading="quotaLogLoading" :pagination="quotaLogPagination" size="small" bordered />
+            </n-card>
+          </NSpace>
         </n-tab-pane>
 
         <!-- ==================== 3. 壁纸审核 ==================== -->
         <n-tab-pane name="wallpapers" tab="壁纸审核">
           <n-card title="壁纸投稿审核" size="small" segmented>
             <template #header-extra>
-              <n-space align="center">
+              <NSpace align="center">
                 <n-select v-model:value="wallpaperStatus" :options="wallpaperStatusOptions" style="width: 170px" @update:value="loadWallpapers" />
-                <n-button @click="loadWallpapers">
+                <NButton @click="loadWallpapers">
                   刷新
-                </n-button>
-              </n-space>
+                </NButton>
+              </NSpace>
             </template>
             <n-data-table :columns="wallpaperColumns" :data="wallpapers" :loading="wallpaperLoading" :pagination="{ pageSize: 10 }" size="small" bordered />
           </n-card>
@@ -136,17 +149,17 @@
 
         <!-- ==================== 4. 一周岁活动 ==================== -->
         <n-tab-pane name="anniversary" tab="一周岁活动">
-          <n-space vertical size="large">
+          <NSpace vertical size="large">
             <n-card title="活动配置" size="small" segmented>
               <template #header-extra>
-                <n-space align="center">
-                  <n-tag v-if="anniversaryRow" size="small" :type="anniversaryRow.is_active ? 'success' : 'default'" :bordered="false">
+                <NSpace align="center">
+                  <NTag v-if="anniversaryRow" size="small" :type="anniversaryRow.is_active ? 'success' : 'default'" :bordered="false">
                     #{{ anniversaryRow.id }} · {{ anniversaryRow.is_active ? '已启用' : '未启用' }}
-                  </n-tag>
-                  <n-button @click="loadActivities">
+                  </NTag>
+                  <NButton @click="loadActivities">
                     刷新
-                  </n-button>
-                </n-space>
+                  </NButton>
+                </NSpace>
               </template>
               <n-spin :show="activityLoading">
                 <n-form label-placement="left" label-width="120">
@@ -194,11 +207,11 @@
                   </n-grid>
                 </n-form>
               </n-spin>
-              <n-space justify="end">
-                <n-button type="primary" :loading="activitySaving" :disabled="activityLoading" @click="saveAnniversary">
+              <NSpace justify="end">
+                <NButton type="primary" :loading="activitySaving" :disabled="activityLoading" @click="saveAnniversary">
                   保存活动
-                </n-button>
-              </n-space>
+                </NButton>
+              </NSpace>
             </n-card>
 
             <n-card title="奖励发放" size="small" segmented>
@@ -232,24 +245,24 @@
                   </n-gi>
                 </n-grid>
               </n-form>
-              <n-space justify="end">
-                <n-button type="primary" :loading="rewardForm.saving" @click="submitReward">
+              <NSpace justify="end">
+                <NButton type="primary" :loading="rewardForm.saving" @click="submitReward">
                   发放奖励
-                </n-button>
-              </n-space>
+                </NButton>
+              </NSpace>
             </n-card>
 
             <n-card title="最近奖励记录" size="small" segmented>
               <n-data-table :columns="rewardColumns" :data="activityRewards" :loading="activityLoading" :pagination="{ pageSize: 10 }" size="small" bordered />
             </n-card>
-          </n-space>
+          </NSpace>
         </n-tab-pane>
 
         <!-- ==================== 5. 数据看板 ==================== -->
         <n-tab-pane name="stats" tab="数据看板">
           <n-card title="数据看板" size="small" segmented>
             <template #header-extra>
-              <n-space align="center">
+              <NSpace align="center">
                 <n-radio-group v-model:value="statsDays" size="small" @update:value="loadStats">
                   <n-radio-button :value="7">
                     7 天
@@ -261,14 +274,14 @@
                     90 天
                   </n-radio-button>
                 </n-radio-group>
-                <n-button @click="loadStats">
+                <NButton @click="loadStats">
                   刷新
-                </n-button>
-              </n-space>
+                </NButton>
+              </NSpace>
             </template>
 
             <n-spin :show="statsLoading">
-              <n-space v-if="statsData" vertical size="large">
+              <NSpace v-if="statsData" vertical size="large">
                 <n-grid :cols="4" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
                   <n-gi v-for="card in statCards" :key="card.label" span="2 m:1">
                     <div class="metric-card">
@@ -285,14 +298,14 @@
                   </n-gi>
                 </n-grid>
 
-                <n-space align="center" :size="8">
-                  <n-tag size="small" :type="statsData.quota_enabled ? 'success' : 'default'" :bordered="false">
+                <NSpace align="center" :size="8">
+                  <NTag size="small" :type="statsData.quota_enabled ? 'success' : 'default'" :bordered="false">
                     限额：{{ statsData.quota_enabled ? '开启' : '关闭' }}
-                  </n-tag>
-                  <n-tag v-for="row in auditRows" :key="`${row.type}-${row.status}`" size="small" :bordered="false">
+                  </NTag>
+                  <NTag v-for="row in auditRows" :key="`${row.type}-${row.status}`" size="small" :bordered="false">
                     {{ row.type }} · {{ row.status }} {{ row.count }}
-                  </n-tag>
-                </n-space>
+                  </NTag>
+                </NSpace>
 
                 <n-divider title-placement="left" style="margin: 0">
                   本月汇总
@@ -311,13 +324,13 @@
                 </n-grid>
 
                 <n-data-table :columns="trendColumns" :data="statsTrend" :pagination="{ pageSize: 15 }" size="small" bordered />
-              </n-space>
+              </NSpace>
               <n-empty v-else-if="!statsLoading" description="暂无统计数据" />
             </n-spin>
           </n-card>
         </n-tab-pane>
       </n-tabs>
-    </n-space>
+    </NSpace>
 
     <!-- ==================== 积分调整弹窗 ==================== -->
     <n-modal v-model:show="pointsModal.show" preset="card" title="调整积分" style="width: min(520px, 94vw)" :mask-closable="false">
@@ -333,14 +346,14 @@
         </n-form-item>
       </n-form>
       <template #footer>
-        <n-space justify="end">
-          <n-button @click="pointsModal.show = false">
+        <NSpace justify="end">
+          <NButton @click="pointsModal.show = false">
             取消
-          </n-button>
-          <n-button type="primary" :loading="pointsModal.saving" @click="submitPoints">
+          </NButton>
+          <NButton type="primary" :loading="pointsModal.saving" @click="submitPoints">
             确定调整
-          </n-button>
-        </n-space>
+          </NButton>
+        </NSpace>
       </template>
     </n-modal>
 
@@ -359,26 +372,26 @@
         </n-form-item>
       </n-form>
       <template #footer>
-        <n-space justify="space-between" style="width: 100%">
+        <NSpace justify="space-between" style="width: 100%">
           <div>
             <n-popconfirm v-if="vipModal.user?.vip?.active" @positive-click="submitVipRevoke">
               <template #trigger>
-                <n-button type="error" ghost :loading="vipModal.revoking">
+                <NButton type="error" ghost :loading="vipModal.revoking">
                   收回 VIP
-                </n-button>
+                </NButton>
               </template>
               确定收回该用户的 VIP 权益？备注会一起写入流水。
             </n-popconfirm>
           </div>
-          <n-space>
-            <n-button @click="vipModal.show = false">
+          <NSpace>
+            <NButton @click="vipModal.show = false">
               取消
-            </n-button>
-            <n-button type="primary" :loading="vipModal.saving" @click="submitVipGrant">
+            </NButton>
+            <NButton type="primary" :loading="vipModal.saving" @click="submitVipGrant">
               发放
-            </n-button>
-          </n-space>
-        </n-space>
+            </NButton>
+          </NSpace>
+        </NSpace>
       </template>
     </n-modal>
 
@@ -394,14 +407,14 @@
         </n-form-item>
       </n-form>
       <template #footer>
-        <n-space justify="end">
-          <n-button @click="qualityModal.show = false">
+        <NSpace justify="end">
+          <NButton @click="qualityModal.show = false">
             取消
-          </n-button>
-          <n-button type="primary" :loading="qualityModal.saving" @click="submitQualityReward">
+          </NButton>
+          <NButton type="primary" :loading="qualityModal.saving" @click="submitQualityReward">
             发放奖励
-          </n-button>
-        </n-space>
+          </NButton>
+        </NSpace>
       </template>
     </n-modal>
 
@@ -416,14 +429,14 @@
         </n-form-item>
       </n-form>
       <template #footer>
-        <n-space justify="end">
-          <n-button @click="reviewModal.show = false">
+        <NSpace justify="end">
+          <NButton @click="reviewModal.show = false">
             取消
-          </n-button>
-          <n-button :type="reviewModal.status === 'approved' ? 'success' : 'error'" :loading="reviewModal.saving" @click="submitReview">
+          </NButton>
+          <NButton :type="reviewModal.status === 'approved' ? 'success' : 'error'" :loading="reviewModal.saving" @click="submitReview">
             {{ reviewModal.status === 'approved' ? '确认通过' : '确认驳回' }}
-          </n-button>
-        </n-space>
+          </NButton>
+        </NSpace>
       </template>
     </n-modal>
   </AppPage>
@@ -522,6 +535,8 @@ const settingGroups = [
       { key: 'platform.vip_exchange_max_days', label: '积分兑换最长天数', type: 'number', min: 1, max: 3650 },
       { key: 'platform.vip_checkin_days', label: '签到赠送 VIP 天数', type: 'number', min: 0, max: 3650 },
       { key: 'platform.vip_checkin_streak', label: '连续签到天数', type: 'number', min: 1, max: 3650 },
+      { key: 'platform.vip_effective_mode', label: 'VIP 生效方式', type: 'select', options: [{ label: '相对到期（累加）', value: 'relative' }, { label: '统一生效日', value: 'unified' }], hint: '细则是待定项，两种模型都已预留' },
+      { key: 'platform.vip_unified_start', label: '统一生效日', type: 'text', hint: '北京时间 YYYY-MM-DD HH:mm，仅统一生效模式使用' },
       { key: 'platform.vip_level_thresholds', label: 'VIP 等级阈值', type: 'text', hint: '逗号分隔的剩余天数，例如 0,30,180,365' },
       { key: 'platform.vip_benefits', label: 'VIP 权益', type: 'json', wide: true, hint: 'JSON 数组，每项 { key, title, desc, enabled }' },
     ],
@@ -698,12 +713,13 @@ const userColumns = [
   {
     title: '操作',
     key: 'actions',
-    width: 240,
+    width: 330,
     render: row => h(NSpace, { size: 'small' }, {
       default: () => [
         h(NButton, { size: 'small', type: 'primary', ghost: true, onClick: () => openPointsModal(row) }, { default: () => '积分' }),
         h(NButton, { size: 'small', type: 'warning', ghost: true, onClick: () => openVipModal(row) }, { default: () => 'VIP' }),
         h(NButton, { size: 'small', type: 'success', ghost: true, onClick: () => openQualityModal(row) }, { default: () => '反馈奖' }),
+        h(NButton, { size: 'small', type: row.quota_exempt ? 'error' : 'info', ghost: true, onClick: () => toggleQuotaExempt(row) }, { default: () => (row.quota_exempt ? '取消免限' : '免限额') }),
       ],
     }),
   },
@@ -720,7 +736,7 @@ async function loadUsers() {
 }
 
 function loadUsersTab() {
-  Promise.allSettled([loadUsers(), loadPointsLogs(), loadVipLogs()])
+  Promise.allSettled([loadUsers(), loadPointsLogs(), loadVipLogs(), loadQuotaLogs()])
 }
 
 // ---- 积分调整 ----
@@ -928,6 +944,68 @@ function nextVipLogPage() {
     return
   vipLogPage.value += 1
   loadVipLogs()
+}
+
+// ---- 限额豁免 / 日志 ----
+const quotaLogs = ref([])
+const quotaLogLoading = ref(false)
+const quotaLogUserId = ref(null)
+const quotaLogAction = ref(null)
+const quotaLogPager = reactive({ page: 1, pageSize: 20, total: 0 })
+const quotaLogActionOptions = [
+  { label: '被拦截', value: 'blocked' },
+  { label: '豁免开启', value: 'exempt_on' },
+  { label: '豁免关闭', value: 'exempt_off' },
+]
+const quotaLogColumns = [
+  { title: '时间', key: 'created_at', width: 165 },
+  { title: '用户', key: 'username', width: 150, render: row => (row.username ? `${row.username}（#${row.user_id}）` : `#${row.user_id}`) },
+  { title: '类型', key: 'kind', width: 100, render: row => ({ practice: '刷题', download: '下载', all: '全部' })[row.kind] || row.kind || '-' },
+  { title: '动作', key: 'action', width: 110, render: row => ({ blocked: '被拦截', exempt_on: '豁免开启', exempt_off: '豁免关闭' })[row.action] || row.action },
+  { title: '详情', key: 'detail', ellipsis: { tooltip: true } },
+]
+const quotaLogPagination = computed(() => ({
+  page: quotaLogPager.page,
+  pageSize: quotaLogPager.pageSize,
+  itemCount: quotaLogPager.total,
+  showSizePicker: true,
+  pageSizes: [20, 50, 100],
+  onChange: (page) => {
+    quotaLogPager.page = page
+    loadQuotaLogs()
+  },
+  onUpdatePageSize: (size) => {
+    quotaLogPager.pageSize = size
+    quotaLogPager.page = 1
+    loadQuotaLogs()
+  },
+}))
+
+async function loadQuotaLogs() {
+  quotaLogLoading.value = true
+  try {
+    const res = await platformApi.adminQuotaLogs({
+      user_id: quotaLogUserId.value || '',
+      log_action: quotaLogAction.value || '',
+      page: quotaLogPager.page,
+      page_size: quotaLogPager.pageSize,
+    })
+    quotaLogs.value = res.data?.logs || []
+    quotaLogPager.total = Number(res.data?.total || 0)
+  }
+  catch (e) { $message.error(e.message || '请求失败') }
+  finally { quotaLogLoading.value = false }
+}
+
+async function toggleQuotaExempt(row) {
+  try {
+    const next = Number(row.quota_exempt) ? 0 : 1
+    const res = await platformApi.adminQuotaExempt({ user_id: row.id, exempt: next })
+    $message.success(res.message || '已更新')
+    await loadUsers()
+    await loadQuotaLogs()
+  }
+  catch (e) { $message.error(e.message || '请求失败') }
 }
 
 // ==================== 3. 壁纸审核 ====================

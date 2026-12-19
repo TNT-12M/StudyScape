@@ -248,6 +248,12 @@
               <span class="field-hint">输入题目 ID 后回车，提交时转为数字数组</span>
             </NSpace>
           </n-form-item>
+          <n-form-item label="关联资料 ID">
+            <NSpace vertical style="width: 100%">
+              <n-dynamic-tags v-model:value="lessonMaterialTags" />
+              <span class="field-hint">讲义/试卷等资料中心文件 ID，学生可在课时页下载</span>
+            </NSpace>
+          </n-form-item>
         </n-form>
       </div>
       <template #footer>
@@ -756,6 +762,7 @@ const showLessonModal = ref(false)
 const lessonSaving = ref(false)
 const videoUploading = ref(false)
 const lessonQuestionTags = ref([])
+const lessonMaterialTags = ref([])
 const lessonForm = reactive({
   id: 0,
   course_id: 0,
@@ -783,6 +790,7 @@ function resetLessonForm(courseId) {
     status: 'draft',
   })
   lessonQuestionTags.value = []
+  lessonMaterialTags.value = []
 }
 
 function openLessonCreate() {
@@ -805,6 +813,7 @@ function openLessonEdit(row) {
     status: row.status === 'published' ? 'published' : 'draft',
   })
   lessonQuestionTags.value = (row.question_ids || []).map(id => String(id))
+  lessonMaterialTags.value = (row.material_ids || []).map(id => String(id))
   showLessonModal.value = true
 }
 
@@ -836,6 +845,7 @@ async function saveLesson() {
       sort_order: Number(lessonForm.sort_order) || 0,
       status: lessonForm.status,
       question_ids: normalizeIdList(lessonQuestionTags.value),
+      material_ids: normalizeIdList(lessonMaterialTags.value),
     })
     $message.success('课时已保存')
     showLessonModal.value = false

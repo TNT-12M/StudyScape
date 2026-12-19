@@ -1,5 +1,15 @@
 <template>
   <AppPage show-footer>
+    <n-alert
+      v-if="platform.activityEnabled"
+      type="warning"
+      closable
+      style="margin-bottom:16px;cursor:pointer"
+      @click="router.push('/app/activity')"
+    >
+      🎂 {{ platform.activity?.title || '一周岁活动' }} 进行中：
+      {{ platform.activity?.description || '点击查看活动玩法与奖励' }}
+    </n-alert>
     <div class="hero">
       <div>
         <p class="eyebrow">

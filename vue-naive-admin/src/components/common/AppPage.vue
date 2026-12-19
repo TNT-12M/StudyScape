@@ -7,7 +7,7 @@
  --------------------------------->
 
 <template>
-  <main class="cus-scroll h-full flex-col flex-1 bg-#f5f6fb dark:bg-#121212">
+  <main class="cus-scroll h-full flex-col flex-1 app-page" :class="{ 'app-page--wallpaper': hasWallpaper }">
     <main :class="{ 'flex-1': full }" class="m-4 md:m-12">
       <slot />
     </main>
@@ -21,6 +21,7 @@
 <script setup>
 import { useWindowSize } from '@vueuse/core'
 import { computed } from 'vue'
+import { usePrefsStore } from '@/store'
 
 defineProps({
   full: {
@@ -34,5 +35,24 @@ defineProps({
 })
 
 const { width } = useWindowSize()
+const prefs = usePrefsStore()
+const hasWallpaper = computed(() => Boolean(prefs.wallpaperUrl))
 const backTopBottom = computed(() => (width.value <= 768 ? 84 : 20))
 </script>
+
+<style scoped>
+.app-page {
+  background: #f5f6fb;
+}
+:global(html.dark) .app-page {
+  background: #121212;
+}
+/* 有全局壁纸时，内容区改为半透明遮罩，让壁纸透出且文字仍然可读 */
+.app-page--wallpaper {
+  background: color-mix(in srgb, var(--n-color) 55%, transparent) !important;
+  backdrop-filter: blur(1px);
+}
+:global(html.dark) .app-page--wallpaper {
+  background: color-mix(in srgb, #121212 60%, transparent) !important;
+}
+</style>

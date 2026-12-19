@@ -19,12 +19,20 @@
           </n-tag>
         </n-space>
 
+        <n-alert v-if="error" type="error" closable style="margin-bottom:12px" @close="error = ''">
+          {{ error }}
+          <n-button size="tiny" style="margin-left:8px" @click="load">
+            重试
+          </n-button>
+        </n-alert>
+
         <n-spin :show="loading">
+          <n-skeleton v-if="loading && !courses.length" text :repeat="6" style="margin-bottom:16px" />
           <n-grid :cols="isMobile ? 1 : 3" :x-gap="16" :y-gap="16">
             <n-gi v-for="course in courses" :key="course.id">
               <n-card size="small" hoverable class="course-card" @click="openCourse(course)">
                 <div class="cover" :class="{ 'cover--image': !!course.cover }">
-                  <img v-if="course.cover" :src="course.cover" alt="" @error="course.cover = ''">
+                  <img v-if="course.cover" :src="course.cover" alt="" loading="lazy" decoding="async" @error="course.cover = ''">
                   <div v-else class="cover-fallback">
                     <span class="cover-theme">{{ course.theme || course.subject || '学境课程' }}</span>
                     <span class="cover-title">{{ course.title.slice(0, 2) }}</span>
@@ -99,6 +107,7 @@ import { useIsMobile } from '@/composables/useIsMobile'
 const router = useRouter()
 const { isMobile } = useIsMobile()
 const loading = ref(false)
+const error = ref('')
 const courses = ref([])
 const myLearning = ref([])
 const total = ref(0)
@@ -128,7 +137,10 @@ async function load() {
     vipActive.value = Boolean(res.data?.vip_active)
     myLearning.value = mine?.data?.courses || []
   }
-  catch (e) { $message.error(e.message || '课程加载失败') }
+  catch (e) {
+    error.value = e.message || '课程加载失败'
+    $message.error(error.value)
+  }
   finally { loading.value = false }
 }
 

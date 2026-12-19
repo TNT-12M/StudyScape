@@ -338,6 +338,8 @@ const currentTitle = computed(() => {
     return '答题中'
   if (path.startsWith('/app/knowledge/'))
     return routeTitleMap[path] || '知识点详情'
+  if (path.startsWith('/app/courses/'))
+    return '课程详情'
   if (path.startsWith('/app/paper/'))
     return '考试中'
   if (path.startsWith('/app/profile'))

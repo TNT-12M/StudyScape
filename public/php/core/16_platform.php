@@ -30,6 +30,8 @@ const PLATFORM_SETTING_DEFAULTS = [
     'platform.vip_exchange_max_days'  => '30',
     'platform.vip_checkin_days'       => '14',
     'platform.vip_checkin_streak'     => '30',
+    'platform.vip_effective_mode'     => 'relative',
+    'platform.vip_unified_start'      => '',
     'platform.activity_enabled'       => '0',
     'platform.activity_title'         => '学境一周岁',
     'platform.activity_start'         => '',
@@ -371,10 +373,24 @@ function platformUtcToChina(?string $utc): ?string {
     return (new DateTimeImmutable('@' . $ts))->setTimezone($tz)->format('Y-m-d H:i:s');
 }
 
+// 后台填写的是北京时间，统一转成数据库使用的 UTC
+function platformChinaLocalToUtc(string $value): ?string {
+    $value = trim($value);
+    if ($value === '') return null;
+    $tz = new DateTimeZone('Asia/Shanghai');
+    foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d'] as $fmt) {
+        $dt = DateTimeImmutable::createFromFormat('!' . $fmt, $value, $tz);
+        if ($dt !== false) {
+            return $dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        }
+    }
+    return null;
+}
+
 // ===================== 用户 / VIP =====================
 function platformUser(int $uid): ?array {
     global $db;
-    return dbFetchOne($db, "SELECT id, username, nickname, avatar, role, is_member, member_until, vip_source, vip_granted_at, avatar_frame, identity_type, points FROM users WHERE id=?", [$uid]);
+    return dbFetchOne($db, "SELECT id, username, nickname, avatar, role, is_member, member_until, vip_source, vip_granted_at, avatar_frame, identity_type, points, quota_exempt FROM users WHERE id=?", [$uid]);
 }
 
 function platformVipInfo(int $uid, ?array $user = null): array {
@@ -414,6 +430,14 @@ function platformVipGrant(int $uid, int $days, string $source = 'manual', int $o
         if (!empty($user['member_until'])) {
             $old = strtotime($user['member_until'] . ' UTC');
             if ($old !== false && $old > $now) $baseTs = $old;
+        }
+        // 两种生效模型：相对到期（默认）或统一生效日（后台可配，未定稿前先预留）
+        if (platformSetting('platform.vip_effective_mode', 'relative') === 'unified') {
+            $startUtc = platformChinaLocalToUtc(platformSetting('platform.vip_unified_start', ''));
+            $startTs = $startUtc ? strtotime($startUtc . ' UTC') : false;
+            if ($startTs !== false) {
+                $baseTs = max($startTs, $baseTs);
+            }
         }
         $newTs = $baseTs + $days * 86400;
         $expires = gmdate('Y-m-d H:i:s', $newTs);
@@ -476,6 +500,36 @@ function platformPointChange(int $uid, int $delta, string $reason = '', string $
     return ['delta' => $effective, 'balance' => $after];
 }
 
+// 原子扣分：余额不足返回 null，绝不做部分扣减。
+// useTransaction=false 时由调用方负责事务（不足时应自行回滚）。
+function platformPointSpend(int $uid, int $cost, string $reason = '', string $source = 'manual', string $refType = '', int $refId = 0, int $operatorId = 0, bool $useTransaction = true): ?array {
+    global $db;
+    if ($cost <= 0) {
+        $user = dbFetchOne($db, 'SELECT points FROM users WHERE id=?', [$uid]);
+        return ['delta' => 0, 'balance' => (int)($user['points'] ?? 0)];
+    }
+    if ($useTransaction) $db->exec('BEGIN IMMEDIATE');
+    try {
+        $user = dbFetchOne($db, 'SELECT id, points FROM users WHERE id=?', [$uid]);
+        if (!$user) throw new RuntimeException('用户不存在');
+        $before = (int)($user['points'] ?? 0);
+        if ($before < $cost) {
+            if ($useTransaction) $db->exec('ROLLBACK');
+            return null;
+        }
+        $after = $before - $cost;
+        dbQuery($db, 'UPDATE users SET points=? WHERE id=?', [$after, $uid]);
+        dbQuery($db, "INSERT INTO point_logs(user_id, delta, balance_after, reason, source, ref_type, ref_id, operator_id)
+            VALUES(?,?,?,?,?,?,?,?)", [$uid, -$cost, $after, $reason, $source, $refType, $refId, $operatorId]);
+        if ($useTransaction) $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        if ($useTransaction) { try { $db->exec('ROLLBACK'); } catch (Throwable $_) {} }
+        throw $e;
+    }
+    platformStatsBump('points_deducted', $cost);
+    return ['delta' => -$cost, 'balance' => $after];
+}
+
 // ===================== 限额引擎 =====================
 function platformQuotaLimit(string $kind): int {
     return $kind === 'download'
@@ -494,9 +548,10 @@ function platformQuotaInfo(int $uid, string $kind): array {
     $user = platformUser($uid);
     $role = (string)($user['role'] ?? 'user');
     $isAdmin = in_array($role, ['root', 'content_admin'], true);
+    $userExempt = (int)($user['quota_exempt'] ?? 0) === 1;
     $vip = platformVipInfo($uid, $user);
     $vipExempt = platformSettingBool('platform.quota_vip_exempt', true);
-    $exempt = !$enabled || $isAdmin || ($vip['active'] && $vipExempt);
+    $exempt = !$enabled || $isAdmin || $userExempt || ($vip['active'] && $vipExempt);
     return [
         'kind' => $kind,
         'date' => $date,
@@ -505,15 +560,23 @@ function platformQuotaInfo(int $uid, string $kind): array {
         'used' => $used,
         'remaining' => max(0, $limit - $used),
         'exempt' => $exempt,
+        'user_exempt' => $userExempt,
         'vip' => $vip['active'],
     ];
 }
 
 // 拦截式判定：超额直接以统一错误返回。返回限额快照。
 function platformQuotaGate(int $uid, string $kind): array {
+    global $db;
     $info = platformQuotaInfo($uid, $kind);
     if ($info['exempt'] || $info['remaining'] > 0) return $info;
     platformStatsBump('quota_blocked_' . $info['kind']);
+    try {
+        dbQuery($db, "INSERT INTO quota_logs(user_id, kind, action, detail) VALUES(?,?, 'blocked', ?)",
+            [$uid, $info['kind'], "used={$info['used']} limit={$info['limit']}"]);
+    } catch (Throwable $e) {
+        error_log('quota log failed: ' . $e->getMessage());
+    }
     $label = $info['kind'] === 'download' ? '下载' : '刷题';
     jsonOut(false, "今日{$label}次数已用完（上限 {$info['limit']} 次），明天再来或开通 VIP 享受更多次数", ['quota' => $info]);
     return $info;
@@ -686,6 +749,43 @@ function platformWallpaperPendingDir(): string {
     return platformRepoRoot() . '/data/StudyScape/wallpapers_pending';
 }
 
+// ===================== 活动限定壁纸 =====================
+// 活动 config_json 里的 wallpapers: ["user_xxx", "wallpaper-2"] 表示活动期间才可用。
+function platformActivityWallpaperState(): array {
+    global $db;
+    $limited = [];
+    $allowed = [];
+    try {
+        $rows = dbFetchAll($db, 'SELECT config_json, is_active, starts_at, ends_at FROM activities');
+    } catch (Throwable $_) {
+        return ['limited' => [], 'allowed' => []];
+    }
+    $now = platformNowUtc();
+    foreach ($rows as $row) {
+        $cfg = json_decode((string)$row['config_json'], true);
+        $list = is_array($cfg) && isset($cfg['wallpapers']) && is_array($cfg['wallpapers']) ? $cfg['wallpapers'] : [];
+        if (!$list) continue;
+        $starts = (string)($row['starts_at'] ?? '');
+        $ends = (string)($row['ends_at'] ?? '');
+        $inWindow = ($starts === '' || $starts <= $now) && ($ends === '' || $ends >= $now);
+        $active = (int)$row['is_active'] === 1 && $inWindow;
+        foreach ($list as $name) {
+            $name = trim((string)$name);
+            if (!preg_match('/^(?:wallpaper-[1-9][0-9]*|user_[a-f0-9]{8,})$/', $name)) continue;
+            $limited[$name] = true;
+            if ($active) $allowed[$name] = true;
+        }
+    }
+    return ['limited' => $limited, 'allowed' => $allowed];
+}
+
+function platformWallpaperAvailable(string $filename, ?array $state = null): bool {
+    if ($filename === '') return true;
+    $state = $state ?? platformActivityWallpaperState();
+    if (!isset($state['limited'][$filename])) return true;
+    return isset($state['allowed'][$filename]);
+}
+
 // ===================== 公共配置快照 =====================
 function platformPublicConfig(): array {
     $activity = null;
@@ -722,6 +822,8 @@ function platformPublicConfig(): array {
             'exchange_max_days' => platformSettingInt('platform.vip_exchange_max_days', 30),
             'checkin_days' => platformSettingInt('platform.vip_checkin_days', 14),
             'checkin_streak' => platformSettingInt('platform.vip_checkin_streak', 30),
+            'effective_mode' => platformSetting('platform.vip_effective_mode', 'relative'),
+            'unified_start' => platformSetting('platform.vip_unified_start', ''),
             'benefits' => platformSettingJson('platform.vip_benefits', []),
         ],
         'activity' => $activity,

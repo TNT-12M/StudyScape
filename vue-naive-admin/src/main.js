@@ -25,8 +25,9 @@ async function bootstrap() {
   setupStore(app)
   setupDirectives(app)
   await setupRouter(app)
-  app.mount('#app')
+  // 路由守卫会用到 $loadingBar / $message，必须在首次导航前就绪
   setupNaiveDiscreteApi()
+  app.mount('#app')
   applyFavicon()
   phpVisitApi.record().catch(() => {})
 }

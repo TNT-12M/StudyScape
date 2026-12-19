@@ -23,13 +23,19 @@
           </template>
         </n-input>
       </n-space>
-      <n-alert v-if="error" type="error" :title="error" closable class="mt-16" @close="error = ''" />
+      <n-space v-if="error" align="center" class="mt-16">
+        <n-alert type="error" :title="error" closable @close="error = ''" />
+        <n-button size="small" @click="loadMaterials">
+          重试
+        </n-button>
+      </n-space>
       <n-alert v-if="access" type="info" :show-icon="false" class="mt-16">
         普通用户今日还可免费下载 {{ access.free_remaining }} 份 VIP 资料查看
         <template v-if="access.vip_active">（你已是 VIP，可下载全部资料）</template>
         ；每日下载额度 {{ quota?.download?.used ?? 0 }} / {{ quota?.download?.limit ?? '不限' }}。
       </n-alert>
       <n-spin :show="loading">
+        <n-skeleton v-if="loading && !materials.length" text :repeat="6" style="margin-bottom:16px" />
         <div class="summary muted">
           共 {{ pagination.total }} 份资料
         </div>

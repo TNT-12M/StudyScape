@@ -151,6 +151,10 @@ function courseAction($db, string $action): void {
                 ON CONFLICT(user_id, lesson_id) DO UPDATE SET updated_at=CURRENT_TIMESTAMP", [$uid, (int)$course['id'], $lessonId]);
             $progress = dbFetchOne($db, 'SELECT * FROM lesson_progress WHERE user_id=? AND lesson_id=?', [$uid, $lessonId]);
             $questions = dbFetchAll($db, 'SELECT question_id FROM lesson_question_links WHERE lesson_id=? ORDER BY sort_order ASC, question_id ASC', [$lessonId]);
+            $lessonMaterials = dbFetchAll($db, "SELECT m.id, m.filename, m.file_size, m.mime_type, m.access_level
+                FROM lesson_material_links l JOIN materials m ON m.id=l.material_id
+                WHERE l.lesson_id=? AND COALESCE(m.audit_status,'approved')='approved'
+                ORDER BY l.sort_order ASC, m.id ASC", [$lessonId]);
             jsonOut(true, '', [
                 'locked' => false,
                 'lesson' => [
@@ -172,6 +176,7 @@ function courseAction($db, string $action): void {
                     'completed_at' => platformUtcToChina($progress['completed_at'] ?? null),
                 ],
                 'question_count' => count($questions),
+                'materials' => $lessonMaterials,
                 'prev_lesson_id' => $index > 0 ? $ids[$index - 1] : null,
                 'next_lesson_id' => $index < count($ids) - 1 ? $ids[$index + 1] : null,
                 'course_progress' => courseProgressSummary($db, $uid, (int)$course['id']),
@@ -230,6 +235,15 @@ function courseAction($db, string $action): void {
             $links = dbFetchAll($db, 'SELECT question_id FROM lesson_question_links WHERE lesson_id=? ORDER BY sort_order ASC, question_id ASC', [$lessonId]);
             if (!$links) jsonOut(false, '该课时还没有课后练习');
             if (!siteRateAllowed('course_practice_' . $uid, 30, 60)) jsonOut(false, '操作过于频繁，请稍后再试');
+            $qids = array_map(static fn($r) => (int)$r['question_id'], $links);
+            $in = implode(',', array_fill(0, count($qids), '?'));
+            $qrows = dbFetchAll($db, "SELECT * FROM questions WHERE id IN ({$in})", $qids);
+            if (!$qrows) jsonOut(false, '课后练习题目不存在');
+            // 只保留真实存在的题目，避免为不存在的 question_id 建作答行
+            $existingIds = array_map(static fn($r) => (int)$r['id'], $qrows);
+            $qids = array_values(array_filter($qids, static fn($id) => in_array($id, $existingIds, true)));
+            if (!$qids) jsonOut(false, '课后练习题目不存在');
+            // 校验全部通过后才占用配额，失败路径不扣次数
             platformQuotaGate($uid, 'practice');
             $quotaInfo = platformQuotaInfo($uid, 'practice');
             $quotaReserved = false;
@@ -239,10 +253,6 @@ function courseAction($db, string $action): void {
                 }
                 $quotaReserved = true;
             }
-            $qids = array_map(static fn($r) => (int)$r['question_id'], $links);
-            $in = implode(',', array_fill(0, count($qids), '?'));
-            $qrows = dbFetchAll($db, "SELECT * FROM questions WHERE id IN ({$in})", $qids);
-            if (!$qrows) jsonOut(false, '课后练习题目不存在');
             try {
                 $db->exec('BEGIN');
                 dbQuery($db, "INSERT INTO exam_attempts(attempt_type, paper_id, user_id, duration_minutes, status) VALUES('practice', NULL, ?, 0, 'in_progress')", [$uid]);
@@ -336,14 +346,19 @@ function courseAction($db, string $action): void {
             $lessons = dbFetchAll($db, 'SELECT * FROM lessons WHERE course_id=? ORDER BY sort_order ASC, id ASC', [$id]);
             $lessonIds = array_column($lessons, 'id');
             $links = [];
+            $materialLinks = [];
             if ($lessonIds) {
                 $in = implode(',', array_fill(0, count($lessonIds), '?'));
                 foreach (dbFetchAll($db, "SELECT lesson_id, question_id FROM lesson_question_links WHERE lesson_id IN ({$in}) ORDER BY sort_order ASC, question_id ASC", $lessonIds) as $r) {
                     $links[(int)$r['lesson_id']][] = (int)$r['question_id'];
                 }
+                foreach (dbFetchAll($db, "SELECT lesson_id, material_id FROM lesson_material_links WHERE lesson_id IN ({$in}) ORDER BY sort_order ASC, material_id ASC", $lessonIds) as $r) {
+                    $materialLinks[(int)$r['lesson_id']][] = (int)$r['material_id'];
+                }
             }
             foreach ($lessons as &$l) {
                 $l['question_ids'] = $links[(int)$l['id']] ?? [];
+                $l['material_ids'] = $materialLinks[(int)$l['id']] ?? [];
                 $l['created_at'] = platformUtcToChina($l['created_at'] ?? null);
             }
             unset($l);
@@ -425,6 +440,7 @@ function courseAction($db, string $action): void {
             if ($lessonIds) {
                 $in = implode(',', array_fill(0, count($lessonIds), '?'));
                 dbQuery($db, "DELETE FROM lesson_question_links WHERE lesson_id IN ({$in})", $lessonIds);
+                dbQuery($db, "DELETE FROM lesson_material_links WHERE lesson_id IN ({$in})", $lessonIds);
                 dbQuery($db, "DELETE FROM lesson_progress WHERE lesson_id IN ({$in})", $lessonIds);
             }
             dbQuery($db, 'DELETE FROM lessons WHERE course_id=?', [$id]);
@@ -476,6 +492,17 @@ function courseAction($db, string $action): void {
                     dbQuery($db, 'INSERT OR IGNORE INTO lesson_question_links(lesson_id, question_id, sort_order) VALUES(?,?,?)', [$id, $qid, $order++]);
                 }
             }
+            $materialIds = platformReqJson('material_ids', null);
+            if (is_array($materialIds)) {
+                dbQuery($db, 'DELETE FROM lesson_material_links WHERE lesson_id=?', [$id]);
+                $matOrder = 0;
+                foreach (array_slice($materialIds, 0, 50) as $mid) {
+                    $mid = (int)$mid;
+                    if ($mid <= 0) continue;
+                    if (!dbFetchOne($db, 'SELECT id FROM materials WHERE id=?', [$mid])) continue;
+                    dbQuery($db, 'INSERT OR IGNORE INTO lesson_material_links(lesson_id, material_id, sort_order) VALUES(?,?,?)', [$id, $mid, $matOrder++]);
+                }
+            }
             platformStatsBump('course_lesson_saved');
             jsonOut(true, '课时已保存', ['id' => $id]);
             break;
@@ -486,6 +513,7 @@ function courseAction($db, string $action): void {
             $id = platformReqInt('id', 0);
             if (!dbFetchOne($db, 'SELECT id FROM lessons WHERE id=?', [$id])) jsonOut(false, '课时不存在');
             dbQuery($db, 'DELETE FROM lesson_question_links WHERE lesson_id=?', [$id]);
+            dbQuery($db, 'DELETE FROM lesson_material_links WHERE lesson_id=?', [$id]);
             dbQuery($db, 'DELETE FROM lesson_progress WHERE lesson_id=?', [$id]);
             dbQuery($db, 'DELETE FROM lessons WHERE id=?', [$id]);
             jsonOut(true, '课时已删除');

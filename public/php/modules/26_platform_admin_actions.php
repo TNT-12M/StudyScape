@@ -74,6 +74,13 @@ function platformNormalizeSetting(string $key, $value): string {
     if ($key === 'platform.quota_practice_mode') {
         return $value === 'submit' ? 'submit' : 'start';
     }
+    if ($key === 'platform.vip_effective_mode') {
+        return $value === 'unified' ? 'unified' : 'relative';
+    }
+    if ($key === 'platform.vip_unified_start') {
+        if ($value === '') return '';
+        return platformChinaLocalToUtc($value) === null ? '' : $value;
+    }
     if ($key === 'platform.vip_level_thresholds') {
         $parts = array_filter(array_map('intval', explode(',', str_replace('，', ',', $value))), static fn($n) => $n >= 0);
         if (!$parts) return '0';
@@ -157,7 +164,7 @@ function platformAdminAction($db, string $action): void {
                     $where .= ' AND (username LIKE ? OR nickname LIKE ?)'; $args[] = "%{$q}%"; $args[] = "%{$q}%";
                 }
             }
-            $rows = dbFetchAll($db, "SELECT id, username, nickname, avatar, role, points, is_member, member_until, vip_source, identity_type, avatar_frame, is_active, created_at
+            $rows = dbFetchAll($db, "SELECT id, username, nickname, avatar, role, points, is_member, member_until, vip_source, identity_type, avatar_frame, quota_exempt, is_active, created_at
                 FROM users WHERE {$where} ORDER BY id DESC LIMIT 50", $args);
             foreach ($rows as &$r) {
                 $vip = platformVipInfo((int)$r['id'], $r);
@@ -551,51 +558,86 @@ function platformAdminAction($db, string $action): void {
             $payload = json_decode((string)$item['payload'], true) ?: [];
             $result = ['id' => $id, 'status' => $status];
 
-            if ($item['entity_type'] === 'question_upload') {
-                if ($status === 'approved') {
-                    foreach (['subject', 'question_type', 'content', 'correct_answer', 'education_level'] as $need) {
-                        if (trim((string)($payload[$need] ?? '')) === '') jsonOut(false, "题目数据缺少 {$need}，无法入库");
-                    }
-                    $dup = dbFetchOne($db, 'SELECT id FROM questions WHERE content=? AND subject=? LIMIT 1', [$payload['content'], $payload['subject']]);
-                    if ($dup) {
-                        platformAuditReview($id, 'rejected', '题库已存在相同题目', $operator);
-                        jsonOut(false, '题库已存在相同题目，已自动驳回');
-                    }
-                    dbQuery($db, 'INSERT INTO questions(subject, question_type, content, options, correct_answer, explanation, difficulty, points, education_level, created_by, audit_status, audit_by)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', [
-                        $payload['subject'], $payload['question_type'], $payload['content'],
-                        $payload['options'] ?? null, $payload['correct_answer'], $payload['explanation'] ?? '',
-                        (int)($payload['difficulty'] ?? 1), (float)($payload['points'] ?? 1),
-                        $payload['education_level'], (int)$item['submitter_id'], 'approved', $operator,
-                    ]);
-                    $newId = (int)$db->lastInsertRowID();
-                    $result['question_id'] = $newId;
-                    $reward = platformSettingInt('platform.contribution_question_points', 2);
-                    if ($reward > 0) platformPointChange((int)$item['submitter_id'], $reward, '题目上传通过奖励', 'question_upload', 'audit', $id, $operator);
-                    notifyUser((int)$item['submitter_id'], 'upload', '题目已通过审核', '你上传的题目已进入题库，感谢贡献！');
-                } else {
-                    notifyUser((int)$item['submitter_id'], 'upload', '题目未通过审核', '原因：' . ($note ?: '内容不符合要求'));
+            // ---------- 1) 只读校验：不通过就不抢占状态 ----------
+            if ($item['entity_type'] === 'question_upload' && $status === 'approved') {
+                foreach (['subject', 'question_type', 'content', 'correct_answer', 'education_level'] as $need) {
+                    if (trim((string)($payload[$need] ?? '')) === '') jsonOut(false, "题目数据缺少 {$need}，无法入库");
                 }
-                platformAuditReview($id, $status, $note, $operator);
-            } elseif ($item['entity_type'] === 'material') {
-                $mid = (int)($payload['material_id'] ?? $item['entity_id']);
-                dbQuery($db, 'UPDATE materials SET audit_status=?, audit_by=?, reject_reason=? WHERE id=?', [$status, $operator, $status === 'rejected' ? $note : '', $mid]);
-                if ($status === 'approved') {
+                $dup = dbFetchOne($db, 'SELECT id FROM questions WHERE content=? AND subject=? LIMIT 1', [$payload['content'], $payload['subject']]);
+                if ($dup) {
+                    dbQuery($db, "UPDATE audit_items SET status='rejected', review_note='题库已存在相同题目', reviewer_id=?, reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'", [$operator, $id]);
+                    jsonOut(false, '题库已存在相同题目，已自动驳回');
+                }
+            }
+            $mid = (int)($payload['material_id'] ?? $item['entity_id']);
+            if ($item['entity_type'] === 'material' && !dbFetchOne($db, 'SELECT id FROM materials WHERE id=?', [$mid])) {
+                jsonOut(false, '资料不存在或已删除');
+            }
+            if ($item['entity_type'] === 'wallpaper') {
+                if (!isRoot()) jsonOut(false, '壁纸审核仅 root 可操作');
+                $wid = (int)($payload['wallpaper_id'] ?? $item['entity_id']);
+                $wp = dbFetchOne($db, 'SELECT * FROM user_wallpapers WHERE id=?', [$wid]);
+                if (!$wp) jsonOut(false, '壁纸投稿不存在');
+                if ($status === 'approved' && !is_file(platformWallpaperPendingDir() . '/' . (string)$wp['filename'])) {
+                    jsonOut(false, '投稿文件已丢失，无法通过审核');
+                }
+            }
+
+            // ---------- 2) 原子抢占：并发/重复点击只有一个能成功 ----------
+            dbQuery($db, "UPDATE audit_items SET status=?, review_note=?, reviewer_id=?, reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",
+                [$status, $note, $operator, $id]);
+            if ($db->changes() === 0) jsonOut(false, '该审核项已被其他管理员处理');
+            platformStatsBump($status === 'approved' ? 'audit_approved' : 'audit_rejected');
+
+            // ---------- 3) 抢占成功后才执行业务操作 ----------
+            $newQuestionId = 0;
+            try {
+                if ($item['entity_type'] === 'question_upload') {
+                    if ($status === 'approved') {
+                        dbQuery($db, 'INSERT INTO questions(subject, question_type, content, options, correct_answer, explanation, difficulty, points, education_level, created_by, audit_status, audit_by)
+                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', [
+                            $payload['subject'], $payload['question_type'], $payload['content'],
+                            $payload['options'] ?? null, $payload['correct_answer'], $payload['explanation'] ?? '',
+                            (int)($payload['difficulty'] ?? 1), (float)($payload['points'] ?? 1),
+                            $payload['education_level'], (int)$item['submitter_id'], 'approved', $operator,
+                        ]);
+                        $newQuestionId = (int)$db->lastInsertRowID();
+                        $result['question_id'] = $newQuestionId;
+                    }
+                } elseif ($item['entity_type'] === 'material') {
+                    dbQuery($db, 'UPDATE materials SET audit_status=?, audit_by=?, reject_reason=? WHERE id=?',
+                        [$status, $operator, $status === 'rejected' ? $note : '', $mid]);
+                } elseif ($item['entity_type'] === 'wallpaper') {
+                    if ($status === 'approved') platformWallpaperApprove($wid, $operator, $note);
+                    else platformWallpaperReject($wid, $operator, $note);
+                    $result['wallpaper_id'] = $wid;
+                }
+            } catch (Throwable $e) {
+                // 业务失败：审核项退回待审，避免「状态已过、内容没入库」
+                try { dbQuery($db, "UPDATE audit_items SET status='pending', review_note='', reviewer_id=0, reviewed_at=NULL WHERE id=?", [$id]); } catch (Throwable $ignored) {}
+                error_log('audit review side effect failed: ' . $e->getMessage());
+                jsonOut(false, '审核失败，请重试');
+            }
+
+            // ---------- 4) 奖励与通知：非关键路径，失败只记日志 ----------
+            try {
+                if ($item['entity_type'] === 'question_upload') {
+                    if ($status === 'approved') {
+                        $reward = platformSettingInt('platform.contribution_question_points', 2);
+                        if ($reward > 0) platformPointChange((int)$item['submitter_id'], $reward, '题目上传通过奖励', 'question_upload', 'audit', $id, $operator);
+                        notifyUser((int)$item['submitter_id'], 'upload', '题目已通过审核', '你上传的题目已进入题库，感谢贡献！');
+                    } else {
+                        notifyUser((int)$item['submitter_id'], 'upload', '题目未通过审核', '原因：' . ($note ?: '内容不符合要求'));
+                    }
+                } elseif ($item['entity_type'] === 'material' && $status === 'approved') {
                     $reward = platformSettingInt('platform.contribution_material_points', 5);
                     $row = dbFetchOne($db, 'SELECT uploaded_by FROM materials WHERE id=?', [$mid]);
                     if ($reward > 0 && $row && (int)$row['uploaded_by'] > 0) {
                         platformPointChange((int)$row['uploaded_by'], $reward, '资料上传通过奖励', 'material_upload', 'material', $mid, $operator);
                     }
                 }
-                platformAuditReview($id, $status, $note, $operator);
-            } elseif ($item['entity_type'] === 'wallpaper') {
-                if (!isRoot()) jsonOut(false, '壁纸审核仅 root 可操作');
-                $wid = (int)($payload['wallpaper_id'] ?? $item['entity_id']);
-                if ($status === 'approved') platformWallpaperApprove($wid, $operator, $note);
-                else platformWallpaperReject($wid, $operator, $note);
-                $result['wallpaper_id'] = $wid;
-            } else {
-                platformAuditReview($id, $status, $note, $operator);
+            } catch (Throwable $e) {
+                error_log('audit reward/notify failed: ' . $e->getMessage());
             }
             log_admin_action('audit_review', (int)$item['submitter_id']);
             jsonOut(true, '审核完成', $result);
@@ -768,6 +810,41 @@ function platformAdminAction($db, string $action): void {
             }
             unset($r);
             jsonOut(true, '', ['attempts' => $rows, 'per_user' => array_values($perUser)]);
+            break;
+        }
+
+        // ==================== 限额豁免 / 拦截日志 ====================
+        case 'admin_platform_quota_user_exempt': {
+            $operator = requireRoot();
+            $uid = platformReqInt('user_id', 0);
+            $exempt = platformReqInt('exempt', 0) ? 1 : 0;
+            if ($uid <= 0) jsonOut(false, '请选择用户');
+            if (!platformUser($uid)) jsonOut(false, '用户不存在');
+            dbQuery($db, 'UPDATE users SET quota_exempt=? WHERE id=?', [$exempt, $uid]);
+            try {
+                dbQuery($db, "INSERT INTO quota_logs(user_id, kind, action, detail) VALUES(?, 'all', ?, ?)",
+                    [$uid, $exempt ? 'exempt_on' : 'exempt_off', 'operator=' . $operator]);
+            } catch (Throwable $e) { error_log('quota exempt log failed: ' . $e->getMessage()); }
+            log_admin_action('quota_user_exempt', $uid);
+            jsonOut(true, $exempt ? '该用户已豁免每日限额' : '该用户已恢复限额', ['user_id' => $uid, 'quota_exempt' => $exempt]);
+            break;
+        }
+
+        case 'admin_platform_quota_logs': {
+            requireRoot();
+            [$page, $size, $offset] = platformPageParams(30, 200);
+            $where = ['1=1']; $args = [];
+            $uid = platformReqInt('user_id', 0);
+            if ($uid > 0) { $where[] = 'q.user_id=?'; $args[] = $uid; }
+            $actionFilter = platformReq('log_action');
+            if ($actionFilter !== '') { $where[] = 'q.action=?'; $args[] = $actionFilter; }
+            $w = implode(' AND ', $where);
+            $total = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM quota_logs q WHERE {$w}", $args)['c'] ?? 0);
+            $rows = dbFetchAll($db, "SELECT q.*, u.username FROM quota_logs q LEFT JOIN users u ON u.id=q.user_id
+                WHERE {$w} ORDER BY q.id DESC LIMIT ? OFFSET ?", array_merge($args, [$size, $offset]));
+            foreach ($rows as &$r) $r['created_at'] = platformUtcToChina($r['created_at'] ?? '');
+            unset($r);
+            jsonOut(true, '', ['logs' => $rows, 'total' => $total, 'page' => $page, 'page_size' => $size]);
             break;
         }
 

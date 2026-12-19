@@ -202,3 +202,40 @@ body {
     padding: 16px !important;
   }
 }
+
+/* ============================================
+ * 全局可用性 / 无障碍
+ * ============================================ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 键盘用户始终能看到焦点，鼠标点击不显示多余描边 */
+:focus-visible {
+  outline: 2px solid rgb(var(--primary-color));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 尊重系统「减少动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 移动端弹窗不超出屏幕 */
+@media (max-width: 768px) {
+  .n-modal {
+    max-width: 94vw !important;
+  }
+}

@@ -48,6 +48,8 @@
 | `platform.vip_month_price` / `platform.vip_year_price` | 5 / 49.9 | 展示价格（支付未接入） |
 | `platform.vip_points_per_day` / `platform.vip_exchange_max_days` | 100 / 30 | 积分兑换比例与单次上限 |
 | `platform.vip_checkin_days` / `platform.vip_checkin_streak` | 14 / 30 | 连续签到奖励天数与周期 |
+| `platform.vip_effective_mode` / `platform.vip_unified_start` | relative / 空 | VIP 生效模型：相对到期或统一生效日（待定项，两种都预留） |
+| `platform.disclaimer_version` | v1 | 免责声明版本；改版本会让用户重新确认 |
 | `platform.vip_level_thresholds` | 0,30,180,365 | 按剩余天数划分 VIP 等级 |
 | `platform.vip_benefits` | 内置 10 项 | 权益清单 JSON（`title/desc/enabled`） |
 | `platform.activity_enabled` | 0 | 一周岁活动总开关 |
@@ -76,11 +78,14 @@
 | `platform_my_uploads` / `platform_question_upload` | GET/POST | 我的上传记录、题目投稿 |
 | `platform_practice_autosave` / `_draft_get` / `_summary` | GET/POST | 刷题草稿保存/恢复、完成页汇总 |
 | `platform_question_filters` | GET | 难度/标签/教材单元筛选选项 |
+| `platform_similar_questions` | GET | 举一反三：按教材单元/难度/标签匹配相似题 |
+| `platform_consent_status` / `platform_consent_agree` | GET/POST | 免责声明版本与同意留痕 |
 
 ### 管理端（`admin_platform_*`，读接口 `requireAdmin`，写接口 `requireRoot`）
 
 - 配置：`admin_platform_settings_get` / `_save`、`admin_platform_quota_toggle`
 - 用户：`admin_platform_users`、`admin_platform_points_adjust` / `_logs`、`admin_platform_vip_grant` / `_revoke` / `_logs`、`admin_platform_quality_reward`
+- 限额：`admin_platform_quota_user_exempt`（用户级豁免）、`admin_platform_quota_logs`（拦截/豁免日志）
 - 壁纸：`admin_platform_wallpaper_list`、`admin_platform_wallpaper_review`
 - 活动：`admin_platform_activity_list` / `_save` / `_reward`
 - 统计：`admin_platform_stats`（`days=7|30|90`）

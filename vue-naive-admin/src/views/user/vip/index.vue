@@ -38,6 +38,9 @@
             <n-alert type="info" :show-icon="false" style="margin-top:12px">
               年前不接在线支付：VIP 只能由管理员发放，或使用积分兑换。价格与兑换比例均为后台配置项。
             </n-alert>
+            <n-alert v-if="platform.config?.vip?.effective_mode === 'unified'" type="warning" :show-icon="false" style="margin-top:10px">
+              VIP 权益按统一生效日计算（{{ platform.config?.vip?.unified_start || '未设置' }}）。
+            </n-alert>
             <n-space align="center" style="margin-top:14px">
               <n-input-number v-model:value="redeemDays" :min="1" :max="maxRedeemDays" style="width:150px" />
               <span class="muted">天</span>

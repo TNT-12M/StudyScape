@@ -35,7 +35,12 @@
         </n-form-item>
       </n-form>
 
-      <n-alert v-if="error" type="error" :title="error" closable class="alert" @close="error = ''" />
+      <n-space v-if="error" align="center" class="alert">
+        <n-alert type="error" :title="error" closable @close="error = ''" />
+        <n-button size="small" @click="loadQuestions">
+          重试
+        </n-button>
+      </n-space>
       <n-spin :show="loading">
         <n-skeleton v-if="loading && !questions.length" text :repeat="8" style="margin-bottom: 16px;" />
         <n-data-table

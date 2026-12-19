@@ -4446,16 +4446,6 @@ if ($action) {
             case 'practice_start':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
                 $uid = getUid();
-                // 每日限额：总开关关闭时不拦截；开启后按后台口径计数
-                platformQuotaGate((int)$uid, 'practice');
-                $practiceQuota = platformQuotaInfo((int)$uid, 'practice');
-                $practiceQuotaReserved = false;
-                if (platformSetting('platform.quota_practice_mode', 'start') !== 'submit') {
-                    if (!platformQuotaConsume((int)$uid, 'practice', !$practiceQuota['exempt'])) {
-                        jsonOut(false, '今日刷题次数已用完，请明天再来或开通 VIP');
-                    }
-                    $practiceQuotaReserved = true;
-                }
                 $rawEducationLevel = trim((string)($_POST['education_level'] ?? ''));
                 if ($rawEducationLevel === '') jsonOut(false, '请先选择学段');
                 $educationLevel = validateEducationLevel($rawEducationLevel);
@@ -4501,6 +4491,17 @@ if ($action) {
                     );
                 }
                 if (!$rows) jsonOut(false, "该科目暂无题目");
+
+                // 所有校验都通过后才占用配额；失败路径不扣次数
+                platformQuotaGate((int)$uid, 'practice');
+                $practiceQuota = platformQuotaInfo((int)$uid, 'practice');
+                $practiceQuotaReserved = false;
+                if (platformSetting('platform.quota_practice_mode', 'start') !== 'submit') {
+                    if (!platformQuotaConsume((int)$uid, 'practice', !$practiceQuota['exempt'])) {
+                        jsonOut(false, '今日刷题次数已用完，请明天再来或开通 VIP');
+                    }
+                    $practiceQuotaReserved = true;
+                }
 
                 try {
                     $db->exec('BEGIN');
@@ -5552,8 +5553,11 @@ if ($action) {
             default:
                 jsonOut(false, "未知操作");
         }
-    } catch (Exception $e) {
-        jsonOut(false, "服务器异常：" . $e->getMessage());
+    } catch (Throwable $e) {
+        // 详细信息只进日志；普通用户看到通用提示，管理员保留可排查的摘要
+        error_log('action ' . (string)($action ?? '') . ' failed: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+        $detail = isAdmin() ? '：' . $e->getMessage() : '';
+        jsonOut(false, '服务器异常，请稍后重试' . $detail);
     }
     exit;
 }

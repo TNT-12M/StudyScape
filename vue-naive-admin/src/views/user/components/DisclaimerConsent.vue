@@ -26,35 +26,38 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { platformApi } from '@/api/platform'
-import { useSessionStore } from '@/store'
+import { usePlatformStore, useSessionStore } from '@/store'
 
 const session = useSessionStore()
+const platform = usePlatformStore()
 const show = ref(false)
 const text = ref('')
 const version = ref('v1')
 const checked = ref(false)
 const saving = ref(false)
-let loadedFor = ''
 
 async function load(userId) {
-  const key = String(userId || '')
-  if (!key || loadedFor === key)
+  if (!userId) {
+    show.value = false
     return
-  loadedFor = key
-  try {
-    const result = await platformApi.consentStatus()
-    version.value = result.data?.version || 'v1'
-    text.value = result.data?.text || ''
-    checked.value = false
-    show.value = !result.data?.agreed
   }
-  catch { /* 未登录或网络失败时静默，不打断使用 */ }
+  await platform.ensureConsent()
+  if (platform.consentData) {
+    version.value = platform.consentData.version || 'v1'
+    text.value = platform.consentData.text || ''
+  }
+  checked.value = false
+  show.value = platform.consentPending
 }
 
 async function agree() {
   saving.value = true
   try {
     await platformApi.consentAgree(version.value)
+    platform.consentPending = false
+    platform.consentChecked = true
+    if (platform.consentData)
+      platform.consentData = { ...platform.consentData, agreed: true }
     show.value = false
     $message.success('已记录同意')
   }
@@ -62,12 +65,7 @@ async function agree() {
   finally { saving.value = false }
 }
 
-watch(() => session.user?.id, (id) => {
-  if (id)
-    load(id)
-  else
-    show.value = false
-}, { immediate: true })
+watch(() => session.user?.id, load, { immediate: true })
 </script>
 
 <style scoped>

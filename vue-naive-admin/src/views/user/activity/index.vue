@@ -60,6 +60,25 @@
         </n-descriptions>
       </n-card>
 
+      <n-card v-if="activityWallpapers.length" title="活动限定壁纸" :bordered="false">
+        <n-grid :cols="isMobile ? 2 : 4" :x-gap="12" :y-gap="12">
+          <n-gi v-for="wp in activityWallpapers" :key="wp.filename">
+            <div class="wp-item" :class="{ disabled: !wp.available }">
+              <img :src="wallpaperSrc(wp.filename)" alt="" loading="lazy" decoding="async">
+              <div class="wp-name">
+                {{ wp.display_name || wp.filename }}
+              </div>
+              <n-tag v-if="!wp.available" size="tiny">
+                活动未开启
+              </n-tag>
+              <n-button v-else size="tiny" block @click="selectWallpaper(wp)">
+                使用
+              </n-button>
+            </div>
+          </n-gi>
+        </n-grid>
+      </n-card>
+
       <n-card title="快捷入口" :bordered="false">
         <n-space>
           <n-button @click="$router.push('/app/vip')">
@@ -81,8 +100,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { platformApi } from '@/api/platform'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { usePlatformStore, usePrefsStore } from '@/store'
 
 const { isMobile } = useIsMobile()
+const platform = usePlatformStore()
+const prefs = usePrefsStore()
 const activity = ref(null)
 const enabled = ref(false)
 const rewards = ref([])
@@ -97,6 +119,28 @@ const configEntries = computed(() => {
   const c = activity.value?.config
   return c && typeof c === 'object' && !Array.isArray(c) ? c : {}
 })
+const activityWallpapers = computed(() => {
+  const names = activity.value?.config?.wallpapers
+  if (!Array.isArray(names) || !names.length)
+    return []
+  const catalog = platform.wallpapers || {}
+  const all = [...(catalog.built_in || []), ...(catalog.uploads || []), ...(catalog.approved_user || [])]
+  const map = new Map(all.map(item => [item.filename, item]))
+  return names.map(name => map.get(name) || { filename: name, display_name: name, available: false })
+})
+
+function wallpaperSrc(name) {
+  return `${import.meta.env.BASE_URL}assets/wallpapers/${name}.jpg`
+}
+
+async function selectWallpaper(wp) {
+  try {
+    await platformApi.selectWallpaper(wp.filename)
+    prefs.wallpaper = wp.filename
+    $message.success('壁纸已切换')
+  }
+  catch (e) { $message.error(e.message || '切换失败') }
+}
 const playbook = computed(() => {
   const list = [
     { title: '限时壁纸包', desc: '活动期间可选用一周岁主题壁纸（后台配置开关与素材）。', type: 'info' },
@@ -113,6 +157,7 @@ function rewardLabel(r) {
 }
 
 onMounted(async () => {
+  platform.load()
   try {
     const res = await platformApi.activityPublic()
     activity.value = res.data?.activity || null
@@ -144,5 +189,29 @@ onMounted(async () => {
 .hero-desc {
   margin: 0 0 10px;
   color: #c7d0de;
+}
+.wp-item {
+  border: 1px solid var(--n-border-color);
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wp-item.disabled {
+  opacity: 0.6;
+}
+.wp-item img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+.wp-name {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

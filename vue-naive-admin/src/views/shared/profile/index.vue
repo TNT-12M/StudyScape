@@ -162,12 +162,12 @@
             <div
               v-for="bw in wpBuiltIn" :key="`bi-${bw.id}`" class="wallpaper-item"
               :class="{ active: wpDraft === bw.filename }"
-              @click="wpDraft = bw.filename"
+              @click="pickWallpaper(bw)"
             >
               <div class="wp-thumb">
                 <img
                   v-if="bw.filename && !wpFailed[bw.filename]"
-                  :src="wallpaperSrc(bw.filename)" alt=""
+                  :src="wallpaperSrc(bw.filename)" alt="" loading="lazy" decoding="async"
                   @error="wpFailed[bw.filename] = true"
                 >
                 <span v-else>{{ bw.filename ? bw.filename.replace('wallpaper-', '') : '默认' }}</span>
@@ -179,12 +179,12 @@
               v-for="uw in wpUploads" :key="`up-${uw.id}`"
               class="wallpaper-item upload-item"
               :class="{ active: wpDraft === uw.filename }"
-              @click="wpDraft = uw.filename"
+              @click="pickWallpaper(uw)"
             >
               <div class="wp-thumb">
                 <img
                   v-if="!wpFailed[uw.filename]"
-                  :src="wallpaperSrc(uw.filename)" alt=""
+                  :src="wallpaperSrc(uw.filename)" alt="" loading="lazy" decoding="async"
                   @error="wpFailed[uw.filename] = true"
                 >
                 <span v-else>?</span>
@@ -198,6 +198,18 @@
                 </button>
               </div>
               <span :title="uw.filename">{{ uw.display_name || '上传壁纸' }}</span>
+            </div>
+            <!-- 其他用户投稿且已审核通过的壁纸 -->
+            <div
+              v-for="uw in wpApprovedUser" :key="`appr-${uw.id}`"
+              class="wallpaper-item"
+              :class="{ active: wpDraft === uw.filename }"
+              @click="pickWallpaper(uw)"
+            >
+              <div class="wp-thumb">
+                <img :src="wallpaperSrc(uw.filename)" alt="" loading="lazy" decoding="async">
+              </div>
+              <span :title="uw.filename">{{ uw.display_name || '用户投稿' }}</span>
             </div>
           </div>
           <n-space justify="end" style="margin-top: 14px;">
@@ -331,6 +343,7 @@ const identityDraft = ref('')
 const identitySaving = ref(false)
 const identityOptions = computed(() => (platform.identityOptions || []).map(v => ({ label: v, value: v })))
 const wpMine = computed(() => platform.wallpapers?.mine || [])
+const wpApprovedUser = computed(() => platform.wallpapers?.approved_user || [])
 
 watch(() => platform.user?.identity_type, (value) => {
   identityDraft.value = value || ''
@@ -378,6 +391,13 @@ async function onUserWallpaperChange(event) {
 
 function wallpaperSrc(name) {
   return `${import.meta.env.BASE_URL}assets/wallpapers/${name}.jpg`
+}
+function pickWallpaper(item) {
+  if (item?.available === false) {
+    $message.warning('该壁纸为活动限定，当前活动未开启')
+    return
+  }
+  wpDraft.value = item.filename
 }
 
 // 加载完整壁纸列表（内置 + 管理员上传）

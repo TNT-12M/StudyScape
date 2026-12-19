@@ -182,3 +182,31 @@ _runOnce($db, 27, '课时单元分组 lessons.unit', function () use ($db) {
         $db->exec("ALTER TABLE lessons ADD COLUMN unit TEXT NOT NULL DEFAULT ''");
     }
 });
+
+// v28: 限额按用户豁免 + 拦截日志（文档风险 #10：必须可兜底、可追溯）
+_runOnce($db, 28, '限额：用户豁免与拦截日志', function () use ($db) {
+    if (!tableHasColumn($db, 'users', 'quota_exempt')) {
+        $db->exec('ALTER TABLE users ADD COLUMN quota_exempt INTEGER NOT NULL DEFAULT 0');
+    }
+    $db->exec("CREATE TABLE IF NOT EXISTS quota_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        kind TEXT NOT NULL DEFAULT '',
+        action TEXT NOT NULL DEFAULT 'blocked',
+        detail TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_quota_logs_user ON quota_logs(user_id, id DESC)');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_quota_logs_action ON quota_logs(action, created_at DESC)');
+});
+
+// v29: 课时关联资料（讲义/试卷等复用资料中心文件）
+_runOnce($db, 29, '课时关联资料 lesson_material_links', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS lesson_material_links (
+        lesson_id INTEGER NOT NULL,
+        material_id INTEGER NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(lesson_id, material_id)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_lesson_materials_material ON lesson_material_links(material_id)');
+});

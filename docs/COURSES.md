@@ -7,7 +7,8 @@
 ## 1. 能力
 
 - **课程**：主题、简介、学科、学段、年级、封面、标签、免费 / VIP、试看课时数、草稿 / 发布 / 归档、排序。
-- **课时**：标题、简介、图文内容（HTML 过滤）、视频、时长、排序、草稿 / 发布。
+- **课时**：标题、简介、单元分组、图文内容（HTML 过滤）、视频、关联资料、时长、排序、草稿 / 发布。
+- **学习体验**：视频从上次位置续播，进度按课时保存；课时页可直接下载关联资料。
 - **学习进度**：每用户每课时一行，记录学习中 / 已完成、观看秒数、最后位置、完成时间。
 - **课后练习**：课时关联题目，用户从课时页一键开始练习；复用自由刷题的 attempt / 判分 / 自评 / 错题本流程。
 - **知识点映射**：课程关联知识点，详情页可直接跳到知识点学习。
@@ -22,6 +23,7 @@
 | `lessons` | `course_id/title/summary/content_html/video_token/duration_minutes/sort_order/status` |
 | `lesson_progress` | `user_id/course_id/lesson_id/status/watched_seconds/last_position/completed_at`，`UNIQUE(user_id, lesson_id)` |
 | `lesson_question_links` | `lesson_id/question_id/sort_order` |
+| `lesson_material_links` | `lesson_id/material_id/sort_order`（资料中心文件） |
 | `course_knowledge_links` | `course_id/knowledge_point_id/sort_order` |
 
 ## 3. 视频存储与播放

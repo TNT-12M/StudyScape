@@ -65,6 +65,10 @@ const isVideoFile = computed(() => /\.(?:mp4|webm|ogg)(?:\?|$)/i.test(videoUrl.v
 
 async function loadState() {
   try {
+    // 免责声明还没同意时先让用户处理声明，避免两个弹窗叠在一起
+    await platform.ensureConsent()
+    if (platform.consentPending)
+      return
     const result = await phpSettingsApi.guideState()
     const data = result.data || {}
     if (data.seen)

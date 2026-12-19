@@ -112,6 +112,16 @@ function platformWallpaperCatalog(int $uid): array {
         }
     }
     unset($m);
+    $activityState = platformActivityWallpaperState();
+    $annotate = static function (array $item) use ($activityState): array {
+        $name = (string)($item['filename'] ?? '');
+        $item['activity_only'] = isset($activityState['limited'][$name]);
+        $item['available'] = platformWallpaperAvailable($name, $activityState);
+        return $item;
+    };
+    $builtIn = array_map($annotate, $builtIn);
+    $uploads = array_map($annotate, $uploads);
+    $approved = array_map($annotate, $approved);
     return [
         'built_in' => $builtIn,
         'uploads' => $uploads,
@@ -244,6 +254,7 @@ function platformRequirePostForWrite(string $action): void {
         'admin_platform_vip_logs', 'admin_platform_wallpaper_list', 'admin_platform_activity_list',
         'admin_platform_stats', 'admin_platform_audit_list', 'admin_platform_question_meta_get',
         'admin_platform_tag_list', 'admin_platform_textbook_unit_list', 'admin_platform_practice_list',
+        'admin_platform_quota_logs',
     ];
     if (in_array($action, $readActions, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
@@ -349,7 +360,9 @@ function platformAction($db, string $action): void {
             $cost = $days * $perDay;
             $user = platformUser($uid);
             if ((int)($user['points'] ?? 0) < $cost) jsonOut(false, "积分不足，需要 {$cost} 积分");
-            $change = platformPointChange($uid, -$cost, "积分兑换 VIP {$days} 天", 'vip_redeem', 'vip', 0, $uid);
+            // 原子扣分：并发下余额不足会返回 null，不能只看前面的余额快照
+            $change = platformPointSpend($uid, $cost, "积分兑换 VIP {$days} 天", 'vip_redeem', 'vip', 0, $uid);
+            if ($change === null) jsonOut(false, "积分不足，需要 {$cost} 积分（请刷新后重试）");
             try {
                 $vip = platformVipGrant($uid, $days, 'points', $uid, "积分兑换 {$days} 天");
             } catch (Throwable $e) {
@@ -404,18 +417,33 @@ function platformAction($db, string $action): void {
             $key = platformReq('frame_key');
             $frame = platformAvatarFrameByKey($key);
             if (!$frame) jsonOut(false, '头像框不存在或已下架');
-            $owned = dbFetchOne($db, 'SELECT id FROM user_avatar_frames WHERE user_id=? AND frame_id=?', [$uid, (int)$frame['id']]);
-            if ($owned) jsonOut(false, '已拥有该头像框');
             $snap = platformUserSnapshot($uid);
             if ((int)$frame['min_vip_level'] > (int)$snap['vip_level']) jsonOut(false, 'VIP 等级不足');
             $price = max(0, (int)$frame['points_price']);
-            if ($price > 0) {
-                $user = platformUser($uid);
-                if ((int)($user['points'] ?? 0) < $price) jsonOut(false, "积分不足，需要 {$price} 积分");
-                platformPointChange($uid, -$price, "兑换头像框「{$frame['name']}」", 'avatar_frame', 'avatar_frame', (int)$frame['id'], $uid);
+            $newBalance = null;
+            // 拥有判定、扣分、发放在同一个写事务里：并发下单只有一个能成功
+            $db->exec('BEGIN IMMEDIATE');
+            try {
+                $owned = dbFetchOne($db, 'SELECT id FROM user_avatar_frames WHERE user_id=? AND frame_id=?', [$uid, (int)$frame['id']]);
+                if ($owned) {
+                    $db->exec('ROLLBACK');
+                    jsonOut(false, '已拥有该头像框');
+                }
+                if ($price > 0) {
+                    $spend = platformPointSpend($uid, $price, "兑换头像框「{$frame['name']}」", 'avatar_frame', 'avatar_frame', (int)$frame['id'], $uid, false);
+                    if ($spend === null) {
+                        $db->exec('ROLLBACK');
+                        jsonOut(false, "积分不足，需要 {$price} 积分");
+                    }
+                    $newBalance = $spend['balance'];
+                }
+                dbQuery($db, 'INSERT INTO user_avatar_frames(user_id, frame_id) VALUES(?,?)', [$uid, (int)$frame['id']]);
+                $db->exec('COMMIT');
+            } catch (Throwable $e) {
+                try { $db->exec('ROLLBACK'); } catch (Throwable $_) {}
+                throw $e;
             }
-            dbQuery($db, 'INSERT OR IGNORE INTO user_avatar_frames(user_id, frame_id) VALUES(?,?)', [$uid, (int)$frame['id']]);
-            jsonOut(true, '兑换成功', ['frame_key' => $key, 'points' => (int)(platformUser($uid)['points'] ?? 0)]);
+            jsonOut(true, '兑换成功', ['frame_key' => $key, 'points' => $newBalance ?? (int)(platformUser($uid)['points'] ?? 0)]);
             break;
         }
 
@@ -457,6 +485,7 @@ function platformAction($db, string $action): void {
                 if (!preg_match('/^(wallpaper-[1-9][0-9]*|user_[a-f0-9]{8,})$/', $wallpaper)) jsonOut(false, '壁纸参数无效');
                 $file = platformWallpaperPublicDir() . '/' . $wallpaper . '.jpg';
                 if (!is_file($file)) jsonOut(false, '壁纸文件不存在，请刷新列表后重试');
+                if (!platformWallpaperAvailable($wallpaper)) jsonOut(false, '该壁纸为活动限定，当前活动未开放');
             }
             dbQuery($db, "INSERT INTO user_settings(user_id, wallpaper, updated_at) VALUES(?,?,CURRENT_TIMESTAMP)
                 ON CONFLICT(user_id) DO UPDATE SET wallpaper=excluded.wallpaper, updated_at=CURRENT_TIMESTAMP", [$uid, $wallpaper]);
