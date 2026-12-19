@@ -1,0 +1,28 @@
+# 更新日志 · Changelog
+
+本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+规则：每次改动在自己的 PR 里往 `[Unreleased]` 追加一行；发 release 时把 `[Unreleased]` 的内容剪切到新版本号下并写上日期。**线上只部署已发布的版本。**
+
+分类：`新增 Added` / `变更 Changed` / `修复 Fixed` / `移除 Removed` / `安全 Security`。
+
+---
+
+## [Unreleased]
+
+### 新增
+
+- 协作规范 `CONTRIBUTING.md`、发布流程 `docs/RELEASE.md`、PR 模板；本更新日志。
+
+## [0.1.0] - 2026-12-19
+
+首个基线版本：把 2026-12-19 之前的 `main`（`a7db146`）标记为 v0.1.0。此后所有改动一律「分支 → PR → release」交付，不再直接推主分支或直接改线上。
+
+### 包含（基线内近期已上线的改动）
+
+- 修复(math)：裸 LaTeX 与混合定界符的公式渲染（`a7db146`）
+- 修复(db)：历史数据规范化改为仅执行一次，避免十万级题目每次请求全表扫描导致接口卡顿（`05578e6`）
+- 修复(dashboard)：题目/资料分布去掉 `LIMIT 8`，修正圆环图遗漏与占比偏差（`9239917`）
+- 修复(questions)：题库列表题干摘要正确渲染公式（`9ea3418`）
+- 新增(dashboard)：看板增设资料/下载/刷题/在线统计与月度总结（`3f10ce3`）
+- 新增(member)：激活码改为 20 位短码并兼容旧长码（`22f124f`）
