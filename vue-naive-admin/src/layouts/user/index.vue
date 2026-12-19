@@ -37,6 +37,9 @@
         <RouterLink to="/app/questions" active-class="is-active">
           <span class="nav-icon">📚</span><span class="nav-text">题库浏览</span>
         </RouterLink>
+        <RouterLink to="/app/ai" active-class="is-active">
+          <span class="nav-icon">🤖</span><span class="nav-text">AI 答疑</span>
+        </RouterLink>
         <RouterLink to="/app/feedback" active-class="is-active">
           <span class="nav-icon">💬</span><span class="nav-text">开发者反馈</span>
         </RouterLink>
@@ -202,6 +205,9 @@
           <RouterLink to="/app/questions" active-class="is-active" @click="mobileDrawerShow = false">
             <span>📚</span> 题库浏览
           </RouterLink>
+          <RouterLink to="/app/ai" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🤖</span> AI 答疑
+          </RouterLink>
 
           <div class="drawer-section-title">
             资源
@@ -356,6 +362,7 @@ const routeTitleMap = {
   '/app/materials': '资料中心',
   '/app/material-requests': '资料需求',
   '/app/questions': '题库浏览',
+  '/app/ai': 'AI 答疑',
   '/app/feedback': '开发者反馈',
   '/app/about': '加入学境',
   '/app/profile': '个人资料',

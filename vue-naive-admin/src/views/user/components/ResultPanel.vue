@@ -44,12 +44,15 @@
         :points="question.max_points || question.points"
         @update:grade="updateGrade"
       />
-      <div v-if="isWrong(question)" class="wrong-add-row">
-        <n-button size="small" type="warning" :loading="addingId === question.id" :disabled="addedIds.includes(question.id)" @click="addOne(question)">
+      <div class="wrong-add-row">
+        <n-button v-if="isWrong(question)" size="small" type="warning" :loading="addingId === question.id" :disabled="addedIds.includes(question.id)" @click="addOne(question)">
           {{ addedIds.includes(question.id) ? '已加入错题本' : '加入错题本' }}
         </n-button>
-        <n-button size="small" type="info" ghost @click="openSimilar(question)">
+        <n-button v-if="isWrong(question)" size="small" type="info" ghost @click="openSimilar(question)">
           举一反三
+        </n-button>
+        <n-button size="small" type="primary" ghost @click="router.push({ name: 'AppAi', query: { question_id: question.id, source: 'result' } })">
+          问 AI
         </n-button>
       </div>
     </div>
@@ -104,6 +107,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { phpPracticeApi, phpWrongBookApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import { formatDate, renderRichText } from './question-utils'
@@ -166,12 +170,16 @@ const summaryItems = computed(() => [
   { label: '自评正确', value: props.summary.correct_count || 0 },
   { label: '自评总分', value: props.summary.self_score_total ?? '—' },
 ])
-function updateGrade(grade) { grades.value = { ...grades.value, [grade.question_id]: grade } }
+function updateGrade(grade) {
+  grades.value = { ...grades.value, [grade.question_id]: grade }
+}
 
 const addingId = ref(null)
 const addingAll = ref(false)
 const addedIds = ref([])
-function isWrong(q) { return q.auto_correct === 0 || q.self_correct === 0 || q.is_correct === 0 }
+function isWrong(q) {
+  return q.auto_correct === 0 || q.self_correct === 0 || q.is_correct === 0
+}
 async function addOne(q) {
   addingId.value = q.id
   try {
@@ -190,7 +198,10 @@ async function addOne(q) {
 }
 async function addAllCurrent() {
   const wrongs = props.questions.filter(isWrong)
-  if (!wrongs.length) { window.$message?.info('本次没有错题'); return }
+  if (!wrongs.length) {
+    window.$message?.info('本次没有错题')
+    return
+  }
   addingAll.value = true
   let n = 0
   for (const q of wrongs) {

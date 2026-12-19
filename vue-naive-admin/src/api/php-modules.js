@@ -1,4 +1,4 @@
-import phpAction, { getCaptchaUrl } from './php'
+import phpAction, { getCaptchaUrl, phpStreamPost } from './php'
 
 export const phpAuthApi = {
   login: data => phpAction('login', data, { bypassCsrf: true }),
@@ -12,6 +12,15 @@ export const phpAuthApi = {
   sendEmailCode: data => phpAction('send_email_code', data, { bypassCsrf: true }),
   lookupResetEmail: data => phpAction('lookup_reset_email', data, { bypassCsrf: true }),
   resetPassword: data => phpAction('reset_password', data, { bypassCsrf: true }),
+}
+
+export const phpAiApi = {
+  status: () => phpAction('ai_status', {}, { method: 'GET' }),
+  conversations: () => phpAction('ai_conversations', {}, { method: 'GET' }),
+  conversation: id => phpAction('ai_conversation', { id }, { method: 'GET' }),
+  create: data => phpAction('ai_conversation_create', data),
+  remove: id => phpAction('ai_conversation_delete', { id }),
+  chat: (data, options = {}) => phpStreamPost('ai_chat', data, options),
 }
 
 export const phpVisitApi = {

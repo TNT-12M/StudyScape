@@ -62,12 +62,14 @@
 
 <script setup>
 import { computed, h, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { phpQuestionsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import { useSessionStore } from '@/store/modules/session'
 import { renderOption, renderRichText } from '@/views/user/components/question-utils'
 
 const session = useSessionStore()
+const router = useRouter()
 const questions = ref([])
 const subjects = ref([])
 const loading = ref(false)
@@ -102,7 +104,21 @@ const columns = [
   { title: '难度', key: 'difficulty', width: 80 },
   { title: '分值', key: 'points', width: 80 },
   { title: '创建时间', key: 'created_at', width: 180 },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 100,
+    fixed: 'right',
+    render: row => h('button', {
+      class: 'ai-action-button',
+      onClick: () => askAi(row.id, 'question_bank'),
+    }, '问 AI'),
+  },
 ]
+
+function askAi(questionId, source) {
+  router.push({ name: 'AppAi', query: { question_id: questionId, source } })
+}
 
 function renderContent(row) {
   return h('div', { class: 'question-content', innerHTML: renderRichText(row.content || '') })
@@ -169,7 +185,7 @@ onMounted(async () => {
     filters.education_level = session.defaultEducationLevel
   }
   platformApi.questionFilters()
-    .then(res => { filterOptions.value = res.data || filterOptions.value })
+    .then((res) => { filterOptions.value = res.data || filterOptions.value })
     .catch(() => {})
   await loadSubjects()
   await loadQuestions()
@@ -222,5 +238,13 @@ onMounted(async () => {
 }
 .empty {
   padding: 70px 0;
+}
+:deep(.ai-action-button) {
+  border: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--n-primary-color);
+  cursor: pointer;
 }
 </style>

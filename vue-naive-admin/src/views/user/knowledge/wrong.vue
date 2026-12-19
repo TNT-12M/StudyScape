@@ -88,6 +88,9 @@
               <n-button v-if="item.knowledge_id" size="small" type="primary" ghost @click="router.push(`/app/knowledge/${item.knowledge_id}`)">
                 回到知识点重练
               </n-button>
+              <n-button size="small" type="info" ghost @click="router.push({ name: 'AppAi', query: { question_id: item.question_id, source: 'wrong_book' } })">
+                问 AI
+              </n-button>
               <n-button size="small" type="error" ghost :loading="removingId === item.question_id" @click="removeItem(item)">
                 已掌握，移出错题本
               </n-button>
@@ -113,7 +116,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { phpKnowledgeApi, phpWrongBookApi } from '@/api/php-modules'
+import { phpWrongBookApi } from '@/api/php-modules'
 import { KNOWLEDGE_LEVELS, KNOWLEDGE_SUBJECT_OPTIONS, knowledgeSubjectTagType } from '@/utils/knowledge'
 import {
   formatDate,

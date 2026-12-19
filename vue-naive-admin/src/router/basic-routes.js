@@ -35,6 +35,7 @@ export const basicRoutes = [
       { name: 'AppMaterials', path: 'materials', component: () => import('@/views/user/materials/index.vue'), meta: { title: '资料中心' } },
       { name: 'AppMaterialRequests', path: 'material-requests', component: () => import('@/views/user/material-requests/index.vue'), meta: { title: '资料需求' } },
       { name: 'AppQuestions', path: 'questions', component: () => import('@/views/user/questions/index.vue'), meta: { title: '题库浏览' } },
+      { name: 'AppAi', path: 'ai', component: () => import('@/views/user/ai/index.vue'), meta: { title: 'AI 答疑' } },
       { name: 'AppFeedback', path: 'feedback', component: () => import('@/views/user/feedback/index.vue'), meta: { title: '开发者反馈' } },
       { name: 'AppAbout', path: 'about', component: () => import('@/views/user/about/index.vue'), meta: { title: '加入学境' } },
       { name: 'AppAttempts', path: 'attempts', component: () => import('@/views/user/attempts/index.vue'), meta: { title: '学习记录' } },

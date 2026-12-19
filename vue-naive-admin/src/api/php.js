@@ -90,9 +90,12 @@ function handleAuthExpired(message) {
   if (!/请先登录|会话已失效|登录已过期/.test(String(message || '')))
     return
   const hash = String(window.location.hash || '')
-  if (/^#\/(login|welcome)/.test(hash))
+  if (/^#\/(?:login|welcome)/.test(hash))
     return
-  try { window.$message?.warning('登录已过期，请重新登录') } catch {}
+  try {
+    window.$message?.warning('登录已过期，请重新登录')
+  }
+  catch {}
   window.location.hash = '#/login'
 }
 
@@ -110,6 +113,65 @@ export async function phpAction(action, payload = {}, options = {}) {
     return response
   }
   return client.post('', toFormData(action, payload, !bypassCsrf), { timeout })
+}
+
+export async function phpStreamPost(action, payload = {}, options = {}) {
+  const response = await fetch(import.meta.env.VITE_PHP_API_URL || '/api.php', {
+    method: 'POST',
+    body: toFormData(action, payload, options.bypassCsrf !== true),
+    credentials: 'include',
+    signal: options.signal,
+  })
+  if (!response.ok) {
+    const text = await response.text()
+    let message = `请求失败（${response.status}）`
+    try {
+      message = JSON.parse(text)?.message || message
+    }
+    catch {
+      if (text.trim())
+        message = text.trim()
+    }
+    handleAuthExpired(message)
+    throw new Error(message)
+  }
+  if (!response.body)
+    throw new Error('当前浏览器不支持流式响应')
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  const dispatch = (line) => {
+    if (!line.trim())
+      return
+    let event
+    try {
+      event = JSON.parse(line)
+    }
+    catch {
+      throw new Error('服务器返回了无效的流式数据')
+    }
+    if (event.csrf_token)
+      csrfToken = event.csrf_token
+    if (event.success === false) {
+      handleAuthExpired(event.message)
+      throw new Error(event.message || '请求失败')
+    }
+    if (!event.type)
+      throw new Error('服务器返回了无效的流式数据')
+    options.onEvent?.(event)
+  }
+
+  while (true) {
+    const { done, value } = await reader.read()
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done })
+    const lines = buffer.split(/\r?\n/)
+    buffer = lines.pop() || ''
+    lines.forEach(dispatch)
+    if (done)
+      break
+  }
+  dispatch(buffer)
 }
 
 export function getCaptchaUrl() {
