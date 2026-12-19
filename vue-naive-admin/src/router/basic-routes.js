@@ -44,6 +44,8 @@ export const basicRoutes = [
       { name: 'AppActivity', path: 'activity', component: () => import('@/views/user/activity/index.vue'), meta: { title: '一周岁活动' } },
       { name: 'AppUploads', path: 'uploads', component: () => import('@/views/user/uploads/index.vue'), meta: { title: '我的上传' } },
       { name: 'AppWriting', path: 'writing', component: () => import('@/views/user/writing/index.vue'), meta: { title: '作文素材' } },
+      { name: 'AppCommunity', path: 'community', component: () => import('@/views/user/community/index.vue'), meta: { title: '问答社区' } },
+      { name: 'AppCommunityDetail', path: 'community/:id', component: () => import('@/views/user/community/detail.vue'), meta: { title: '帖子详情' } },
     ],
   },
   {
@@ -69,6 +71,7 @@ export const basicRoutes = [
       { name: 'AdminOperations', path: 'operations', component: () => import('@/views/admin/operations/index.vue'), meta: { title: '运营中心', requiresRoot: true } },
       { name: 'AdminAudit', path: 'audit', component: () => import('@/views/admin/audit/index.vue'), meta: { title: '审核中心', requiresPermission: 'question_view' } },
       { name: 'AdminPracticeAnalysis', path: 'practice-analysis', component: () => import('@/views/admin/practice/index.vue'), meta: { title: '刷题分析', requiresRoot: true } },
+      { name: 'AdminCommunity', path: 'community', component: () => import('@/views/admin/community/index.vue'), meta: { title: '社区管理', requiresPermission: 'question_view' } },
       { name: 'AdminQuestions', path: 'questions', component: () => import('@/views/admin/questions/index.vue'), meta: { title: '题库管理', requiresPermission: 'question_view' } },
       { name: 'AdminKnowledge', path: 'knowledge', component: () => import('@/views/admin/knowledge/index.vue'), meta: { title: '知识点管理', requiresPermission: 'knowledge_manage' } },
       { name: 'AdminCourses', path: 'courses', component: () => import('@/views/admin/courses/index.vue'), meta: { title: '课程管理', requiresPermission: 'knowledge_manage' } },

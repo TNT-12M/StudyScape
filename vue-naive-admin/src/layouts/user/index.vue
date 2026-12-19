@@ -58,6 +58,9 @@
         <RouterLink to="/app/writing" active-class="is-active">
           <span class="nav-icon">📝</span><span class="nav-text">作文素材</span>
         </RouterLink>
+        <RouterLink to="/app/community" active-class="is-active">
+          <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
+        </RouterLink>
         <RouterLink v-if="session.isAdmin" to="/StudyScape" class="nav-admin-link" active-class="is-active">
           <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
         </RouterLink>
@@ -227,6 +230,9 @@
           <RouterLink to="/app/writing" active-class="is-active" @click="mobileDrawerShow = false">
             <span>📝</span> 作文素材
           </RouterLink>
+          <RouterLink to="/app/community" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>💬</span> 问答社区
+          </RouterLink>
           <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💬</span> 开发者反馈
           </RouterLink>
@@ -331,6 +337,7 @@ const routeTitleMap = {
   '/app/activity': '一周岁活动',
   '/app/uploads': '我的上传',
   '/app/writing': '作文素材',
+  '/app/community': '问答社区',
 }
 const currentTitle = computed(() => {
   const path = route.path
@@ -340,6 +347,8 @@ const currentTitle = computed(() => {
     return routeTitleMap[path] || '知识点详情'
   if (path.startsWith('/app/courses/'))
     return '课程详情'
+  if (path.startsWith('/app/community/'))
+    return '帖子详情'
   if (path.startsWith('/app/paper/'))
     return '考试中'
   if (path.startsWith('/app/profile'))

@@ -736,7 +736,8 @@ function platformRepoRoot(): string {
 }
 
 function platformEnsureDir(string $dir): bool {
-    if (is_dir($dir)) return is_writable($dir);
+    // Windows 上 is_writable() 可能误报；目录存在就交给实际写入去判断
+    if (is_dir($dir)) return true;
     if (@mkdir($dir, 0755, true)) { @chmod($dir, 0775); return true; }
     return false;
 }

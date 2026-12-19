@@ -29,6 +29,9 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/audit" @click="closeOnMobile">
           <span class="menu-icon">🛡️</span><span class="menu-text">审核中心</span>
         </RouterLink>
+        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/community" @click="closeOnMobile">
+          <span class="menu-icon">💬</span><span class="menu-text">社区管理</span>
+        </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/practice-analysis" @click="closeOnMobile">
           <span class="menu-icon">🧮</span><span class="menu-text">刷题分析</span>
         </RouterLink>

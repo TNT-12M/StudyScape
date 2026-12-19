@@ -371,6 +371,10 @@ if ($action) {
             courseAction($db, (string)$action);
             exit;
         }
+        if (communityActionHandles((string)$action)) {
+            communityAction($db, (string)$action);
+            exit;
+        }
         switch ($action) {
             // ==================== 滑动验证码生成（auth 通用，purpose 区分 session） ====================
             // purpose: register | forgot_email | reset
