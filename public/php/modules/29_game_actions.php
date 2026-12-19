@@ -2,7 +2,7 @@
 /**
  * 站内小游戏 · 接口（action 前缀 game_*）
  *
- * 化学小岛：实时保存关卡进度、每日打卡、榜单。题目由前端配置，后端只存结果。
+ * 化学星球：实时保存关卡进度、每日打卡、榜单。题目由前端配置，后端只存结果。
  */
 
 function gameActionHandles(string $action): bool {
@@ -137,7 +137,7 @@ function gameAction($db, string $action): void {
             $balance = (int)(platformUser($uid)['points'] ?? 0);
             if ($points > 0) {
                 try {
-                    $change = platformPointChange($uid, $points, '化学小岛每日打卡', 'game_checkin', 'game_checkin', 0, $uid);
+                    $change = platformPointChange($uid, $points, '化学星球每日打卡', 'game_checkin', 'game_checkin', 0, $uid);
                     $balance = $change['balance'];
                 } catch (Throwable $e) {
                     error_log('island checkin points failed: ' . $e->getMessage());

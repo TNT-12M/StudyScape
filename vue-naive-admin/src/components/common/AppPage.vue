@@ -8,11 +8,11 @@
 
 <template>
   <main class="cus-scroll h-full flex-col flex-1 app-page" :class="{ 'app-page--wallpaper': hasWallpaper }">
-    <main :class="{ 'flex-1': full }" class="m-4 md:m-12">
+    <main :class="{ 'flex-1': full }" class="app-page-body m-2 md:m-12">
       <slot />
     </main>
     <slot name="footer">
-      <TheFooter v-if="showFooter" class="mb-12 mt-auto" />
+      <TheFooter v-if="showFooter" class="mb-4 mt-auto md:mb-12" />
     </slot>
     <n-back-top :bottom="backTopBottom" />
   </main>
@@ -43,6 +43,9 @@ const backTopBottom = computed(() => (width.value <= 768 ? 84 : 20))
 <style scoped>
 .app-page {
   background: #f5f6fb;
+}
+.app-page-body {
+  min-width: 0;
 }
 :global(html.dark) .app-page {
   background: #121212;

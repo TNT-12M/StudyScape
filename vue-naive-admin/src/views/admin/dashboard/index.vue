@@ -339,7 +339,7 @@ const shortcuts = computed(() => {
     items.push({ label: '考试管理', path: '/StudyScape/papers', icon: '📝', color: '#6C5CE7' })
   items.push({ label: '资料管理', path: '/StudyScape/materials', icon: '📁', color: '#27D2BF' })
   items.push({ label: 'OCR 审核', path: '/StudyScape/ocr', icon: '🔍', color: '#F6A623' })
-  if (session.isRoot)
+  if (session.isAdmin)
     items.push({ label: '反馈处理', path: '/StudyScape/feedback', icon: '💬', color: '#E8463A' })
   return items
 })

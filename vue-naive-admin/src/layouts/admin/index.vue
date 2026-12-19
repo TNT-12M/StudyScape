@@ -29,7 +29,7 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/audit" @click="closeOnMobile">
           <span class="menu-icon">🛡️</span><span class="menu-text">审核中心</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/community" @click="closeOnMobile">
+        <RouterLink v-if="session.isRoot" to="/StudyScape/community" @click="closeOnMobile">
           <span class="menu-icon">💬</span><span class="menu-text">社区管理</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/practice-analysis" @click="closeOnMobile">
@@ -50,10 +50,7 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/materials" @click="closeOnMobile">
           <span class="menu-icon">📁</span><span class="menu-text">资料管理</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/material-requests" @click="closeOnMobile">
-          <span class="menu-icon">📝</span><span class="menu-text">资料需求</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/feedback" @click="closeOnMobile">
+        <RouterLink v-if="session.isAdmin" to="/StudyScape/feedback" @click="closeOnMobile">
           <span class="menu-icon">💬</span><span class="menu-text">反馈处理</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/announcements" @click="closeOnMobile">
@@ -479,10 +476,10 @@ async function logout() {
 
   .admin-header {
     padding: 0 14px;
-    height: 56px;
+    height: 52px;
   }
   .admin-content {
-    padding: 16px 14px;
+    padding: 12px 10px;
   }
   .page-title {
     font-size: 14px;

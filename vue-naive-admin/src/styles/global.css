@@ -192,6 +192,28 @@ body {
     padding: 0 10px !important;
     font-size: 13px !important;
   }
+
+  /* 媒体与长文本不撑破小屏 */
+  img,
+  video,
+  iframe,
+  svg {
+    max-width: 100%;
+  }
+  .n-card-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .n-card-header__extra {
+    margin-left: 0 !important;
+  }
+  .n-space {
+    gap: 8px !important;
+  }
+  .n-modal-card,
+  .n-dialog {
+    max-width: 94vw !important;
+  }
 }
 
 /* 平板（768–1024px）：适度缩小 */

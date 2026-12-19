@@ -520,7 +520,7 @@ function endGame() {
         <div class="final-score" style="border-color:var(--p1)"><b>${a.score}</b><span>${escapeHtml(a.name)} · 🦊</span></div>
         <div class="final-score" style="border-color:var(--p2)"><b>${b.score}</b><span>${escapeHtml(b.name)} · 🐼</span></div>
       </div>
-      <button class="btn primary" type="button" onclick="startGame()">再来一局</button>
+      <button class="btn primary" type="button" data-action="start">再来一局</button>
     </div>`
   setFlash('比赛结束，可以重新开局', 'info')
   beep(784, 0.12, 'triangle', 0.05)
@@ -534,6 +534,16 @@ function escapeHtml(value) {
 }
 
 /* ---------------- 事件绑定 ---------------- */
+/* 舞台区域用事件委托：选项按钮每回合都会重新渲染，逐个绑定会丢事件 */
+els.stage.addEventListener('click', (event) => {
+  if (event.target.closest('[data-action="start"]')) {
+    startGame()
+    return
+  }
+  const option = event.target.closest('.option')
+  if (!option || option.disabled) return
+  answer(Number(option.dataset.index))
+})
 els.buzz[0].addEventListener('click', () => buzz(0))
 els.buzz[1].addEventListener('click', () => buzz(1))
 document.addEventListener('keydown', (e) => {  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
@@ -578,7 +588,7 @@ function renderStartScreen() {
         <div class="rule"><b>计分</b>答对 +10，答错 −5，连胜只做展示</div>
         <div class="rule"><b>回合</b>默认 10 题，可在右上角切换</div>
       </div>
-      <button class="btn primary" type="button" onclick="startGame()">开始比赛</button>
+      <button class="btn primary" type="button" data-action="start">开始比赛</button>
     </div>`
   setFlash('按「开始比赛」进入第一题', 'info')
 }
