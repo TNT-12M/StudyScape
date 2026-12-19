@@ -68,6 +68,7 @@ function platformUserSnapshot(int $uid): array {
         'role' => (string)$user['role'],
         'points' => (int)($user['points'] ?? 0),
         'identity_type' => (string)($user['identity_type'] ?? ''),
+        'bio' => (string)($user['bio'] ?? ''),
         'identity_options' => platformIdentityOptions(),
         'vip' => $vip,
         'vip_level' => platformVipLevel((int)$vip['days_left'], (bool)$vip['active']),

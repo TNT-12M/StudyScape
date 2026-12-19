@@ -53,6 +53,9 @@
             <n-radio-button value="hot">
               热门
             </n-radio-button>
+            <n-radio-button value="following">
+              关注
+            </n-radio-button>
           </n-radio-group>
           <n-input v-model:value="keyword" clearable placeholder="搜索标题或正文" style="width:240px" @keyup.enter="search" />
           <n-button size="small" @click="search">
@@ -65,11 +68,11 @@
         <n-space vertical size="medium">
           <n-card v-for="post in posts" :key="post.id" size="small" hoverable class="post-card">
             <div class="post-head">
-              <n-avatar round :size="34" :src="post.author.avatar">
+              <n-avatar round :size="34" :src="post.author.avatar" style="cursor:pointer" @click="openUser(post.author.id)">
                 {{ (post.author.name || 'U').slice(0, 1) }}
               </n-avatar>
               <div class="post-author">
-                <strong>{{ post.author.name }}</strong>
+                <strong class="author-link" @click="openUser(post.author.id)">{{ post.author.name }}</strong>
                 <span class="muted">{{ post.created_at }} · {{ post.board_name }}</span>
               </div>
               <n-space size="small">
@@ -272,7 +275,8 @@ async function load() {
   try {
     const res = await communityApi.list({
       board: board.value,
-      sort: sort.value,
+      sort: sort.value === 'following' ? 'latest' : sort.value,
+      scope: sort.value === 'following' ? 'following' : '',
       keyword: keyword.value.trim(),
       page: page.value,
       page_size: pageSize,
@@ -295,6 +299,9 @@ function search() {
 
 function openDetail(post) {
   router.push({ name: 'AppCommunityDetail', params: { id: post.id } })
+}
+function openUser(id) {
+  router.push({ name: 'AppCommunityUser', params: { id } })
 }
 function openDetailById(id) {
   mine.show = false
@@ -405,6 +412,12 @@ onMounted(load)
   flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+.author-link {
+  cursor: pointer;
+}
+.author-link:hover {
+  color: var(--n-primary-color);
 }
 .post-title {
   margin: 12px 0 6px;

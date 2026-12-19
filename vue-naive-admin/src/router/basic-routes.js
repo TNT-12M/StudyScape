@@ -45,6 +45,8 @@ export const basicRoutes = [
       { name: 'AppUploads', path: 'uploads', component: () => import('@/views/user/uploads/index.vue'), meta: { title: '我的上传' } },
       { name: 'AppWriting', path: 'writing', component: () => import('@/views/user/writing/index.vue'), meta: { title: '作文素材' } },
       { name: 'AppCommunity', path: 'community', component: () => import('@/views/user/community/index.vue'), meta: { title: '问答社区' } },
+      { name: 'AppCommunityMessages', path: 'community/messages', component: () => import('@/views/user/community/messages.vue'), meta: { title: '私信' } },
+      { name: 'AppCommunityUser', path: 'community/user/:id', component: () => import('@/views/user/community/user.vue'), meta: { title: '用户主页' } },
       { name: 'AppCommunityDetail', path: 'community/:id', component: () => import('@/views/user/community/detail.vue'), meta: { title: '帖子详情' } },
     ],
   },

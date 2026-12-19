@@ -104,6 +104,55 @@ _runOnce($db, 30, '问答社区：帖子 / 回复 / 点赞 / 举报 / 图片 / �
     }
 });
 
+// v31: 关注 / 私信 / 屏蔽 + 个人简介（早期论坛式站内信）
+_runOnce($db, 31, '社区社交：关注 / 私信 / 屏蔽 / 用户简介', function () use ($db) {
+    if (!tableHasColumn($db, 'users', 'bio')) {
+        $db->exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
+    }
+    $db->exec("CREATE TABLE IF NOT EXISTS community_follows (
+        follower_id INTEGER NOT NULL,
+        following_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(follower_id, following_id)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_community_follows_following ON community_follows(following_id, created_at DESC)');
+
+    $db->exec("CREATE TABLE IF NOT EXISTS community_blocks (
+        blocker_id INTEGER NOT NULL,
+        blocked_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(blocker_id, blocked_id)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_community_blocks_blocked ON community_blocks(blocked_id)');
+
+    $db->exec("CREATE TABLE IF NOT EXISTS community_pm_threads (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_low INTEGER NOT NULL,
+        user_high INTEGER NOT NULL,
+        last_message_id INTEGER NOT NULL DEFAULT 0,
+        last_message_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_low, user_high)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_community_pm_threads_low ON community_pm_threads(user_low, last_message_at DESC)');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_community_pm_threads_high ON community_pm_threads(user_high, last_message_at DESC)');
+
+    $db->exec("CREATE TABLE IF NOT EXISTS community_pm_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        thread_id INTEGER NOT NULL,
+        sender_id INTEGER NOT NULL,
+        recipient_id INTEGER NOT NULL,
+        content TEXT NOT NULL DEFAULT '',
+        is_read INTEGER NOT NULL DEFAULT 0,
+        read_at DATETIME,
+        deleted_by_sender INTEGER NOT NULL DEFAULT 0,
+        deleted_by_recipient INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_community_pm_messages_thread ON community_pm_messages(thread_id, id)');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_community_pm_messages_unread ON community_pm_messages(recipient_id, is_read)');
+});
+
 // ===================== 通用 =====================
 function communityBoards(): array {
     return [
@@ -190,4 +239,36 @@ function communityAttachMedia($db, int $uid, array $tokens, int $postId = 0, int
         $count++;
     }
     return $count;
+}
+
+function communityUserBrief(array $row): array {
+    return [
+        'id' => (int)($row['id'] ?? 0),
+        'name' => (string)(($row['nickname'] ?? '') ?: ($row['username'] ?? '')),
+        'username' => (string)($row['username'] ?? ''),
+        'avatar' => (string)($row['avatar'] ?? ''),
+    ];
+}
+
+// 任意一方屏蔽了另一方，就不能关注/私信
+function communityBlocked(int $a, int $b): bool {
+    global $db;
+    if ($a <= 0 || $b <= 0 || $a === $b) return false;
+    return (bool)dbFetchOne($db,
+        'SELECT 1 FROM community_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1',
+        [$a, $b, $b, $a]);
+}
+
+// 取（或创建）两人的私信会话
+function communityThreadOpen(int $a, int $b): array {
+    global $db;
+    $low = min($a, $b);
+    $high = max($a, $b);
+    dbQuery($db, 'INSERT OR IGNORE INTO community_pm_threads(user_low, user_high) VALUES(?,?)', [$low, $high]);
+    $row = dbFetchOne($db, 'SELECT * FROM community_pm_threads WHERE user_low=? AND user_high=?', [$low, $high]);
+    return $row ?: [];
+}
+
+function communityThreadPeer(array $thread, int $uid): int {
+    return (int)$thread['user_low'] === $uid ? (int)$thread['user_high'] : (int)$thread['user_low'];
 }

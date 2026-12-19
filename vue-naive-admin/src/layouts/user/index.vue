@@ -61,6 +61,10 @@
         <RouterLink to="/app/community" active-class="is-active">
           <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
         </RouterLink>
+        <RouterLink to="/app/community/messages" active-class="is-active">
+          <span class="nav-icon">✉️</span><span class="nav-text">私信</span>
+          <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
+        </RouterLink>
         <RouterLink v-if="session.isAdmin" to="/StudyScape" class="nav-admin-link" active-class="is-active">
           <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
         </RouterLink>
@@ -233,6 +237,10 @@
           <RouterLink to="/app/community" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💬</span> 问答社区
           </RouterLink>
+          <RouterLink to="/app/community/messages" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>✉️</span> 私信
+            <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
+          </RouterLink>
           <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💬</span> 开发者反馈
           </RouterLink>
@@ -283,8 +291,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { communityApi } from '@/api/community'
 import { phpNotificationApi } from '@/api/php-modules'
 import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -303,6 +312,18 @@ const notifications = ref([])
 const unreadCount = ref(0)
 const mobileDrawerShow = ref(false)
 const mobileShowNotifications = ref(false)
+const pmUnread = ref(0)
+let pmTimer
+
+async function loadPmUnread() {
+  if (!session.isAuthenticated)
+    return
+  try {
+    const res = await communityApi.pmUnread()
+    pmUnread.value = Number(res.data?.unread || 0)
+  }
+  catch { /* 未登录或网络失败时忽略 */ }
+}
 
 async function loadNotifications() {
   try {
@@ -347,6 +368,10 @@ const currentTitle = computed(() => {
     return routeTitleMap[path] || '知识点详情'
   if (path.startsWith('/app/courses/'))
     return '课程详情'
+  if (path.startsWith('/app/community/messages'))
+    return '私信'
+  if (path.startsWith('/app/community/user/'))
+    return '用户主页'
   if (path.startsWith('/app/community/'))
     return '帖子详情'
   if (path.startsWith('/app/paper/'))
@@ -360,6 +385,15 @@ onMounted(() => {
   loadNotifications()
   prefs.load()
   platform.load()
+  loadPmUnread()
+  pmTimer = window.setInterval(loadPmUnread, 60000)
+})
+
+onUnmounted(() => clearInterval(pmTimer))
+
+watch(() => route.path, (path) => {
+  if (!path.startsWith('/app/community/messages'))
+    loadPmUnread()
 })
 
 async function logout() {

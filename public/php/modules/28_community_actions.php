@@ -14,6 +14,8 @@ function communityActionHandles(string $action): bool {
 function communityRequirePostForWrite(string $action): void {
     static $read = [
         'community_list', 'community_detail', 'community_my', 'community_image',
+        'community_user_profile', 'community_follow_list', 'community_pm_unread',
+        'community_pm_threads', 'community_pm_thread',
         'admin_community_list', 'admin_community_reports', 'admin_community_stats',
     ];
     if (in_array($action, $read, true)) return;
@@ -36,6 +38,13 @@ function communityAction($db, string $action): void {
             $keyword = platformReq('keyword');
             $where = ["(p.status='approved' OR (p.user_id=? AND p.status='pending'))"];
             $args = [$uid];
+            if (platformReq('scope') === 'following') {
+                $where[] = 'p.user_id IN (SELECT following_id FROM community_follows WHERE follower_id=?)';
+                $args[] = $uid;
+            }
+            // 屏蔽的人不出现在我的信息流里
+            $where[] = 'p.user_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id=?)';
+            $args[] = $uid;
             if ($board !== '' && array_key_exists($board, communityBoards())) { $where[] = 'p.board=?'; $args[] = $board; }
             if ($keyword !== '') {
                 $where[] = '(p.title LIKE ? OR p.content LIKE ?)';
@@ -86,6 +95,7 @@ function communityAction($db, string $action): void {
             $post = dbFetchOne($db, "SELECT p.*, u.username, u.nickname, u.avatar FROM community_posts p LEFT JOIN users u ON u.id=p.user_id WHERE p.id=?", [$id]);
             if (!$post) jsonOut(false, '帖子不存在');
             if ($post['status'] !== 'approved' && (int)$post['user_id'] !== $uid && !isAdmin()) jsonOut(false, '帖子不存在或未通过审核');
+            if ((int)$post['user_id'] !== $uid && communityBlocked($uid, (int)$post['user_id'])) jsonOut(false, '帖子不存在');
             // 每会话每小时最多计一次浏览，避免刷新刷量
             $viewKey = 'community_view_' . $id;
             if (($post['status'] === 'approved') && (int)$post['user_id'] !== $uid && (time() - (int)($_SESSION[$viewKey] ?? 0) > 3600)) {
@@ -104,7 +114,8 @@ function communityAction($db, string $action): void {
             $commentRows = dbFetchAll($db, "SELECT c.*, u.username, u.nickname, u.avatar
                 FROM community_comments c LEFT JOIN users u ON u.id=c.user_id
                 WHERE c.post_id=? AND (c.status='approved' OR (c.user_id=? AND c.status='pending'))
-                ORDER BY c.id ASC LIMIT 500", [$id, $uid]);
+                  AND c.user_id NOT IN (SELECT blocked_id FROM community_blocks WHERE blocker_id=?)
+                ORDER BY c.id ASC LIMIT 500", [$id, $uid, $uid]);
             $commentIds = array_column($commentRows, 'id');
             $cMedia = $cLikes = [];
             if ($commentIds) {
@@ -336,6 +347,242 @@ function communityAction($db, string $action): void {
         }
 
         // ============================================================
+        // 社交：用户主页 / 关注 / 粉丝 / 屏蔽 / 私信
+        // ============================================================
+
+        case 'community_user_profile': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $targetId = platformReqInt('user_id', 0);
+            $target = dbFetchOne($db, 'SELECT id, username, nickname, avatar, role, is_member, member_until, bio, created_at FROM users WHERE id=? AND is_active=1', [$targetId]);
+            if (!$target) jsonOut(false, '用户不存在或已停用');
+            $isMe = $targetId === $uid;
+            $followers = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_follows WHERE following_id=?', [$targetId])['c'] ?? 0);
+            $following = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_follows WHERE follower_id=?', [$targetId])['c'] ?? 0);
+            $isFollowing = (bool)dbFetchOne($db, 'SELECT 1 FROM community_follows WHERE follower_id=? AND following_id=?', [$uid, $targetId]);
+            $blockedByMe = (bool)dbFetchOne($db, 'SELECT 1 FROM community_blocks WHERE blocker_id=? AND blocked_id=?', [$uid, $targetId]);
+            $blocksMe = (bool)dbFetchOne($db, 'SELECT 1 FROM community_blocks WHERE blocker_id=? AND blocked_id=?', [$targetId, $uid]);
+            $postCount = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM community_posts WHERE user_id=? AND status='approved'", [$targetId])['c'] ?? 0);
+            $posts = dbFetchAll($db, "SELECT id, title, board, like_count, comment_count, created_at FROM community_posts WHERE user_id=? AND status='approved' ORDER BY id DESC LIMIT 10", [$targetId]);
+            foreach ($posts as &$p) { $p['created_at'] = platformUtcToChina($p['created_at']); $p['board_name'] = communityBoardName((string)$p['board']); }
+            unset($p);
+            jsonOut(true, '', [
+                'user' => [
+                    'id' => (int)$target['id'],
+                    'name' => (string)(($target['nickname'] ?? '') ?: $target['username']),
+                    'username' => (string)$target['username'],
+                    'avatar' => (string)($target['avatar'] ?? ''),
+                    'bio' => (string)($target['bio'] ?? ''),
+                    'role' => (string)($target['role'] ?? 'user'),
+                    'vip' => platformVipActiveFromRow($target),
+                    'joined_at' => platformUtcToChina($target['created_at'] ?? null),
+                ],
+                'stats' => ['posts' => $postCount, 'followers' => $followers, 'following' => $following],
+                'is_me' => $isMe,
+                'is_following' => $isFollowing,
+                'is_blocked_by_me' => $blockedByMe,
+                'blocks_me' => $blocksMe,
+                'can_message' => !$isMe && !$blockedByMe && !$blocksMe,
+                'posts' => $posts,
+            ]);
+            break;
+        }
+
+        case 'community_follow': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $targetId = platformReqInt('user_id', 0);
+            if ($targetId <= 0 || $targetId === $uid) jsonOut(false, '参数无效');
+            if (!dbFetchOne($db, 'SELECT id FROM users WHERE id=? AND is_active=1', [$targetId])) jsonOut(false, '用户不存在');
+            if (communityBlocked($uid, $targetId)) jsonOut(false, '对方已被屏蔽，无法关注');
+            if (!siteRateAllowed('community_follow_' . $uid, 60, 3600)) jsonOut(false, '关注过于频繁，请稍后再试');
+            $exists = dbFetchOne($db, 'SELECT 1 FROM community_follows WHERE follower_id=? AND following_id=?', [$uid, $targetId]);
+            if ($exists) {
+                dbQuery($db, 'DELETE FROM community_follows WHERE follower_id=? AND following_id=?', [$uid, $targetId]);
+                $following = false;
+            } else {
+                dbQuery($db, 'INSERT OR IGNORE INTO community_follows(follower_id, following_id) VALUES(?,?)', [$uid, $targetId]);
+                $me = platformUser($uid);
+                notifyUser($targetId, 'community', '有人关注了你', (string)(($me['nickname'] ?? '') ?: ($me['username'] ?? '用户')) . ' 关注了你', $uid);
+                $following = true;
+            }
+            $count = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_follows WHERE following_id=?', [$targetId])['c'] ?? 0);
+            jsonOut(true, $following ? '已关注' : '已取消关注', ['following' => $following, 'followers' => $count]);
+            break;
+        }
+
+        case 'community_follow_list': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $targetId = platformReqInt('user_id', $uid);
+            $type = platformReq('type') === 'following' ? 'following' : 'followers';
+            [$page, $size, $offset] = platformPageParams(20, 100);
+            if ($type === 'followers') {
+                $total = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_follows WHERE following_id=?', [$targetId])['c'] ?? 0);
+                $rows = dbFetchAll($db, "SELECT u.id, u.username, u.nickname, u.avatar, u.is_member, u.member_until, f.created_at
+                    FROM community_follows f JOIN users u ON u.id=f.follower_id
+                    WHERE f.following_id=? ORDER BY f.created_at DESC LIMIT ? OFFSET ?", [$targetId, $size, $offset]);
+            } else {
+                $total = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_follows WHERE follower_id=?', [$targetId])['c'] ?? 0);
+                $rows = dbFetchAll($db, "SELECT u.id, u.username, u.nickname, u.avatar, u.is_member, u.member_until, f.created_at
+                    FROM community_follows f JOIN users u ON u.id=f.following_id
+                    WHERE f.follower_id=? ORDER BY f.created_at DESC LIMIT ? OFFSET ?", [$targetId, $size, $offset]);
+            }
+            $items = [];
+            foreach ($rows as $r) {
+                $b = communityUserBrief($r);
+                $b['vip'] = platformVipActiveFromRow($r);
+                $b['followed_at'] = platformUtcToChina($r['created_at']);
+                $items[] = $b;
+            }
+            jsonOut(true, '', ['type' => $type, 'items' => $items, 'total' => $total, 'page' => $page, 'page_size' => $size]);
+            break;
+        }
+
+        case 'community_block': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $targetId = platformReqInt('user_id', 0);
+            if ($targetId <= 0 || $targetId === $uid) jsonOut(false, '参数无效');
+            if (!dbFetchOne($db, 'SELECT id FROM users WHERE id=?', [$targetId])) jsonOut(false, '用户不存在');
+            $exists = dbFetchOne($db, 'SELECT 1 FROM community_blocks WHERE blocker_id=? AND blocked_id=?', [$uid, $targetId]);
+            if ($exists) {
+                dbQuery($db, 'DELETE FROM community_blocks WHERE blocker_id=? AND blocked_id=?', [$uid, $targetId]);
+                $blocked = false;
+            } else {
+                dbQuery($db, 'INSERT OR IGNORE INTO community_blocks(blocker_id, blocked_id) VALUES(?,?)', [$uid, $targetId]);
+                dbQuery($db, 'DELETE FROM community_follows WHERE (follower_id=? AND following_id=?) OR (follower_id=? AND following_id=?)', [$uid, $targetId, $targetId, $uid]);
+                $blocked = true;
+            }
+            jsonOut(true, $blocked ? '已屏蔽该用户' : '已取消屏蔽', ['blocked' => $blocked]);
+            break;
+        }
+
+        case 'community_bio_save': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $bio = communityText(platformReq('bio'), 200);
+            dbQuery($db, 'UPDATE users SET bio=? WHERE id=?', [$bio, $uid]);
+            jsonOut(true, '简介已保存', ['bio' => $bio]);
+            break;
+        }
+
+        case 'community_pm_unread': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $count = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_pm_messages WHERE recipient_id=? AND is_read=0 AND deleted_by_recipient=0', [$uid])['c'] ?? 0);
+            jsonOut(true, '', ['unread' => $count]);
+            break;
+        }
+
+        case 'community_pm_threads': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            [$page, $size, $offset] = platformPageParams(20, 100);
+            $total = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_pm_threads WHERE user_low=? OR user_high=?', [$uid, $uid])['c'] ?? 0);
+            $rows = dbFetchAll($db, "SELECT t.*,
+                    CASE WHEN t.user_low=? THEN t.user_high ELSE t.user_low END AS peer_id,
+                    (SELECT content FROM community_pm_messages m WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1) AS last_content,
+                    (SELECT COUNT(*) FROM community_pm_messages m WHERE m.thread_id=t.id AND m.recipient_id=? AND m.is_read=0) AS unread
+                FROM community_pm_threads t
+                WHERE t.user_low=? OR t.user_high=?
+                ORDER BY t.last_message_at DESC LIMIT ? OFFSET ?", [$uid, $uid, $uid, $uid, $size, $offset]);
+            $peerIds = array_values(array_unique(array_map(static fn($r) => (int)$r['peer_id'], $rows)));
+            $peers = [];
+            if ($peerIds) {
+                $in = implode(',', array_fill(0, count($peerIds), '?'));
+                foreach (dbFetchAll($db, "SELECT id, username, nickname, avatar FROM users WHERE id IN ({$in})", $peerIds) as $u) $peers[(int)$u['id']] = communityUserBrief($u);
+            }
+            $items = [];
+            foreach ($rows as $r) {
+                $items[] = [
+                    'id' => (int)$r['id'],
+                    'peer' => $peers[(int)$r['peer_id']] ?? ['id' => (int)$r['peer_id'], 'name' => '已注销用户', 'avatar' => ''],
+                    'last_content' => mb_substr((string)$r['last_content'], 0, 80, 'UTF-8'),
+                    'last_message_at' => platformUtcToChina($r['last_message_at']),
+                    'unread' => (int)$r['unread'],
+                ];
+            }
+            jsonOut(true, '', ['items' => $items, 'total' => $total, 'page' => $page, 'page_size' => $size]);
+            break;
+        }
+
+        case 'community_pm_thread': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $threadId = platformReqInt('thread_id', 0);
+            $peerId = platformReqInt('peer_id', 0);
+            if ($threadId > 0) {
+                $thread = dbFetchOne($db, 'SELECT * FROM community_pm_threads WHERE id=?', [$threadId]);
+                if (!$thread || ((int)$thread['user_low'] !== $uid && (int)$thread['user_high'] !== $uid)) jsonOut(false, '会话不存在');
+            } elseif ($peerId > 0) {
+                if ($peerId === $uid) jsonOut(false, '不能给自己发私信');
+                if (!dbFetchOne($db, 'SELECT id FROM users WHERE id=? AND is_active=1', [$peerId])) jsonOut(false, '用户不存在');
+                if (communityBlocked($uid, $peerId)) jsonOut(false, '对方已被屏蔽，无法发起私信');
+                $thread = communityThreadOpen($uid, $peerId);
+            } else {
+                jsonOut(false, '参数无效');
+            }
+            $threadId = (int)$thread['id'];
+            $peerId = communityThreadPeer($thread, $uid);
+            $peer = dbFetchOne($db, 'SELECT id, username, nickname, avatar, is_member, member_until FROM users WHERE id=?', [$peerId]);
+            $messages = dbFetchAll($db, "SELECT * FROM community_pm_messages
+                WHERE thread_id=? AND ((sender_id=? AND deleted_by_sender=0) OR (recipient_id=? AND deleted_by_recipient=0))
+                ORDER BY id ASC LIMIT 500", [$threadId, $uid, $uid]);
+            dbQuery($db, 'UPDATE community_pm_messages SET is_read=1, read_at=CURRENT_TIMESTAMP WHERE thread_id=? AND recipient_id=? AND is_read=0', [$threadId, $uid]);
+            $out = [];
+            foreach ($messages as $m) {
+                $out[] = [
+                    'id' => (int)$m['id'],
+                    'content' => (string)$m['content'],
+                    'is_mine' => (int)$m['sender_id'] === $uid,
+                    'is_read' => (int)$m['is_read'] === 1,
+                    'created_at' => platformUtcToChina($m['created_at']),
+                ];
+            }
+            jsonOut(true, '', [
+                'thread_id' => $threadId,
+                'peer' => $peer ? communityUserBrief($peer) : ['id' => $peerId, 'name' => '已注销用户', 'avatar' => ''],
+                'peer_vip' => $peer ? platformVipActiveFromRow($peer) : false,
+                'messages' => $out,
+                'can_send' => !communityBlocked($uid, $peerId),
+            ]);
+            break;
+        }
+
+        case 'community_pm_send': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            communityGuardMuted($uid);
+            if (!siteRateAllowed('community_pm_min_' . $uid, 20, 60)) jsonOut(false, '发送过于频繁，请稍后再试');
+            if (!siteRateAllowed('community_pm_day_' . $uid, 200, 86400)) jsonOut(false, '今天私信次数已用完');
+            $threadId = platformReqInt('thread_id', 0);
+            $peerId = platformReqInt('peer_id', 0);
+            if ($threadId > 0) {
+                $thread = dbFetchOne($db, 'SELECT * FROM community_pm_threads WHERE id=?', [$threadId]);
+                if (!$thread || ((int)$thread['user_low'] !== $uid && (int)$thread['user_high'] !== $uid)) jsonOut(false, '会话不存在');
+                $peerId = communityThreadPeer($thread, $uid);
+            } elseif ($peerId > 0) {
+                if ($peerId === $uid) jsonOut(false, '不能给自己发私信');
+                if (!dbFetchOne($db, 'SELECT id FROM users WHERE id=? AND is_active=1', [$peerId])) jsonOut(false, '用户不存在');
+                $thread = communityThreadOpen($uid, $peerId);
+                $threadId = (int)$thread['id'];
+            } else {
+                jsonOut(false, '参数无效');
+            }
+            if (communityBlocked($uid, $peerId)) jsonOut(false, '对方已被屏蔽，无法发送私信');
+            $content = communityText(platformReq('content'), 2000);
+            if ($content === '') jsonOut(false, '私信内容不能为空');
+            dbQuery($db, 'INSERT INTO community_pm_messages(thread_id, sender_id, recipient_id, content) VALUES(?,?,?,?)', [$threadId, $uid, $peerId, $content]);
+            $mid = (int)$db->lastInsertRowID();
+            dbQuery($db, 'UPDATE community_pm_threads SET last_message_id=?, last_message_at=CURRENT_TIMESTAMP WHERE id=?', [$mid, $threadId]);
+            notifyUser($peerId, 'community', '收到新私信', mb_substr($content, 0, 80, 'UTF-8'), $threadId);
+            platformStatsBump('community_pm_sent');
+            jsonOut(true, '已发送', ['thread_id' => $threadId, 'message_id' => $mid]);
+            break;
+        }
+
+        // ============================================================
         // 管理端
         // ============================================================
 
@@ -532,7 +779,13 @@ function communityAction($db, string $action): void {
             foreach (dbFetchAll($db, "SELECT board, COUNT(*) AS c FROM community_posts WHERE status='approved' GROUP BY board") as $r) {
                 $boards[] = ['board' => $r['board'], 'name' => communityBoardName((string)$r['board']), 'count' => (int)$r['c']];
             }
-            jsonOut(true, '', ['counts' => $counts, 'open_reports' => $reports, 'muted_users' => $muted, 'posts_24h' => $todayPosts, 'boards' => $boards]);
+            $social = [
+                'follows' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_follows')['c'] ?? 0),
+                'pm_threads' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_pm_threads')['c'] ?? 0),
+                'pm_messages_24h' => (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM community_pm_messages WHERE created_at >= datetime('now','-1 day')")['c'] ?? 0),
+                'blocks' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM community_blocks')['c'] ?? 0),
+            ];
+            jsonOut(true, '', ['counts' => $counts, 'open_reports' => $reports, 'muted_users' => $muted, 'posts_24h' => $todayPosts, 'boards' => $boards, 'social' => $social]);
             break;
         }
 

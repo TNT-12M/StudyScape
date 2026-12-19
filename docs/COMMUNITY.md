@@ -9,6 +9,10 @@
 - **帖子**：标题、正文（纯文本，保留换行）、标签、最多 4 张图片、板块、置顶/精选、浏览/点赞/回复计数。
 - **回复**：一层楼中楼（`parent_id`），显示「回复 @某人」，最多 1 张图片。
 - **点赞**：帖子与回复都可点赞，唯一约束防重复。
+- **关注 / 粉丝**：用户主页可关注、查看粉丝与关注列表；信息流支持「只看关注」。
+- **私信**：两人会话（自动复用同一会话）、未读计数、会话列表、已读标记、屏蔽后不可发送。
+- **屏蔽**：互相屏蔽的用户不能关注/私信，被屏蔽者的帖子不会出现在我的信息流。
+- **个人主页**：头像、VIP/角色标识、简介、帖子数/粉丝/关注、最近帖子；简介可在个人资料页编辑。
 - **举报**：原因分类 + 补充说明；同一用户对同一目标只能有一条未处理举报。
 - **先审后发**：普通用户的新帖/回复为 `pending`，管理员与 root 直接 `approved`；作者能看到自己的待审内容，其他人看不到。
 - **管理**：内容审核（通过/驳回/隐藏）、举报处理（驳回/已处理/隐藏目标/删除目标）、禁言（0-365 天）、置顶/精选、社区数据概览。
@@ -24,6 +28,11 @@
 | `community_reports` | `reporter_id/target_type/target_id/reason/detail/status/resolution_note/handled_by`；未处理举报有部分唯一索引 |
 | `community_media` | `access_token/stored_name/user_id/post_id/comment_id/width/height` |
 | `users.community_muted_until` | 社区禁言到期时间（UTC） |
+| `community_follows` | `(follower_id, following_id)` 主键，关注关系 |
+| `community_blocks` | `(blocker_id, blocked_id)` 主键，屏蔽关系 |
+| `community_pm_threads` | `user_low/user_high` 唯一，两人会话与最后消息时间 |
+| `community_pm_messages` | `thread_id/sender_id/recipient_id/content/is_read/read_at`，双方各自软删除标记 |
+| `users.bio` | 个人简介（200 字） |
 
 图片存放在 `data/StudyScape/community_media/`（不在 Web 根），只能通过 `community_image&token=` 鉴权读取：
 已通过帖子/回复的图片对所有登录用户可见；待审内容只有作者与管理员可见。上传统一用 GD 重新解码、缩放并重编码为 JPEG，丢弃 EXIF。
@@ -43,6 +52,11 @@
 | `community_my` | GET | 我的帖子与回复及审核状态 |
 | `community_media_upload` | POST | 上传图片（multipart，≤3MB） |
 | `community_image` | GET | 鉴权输出图片 |
+| `community_user_profile` | GET | 用户主页（资料/统计/关注关系/屏蔽状态/最近帖子） |
+| `community_follow` / `community_block` / `community_bio_save` | POST | 关注、屏蔽、保存简介 |
+| `community_follow_list` | GET | 粉丝或关注列表 |
+| `community_pm_threads` / `community_pm_thread` / `community_pm_unread` | GET | 会话列表、会话详情（自动已读）、未读数 |
+| `community_pm_send` | POST | 发送私信（无会话时自动创建） |
 
 ### 管理端（`admin_community_*`，`requireAdmin`）
 
@@ -61,9 +75,12 @@
 
 `_gh/ss/community-e2e.ps1`（本地 PHP server 8099）：板块返回、图片上传、root 发帖、详情、回复计数、点赞/取消、举报与重复举报、后台举报处理、普通用户待审帖与可见性、待审图片权限、待审回复不计楼层、审核通过后计数与公开、禁言/解禁、社区统计。当前全部通过。
 
+`_gh/ss/social-e2e.ps1`：用户主页、关注/粉丝、屏蔽后禁止关注与私信、私信会话复用、未读清零、双方消息、简介保存与展示、关注流、屏蔽后关注流过滤。当前 21/21 通过。
+
 ## 6. 已知边界
 
 - 内容审核是人工的；没有自动敏感词/图片识别。
 - 楼中楼只支持一层；更深的引用会平铺显示「回复 @」。
-- 未做用户主页、关注、私信、草稿箱。
+- 私信是两人会话，没有群聊、消息撤回/删除 UI；后台不审阅私信内容（有屏蔽功能）。
+- 没有独立的黑名单管理页（在用户主页直接屏蔽/取消）。
 - 图片 token 未绑定时只对上传者/管理员可见；长期未使用的孤儿图片需要后续清理任务。

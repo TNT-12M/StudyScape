@@ -390,7 +390,7 @@ function platformChinaLocalToUtc(string $value): ?string {
 // ===================== 用户 / VIP =====================
 function platformUser(int $uid): ?array {
     global $db;
-    return dbFetchOne($db, "SELECT id, username, nickname, avatar, role, is_member, member_until, vip_source, vip_granted_at, avatar_frame, identity_type, points, quota_exempt FROM users WHERE id=?", [$uid]);
+    return dbFetchOne($db, "SELECT id, username, nickname, avatar, role, is_member, member_until, vip_source, vip_granted_at, avatar_frame, identity_type, points, quota_exempt, bio FROM users WHERE id=?", [$uid]);
 }
 
 function platformVipInfo(int $uid, ?array $user = null): array {

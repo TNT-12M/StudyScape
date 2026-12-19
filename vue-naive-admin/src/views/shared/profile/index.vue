@@ -264,6 +264,16 @@
                 </n-button>
               </n-space>
             </n-form-item>
+            <n-form-item label="社区简介">
+              <n-space vertical style="width:100%">
+                <n-input v-model:value="bioDraft" type="textarea" :rows="2" maxlength="200" show-count placeholder="展示在社区个人主页，最多 200 字" />
+                <n-space justify="end">
+                  <n-button size="small" :loading="bioSaving" @click="saveBio">
+                    保存简介
+                  </n-button>
+                </n-space>
+              </n-space>
+            </n-form-item>
           </n-form>
         </n-card>
       </n-collapse-item>
@@ -320,6 +330,7 @@
 </template>
 
 <script setup>
+import { communityApi } from '@/api/community'
 import { phpProfileApi, phpSettingsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import CheckinCard from '@/components/common/CheckinCard.vue'
@@ -359,6 +370,23 @@ async function saveIdentity() {
   }
   catch (error) { $message.error(error.message || '保存失败') }
   finally { identitySaving.value = false }
+}
+
+const bioDraft = ref('')
+const bioSaving = ref(false)
+watch(() => platform.user?.bio, (value) => {
+  bioDraft.value = value || ''
+}, { immediate: true })
+
+async function saveBio() {
+  bioSaving.value = true
+  try {
+    await communityApi.saveBio(bioDraft.value)
+    await platform.refresh()
+    $message.success('简介已保存')
+  }
+  catch (error) { $message.error(error.message || '保存失败') }
+  finally { bioSaving.value = false }
 }
 
 function pickUserWallpaper() {

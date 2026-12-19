@@ -27,10 +27,10 @@
             {{ post.title }}
           </h1>
           <n-space align="center" size="small" style="margin-bottom:14px">
-            <n-avatar round :size="30" :src="post.author.avatar">
+            <n-avatar round :size="30" :src="post.author.avatar" style="cursor:pointer" @click="$router.push({ name: 'AppCommunityUser', params: { id: post.author.id } })">
               {{ (post.author.name || 'U').slice(0, 1) }}
             </n-avatar>
-            <strong>{{ post.author.name }}</strong>
+            <strong style="cursor:pointer" @click="$router.push({ name: 'AppCommunityUser', params: { id: post.author.id } })">{{ post.author.name }}</strong>
             <span class="muted">{{ post.created_at }}</span>
           </n-space>
           <div class="detail-content">

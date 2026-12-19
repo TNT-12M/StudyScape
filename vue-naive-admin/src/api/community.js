@@ -18,6 +18,15 @@ export const communityApi = {
   mine: () => get('community_my'),
   uploadImage: file => post('community_media_upload', { file }),
   imageUrl: token => `${apiBase()}?action=community_image&token=${token}`,
+  userProfile: userId => get('community_user_profile', { user_id: userId }),
+  follow: userId => post('community_follow', { user_id: userId }),
+  followList: payload => get('community_follow_list', payload),
+  block: userId => post('community_block', { user_id: userId }),
+  saveBio: bio => post('community_bio_save', { bio }),
+  pmUnread: () => get('community_pm_unread'),
+  pmThreads: payload => get('community_pm_threads', payload),
+  pmThread: payload => get('community_pm_thread', payload),
+  pmSend: payload => post('community_pm_send', payload),
 
   // 管理端
   adminList: payload => get('admin_community_list', payload),
