@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>做题 PK 擂台赛 · 学境</title>
+<style>
+  :root {
+    --bg: #0d1424;
+    --panel: rgba(22, 32, 52, .92);
+    --panel-2: rgba(30, 43, 70, .92);
+    --line: rgba(255, 255, 255, .10);
+    --text: #eef3ff;
+    --muted: #96a4c0;
+    --p1: #3c9cff;
+    --p2: #ff7a59;
+    --gold: #f5c542;
+    --green: #27d2bf;
+    --red: #e8463a;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(60,156,255,.20), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(255,122,89,.16), transparent 55%),
+      var(--bg);
+    min-height: 100%;
+    padding: 18px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; min-height: calc(100vh - 36px); }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: linear-gradient(135deg, #3c9cff, #7c4dff); box-shadow: 0 8px 20px rgba(60,156,255,.35); }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: .5px; }
+  .brand small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select, button, input { font: inherit; }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform .1s, background .15s, border-color .15s;
+  }
+  .btn:hover { background: var(--panel-2); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: linear-gradient(135deg, #3c9cff, #6a5cff); border-color: transparent; font-weight: 700; }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; }
+
+  .arena { display: grid; grid-template-columns: 240px minmax(0, 1fr) 240px; gap: 14px; flex: 1; }
+  .player {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .player::after { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--accent); opacity: .9; }
+  .player.p1 { --accent: var(--p1); }
+  .player.p2 { --accent: var(--p2); }
+  .player.active { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .player-avatar { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 2px solid var(--accent); }
+  .player-name { background: transparent; border: none; border-bottom: 1px dashed var(--line); color: var(--text); font-size: 16px; font-weight: 700; width: 100%; padding: 2px 0; }
+  .player-name:focus { outline: none; border-bottom-color: var(--accent); }
+  .player-score { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; color: var(--accent); }
+  .player-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+  .buzzer {
+    margin-top: auto;
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    font-weight: 800;
+    font-size: 15px;
+    color: #08111f;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .buzzer:disabled { opacity: .35; box-shadow: none; }
+  .buzzer small { display: block; font-weight: 500; opacity: .75; margin-top: 2px; }
+
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 14px; min-height: 420px; }
+  .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .round-pill { padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); font-size: 12px; }
+  .timer-wrap { flex: 1; min-width: 120px; height: 8px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
+  .timer-bar { height: 100%; width: 100%; background: linear-gradient(90deg, var(--green), var(--gold)); transition: width .1s linear; }
+  .timer-bar.danger { background: linear-gradient(90deg, var(--gold), var(--red)); }
+  .timer-text { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; min-width: 44px; text-align: right; }
+
+  .question-card { background: linear-gradient(180deg, rgba(255,255,255,.04), transparent); border: 1px solid var(--line); border-radius: 14px; padding: 18px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .q-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--muted); }
+  .chip.subject { color: #9fd0ff; }
+  .chip.level-1 { color: var(--green); }
+  .chip.level-2 { color: var(--gold); }
+  .chip.level-3 { color: var(--red); }
+  .q-content { font-size: 19px; line-height: 1.75; font-weight: 600; overflow-wrap: anywhere; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .option {
+    text-align: left;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.03);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    line-height: 1.5;
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .option:hover:not(:disabled) { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.25); }
+  .option:disabled { cursor: default; }
+  .option .letter { width: 24px; height: 24px; flex: 0 0 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.10); font-weight: 700; font-size: 12px; }
+  .option.correct { border-color: var(--green); background: rgba(39,210,191,.14); }
+  .option.correct .letter { background: var(--green); color: #06211d; }
+  .option.wrong { border-color: var(--red); background: rgba(232,70,58,.14); }
+  .option.wrong .letter { background: var(--red); color: #2a0603; }
+  .option.picked { box-shadow: 0 0 0 2px rgba(255,255,255,.20) inset; }
+
+  .stage-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; min-height: 24px; }
+  .flash { font-weight: 700; }
+  .flash.good { color: var(--green); }
+  .flash.bad { color: var(--red); }
+  .flash.info { color: var(--gold); }
+
+  .start-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; flex: 1; padding: 30px 10px; }
+  .start-screen h2 { margin: 0; font-size: 26px; }
+  .start-screen p { margin: 0; color: var(--muted); max-width: 460px; line-height: 1.8; }
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 520px; margin-top: 6px; }
+  .rule { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-size: 12px; color: var(--muted); }
+  .rule b { display: block; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+
+  .result-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1; text-align: center; padding: 24px; }
+  .trophy { font-size: 64px; }
+  .result-screen h2 { margin: 0; font-size: 26px; }
+  .final-scores { display: flex; gap: 24px; margin-top: 6px; }
+  .final-score { padding: 14px 20px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); min-width: 140px; }
+  .final-score b { display: block; font-size: 30px; }
+  .final-score span { color: var(--muted); font-size: 13px; }
+
+  .hint { color: var(--muted); font-size: 12px; text-align: center; }
+
+  @media (max-width: 900px) {
+    body { padding: 10px; }
+    .arena { grid-template-columns: 1fr; }
+    .player { flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .player-avatar { width: 44px; height: 44px; font-size: 22px; }
+    .player-score { font-size: 30px; margin-left: auto; }
+    .player-meta { width: 100%; }
+    .buzzer { width: 100%; margin-top: 0; padding: 10px; }
+    .options { grid-template-columns: 1fr; }
+    .q-content { font-size: 17px; }
+    .rules { grid-template-columns: 1fr; }
+    .stage { min-height: 360px; padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="brand-badge">⚔️</div>
+      <div>
+        <h1>做题 PK 擂台赛</h1>
+        <small>学境 · 双人同屏抢答 · 框架版（题目待录入）</small>
+      </div>
+    </div>
+    <div class="toolbar">
+      <select id="rounds" aria-label="回合数">
+        <option value="5">5 回合</option>
+        <option value="10" selected>10 回合</option>
+        <option value="15">15 回合</option>
+      </select>
+      <select id="seconds" aria-label="每题时间">
+        <option value="15">15 秒</option>
+        <option value="25" selected>25 秒</option>
+        <option value="40">40 秒</option>
+      </select>
+      <button class="btn ghost" id="soundBtn" type="button" title="音效开关">🔊 音效</button>
+      <button class="btn primary" id="restartBtn" type="button">重新开局</button>
+    </div>
+  </header>
+
+  <div class="arena">
+    <section class="player p1" id="player1">
+      <div class="player-avatar">🦊</div>
+      <input class="player-name" id="name1" value="选手一" maxlength="12" aria-label="选手一名称">
+      <div class="player-score" id="score1">0</div>
+      <div class="player-meta"><span>连胜 <b id="streak1">0</b></span><span>抢答 Q</span></div>
+      <button class="buzzer" id="buzz1" type="button" disabled>抢答<small>键盘 Q</small></button>
+    </section>
+
+    <section class="stage">
+      <div class="stage-head">
+        <span class="round-pill" id="roundPill">准备开始</span>
+        <div class="timer-wrap"><div class="timer-bar" id="timerBar"></div></div>
+        <span class="timer-text" id="timerText">--</span>
+      </div>
+      <div id="stageBody" style="display:flex;flex-direction:column;flex:1;gap:14px"></div>
+      <div class="stage-foot">
+        <span id="flash" class="flash info">按「开始」进入第一题</span>
+        <span>抢答后 5 秒内作答 · 答对 +10 · 答错 −5</span>
+      </div>
+    </section>
+
+    <section class="player p2" id="player2">
+      <div class="player-avatar">🐼</div>
+      <input class="player-name" id="name2" value="选手二" maxlength="12" aria-label="选手二名称">
+      <div class="player-score" id="score2">0</div>
+      <div class="player-meta"><span>连胜 <b id="streak2">0</b></span><span>抢答 P</span></div>
+      <button class="buzzer" id="buzz2" type="button" disabled>抢答<small>键盘 P</small></button>
+    </section>
+  </div>
+  <div class="hint">题目在文件顶部的 <code>QUESTIONS</code> 数组里填写；也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>
+</div>
+
+<script>
+/* ============================================================
+ * 题库配置（框架阶段）
+ * ------------------------------------------------------------
+ * 每题格式：
+ * {
+ *   subject: '化学',            // 学科
+ *   difficulty: 1,              // 1 基础 / 2 中等 / 3 困难
+ *   content: '题干文字',         // 支持纯文本
+ *   options: ['选项 A', '选项 B', '选项 C', '选项 D'],
+ *   answer: 0,                  // 正确选项下标（0 = A）
+ *   explanation: '可选解析'
+ * }
+ * 直接把真实题目填进这个数组即可；留空时游戏会使用内置示例题。
+ * ============================================================ */
+const QUESTIONS = [
+  // TODO: 这里填真实题目（示例见下方 DEMO_QUESTIONS）
+]
+
+const DEMO_QUESTIONS = [
+  {
+    subject: '化学',
+    difficulty: 1,
+    content: '下列物质中，属于纯净物的是？',
+    options: ['空气', '蒸馏水', '食盐水', '生铁'],
+    answer: 1,
+    explanation: '蒸馏水只由水一种物质组成，其余都是混合物。',
+  },
+  {
+    subject: '化学',
+    difficulty: 2,
+    content: '实验室制取氧气时，常用作催化剂的是？',
+    options: ['二氧化锰', '氯化钠', '氢氧化钠', '碳酸钙'],
+    answer: 0,
+    explanation: '二氧化锰可加快过氧化氢分解，反应前后质量和化学性质不变。',
+  },
+  {
+    subject: '数学',
+    difficulty: 1,
+    content: '若 2x + 3 = 11，则 x = ?',
+    options: ['2', '3', '4', '5'],
+    answer: 2,
+    explanation: '2x = 8，所以 x = 4。',
+  },
+]
+
+const state = {
+  bank: [],
+  order: [],
+  round: 0,
+  totalRounds: 10,
+  questionSeconds: 25,
+  players: [
+    { name: '选手一', score: 0, streak: 0, emoji: '🦊' },
+    { name: '选手二', score: 0, streak: 0, emoji: '🐼' },
+  ],
+  phase: 'ready', // ready | buzzing | answering | reveal | over
+  active: -1,
+  question: null,
+  timerId: null,
+  deadline: 0,
+  answerDeadline: 0,
+  sound: true,
+}
+
+const $ = id => document.getElementById(id)
+const els = {
+  stage: $('stageBody'),
+  roundPill: $('roundPill'),
+  timerBar: $('timerBar'),
+  timerText: $('timerText'),
+  flash: $('flash'),
+  buzz: [$('buzz1'), $('buzz2')],
+  score: [$('score1'), $('score2')],
+  streak: [$('streak1'), $('streak2')],
+  name: [$('name1'), $('name2')],
+  player: [$('player1'), $('player2')],
+}
+
+/* ---------------- 音效：WebAudio 合成，无外部资源 ---------------- */
+let audioCtx = null
+function beep(freq = 660, duration = 0.08, type = 'sine', gain = 0.05) {
+  if (!state.sound) return
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)()
+    const osc = audioCtx.createOscillator()
+    const g = audioCtx.createGain()
+    osc.type = type
+    osc.frequency.value = freq
+    g.gain.value = gain
+    osc.connect(g).connect(audioCtx.destination)
+    osc.start()
+    osc.stop(audioCtx.currentTime + duration)
+  } catch {}
+}
+
+/* ---------------- 工具 ---------------- */
+function shuffle(list) {
+  const arr = list.slice()
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+function letter(i) { return 'ABCD'[i] || '?' }
+
+function setFlash(text, kind = 'info') {
+  els.flash.textContent = text
+  els.flash.className = 'flash ' + kind
+}
+
+function renderScores() {
+  state.players.forEach((p, i) => {
+    els.score[i].textContent = p.score
+    els.streak[i].textContent = p.streak
+    els.player[i].classList.toggle('active', state.active === i)
+    els.buzz[i].disabled = state.phase !== 'buzzing'
+  })
+}
+
+function renderTimer(ratio) {
+  const pct = Math.max(0, Math.min(1, ratio)) * 100
+  els.timerBar.style.width = pct + '%'
+  els.timerBar.classList.toggle('danger', pct < 30)
+}
+
+/* ---------------- 计时 ---------------- */
+function stopTimer() {
+  if (state.timerId) clearInterval(state.timerId)
+  state.timerId = null
+}
+
+function startTimer(seconds, onTimeout) {
+  stopTimer()
+  state.deadline = Date.now() + seconds * 1000
+  const tick = () => {
+    const left = Math.max(0, state.deadline - Date.now())
+    renderTimer(left / (seconds * 1000))
+    els.timerText.textContent = (left / 1000).toFixed(left < 10000 ? 1 : 0) + 's'
+    if (left <= 0) {
+      stopTimer()
+      onTimeout()
+    }
+  }
+  tick()
+  state.timerId = setInterval(tick, 100)
+}
+
+/* ---------------- 游戏流程 ---------------- */
+function loadBank() {
+  const injected = Array.isArray(window.SS_PK_QUESTIONS) ? window.SS_PK_QUESTIONS : []
+  const configured = QUESTIONS.length ? QUESTIONS : DEMO_QUESTIONS
+  const source = injected.length ? injected : configured
+  return source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer))
+}
+
+function startGame() {
+  const bank = loadBank()
+  if (!bank.length) {
+    setFlash('题库为空：请先在 QUESTIONS 中填写题目', 'bad')
+    return
+  }
+  state.bank = bank
+  state.totalRounds = Number($('rounds').value) || 10
+  state.questionSeconds = Number($('seconds').value) || 25
+  state.round = 0
+  state.phase = 'ready'
+  state.active = -1
+  state.players.forEach((p, i) => {
+    p.name = (els.name[i].value || `选手${i + 1}`).trim().slice(0, 12) || `选手${i + 1}`
+    p.score = 0
+    p.streak = 0
+  })
+  state.order = shuffle(Array.from({ length: state.totalRounds }, (_, i) => bank[i % bank.length]))
+  renderScores()
+  nextRound()
+}
+
+function nextRound() {
+  if (state.round >= state.totalRounds) return endGame()
+  state.round += 1
+  state.phase = 'buzzing'
+  state.active = -1
+  state.question = state.order[state.round - 1]
+  els.roundPill.textContent = `第 ${state.round} / ${state.totalRounds} 回合`
+  renderScores()
+  renderQuestion()
+  setFlash('抢答开始！Q = 选手一，P = 选手二', 'info')
+  startTimer(state.questionSeconds, () => {
+    if (state.phase === 'buzzing') revealAnswer(-1)
+  })
+}
+
+function renderQuestion() {
+  const q = state.question
+  const levelText = ({ 1: '基础', 2: '中等', 3: '困难' })[q.difficulty] || '未分级'
+  els.stage.innerHTML = `
+    <div class="question-card">
+      <div class="q-meta">
+        <span class="chip subject">${escapeHtml(q.subject || '综合')}</span>
+        <span class="chip level-${q.difficulty || 1}">${levelText}</span>
+        <span class="chip">第 ${state.round} 题</span>
+      </div>
+      <div class="q-content">${escapeHtml(q.content)}</div>
+      <div class="options" id="options">
+        ${q.options.map((opt, i) => `
+          <button class="option" type="button" data-index="${i}" disabled>
+            <span class="letter">${letter(i)}</span>
+            <span>${escapeHtml(opt)}</span>
+          </button>`).join('')}
+      </div>
+    </div>`
+}
+
+function buzz(player) {
+  if (state.phase !== 'buzzing' || state.active === player) return
+  state.active = player
+  state.phase = 'answering'
+  stopTimer()
+  beep(880, 0.08, 'square', 0.04)
+  renderScores()
+  setFlash(`${state.players[player].name} 抢到了！5 秒内作答`, 'info')
+  document.querySelectorAll('#options .option').forEach((btn) => { btn.disabled = false })
+  els.timerBar.classList.add('danger')
+  startTimer(5, () => answer(-1))
+}
+
+function answer(index) {
+  if (state.phase !== 'answering') return
+  stopTimer()
+  const q = state.question
+  const player = state.active
+  const correct = index === q.answer
+  if (correct) {
+    state.players[player].score += 10
+    state.players[player].streak += 1
+    beep(1046, 0.12, 'triangle', 0.05)
+  } else {
+    state.players[player].score = Math.max(0, state.players[player].score - 5)
+    state.players[player].streak = 0
+    beep(180, 0.16, 'sawtooth', 0.04)
+  }
+  renderScores()
+  revealAnswer(index)
+}
+
+function revealAnswer(picked) {
+  stopTimer()
+  state.phase = 'reveal'
+  const q = state.question
+  document.querySelectorAll('#options .option').forEach((btn) => {
+    btn.disabled = true
+    const i = Number(btn.dataset.index)
+    if (i === q.answer) btn.classList.add('correct')
+    if (i === picked && picked !== q.answer) btn.classList.add('wrong')
+    if (i === picked) btn.classList.add('picked')
+  })
+  renderTimer(0)
+  els.timerText.textContent = '0s'
+  const who = picked >= 0 ? state.players[state.active].name : '无人抢答'
+  const kind = picked === q.answer ? 'good' : 'bad'
+  const text = picked === q.answer
+    ? `${who} 答对，+10 分！`
+    : (picked >= 0 ? `${who} 答错，−5 分。` : `${who}，本题超时。`) + `正确答案：${letter(q.answer)}`
+  setFlash(text + (q.explanation ? ` 解析：${q.explanation}` : ''), kind)
+  els.buzz.forEach(b => { b.disabled = true })
+  setTimeout(() => {
+    if (state.round >= state.totalRounds) endGame()
+    else nextRound()
+  }, 2200)
+}
+
+function endGame() {
+  state.phase = 'over'
+  stopTimer()
+  renderScores()
+  const [a, b] = state.players
+  const winner = a.score === b.score ? null : (a.score > b.score ? a : b)
+  els.roundPill.textContent = '比赛结束'
+  els.timerText.textContent = '--'
+  renderTimer(1)
+  els.stage.innerHTML = `
+    <div class="result-screen">
+      <div class="trophy">${winner ? '🏆' : '🤝'}</div>
+      <h2>${winner ? `${escapeHtml(winner.name)} 获胜！` : '平局！旗鼓相当'}</h2>
+      <div class="final-scores">
+        <div class="final-score" style="border-color:var(--p1)"><b>${a.score}</b><span>${escapeHtml(a.name)} · 🦊</span></div>
+        <div class="final-score" style="border-color:var(--p2)"><b>${b.score}</b><span>${escapeHtml(b.name)} · 🐼</span></div>
+      </div>
+      <button class="btn primary" type="button" onclick="startGame()">再来一局</button>
+    </div>`
+  setFlash('比赛结束，可以重新开局', 'info')
+  beep(784, 0.12, 'triangle', 0.05)
+  setTimeout(() => beep(1046, 0.18, 'triangle', 0.05), 130)
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+/* ---------------- 事件绑定 ---------------- */
+els.buzz[0].addEventListener('click', () => buzz(0))
+els.buzz[1].addEventListener('click', () => buzz(1))
+document.addEventListener('keydown', (e) => {  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+  const key = e.key.toLowerCase()
+  if (key === 'q') { e.preventDefault(); buzz(0) }
+  if (key === 'p') { e.preventDefault(); buzz(1) }
+  if (state.phase === 'answering' && /^[1-4]$/.test(key)) {
+    e.preventDefault()
+    answer(Number(key) - 1)
+  }
+  if (state.phase === 'answering' && /^[a-d]$/.test(key)) {
+    e.preventDefault()
+    answer(key.charCodeAt(0) - 97)
+  }
+})
+$('restartBtn').addEventListener('click', startGame)
+$('soundBtn').addEventListener('click', () => {
+  state.sound = !state.sound
+  $('soundBtn').textContent = state.sound ? '🔊 音效' : '🔇 静音'
+})
+$('rounds').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
+$('seconds').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
+
+/* ---------------- 对外注入接口（给 StudyScape 页面用） ---------------- */
+window.SS_PK = {
+  setQuestions(list) {
+    window.SS_PK_QUESTIONS = Array.isArray(list) ? list : []
+    if (state.phase !== 'ready') startGame()
+  },
+  start: startGame,
+  getState: () => ({ phase: state.phase, round: state.round, scores: state.players.map(p => p.score) }),
+}
+
+/* ---------------- 初始界面 ---------------- */
+function renderStartScreen() {
+  els.stage.innerHTML = `
+    <div class="start-screen">
+      <h2>⚔️ 双人同屏 PK</h2>
+      <p>同一个屏幕，两位选手抢答。题目由老师/运营在 HTML 里的 <code>QUESTIONS</code> 数组填写，也可以从 StudyScape 页面向本框架注入。</p>
+      <div class="rules">
+        <div class="rule"><b>抢答</b>选手一按 Q，选手二按 P；5 秒内作答</div>
+        <div class="rule"><b>计分</b>答对 +10，答错 −5，连胜只做展示</div>
+        <div class="rule"><b>回合</b>默认 10 题，可在右上角切换</div>
+      </div>
+      <button class="btn primary" type="button" onclick="startGame()">开始比赛</button>
+    </div>`
+  setFlash('按「开始比赛」进入第一题', 'info')
+}
+renderScores()
+renderStartScreen()
+</script>
+</body>
+</html>

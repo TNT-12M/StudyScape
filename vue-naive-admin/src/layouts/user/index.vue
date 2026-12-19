@@ -61,6 +61,9 @@
         <RouterLink to="/app/community" active-class="is-active">
           <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
         </RouterLink>
+        <RouterLink to="/app/games" active-class="is-active">
+          <span class="nav-icon">🎮</span><span class="nav-text">学习小游戏</span>
+        </RouterLink>
         <RouterLink to="/app/community/messages" active-class="is-active">
           <span class="nav-icon">✉️</span><span class="nav-text">私信</span>
           <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
@@ -237,6 +240,9 @@
           <RouterLink to="/app/community" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💬</span> 问答社区
           </RouterLink>
+          <RouterLink to="/app/games" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🎮</span> 学习小游戏
+          </RouterLink>
           <RouterLink to="/app/community/messages" active-class="is-active" @click="mobileDrawerShow = false">
             <span>✉️</span> 私信
             <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
@@ -359,6 +365,7 @@ const routeTitleMap = {
   '/app/uploads': '我的上传',
   '/app/writing': '作文素材',
   '/app/community': '问答社区',
+  '/app/games': '学习小游戏',
 }
 const currentTitle = computed(() => {
   const path = route.path
@@ -374,6 +381,8 @@ const currentTitle = computed(() => {
     return '用户主页'
   if (path.startsWith('/app/community/'))
     return '帖子详情'
+  if (path.startsWith('/app/games/'))
+    return path.startsWith('/app/games/pk') ? 'PK 擂台赛' : '化学小岛'
   if (path.startsWith('/app/paper/'))
     return '考试中'
   if (path.startsWith('/app/profile'))

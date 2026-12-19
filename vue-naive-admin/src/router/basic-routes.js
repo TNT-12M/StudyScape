@@ -48,6 +48,9 @@ export const basicRoutes = [
       { name: 'AppCommunityMessages', path: 'community/messages', component: () => import('@/views/user/community/messages.vue'), meta: { title: '私信' } },
       { name: 'AppCommunityUser', path: 'community/user/:id', component: () => import('@/views/user/community/user.vue'), meta: { title: '用户主页' } },
       { name: 'AppCommunityDetail', path: 'community/:id', component: () => import('@/views/user/community/detail.vue'), meta: { title: '帖子详情' } },
+      { name: 'AppGames', path: 'games', component: () => import('@/views/user/games/index.vue'), meta: { title: '学习小游戏' } },
+      { name: 'AppGamePk', path: 'games/pk', component: () => import('@/views/user/games/pk.vue'), meta: { title: 'PK 擂台赛' } },
+      { name: 'AppGameIsland', path: 'games/chemistry-island', component: () => import('@/views/user/games/chemistry-island.vue'), meta: { title: '化学小岛' } },
     ],
   },
   {
