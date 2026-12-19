@@ -29,20 +29,24 @@ function gameAction($db, string $action): void {
             foreach (gameIslandNodes() as $node) {
                 $levels = [];
                 $stars = 0;
+                $starTotal = 0;
                 for ($l = 1; $l <= 3; $l++) {
                     $row = $map[$node['key']][$l] ?? null;
                     $cleared = $row && $row['status'] === 'cleared';
                     if ($cleared) $stars++;
+                    $levelStars = gameLevelStars((int)($row['best_score'] ?? 0));
+                    $starTotal += $levelStars;
                     $levels[] = [
                         'level' => $l,
                         'status' => $row['status'] ?? '',
                         'best_score' => (int)($row['best_score'] ?? 0),
+                        'stars' => $levelStars,
                         'attempts' => (int)($row['attempts'] ?? 0),
                         'cleared_at' => $row ? platformUtcToChina($row['cleared_at'] ?? null) : null,
                     ];
                 }
                 $unlocked = $prevStars >= 1;
-                $nodes[] = array_merge($node, ['levels' => $levels, 'stars' => $stars, 'unlocked' => $unlocked]);
+                $nodes[] = array_merge($node, ['levels' => $levels, 'stars' => $stars, 'star_total' => $starTotal, 'unlocked' => $unlocked]);
                 $prevStars = $stars;
             }
             $today = platformChinaDate();

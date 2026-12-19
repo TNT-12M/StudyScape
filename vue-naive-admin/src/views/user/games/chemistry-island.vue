@@ -101,6 +101,7 @@
                     </div>
                   </div>
                   <n-space align="center">
+                    <span v-if="lv.stars" class="level-stars">{{ '★'.repeat(lv.stars) }}</span>
                     <n-tag v-if="lv.status === 'cleared'" size="small" type="success">
                       ★ 已通关
                     </n-tag>
@@ -182,7 +183,13 @@
           <n-tag size="small" type="info">
             第 {{ quiz.index + 1 }} / {{ quiz.questions.length }} 题
           </n-tag>
-          <span class="muted">答对 {{ quiz.correctCount }} 题</span>
+          <n-space size="small" align="center">
+            <span class="hearts">{{ '❤️'.repeat(quiz.hearts) }}{{ '🤍'.repeat(3 - quiz.hearts) }}</span>
+            <n-tag v-if="quiz.combo >= 2" size="small" type="warning">
+              连对 x{{ quiz.combo }}
+            </n-tag>
+            <span class="muted">答对 {{ quiz.correctCount }} 题</span>
+          </n-space>
         </n-space>
         <div class="quiz-content">
           {{ currentQuestion?.content }}
@@ -213,12 +220,29 @@
           <div class="result-score">
             {{ quiz.score }} 分
           </div>
+          <div class="result-stars">
+            {{ '★'.repeat(starsForScore(quiz.score)) }}{{ '☆'.repeat(3 - starsForScore(quiz.score)) }}
+          </div>
           <n-tag :type="quiz.cleared ? 'success' : 'warning'" size="large">
             {{ quiz.cleared ? '关卡通过！' : '再试一次就能通过' }}
           </n-tag>
           <p class="muted">
-            答对 {{ quiz.correctCount }} / {{ quiz.questions.length }} 题 · 通过线 60 分
+            答对 {{ quiz.correctCount }} / {{ quiz.questions.length }} 题 · 最高连对 {{ quiz.maxCombo }} · 通过线 60 分
           </p>
+          <n-collapse v-if="quiz.review.length" style="width:100%;text-align:left">
+            <n-collapse-item title="查看本局题目回顾" name="review">
+              <div v-for="(row, i) in quiz.review" :key="i" class="review-row">
+                <div><b>第 {{ i + 1 }} 题</b> {{ row.content }}</div>
+                <div class="muted">
+                  你的选择：{{ row.picked >= 0 ? `${letter(row.picked)}. ${row.options[row.picked] || ''}` : '未作答' }}
+                  · 正确答案：{{ letter(row.answer) }}. {{ row.options[row.answer] || '' }}
+                </div>
+                <div v-if="row.explanation" class="muted">
+                  解析：{{ row.explanation }}
+                </div>
+              </div>
+            </n-collapse-item>
+          </n-collapse>
           <n-space justify="center">
             <n-button @click="quiz.show = false">
               返回小岛
@@ -250,7 +274,30 @@ const NODE_QUESTIONS = {
     { content: '空气中体积分数最大的气体是？', options: ['氧气', '氮气', '二氧化碳', '稀有气体'], answer: 1, explanation: '氮气约占空气体积的 78%。' },
     { content: '下列物质中属于纯净物的是？', options: ['空气', '蒸馏水', '食盐水', '生铁'], answer: 1, explanation: '蒸馏水只由水一种物质组成。' },
   ],
-  // 'periodic_lighthouse:1': [...]
+  'element_forest:2': [
+    { content: '下列元素中属于金属元素的是？', options: ['钠', '氧', '氯', '硫'], answer: 0, explanation: '钠是金属元素，其余是非金属。' },
+    { content: '化合物中氧元素通常显的化合价是？', options: ['-2', '+2', '-1', '0'], answer: 0, explanation: '氧在化合物中通常为 -2 价。' },
+  ],
+  'periodic_lighthouse:1': [
+    { content: '氧元素的元素符号是？', options: ['O', 'H', 'C', 'N'], answer: 0, explanation: 'O 表示氧。' },
+    { content: '原子中带正电的粒子是？', options: ['质子', '电子', '中子', '分子'], answer: 0, explanation: '质子带正电，电子带负电，中子不带电。' },
+  ],
+  'reaction_canyon:1': [
+    { content: '下列属于化学变化的是？', options: ['铁生锈', '冰融化', '水蒸发', '玻璃破碎'], answer: 0, explanation: '铁生锈有新物质生成，是化学变化。' },
+    { content: '蜡烛燃烧的主要产物是？', options: ['水和二氧化碳', '只有水', '只有二氧化碳', '氧气'], answer: 0, explanation: '蜡烛燃烧生成水和二氧化碳。' },
+  ],
+  'lab_dock:1': [
+    { content: '取用粉末状药品应使用？', options: ['药匙', '镊子', '坩埚钳', '滴管'], answer: 0, explanation: '粉末状固体用药匙或纸槽。' },
+    { content: '给试管加热时，液体体积不应超过试管容积的？', options: ['1/3', '1/2', '2/3', '全部'], answer: 0, explanation: '防止液体沸腾溅出，通常不超过 1/3。' },
+  ],
+  'mole_beach:1': [
+    { content: '1 mol 任何物质含有的粒子数约为？', options: ['6.02×10^23', '3.14×10^23', '1.6×10^19', '9.8×10^23'], answer: 0, explanation: '阿伏加德罗常数约为 6.02×10^23 /mol。' },
+    { content: '水的摩尔质量约为？', options: ['18 g/mol', '2 g/mol', '32 g/mol', '44 g/mol'], answer: 0, explanation: 'H2O 的相对分子质量为 18。' },
+  ],
+  'atom_peak:1': [
+    { content: '原子核由什么组成？', options: ['质子和中子', '质子和电子', '中子和电子', '只有质子'], answer: 0, explanation: '原子核由质子和中子组成。' },
+    { content: '决定元素种类的是？', options: ['质子数', '中子数', '电子数', '相对原子质量'], answer: 0, explanation: '质子数（核电荷数）决定元素种类。' },
+  ],
 }
 
 const { isMobile } = useIsMobile()
@@ -284,11 +331,26 @@ const quiz = reactive({
   score: 0,
   cleared: false,
   done: false,
+  hearts: 3,
+  combo: 0,
+  maxCombo: 0,
+  review: [],
 })
 const currentQuestion = computed(() => quiz.questions[quiz.index] || null)
 
 function levelName(level) {
   return ({ 1: '基础关', 2: '进阶关', 3: '挑战关' })[level] || `第 ${level} 关`
+}
+
+function starsForScore(score) {
+  const s = Number(score) || 0
+  if (s >= 100)
+    return 3
+  if (s >= 80)
+    return 2
+  if (s >= 60)
+    return 1
+  return 0
 }
 
 async function load() {
@@ -366,6 +428,10 @@ function startLevel(level) {
     score: 0,
     cleared: false,
     done: false,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    review: [],
   })
 }
 
@@ -383,14 +449,47 @@ function optionType(i) {
   return 'default'
 }
 
+let audioCtx = null
+function playTone(freq = 660, duration = 0.08, type = 'sine', gain = 0.04) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)()
+    const osc = audioCtx.createOscillator()
+    const g = audioCtx.createGain()
+    osc.type = type
+    osc.frequency.value = freq
+    g.gain.value = gain
+    osc.connect(g).connect(audioCtx.destination)
+    osc.start()
+    osc.stop(audioCtx.currentTime + duration)
+  }
+  catch {}
+}
+
 async function choose(i) {
   if (quiz.answered)
     return
   quiz.picked = i
   quiz.answered = true
   quiz.lastCorrect = i === currentQuestion.value?.answer
-  if (quiz.lastCorrect)
+  if (quiz.lastCorrect) {
     quiz.correctCount += 1
+    quiz.combo += 1
+    quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo)
+    playTone(1046, 0.1, 'triangle', 0.04)
+  }
+  else {
+    quiz.hearts = Math.max(0, quiz.hearts - 1)
+    quiz.combo = 0
+    playTone(180, 0.15, 'sawtooth', 0.04)
+  }
+  quiz.review.push({
+    content: currentQuestion.value?.content || '',
+    options: currentQuestion.value?.options || [],
+    answer: currentQuestion.value?.answer ?? -1,
+    picked: i,
+    correct: quiz.lastCorrect,
+    explanation: currentQuestion.value?.explanation || '',
+  })
   // 实时保存进度：每答一题就写一次（状态仍是进行中）
   const percent = Math.round(quiz.correctCount * 100 / quiz.questions.length)
   gameApi.islandSaveProgress({
@@ -402,17 +501,23 @@ async function choose(i) {
 }
 
 async function nextQuestion() {
-  if (quiz.index + 1 < quiz.questions.length) {
-    quiz.index += 1
-    quiz.picked = -1
-    quiz.answered = false
-    quiz.lastCorrect = false
+  if (quiz.hearts <= 0 || quiz.index + 1 >= quiz.questions.length) {
+    await finishQuiz()
     return
   }
-  // 结算
+  quiz.index += 1
+  quiz.picked = -1
+  quiz.answered = false
+  quiz.lastCorrect = false
+}
+
+async function finishQuiz() {
   quiz.score = Math.round(quiz.correctCount * 100 / quiz.questions.length)
   quiz.cleared = quiz.score >= 60
   quiz.done = true
+  playTone(quiz.cleared ? 784 : 330, 0.16, 'triangle', 0.05)
+  if (quiz.cleared)
+    setTimeout(playTone, 140, 1046, 0.2, 'triangle', 0.05)
   try {
     await gameApi.islandSaveProgress({
       node_key: quiz.nodeKey,
@@ -597,6 +702,11 @@ onMounted(load)
   background: #f5c542;
   color: #3a2a00;
 }
+.level-stars {
+  color: #f5c542;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
 .rank-2 {
   background: #cfd8e3;
   color: #2a3442;
@@ -635,6 +745,23 @@ onMounted(load)
   font-weight: 900;
   color: var(--n-primary-color);
   margin-bottom: 8px;
+}
+.result-stars {
+  font-size: 26px;
+  color: #f5c542;
+  letter-spacing: 4px;
+  margin-bottom: 6px;
+}
+.hearts {
+  letter-spacing: 1px;
+}
+.review-row {
+  border: 1px solid var(--n-border-color);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 @media (max-width: 900px) {

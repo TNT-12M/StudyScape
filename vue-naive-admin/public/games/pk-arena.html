@@ -155,6 +155,43 @@
 
   .hint { color: var(--muted); font-size: 12px; text-align: center; }
 
+  .score-pop { animation: scorePop .45s ease; }
+  @keyframes scorePop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.22); }
+    100% { transform: scale(1); }
+  }
+  .combo-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f5c542, #ff9f43);
+    color: #3a2500;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .review-list {
+    width: 100%;
+    max-width: 620px;
+    max-height: 260px;
+    overflow-y: auto;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .review-row {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, .03);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .review-row .review-q { color: var(--text); }
+  .review-row .review-meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
   @media (max-width: 900px) {
     body { padding: 10px; }
     .arena { grid-template-columns: 1fr; }
@@ -292,6 +329,11 @@ const state = {
   deadline: 0,
   answerDeadline: 0,
   sound: true,
+  stealUsed: false,
+  lastTickSecond: null,
+  log: [],
+  lastMain: null,
+  lastSteal: null,
 }
 
 const $ = id => document.getElementById(id)
@@ -366,10 +408,16 @@ function stopTimer() {
 function startTimer(seconds, onTimeout) {
   stopTimer()
   state.deadline = Date.now() + seconds * 1000
+  state.lastTickSecond = null
   const tick = () => {
     const left = Math.max(0, state.deadline - Date.now())
     renderTimer(left / (seconds * 1000))
     els.timerText.textContent = (left / 1000).toFixed(left < 10000 ? 1 : 0) + 's'
+    const secLeft = Math.ceil(left / 1000)
+    if (secLeft !== state.lastTickSecond) {
+      state.lastTickSecond = secLeft
+      if (secLeft > 0 && secLeft <= 3) beep(520, 0.05, 'square', 0.02)
+    }
     if (left <= 0) {
       stopTimer()
       onTimeout()
@@ -399,6 +447,7 @@ function startGame() {
   state.round = 0
   state.phase = 'ready'
   state.active = -1
+  state.log = []
   state.players.forEach((p, i) => {
     p.name = (els.name[i].value || `选手${i + 1}`).trim().slice(0, 12) || `选手${i + 1}`
     p.score = 0
@@ -406,6 +455,7 @@ function startGame() {
   })
   state.order = shuffle(Array.from({ length: state.totalRounds }, (_, i) => bank[i % bank.length]))
   renderScores()
+  savePrefs()
   nextRound()
 }
 
@@ -414,6 +464,9 @@ function nextRound() {
   state.round += 1
   state.phase = 'buzzing'
   state.active = -1
+  state.stealUsed = false
+  state.lastMain = null
+  state.lastSteal = null
   state.question = state.order[state.round - 1]
   els.roundPill.textContent = `第 ${state.round} / ${state.totalRounds} 回合`
   renderScores()
@@ -458,26 +511,77 @@ function buzz(player) {
   startTimer(5, () => answer(-1))
 }
 
+function popScore(player) {
+  const el = els.score[player]
+  if (!el) return
+  el.classList.remove('score-pop')
+  void el.offsetWidth
+  el.classList.add('score-pop')
+  setTimeout(() => el.classList.remove('score-pop'), 460)
+}
+
 function answer(index) {
-  if (state.phase !== 'answering') return
+  const phase = state.phase
+  if (phase !== 'answering' && phase !== 'steal') return
   stopTimer()
   const q = state.question
   const player = state.active
-  const correct = index === q.answer
+  const correct = index >= 0 && index === q.answer
+  const isSteal = phase === 'steal'
+
   if (correct) {
-    state.players[player].score += 10
-    state.players[player].streak += 1
-    beep(1046, 0.12, 'triangle', 0.05)
-  } else {
-    state.players[player].score = Math.max(0, state.players[player].score - 5)
+    if (isSteal) {
+      state.players[player].score += 5
+      state.lastSteal = { player, picked: index }
+      popScore(player)
+      beep(1046, 0.12, 'triangle', 0.05)
+      revealAnswer(index, true)
+    } else {
+      const streak = state.players[player].streak + 1
+      state.players[player].streak = streak
+      const bonus = streak >= 2 ? Math.min(10, (streak - 1) * 5) : 0
+      state.players[player].score += 10 + bonus
+      state.lastMain = { player, picked: index }
+      popScore(player)
+      beep(1046, 0.12, 'triangle', 0.05)
+      revealAnswer(index, false, 10 + bonus, streak)
+    }
+    renderScores()
+    return
+  }
+
+  // 答错 / 超时：先给对手一次补答机会
+  if (!isSteal) {
+    if (index >= 0) {
+      state.players[player].score = Math.max(0, state.players[player].score - 5)
+      popScore(player)
+      beep(180, 0.16, 'sawtooth', 0.04)
+    }
     state.players[player].streak = 0
-    beep(180, 0.16, 'sawtooth', 0.04)
+    state.lastMain = { player, picked: index }
+    if (!state.stealUsed) {
+      state.stealUsed = true
+      state.active = 1 - player
+      state.phase = 'steal'
+      renderScores()
+      setFlash(`${state.players[player].name} ${index >= 0 ? '答错' : '超时'}！${state.players[state.active].name} 3 秒补答`, 'bad')
+      document.querySelectorAll('#options .option').forEach((btn) => {
+        const i = Number(btn.dataset.index)
+        btn.disabled = i === index
+        if (i === index) btn.classList.add('wrong')
+        btn.classList.remove('picked')
+      })
+      startTimer(3, () => answer(-1))
+      return
+    }
+  } else {
+    state.lastSteal = { player, picked: index }
   }
   renderScores()
-  revealAnswer(index)
+  revealAnswer(index, isSteal)
 }
 
-function revealAnswer(picked) {
+function revealAnswer(picked, isSteal = false, gained = 0, streak = 0) {
   stopTimer()
   state.phase = 'reveal'
   const q = state.question
@@ -486,21 +590,44 @@ function revealAnswer(picked) {
     const i = Number(btn.dataset.index)
     if (i === q.answer) btn.classList.add('correct')
     if (i === picked && picked !== q.answer) btn.classList.add('wrong')
-    if (i === picked) btn.classList.add('picked')
+    if (i === picked && picked === q.answer) btn.classList.add('picked')
   })
   renderTimer(0)
   els.timerText.textContent = '0s'
-  const who = picked >= 0 ? state.players[state.active].name : '无人抢答'
-  const kind = picked === q.answer ? 'good' : 'bad'
-  const text = picked === q.answer
-    ? `${who} 答对，+10 分！`
-    : (picked >= 0 ? `${who} 答错，−5 分。` : `${who}，本题超时。`) + `正确答案：${letter(q.answer)}`
+
+  const main = state.lastMain
+  const steal = state.lastSteal
+  let text = ''
+  let kind = 'bad'
+  if (main && main.picked === q.answer) {
+    text = `${state.players[main.player].name} 答对，+${gained || 10} 分${streak >= 2 ? `（连击 x${streak}）` : ''}！`
+    kind = 'good'
+  } else if (steal && steal.picked === q.answer) {
+    text = `${state.players[steal.player].name} 补答成功，+5 分！`
+    kind = 'good'
+  } else {
+    const mainName = main ? state.players[main.player].name : '无人抢答'
+    const stealName = steal ? state.players[steal.player].name : ''
+    text = `${mainName} ${main && main.picked >= 0 ? '答错' : '超时'}${stealName ? `，${stealName} 补答失败` : ''}。正确答案：${letter(q.answer)}`
+  }
   setFlash(text + (q.explanation ? ` 解析：${q.explanation}` : ''), kind)
+
+  state.log.push({
+    round: state.round,
+    content: q.content,
+    options: q.options,
+    answer: q.answer,
+    mainName: main ? state.players[main.player].name : '',
+    mainPicked: main ? main.picked : -1,
+    stealName: steal ? state.players[steal.player].name : '',
+    stealPicked: steal ? steal.picked : -1,
+  })
+
   els.buzz.forEach(b => { b.disabled = true })
   setTimeout(() => {
     if (state.round >= state.totalRounds) endGame()
     else nextRound()
-  }, 2200)
+  }, 2400)
 }
 
 function endGame() {
@@ -512,6 +639,9 @@ function endGame() {
   els.roundPill.textContent = '比赛结束'
   els.timerText.textContent = '--'
   renderTimer(1)
+  const reviewHtml = state.log.length
+    ? `<div class="review-list">${state.log.map(reviewRow).join('')}</div>`
+    : ''
   els.stage.innerHTML = `
     <div class="result-screen">
       <div class="trophy">${winner ? '🏆' : '🤝'}</div>
@@ -520,11 +650,23 @@ function endGame() {
         <div class="final-score" style="border-color:var(--p1)"><b>${a.score}</b><span>${escapeHtml(a.name)} · 🦊</span></div>
         <div class="final-score" style="border-color:var(--p2)"><b>${b.score}</b><span>${escapeHtml(b.name)} · 🐼</span></div>
       </div>
+      ${reviewHtml}
       <button class="btn primary" type="button" onclick="startGame()">再来一局</button>
     </div>`
   setFlash('比赛结束，可以重新开局', 'info')
   beep(784, 0.12, 'triangle', 0.05)
   setTimeout(() => beep(1046, 0.18, 'triangle', 0.05), 130)
+}
+
+function reviewRow(row) {
+  const opt = i => (i >= 0 && row.options[i] ? `${letter(i)}. ${escapeHtml(row.options[i])}` : '未作答')
+  const main = row.mainName ? `${escapeHtml(row.mainName)}：${opt(row.mainPicked)}` : '无人抢答'
+  const steal = row.stealName ? ` · 补答 ${escapeHtml(row.stealName)}：${opt(row.stealPicked)}` : ''
+  return `<div class="review-row">
+    <div class="review-q">第 ${row.round} 题 · ${escapeHtml(row.content)}</div>
+    <div class="review-meta">正确答案：${opt(row.answer)}</div>
+    <div class="review-meta">${main}${steal}</div>
+  </div>`
 }
 
 function escapeHtml(value) {
@@ -540,11 +682,11 @@ document.addEventListener('keydown', (e) => {  if (e.target && /INPUT|TEXTAREA|S
   const key = e.key.toLowerCase()
   if (key === 'q') { e.preventDefault(); buzz(0) }
   if (key === 'p') { e.preventDefault(); buzz(1) }
-  if (state.phase === 'answering' && /^[1-4]$/.test(key)) {
+  if ((state.phase === 'answering' || state.phase === 'steal') && /^[1-4]$/.test(key)) {
     e.preventDefault()
     answer(Number(key) - 1)
   }
-  if (state.phase === 'answering' && /^[a-d]$/.test(key)) {
+  if ((state.phase === 'answering' || state.phase === 'steal') && /^[a-d]$/.test(key)) {
     e.preventDefault()
     answer(key.charCodeAt(0) - 97)
   }
@@ -553,9 +695,37 @@ $('restartBtn').addEventListener('click', startGame)
 $('soundBtn').addEventListener('click', () => {
   state.sound = !state.sound
   $('soundBtn').textContent = state.sound ? '🔊 音效' : '🔇 静音'
+  savePrefs()
 })
-$('rounds').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
-$('seconds').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
+$('rounds').addEventListener('change', () => { savePrefs(); if (state.phase !== 'ready') startGame() })
+$('seconds').addEventListener('change', () => { savePrefs(); if (state.phase !== 'ready') startGame() })
+els.name.forEach(el => el.addEventListener('change', savePrefs))
+
+/* ---------------- 本地偏好：昵称 / 回合 / 时间 / 音效 ---------------- */
+const PREFS_KEY = 'ss_pk_prefs_v1'
+function loadPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null')
+    if (!raw) return
+    if (Array.isArray(raw.names)) raw.names.forEach((n, i) => { if (n && els.name[i]) els.name[i].value = n })
+    if (raw.rounds) $('rounds').value = String(raw.rounds)
+    if (raw.seconds) $('seconds').value = String(raw.seconds)
+    if (typeof raw.sound === 'boolean') {
+      state.sound = raw.sound
+      $('soundBtn').textContent = raw.sound ? '🔊 音效' : '🔇 静音'
+    }
+  } catch {}
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      names: els.name.map(el => el.value.trim()).filter(Boolean),
+      rounds: $('rounds').value,
+      seconds: $('seconds').value,
+      sound: state.sound,
+    }))
+  } catch {}
+}
 
 /* ---------------- 对外注入接口（给 StudyScape 页面用） ---------------- */
 window.SS_PK = {
@@ -575,7 +745,8 @@ function renderStartScreen() {
       <p>同一个屏幕，两位选手抢答。题目由老师/运营在 HTML 里的 <code>QUESTIONS</code> 数组填写，也可以从 StudyScape 页面向本框架注入。</p>
       <div class="rules">
         <div class="rule"><b>抢答</b>选手一按 Q，选手二按 P；5 秒内作答</div>
-        <div class="rule"><b>计分</b>答对 +10，答错 −5，连胜只做展示</div>
+        <div class="rule"><b>计分</b>答对 +10，连击额外加分；答错 −5</div>
+        <div class="rule"><b>补答</b>答错后对手有 3 秒补答，答对 +5</div>
         <div class="rule"><b>回合</b>默认 10 题，可在右上角切换</div>
       </div>
       <button class="btn primary" type="button" onclick="startGame()">开始比赛</button>
@@ -583,6 +754,7 @@ function renderStartScreen() {
   setFlash('按「开始比赛」进入第一题', 'info')
 }
 renderScores()
+loadPrefs()
 renderStartScreen()
 </script>
 </body>
