@@ -10,9 +10,14 @@
         </n-space>
       </template>
       <template #header-extra>
-        <n-button size="small" :loading="threadsLoading" @click="loadThreads">
-          刷新
-        </n-button>
+        <n-space size="small">
+          <n-button size="small" @click="$router.push('/app/community')">
+            ← 返回社区
+          </n-button>
+          <n-button size="small" :loading="threadsLoading" @click="loadThreads">
+            刷新
+          </n-button>
+        </n-space>
       </template>
 
       <n-grid :cols="isMobile ? 1 : 3" :x-gap="16" :y-gap="16">

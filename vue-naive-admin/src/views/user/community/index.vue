@@ -15,6 +15,11 @@
         </template>
         <template #header-extra>
           <n-space>
+            <n-badge :value="pmUnread" :max="99" :show="pmUnread > 0">
+              <n-button size="small" @click="openMessages">
+                ✉️ 私信
+              </n-button>
+            </n-badge>
             <n-button size="small" @click="openMine">
               我的内容
             </n-button>
@@ -251,6 +256,7 @@ const boards = ref([])
 const mutedUntil = ref('')
 const canModerate = ref(false)
 const guidelines = ref([])
+const pmUnread = ref(0)
 
 const boardOptions = computed(() => boards.value.map(b => ({ label: `${b.icon} ${b.name}`, value: b.key })))
 
@@ -299,6 +305,16 @@ function search() {
 
 function openDetail(post) {
   router.push({ name: 'AppCommunityDetail', params: { id: post.id } })
+}
+function openMessages() {
+  router.push({ name: 'AppCommunityMessages' })
+}
+async function loadPmUnread() {
+  try {
+    const res = await communityApi.pmUnread()
+    pmUnread.value = Number(res.data?.unread || 0)
+  }
+  catch { /* 未读加载失败时静默 */ }
 }
 function openUser(id) {
   router.push({ name: 'AppCommunityUser', params: { id } })
@@ -382,7 +398,10 @@ async function openMine() {
   finally { mine.loading = false }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadPmUnread()
+})
 </script>
 
 <style scoped>

@@ -5,7 +5,7 @@
  * game_progress  每用户每游戏每节点每关卡一行（实时保存进度）
  * game_checkins  每日打卡（唯一约束保证一天一次，参与榜单）
  *
- * 目前承载「化学小岛」：六个节点 × 三个关卡，题目由前端配置，进度/打卡/榜单走后端。
+ * 目前承载「化学星球」：六个节点 × 三个关卡，题目由前端配置，进度/打卡/榜单走后端。
  */
 
 _runOnce($db, 32, '站内小游戏：进度与每日打卡', function () use ($db) {
@@ -39,7 +39,7 @@ _runOnce($db, 32, '站内小游戏：进度与每日打卡', function () use ($d
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_checkins_user ON game_checkins(user_id, game_key, checkin_date DESC)');
 });
 
-// ===================== 化学小岛节点 =====================
+// ===================== 化学星球节点 =====================
 function gameIslandNodes(): array {
     return [
         ['key' => 'element_forest', 'name' => '元素森林', 'icon' => '🌲', 'desc' => '元素符号、化合价与常见物质', 'subject' => '化学', 'color' => '#27d2bf', 'x' => 18, 'y' => 68],
@@ -77,7 +77,7 @@ function gameIslandStreak($db, int $uid): int {
     return $streak;
 }
 
-// 个人小岛汇总：通关关卡数、最好成绩之和、打卡次数
+// 个人星球汇总：通关关卡数、最好成绩之和、打卡次数
 function gameIslandAggregate($db, int $uid): array {
     $p = dbFetchOne($db, "SELECT COUNT(*) AS cleared, COALESCE(SUM(best_score),0) AS score FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared'", [$uid]);
     $c = dbFetchOne($db, "SELECT COUNT(*) AS checkins FROM game_checkins WHERE user_id=? AND game_key='island'", [$uid]);
@@ -88,7 +88,7 @@ function gameIslandAggregate($db, int $uid): array {
     ];
 }
 
-// 小岛榜单：先按通关数，再按最好成绩，再按打卡次数
+// 星球榜单：先按通关数，再按最好成绩，再按打卡次数
 function gameIslandLeaderboard($db, int $limit = 20): array {
     $limit = max(1, min(100, $limit));
     $rows = dbFetchAll($db, "SELECT p.user_id, u.username, u.nickname, u.avatar,

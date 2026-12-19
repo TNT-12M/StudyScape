@@ -587,7 +587,7 @@ function communityAction($db, string $action): void {
         // ============================================================
 
         case 'admin_community_list': {
-            requireAdmin();
+            requireRoot();
             $type = platformReq('type') === 'comments' ? 'comments' : 'posts';
             $status = platformReq('status', 'pending');
             [$page, $size, $offset] = platformPageParams(20, 100);
@@ -635,7 +635,7 @@ function communityAction($db, string $action): void {
         }
 
         case 'admin_community_review': {
-            $operator = requireAdmin();
+            $operator = requireRoot();
             $type = platformReq('type') === 'comment' ? 'comment' : 'post';
             $id = platformReqInt('id', 0);
             $status = platformReq('status');
@@ -677,7 +677,7 @@ function communityAction($db, string $action): void {
         }
 
         case 'admin_community_reports': {
-            requireAdmin();
+            requireRoot();
             $status = platformReq('status', 'open');
             [$page, $size, $offset] = platformPageParams(20, 100);
             $where = $status === 'all' ? '1=1' : 'r.status=?';
@@ -702,7 +702,7 @@ function communityAction($db, string $action): void {
         }
 
         case 'admin_community_report_handle': {
-            $operator = requireAdmin();
+            $operator = requireRoot();
             $id = platformReqInt('id', 0);
             $decision = platformReq('decision');
             if (!in_array($decision, ['dismiss', 'resolve', 'hide_target', 'delete_target'], true)) jsonOut(false, '处理方式无效');
@@ -740,7 +740,7 @@ function communityAction($db, string $action): void {
         }
 
         case 'admin_community_mute': {
-            $operator = requireAdmin();
+            $operator = requireRoot();
             $uid = platformReqInt('user_id', 0);
             $days = platformReqInt('days', 0);
             if ($uid <= 0 || !platformUser($uid)) jsonOut(false, '用户不存在');
@@ -754,7 +754,7 @@ function communityAction($db, string $action): void {
         }
 
         case 'admin_community_post_set': {
-            requireAdmin();
+            requireRoot();
             $id = platformReqInt('id', 0);
             $pinned = platformReqInt('is_pinned', 0) ? 1 : 0;
             $featured = platformReqInt('is_featured', 0) ? 1 : 0;
@@ -765,7 +765,7 @@ function communityAction($db, string $action): void {
         }
 
         case 'admin_community_stats': {
-            requireAdmin();
+            requireRoot();
             $counts = [];
             foreach (['community_posts' => 'posts', 'community_comments' => 'comments'] as $table => $label) {
                 foreach (dbFetchAll($db, "SELECT status, COUNT(*) AS c FROM {$table} GROUP BY status") as $r) {

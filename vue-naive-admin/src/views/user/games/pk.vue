@@ -44,4 +44,10 @@ function openNew() {
   color: var(--n-text-color-3);
   font-size: 12px;
 }
+@media (max-width: 768px) {
+  .pk-frame {
+    height: calc(100vh - 220px);
+    min-height: 420px;
+  }
+}
 </style>
