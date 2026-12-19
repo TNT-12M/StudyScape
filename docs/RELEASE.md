@@ -48,36 +48,49 @@ Release 说明必须含三节：**本次变更** / **升级步骤**（有无迁�
 
 ## 5. 部署到线上
 
+线上不要手敲这些步骤，用仓库里的脚本（它会依次：备份数据库 → 切到 tag → 构建前端 → reload → 健康检查，**任一步失败自动回滚到上一个 tag**）：
+
 ```bash
 ssh <deploy-user>@103.79.186.6
 cd /var/www/StudyScape/public
-
-sudo -u www-data sqlite3 exam.db ".backup '/var/backups/studyscape/exam-$(date +%F-%H%M).db'"   # 先备份！
-git fetch --tags && git checkout v0.1.0
-cd vue-naive-admin && npm ci && npm run build            # 产物覆盖 public/StudyScape
-sudo systemctl reload php8.3-fpm nginx
+sudo ./deploy/deploy-release.sh v0.1.0
 ```
+
+常用参数与环境变量：
+
+| 用法 | 说明 |
+|---|---|
+| `--no-build` | 只改了后端，跳过 `npm ci && npm run build` |
+| `--skip-health` | 跳过健康检查（不推荐，仅在维护窗口用） |
+| `APP_DIR=` / `BACKUP_DIR=` | 工作目录与快照目录，默认 `/var/www/StudyScape/public`、`/var/backups/studyscape` |
+| `DB_FILES="exam.db questions.db"` | 部署前快照哪些库 |
+| `BASE_URL=http://127.0.0.1` | 健康检查打的地址 |
+| `SERVICES="php8.3-fpm nginx"` | 部署后 reload 的服务 |
+| `KEEP=14` | 快照保留份数 |
+
+首次使用脚本前，先确认服务器上 `APP_DIR` 就是这个 git 工作目录、`BACKUP_DIR` 所在盘有空间（一次快照≈库大小）。
 
 ## 6. 上线验证（缺一不可）
 
 ```bash
+curl -s -o /dev/null -w '%{http_code}\n' 'http://103.79.186.6/StudyScape/'
 curl -s 'http://103.79.186.6/api.php?action=public_overview' | head -c 200
 curl -s 'http://103.79.186.6/api.php?action=question_stats'   | head -c 200
-curl -s -o /dev/null -w '%{http_code}\n' 'http://103.79.186.6/StudyScape/'
 tail -n 50 /var/log/nginx/error.log
 ```
 
-再手工点一遍本次改动涉及的页面（登录、题库列表、组卷、资料下载、知识点、会员激活）。后台 `security_scan_status` 与 `admin_access_stats` 看有没有异常爬升。
+脚本已经自动跑过前两项，这里再手工点一遍本次改动涉及的页面（登录、题库列表、组卷、资料下载、知识点、会员激活）。后台 `security_scan_status` 与 `admin_access_stats` 看有没有异常爬升。
 
 ## 7. 回滚
 
 ```bash
 cd /var/www/StudyScape/public
-git checkout v0.1.0                      # 上一个稳定 tag
-cd vue-naive-admin && npm ci && npm run build
-sudo systemctl reload php8.3-fpm nginx
-# 若涉及数据库迁移，用第 5 步的备份恢复
+sudo ./deploy/rollback.sh                # 回到上一次部署的 tag（读 .deploy-state）
+sudo ./deploy/rollback.sh --list         # 看有哪些 tag 和数据库快照
+sudo ./deploy/rollback.sh v0.1.0 --db exam-2026-12-19-091500.db   # 连库一起回退（需输入 RESTORE）
 ```
+
+`rollback.sh` 复用部署脚本，所以回滚同样会构建、reload、健康检查；`--db` 之前会先把当前库另存为 `*-pre-rollback-*.db`。
 
 ## 8. 收尾
 

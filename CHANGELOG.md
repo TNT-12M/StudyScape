@@ -13,6 +13,7 @@
 ### 新增
 
 - 协作规范 `CONTRIBUTING.md`、发布流程 `docs/RELEASE.md`、PR 模板；本更新日志。
+- 部署脚本 `deploy/deploy-release.sh`（按 tag 部署：快照数据库 → 切 tag → 构建 → reload → 健康检查，失败自动回滚）与 `deploy/rollback.sh`（回滚，可选连数据库快照一起恢复）。
 
 ## [0.1.0] - 2026-12-19
 
