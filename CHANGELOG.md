@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 修复
+
+- 全新安装无法启动（issue #7）：`exam.db` 打开改为允许创建（`SQLITE3_OPEN_CREATE`）、ATTACH 题库前自动建 `data/` 目录、`questions` 表不存在时跳过列补齐与索引创建（索引与补列改为按实际 schema 定位，不再写死 `qdb.`）。已有数据库的行为逐条不变。
+
 ### 新增
 
 - 协作规范 `CONTRIBUTING.md`、发布流程 `docs/RELEASE.md`、PR 模板；本更新日志。
