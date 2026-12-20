@@ -185,10 +185,12 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { phpAdminKnowledgeApi, phpQuestionsApi } from '@/api/php-modules'
 import {
+  isInternalMediaUrl,
   KNOWLEDGE_LEVELS,
   KNOWLEDGE_MATERIAL_TYPES,
   KNOWLEDGE_SUBJECT_OPTIONS,
   knowledgeGradesForLevel,
+  waitTranscode,
 } from '@/utils/knowledge'
 import { plainTextSummary, questionTypeLabel, renderRichText } from '@/views/user/components/question-utils'
 
@@ -387,28 +389,6 @@ function showMaterialAudioUpload(material) {
   return material.material_type === 'audio'
 }
 
-function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
-}
-
-async function waitTranscode(jobId) {
-  if (!jobId)
-    throw new Error('缺少转码任务')
-  for (let i = 0; i < 300; i++) {
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    const result = await phpAdminKnowledgeApi.transcodeStatus(jobId)
-    const status = result.data || {}
-    if (status.status === 'done') {
-      if (!status.url)
-        throw new Error('转码完成但没有播放地址')
-      return status.url
-    }
-    if (status.status === 'failed')
-      throw new Error(status.error || '媒体转码失败')
-  }
-  throw new Error('转码超时，请稍后重试')
-}
-
 async function uploadMaterialVideo(index, options = {}) {
   const raw = options?.file?.file
   if (!raw)
@@ -424,7 +404,7 @@ async function uploadMaterialVideo(index, options = {}) {
     const material = materials.value[index]
     const jobId = result.data?.job_id
     window.$message?.success('视频已上传，正在转码')
-    const url = await waitTranscode(jobId)
+    const url = await waitTranscode(jobId, phpAdminKnowledgeApi.transcodeStatus)
     if (material) {
       material.media_url = url
       if (!material.title)
@@ -457,7 +437,7 @@ async function uploadMaterialAudio(index, options = {}) {
     const material = materials.value[index]
     const jobId = result.data?.job_id
     window.$message?.success('音频已上传，正在转码')
-    const url = await waitTranscode(jobId)
+    const url = await waitTranscode(jobId, phpAdminKnowledgeApi.transcodeStatus)
     if (material) {
       material.media_url = url
       if (!material.title)

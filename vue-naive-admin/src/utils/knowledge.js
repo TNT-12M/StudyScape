@@ -82,3 +82,48 @@ export function knowledgeStatusLabel(status) {
 export function knowledgeExplanationStatusLabel(status) {
   return { pending: '待审核', approved: '已通过', rejected: '已退回' }[status] || status || '未知'
 }
+
+export function isInternalMediaUrl(value) {
+  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
+}
+
+function isHlsMediaUrl(value) {
+  const url = String(value || '').trim()
+  return /\.m3u8(?:[?#]|$)/i.test(url) || /[?&](?:format|type)=hls(?:&|$)/i.test(url)
+}
+
+export function isPlayableMediaUrl(value) {
+  const url = String(value || '').trim()
+  return isInternalMediaUrl(url)
+    || isHlsMediaUrl(url)
+    || /\.(?:mp4|webm|ogv|mov|m4v|mp3|m4a|aac|wav|ogg|flac|opus)(?:[?#]|$)/i.test(url)
+}
+
+export async function waitTranscode(jobId, transcodeStatus) {
+  if (!jobId)
+    throw new Error('缺少转码任务')
+  for (let i = 0; i < 300; i++) {
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    const result = await transcodeStatus(jobId)
+    const status = result.data || {}
+    if (status.status === 'done') {
+      if (!status.url)
+        throw new Error('转码完成但没有播放地址')
+      return status.url
+    }
+    if (status.status === 'failed')
+      throw new Error(status.error || '媒体转码失败')
+  }
+  throw new Error('转码超时，请稍后重试')
+}
+
+export function formatStudyTime(value) {
+  const raw = String(value || '').trim()
+  if (!raw)
+    return ''
+  const date = new Date(`${raw.replace(' ', 'T')}Z`)
+  if (Number.isNaN(date.getTime()))
+    return raw.slice(0, 16)
+  const pad = number => String(number).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}

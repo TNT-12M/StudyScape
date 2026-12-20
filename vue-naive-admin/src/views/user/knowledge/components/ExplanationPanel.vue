@@ -136,9 +136,12 @@
 import { reactive, ref, watch } from 'vue'
 import { phpKnowledgeApi } from '@/api/php-modules'
 import {
+  isInternalMediaUrl,
+  isPlayableMediaUrl,
   KNOWLEDGE_EXPLANATION_TYPES,
   knowledgeExplanationStatusLabel,
   knowledgeExplanationTypeLabel,
+  waitTranscode,
 } from '@/utils/knowledge'
 import { formatDate, renderRichText } from '@/views/user/components/question-utils'
 import HybridVideoPlayer from './HybridVideoPlayer.vue'
@@ -165,40 +168,6 @@ function statusType(status) {
   return { pending: 'warning', approved: 'success', rejected: 'error' }[status] || 'default'
 }
 
-function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
-}
-
-function isHlsMediaUrl(value) {
-  const url = String(value || '').trim()
-  return /\.m3u8(?:[?#]|$)/i.test(url) || /[?&](?:format|type)=hls(?:&|$)/i.test(url)
-}
-
-function isPlayableMediaUrl(value) {
-  const url = String(value || '').trim()
-  return isInternalMediaUrl(url)
-    || isHlsMediaUrl(url)
-    || /\.(?:mp4|webm|ogv|mov|m4v|mp3|m4a|aac|wav|ogg|flac|opus)(?:[?#]|$)/i.test(url)
-}
-
-async function waitTranscode(jobId) {
-  if (!jobId)
-    throw new Error('缺少转码任务')
-  for (let i = 0; i < 300; i++) {
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    const result = await phpKnowledgeApi.transcodeStatus(jobId)
-    const status = result.data || {}
-    if (status.status === 'done') {
-      if (!status.url)
-        throw new Error('转码完成但没有播放地址')
-      return status.url
-    }
-    if (status.status === 'failed')
-      throw new Error(status.error || '媒体转码失败')
-  }
-  throw new Error('转码超时，请稍后重试')
-}
-
 async function uploadVideo(options = {}) {
   const raw = options?.file?.file
   if (!raw)
@@ -213,7 +182,7 @@ async function uploadVideo(options = {}) {
     const result = await phpKnowledgeApi.uploadMedia(raw, 'explanation')
     const jobId = result.data?.job_id
     window.$message?.success('视频已上传，正在转码')
-    const url = await waitTranscode(jobId)
+    const url = await waitTranscode(jobId, phpKnowledgeApi.transcodeStatus)
     form.media_url = url
     window.$message?.success('视频转码完成，提交讲解后等待审核')
     options.onFinish?.()
@@ -241,7 +210,7 @@ async function uploadAudio(options = {}) {
     const result = await phpKnowledgeApi.uploadMedia(raw, 'explanation')
     const jobId = result.data?.job_id
     window.$message?.success('音频已上传，正在转码')
-    const url = await waitTranscode(jobId)
+    const url = await waitTranscode(jobId, phpKnowledgeApi.transcodeStatus)
     form.media_url = url
     window.$message?.success('音频转码完成，提交讲解后等待审核')
     options.onFinish?.()

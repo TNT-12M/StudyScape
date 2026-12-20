@@ -151,7 +151,7 @@ export const phpAdminKnowledgeApi = {
   batchPublish: ids => phpAction('admin_knowledge_batch_publish', { ids }),
   batchLink: data => phpAction('admin_knowledge_batch_link', data),
   coverage: () => phpAction('admin_knowledge_coverage', {}),
-  transcodeStatus: job_id => phpAction('knowledge_transcode_status', { job_id }),
+  transcodeStatus: phpKnowledgeApi.transcodeStatus,
   explanationList: data => phpAction('admin_knowledge_explanation_list', data),
   reviewExplanation: data => phpAction('admin_knowledge_explanation_review', data),
   uploadMedia: (file, purpose = 'material') => phpAction('knowledge_upload_media', { file, purpose }, { timeout: 600000 }),

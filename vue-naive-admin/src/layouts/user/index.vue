@@ -71,9 +71,6 @@
           <span class="nav-icon">✉️</span><span class="nav-text">私信</span>
           <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
         </RouterLink>
-        <RouterLink v-if="session.isAdmin" to="/StudyScape" class="nav-admin-link" active-class="is-active">
-          <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
-        </RouterLink>
       </nav>
       <RouterLink v-if="session.isAdmin" class="back-admin" to="/StudyScape">
         <span class="nav-icon">⚙️</span><span class="nav-text">进入管理后台</span>

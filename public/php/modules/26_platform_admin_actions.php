@@ -6,19 +6,6 @@
  * 内容维护类（题目标注、资料元数据）requireAdmin。
  */
 
-function platformChinaToUtc(string $value): ?string {
-    $value = trim($value);
-    if ($value === '') return null;
-    $tz = new DateTimeZone('Asia/Shanghai');
-    foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d'] as $fmt) {
-        $dt = DateTimeImmutable::createFromFormat('!' . $fmt, $value, $tz);
-        if ($dt !== false) {
-            return $dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
-        }
-    }
-    return null;
-}
-
 function platformAdminSettingsPayload(): array {
     $settings = [];
     foreach (array_keys(PLATFORM_SETTING_DEFAULTS) as $key) {
@@ -378,8 +365,8 @@ function platformAdminAction($db, string $action): void {
             $title = mb_substr(platformReq('title'), 0, 60, 'UTF-8');
             $desc = mb_substr(platformReq('description'), 0, 500, 'UTF-8');
             if ($title === '') jsonOut(false, '请填写活动标题');
-            $starts = platformChinaToUtc(platformReq('starts_at'));
-            $ends = platformChinaToUtc(platformReq('ends_at'));
+            $starts = platformChinaLocalToUtc(platformReq('starts_at'));
+            $ends = platformChinaLocalToUtc(platformReq('ends_at'));
             if ($starts && $ends && $ends <= $starts) jsonOut(false, '结束时间必须晚于开始时间');
             $active = platformReqInt('is_active', 0) ? 1 : 0;
             $config = platformReqJson('config', []);

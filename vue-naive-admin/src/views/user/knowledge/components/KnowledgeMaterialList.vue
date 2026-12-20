@@ -28,25 +28,13 @@
 </template>
 
 <script setup>
-import { knowledgeMaterialIcon, knowledgeMaterialTypeLabel } from '@/utils/knowledge'
+import { isPlayableMediaUrl, knowledgeMaterialIcon, knowledgeMaterialTypeLabel } from '@/utils/knowledge'
 import { renderRichText } from '@/views/user/components/question-utils'
 import HybridVideoPlayer from './HybridVideoPlayer.vue'
 
 defineProps({
   materials: { type: Array, default: () => [] },
 })
-
-function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
-}
-
-function isPlayableMediaUrl(value) {
-  const url = String(value || '').trim()
-  return isInternalMediaUrl(url)
-    || /\.m3u8(?:[?#]|$)/i.test(url)
-    || /[?&](?:format|type)=hls(?:&|$)/i.test(url)
-    || /\.(?:mp4|webm|ogv|mov|m4v|mp3|m4a|aac|wav|ogg|flac|opus)(?:[?#]|$)/i.test(url)
-}
 </script>
 
 <style scoped>

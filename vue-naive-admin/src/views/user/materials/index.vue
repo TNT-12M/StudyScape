@@ -31,7 +31,9 @@
       </n-space>
       <n-alert v-if="access" type="info" :show-icon="false" class="mt-16">
         普通用户今日还可免费下载 {{ access.free_remaining }} 份 VIP 资料查看
-        <template v-if="access.vip_active">（你已是 VIP，可下载全部资料）</template>
+        <template v-if="access.vip_active">
+          （你已是 VIP，可下载全部资料）
+        </template>
         ；每日下载额度 {{ quota?.download?.used ?? 0 }} / {{ quota?.download?.limit ?? '不限' }}。
       </n-alert>
       <n-spin :show="loading">
@@ -97,6 +99,7 @@ import { useRouter } from 'vue-router'
 import { phpMaterialsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import { useSessionStore } from '@/store/modules/session'
+import { formatSize } from '@/utils/common'
 import { formatDate } from '@/views/user/components/question-utils'
 
 const session = useSessionStore()
@@ -228,16 +231,6 @@ function levelLabel(level) {
 }
 function extension(filename) {
   return String(filename || '文件').split('.').pop()?.toUpperCase().slice(0, 5) || '文件'
-}
-function formatSize(size) {
-  let value = Number(size) || 0
-  const units = ['B', 'KB', 'MB', 'GB']
-  let index = 0
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024
-    index += 1
-  }
-  return `${value.toFixed(index ? 1 : 0)} ${units[index]}`
 }
 </script>
 

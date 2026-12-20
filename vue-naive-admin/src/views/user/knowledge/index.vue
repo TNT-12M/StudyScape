@@ -118,7 +118,7 @@
                 </n-tag>
                 <span>{{ item.subject }} · 掌握度 {{ item.mastery }}%</span>
                 <span v-if="item.wrong_count">错题 {{ item.wrong_count }}</span>
-                <span v-if="item.next_review_at">复习时间 {{ formatReviewTime(item.next_review_at) }}</span>
+                <span v-if="item.next_review_at">复习时间 {{ formatStudyTime(item.next_review_at) }}</span>
               </div>
             </div>
             <n-button size="small" type="primary" :loading="reviewingId === item.knowledge_id" @click="completeReview(item)">
@@ -188,7 +188,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { phpKnowledgeApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store/modules/session'
-import { KNOWLEDGE_LEVELS, KNOWLEDGE_SUBJECT_OPTIONS, knowledgeSubjectTagType } from '@/utils/knowledge'
+import { formatStudyTime, KNOWLEDGE_LEVELS, KNOWLEDGE_SUBJECT_OPTIONS, knowledgeSubjectTagType } from '@/utils/knowledge'
 
 const router = useRouter()
 const session = useSessionStore()
@@ -295,17 +295,6 @@ async function loadStudyOverview() {
   catch {
     // 学习概览失败不阻断知识点列表
   }
-}
-
-function formatReviewTime(value) {
-  const raw = String(value || '').trim()
-  if (!raw)
-    return ''
-  const date = new Date(`${raw.replace(' ', 'T')}Z`)
-  if (Number.isNaN(date.getTime()))
-    return raw.slice(0, 16)
-  const pad = number => String(number).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 function scrollToReview() {
