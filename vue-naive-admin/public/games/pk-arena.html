@@ -181,6 +181,16 @@
       </div>
     </div>
     <div class="toolbar">
+      <select id="mode" aria-label="对战模式">
+        <option value="local">双人同屏</option>
+        <option value="ai">人机对战</option>
+        <option value="challenge">好友挑战</option>
+      </select>
+      <select id="aiLevel" aria-label="AI 难度" style="display:none">
+        <option value="easy">AI 简单</option>
+        <option value="normal" selected>AI 普通</option>
+        <option value="hard">AI 困难</option>
+      </select>
       <select id="rounds" aria-label="回合数">
         <option value="5">5 回合</option>
         <option value="10" selected>10 回合</option>
@@ -292,6 +302,16 @@ const state = {
   deadline: 0,
   answerDeadline: 0,
   sound: true,
+  mode: 'local', // local | ai | challenge
+  ai: { level: 'normal', buzzTimer: null, answerTimer: null, active: false },
+  challenge: null, // { name, score, rounds, seconds, questions }
+  shadowScore: 0,
+}
+
+const AI_LEVELS = {
+  easy:   { label: '简单', minBuzz: 3200, maxBuzz: 7000, accuracy: 0.45, answerMin: 1400, answerMax: 3000 },
+  normal: { label: '普通', minBuzz: 2000, maxBuzz: 4800, accuracy: 0.65, answerMin: 900,  answerMax: 2200 },
+  hard:   { label: '困难', minBuzz: 900,  maxBuzz: 2500, accuracy: 0.85, answerMin: 500,  answerMax: 1400 },
 }
 
 const $ = id => document.getElementById(id)
@@ -306,6 +326,9 @@ const els = {
   streak: [$('streak1'), $('streak2')],
   name: [$('name1'), $('name2')],
   player: [$('player1'), $('player2')],
+  mode: $('mode'),
+  aiLevel: $('aiLevel'),
+  avatar: [document.querySelector('#player1 .player-avatar'), document.querySelector('#player2 .player-avatar')],
 }
 
 /* ---------------- 音效：WebAudio 合成，无外部资源 ---------------- */
@@ -344,10 +367,11 @@ function setFlash(text, kind = 'info') {
 
 function renderScores() {
   state.players.forEach((p, i) => {
-    els.score[i].textContent = p.score
+    const shadow = state.mode === 'challenge' && i === 1
+    els.score[i].textContent = shadow ? state.shadowScore : p.score
     els.streak[i].textContent = p.streak
     els.player[i].classList.toggle('active', state.active === i)
-    els.buzz[i].disabled = state.phase !== 'buzzing'
+    els.buzz[i].disabled = state.phase !== 'buzzing' || (state.mode === 'challenge' && i === 1)
   })
 }
 
@@ -379,6 +403,72 @@ function startTimer(seconds, onTimeout) {
   state.timerId = setInterval(tick, 100)
 }
 
+/* ---------------- 对战模式 / AI ---------------- */
+function clearAiTimers() {
+  clearTimeout(state.ai.buzzTimer)
+  clearTimeout(state.ai.answerTimer)
+  state.ai.buzzTimer = null
+  state.ai.answerTimer = null
+}
+
+function setAiLevel(level) {
+  if (!AI_LEVELS[level]) return
+  state.ai.level = level
+  if (els.aiLevel) els.aiLevel.value = level
+  if (state.mode === 'ai') els.name[1].value = state.players[1].name = `AI（${AI_LEVELS[level].label}）`
+}
+
+function setMode(mode) {
+  const next = ['ai', 'challenge'].includes(mode) ? mode : 'local'
+  clearAiTimers()
+  stopTimer()
+  state.ai.active = false
+  state.mode = next
+  state.phase = 'ready'
+  state.active = -1
+  state.round = 0
+  if (els.mode) els.mode.value = next
+  const ai = next === 'ai'
+  els.aiLevel.style.display = ai ? '' : 'none'
+  $('rounds').disabled = next === 'challenge'
+  $('seconds').disabled = next === 'challenge'
+  els.name[1].disabled = ai || next === 'challenge'
+  if (ai) els.name[1].value = state.players[1].name = `AI（${AI_LEVELS[state.ai.level].label}）`
+  else if (next === 'challenge' && state.challenge) els.name[1].value = state.players[1].name = state.challenge.name
+  else els.name[1].value = state.players[1].name = '选手二'
+  if (next === 'challenge') els.name[0].value = '我'
+  els.avatar[1].textContent = ai ? '🤖' : '🐼'
+  renderScores()
+  renderStartScreen()
+}
+
+function scheduleAiBuzz() {
+  clearAiTimers()
+  if (state.mode !== 'ai' || state.phase !== 'buzzing') return
+  const cfg = AI_LEVELS[state.ai.level]
+  const delay = cfg.minBuzz + Math.random() * (cfg.maxBuzz - cfg.minBuzz)
+  state.ai.buzzTimer = setTimeout(() => {
+    if (state.phase !== 'buzzing' || state.mode !== 'ai') return
+    state.ai.active = true
+    buzz(1)
+  }, delay)
+}
+
+function scheduleAiAnswer() {
+  if (!state.ai.active) return
+  const cfg = AI_LEVELS[state.ai.level]
+  state.ai.answerTimer = setTimeout(() => {
+    if (state.phase !== 'answering' || !state.ai.active || state.active !== 1) return
+    const q = state.question
+    let pick = q.answer
+    if (Math.random() > cfg.accuracy) {
+      const wrong = q.options.map((_, i) => i).filter(i => i !== q.answer)
+      pick = wrong.length ? wrong[Math.floor(Math.random() * wrong.length)] : -1
+    }
+    answer(pick)
+  }, cfg.answerMin + Math.random() * (cfg.answerMax - cfg.answerMin))
+}
+
 /* ---------------- 游戏流程 ---------------- */
 function loadBank() {
   const injected = Array.isArray(window.SS_PK_QUESTIONS) ? window.SS_PK_QUESTIONS : []
@@ -388,23 +478,36 @@ function loadBank() {
 }
 
 function startGame() {
-  const bank = loadBank()
+  if (state.mode === 'challenge' && !state.challenge) {
+    setFlash('好友挑战需要从分享链接进入', 'bad')
+    return
+  }
+  const bank = state.mode === 'challenge' ? state.challenge.questions : loadBank()
   if (!bank.length) {
     setFlash('题库为空：请先在 QUESTIONS 中填写题目', 'bad')
     return
   }
   state.bank = bank
-  state.totalRounds = Number($('rounds').value) || 10
-  state.questionSeconds = Number($('seconds').value) || 25
+  if (state.mode === 'challenge') {
+    state.totalRounds = Math.max(1, Math.min(Number(state.challenge.rounds) || bank.length, bank.length))
+    state.questionSeconds = Number(state.challenge.seconds) || 25
+    state.shadowScore = Number(state.challenge.score) || 0
+    state.order = bank.slice(0, state.totalRounds)
+  } else {
+    state.totalRounds = Number($('rounds').value) || 10
+    state.questionSeconds = Number($('seconds').value) || 25
+    state.order = shuffle(Array.from({ length: state.totalRounds }, (_, i) => bank[i % bank.length]))
+  }
   state.round = 0
   state.phase = 'ready'
   state.active = -1
+  state.ai.active = false
+  clearAiTimers()
   state.players.forEach((p, i) => {
     p.name = (els.name[i].value || `选手${i + 1}`).trim().slice(0, 12) || `选手${i + 1}`
     p.score = 0
     p.streak = 0
   })
-  state.order = shuffle(Array.from({ length: state.totalRounds }, (_, i) => bank[i % bank.length]))
   renderScores()
   nextRound()
 }
@@ -412,16 +515,27 @@ function startGame() {
 function nextRound() {
   if (state.round >= state.totalRounds) return endGame()
   state.round += 1
-  state.phase = 'buzzing'
-  state.active = -1
   state.question = state.order[state.round - 1]
   els.roundPill.textContent = `第 ${state.round} / ${state.totalRounds} 回合`
+  if (state.mode === 'challenge') {
+    state.phase = 'answering'
+    state.active = 0
+    renderScores()
+    renderQuestion()
+    setFlash('请作答：选择你认为正确的选项', 'info')
+    document.querySelectorAll('#options .option').forEach((btn) => { btn.disabled = false })
+    startTimer(state.questionSeconds, () => answer(-1))
+    return
+  }
+  state.phase = 'buzzing'
+  state.active = -1
   renderScores()
   renderQuestion()
-  setFlash('抢答开始！Q = 选手一，P = 选手二', 'info')
+  setFlash(state.mode === 'ai' ? '抢答开始！Q = 你，P = AI' : '抢答开始！Q = 选手一，P = 选手二', 'info')
   startTimer(state.questionSeconds, () => {
     if (state.phase === 'buzzing') revealAnswer(-1)
   })
+  scheduleAiBuzz()
 }
 
 function renderQuestion() {
@@ -447,19 +561,25 @@ function renderQuestion() {
 
 function buzz(player) {
   if (state.phase !== 'buzzing' || state.active === player) return
+  if (state.mode === 'challenge' && player === 1) return
+  clearAiTimers()
   state.active = player
   state.phase = 'answering'
   stopTimer()
   beep(880, 0.08, 'square', 0.04)
   renderScores()
-  setFlash(`${state.players[player].name} 抢到了！5 秒内作答`, 'info')
+  const isAi = state.mode === 'ai' && player === 1
+  setFlash(isAi ? 'AI 抢到了！5 秒内作答' : `${state.players[player].name} 抢到了！5 秒内作答`, 'info')
   document.querySelectorAll('#options .option').forEach((btn) => { btn.disabled = false })
   els.timerBar.classList.add('danger')
   startTimer(5, () => answer(-1))
+  if (isAi) scheduleAiAnswer()
 }
 
 function answer(index) {
   if (state.phase !== 'answering') return
+  if (state.mode === 'ai' && state.active === 1 && !state.ai.active) return
+  clearAiTimers()
   stopTimer()
   const q = state.question
   const player = state.active
@@ -479,6 +599,7 @@ function answer(index) {
 
 function revealAnswer(picked) {
   stopTimer()
+  state.ai.active = false
   state.phase = 'reveal'
   const q = state.question
   document.querySelectorAll('#options .option').forEach((btn) => {
@@ -506,7 +627,31 @@ function revealAnswer(picked) {
 function endGame() {
   state.phase = 'over'
   stopTimer()
+  clearAiTimers()
   renderScores()
+  if (state.mode === 'challenge') {
+    const mine = state.players[0].score
+    const theirs = state.shadowScore
+    const diff = mine - theirs
+    els.roundPill.textContent = '挑战结束'
+    els.timerText.textContent = '--'
+    renderTimer(1)
+    els.stage.innerHTML = `
+      <div class="result-screen">
+        <div class="trophy">${diff > 0 ? '🏆' : diff < 0 ? '💪' : '🤝'}</div>
+        <h2>${diff > 0 ? '你赢了！' : diff < 0 ? '挑战者领先' : '平局'}</h2>
+        <div class="final-scores">
+          <div class="final-score" style="border-color:var(--p1)"><b>${mine}</b><span>你</span></div>
+          <div class="final-score" style="border-color:var(--p2)"><b>${theirs}</b><span>${escapeHtml(state.challenge?.name || '挑战者')}</span></div>
+        </div>
+        <p style="color:var(--muted);max-width:460px">回到 StudyScape 页面可以复制你的挑战链接，把同一套题再发给好友。</p>
+        <button class="btn primary" type="button" data-action="start">再来一局</button>
+      </div>`
+    setFlash(diff > 0 ? `你以 ${mine} : ${theirs} 胜出` : diff < 0 ? `你 ${mine} : ${theirs}，再试一次` : `双方都是 ${mine} 分`, diff >= 0 ? 'good' : 'bad')
+    notifyParent()
+    beep(784, 0.12, 'triangle', 0.05)
+    return
+  }
   const [a, b] = state.players
   const winner = a.score === b.score ? null : (a.score > b.score ? a : b)
   els.roundPill.textContent = '比赛结束'
@@ -525,6 +670,22 @@ function endGame() {
   setFlash('比赛结束，可以重新开局', 'info')
   beep(784, 0.12, 'triangle', 0.05)
   setTimeout(() => beep(1046, 0.18, 'triangle', 0.05), 130)
+  notifyParent()
+}
+
+function notifyParent() {
+  if (window.parent === window) return
+  try {
+    window.parent.postMessage({
+      type: 'ss-pk-end',
+      mode: state.mode,
+      scores: state.players.map(p => p.score),
+      shadowScore: state.shadowScore,
+      questions: state.bank,
+      rounds: state.totalRounds,
+      seconds: state.questionSeconds,
+    }, '*')
+  } catch {}
 }
 
 function escapeHtml(value) {
@@ -540,6 +701,7 @@ els.stage.addEventListener('click', (event) => {
     startGame()
     return
   }
+  if (state.mode === 'ai' && state.active === 1) return
   const option = event.target.closest('.option')
   if (!option || option.disabled) return
   answer(Number(option.dataset.index))
@@ -550,15 +712,17 @@ document.addEventListener('keydown', (e) => {  if (e.target && /INPUT|TEXTAREA|S
   const key = e.key.toLowerCase()
   if (key === 'q') { e.preventDefault(); buzz(0) }
   if (key === 'p') { e.preventDefault(); buzz(1) }
-  if (state.phase === 'answering' && /^[1-4]$/.test(key)) {
+  if (state.phase === 'answering' && !(state.mode === 'ai' && state.active === 1) && /^[1-4]$/.test(key)) {
     e.preventDefault()
     answer(Number(key) - 1)
   }
-  if (state.phase === 'answering' && /^[a-d]$/.test(key)) {
+  if (state.phase === 'answering' && !(state.mode === 'ai' && state.active === 1) && /^[a-d]$/.test(key)) {
     e.preventDefault()
     answer(key.charCodeAt(0) - 97)
   }
 })
+els.mode.addEventListener('change', () => setMode(els.mode.value))
+els.aiLevel.addEventListener('change', () => setAiLevel(els.aiLevel.value))
 $('restartBtn').addEventListener('click', startGame)
 $('soundBtn').addEventListener('click', () => {
   state.sound = !state.sound
@@ -568,25 +732,76 @@ $('rounds').addEventListener('change', () => { if (state.phase !== 'ready') star
 $('seconds').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
 
 /* ---------------- 对外注入接口（给 StudyScape 页面用） ---------------- */
+function setChallenge(data) {
+  const list = Array.isArray(data?.questions)
+    ? data.questions.slice(0, 50).filter(q => q && typeof q.content === 'string' && Array.isArray(q.options)
+        && q.options.length >= 2 && q.options.length <= 8
+        && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)
+    : []
+  if (!list.length) return false
+  state.challenge = {
+    name: String(data.name || '好友').slice(0, 20),
+    score: Math.max(0, Math.min(100000, Number(data.score) || 0)),
+    rounds: Math.max(1, Math.min(50, Number(data.rounds) || list.length)),
+    seconds: Math.max(5, Math.min(120, Number(data.seconds) || 25)),
+    questions: list,
+  }
+  setMode('challenge')
+  return true
+}
+
+function buildChallenge(name, score) {
+  const bank = state.bank.length ? state.bank.slice() : loadBank()
+  return {
+    v: 1,
+    name: String(name || '好友').slice(0, 20),
+    score: Number(score) || 0,
+    rounds: state.mode === 'challenge' && state.challenge ? state.totalRounds : (Number($('rounds').value) || 10),
+    seconds: state.mode === 'challenge' && state.challenge ? state.questionSeconds : (Number($('seconds').value) || 25),
+    questions: bank,
+  }
+}
+
 window.SS_PK = {
   setQuestions(list) {
     window.SS_PK_QUESTIONS = Array.isArray(list) ? list : []
     if (state.phase !== 'ready') startGame()
   },
+  setMode,
+  setAiLevel,
+  setChallenge,
+  getQuestions: () => state.bank.slice(),
+  buildChallenge,
   start: startGame,
-  getState: () => ({ phase: state.phase, round: state.round, scores: state.players.map(p => p.score) }),
+  getState: () => ({ phase: state.phase, round: state.round, mode: state.mode, active: state.active, scores: state.players.map(p => p.score) }),
 }
 
 /* ---------------- 初始界面 ---------------- */
 function renderStartScreen() {
+  const mode = state.mode
+  const isAi = mode === 'ai'
+  const isChallenge = mode === 'challenge'
+  const title = isAi ? '🤖 人机对战' : isChallenge ? '🔗 好友挑战' : '⚔️ 双人同屏 PK'
+  const desc = isAi
+    ? '你与 AI 同屏抢答：你按 Q 或点自己的抢答按钮，AI 会按难度自动抢答并作答。'
+    : isChallenge
+      ? (state.challenge
+          ? `好友「${escapeHtml(state.challenge.name)}」向你发起挑战，得分 ${state.challenge.score}。同一套题，看看你能不能超过他。`
+          : '好友挑战需要从分享链接进入；也可以先在 StudyScape 页面复制一条挑战链接。')
+      : '同一个屏幕，两位选手抢答：选手一按 Q，选手二按 P。'
+  const rules = isChallenge
+    ? `<div class="rule"><b>作答</b>每题限时，直接点选项</div>
+       <div class="rule"><b>计分</b>答对 +10，答错 −5</div>
+       <div class="rule"><b>目标</b>超过挑战者的 ${state.challenge ? state.challenge.score : 0} 分</div>`
+    : `<div class="rule"><b>抢答</b>${isAi ? '你按 Q，AI 自动抢答' : '选手一按 Q，选手二按 P'}；5 秒内作答</div>
+       <div class="rule"><b>计分</b>答对 +10，答错 −5，连胜只做展示</div>
+       <div class="rule"><b>回合</b>默认 10 题，可在右上角切换</div>`
   els.stage.innerHTML = `
     <div class="start-screen">
-      <h2>⚔️ 双人同屏 PK</h2>
-      <p>同一个屏幕，两位选手抢答。题目由老师/运营在 HTML 里的 <code>QUESTIONS</code> 数组填写，也可以从 StudyScape 页面向本框架注入。</p>
+      <h2>${title}</h2>
+      <p>${desc}</p>
       <div class="rules">
-        <div class="rule"><b>抢答</b>选手一按 Q，选手二按 P；5 秒内作答</div>
-        <div class="rule"><b>计分</b>答对 +10，答错 −5，连胜只做展示</div>
-        <div class="rule"><b>回合</b>默认 10 题，可在右上角切换</div>
+        ${rules}
       </div>
       <button class="btn primary" type="button" data-action="start">开始比赛</button>
     </div>`
