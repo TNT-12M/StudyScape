@@ -63,12 +63,13 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { phpQuestionsApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store'
 
 const route = useRoute()
+const router = useRouter()
 const session = useSessionStore()
 const src = `${import.meta.env.BASE_URL}games/pk-arena.html`
 const iframeRef = ref(null)
@@ -183,7 +184,9 @@ async function copyChallenge() {
     window.$message.warning('当前没有可用题目，请先取题或使用示例题')
     return
   }
-  const link = `${window.location.origin}${window.location.pathname}?challenge=${encodePayload(payload)}`
+  // 生产环境是 Hash 路由，必须让 vue-router 生成完整 href（含 #/app/games/pk）
+  const resolved = router.resolve({ name: 'AppGamePk', query: { challenge: encodePayload(payload) } })
+  const link = new URL(resolved.href, window.location.href).href
   const ok = await copyText(link)
   if (!ok) {
     window.$message.error('复制失败，请手动复制地址栏内容')

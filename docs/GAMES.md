@@ -17,6 +17,8 @@
 - 对战模式（`SS_PK.setMode`）：`local` 双人同屏、`ai` 人机对战、`challenge` 好友挑战。
 - 人机对战：AI 按难度（简单/普通/困难）在 `AI_LEVELS` 配置抢答延迟与正确率，自动抢答并作答；AI 抢答期间人类不能代答。
 - 好友挑战：站内页把当前题目、回合数、每题时间、挑战者昵称与得分打包进 `?challenge=` 链接（URL-safe base64）；好友打开后走同一套题，P2 显示挑战者的影子分数，赛后对比双方得分，可再生成自己的挑战链接。
+- 分享链接由 vue-router 解析生成，Hash 路由下形如 `/StudyScape/#/app/games/pk?challenge=...`，好友可直接打开。
+- 题库取题：`game_pk_questions`（GET，需登录；按学段/科目/难度抽单选题，后端把 `correct_answer` 映射成选项下标）。
 - 待填：真实题目、可能的分学科题库与结果上报。
 
 ## 2. 化学星球（Vue + 后端进度）

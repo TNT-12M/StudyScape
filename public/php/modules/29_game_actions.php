@@ -10,7 +10,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_pk_questions'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -154,7 +154,63 @@ function gameAction($db, string $action): void {
             break;
         }
 
+        case 'game_pk_questions': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_pk_questions_' . $uid, 20, 60)) jsonOut(false, '取题过于频繁，请稍后再试');
+            $subject = platformReq('subject');
+            $level = validateEducationLevel(platformReq('education_level', 'junior'));
+            $difficulty = platformReqInt('difficulty', 0);
+            $count = max(1, min(30, platformReqInt('count', 10)));
+            $where = ["question_type='single'", 'options IS NOT NULL', "options<>''", 'education_level=?'];
+            $args = [$level];
+            if ($subject !== '') { $where[] = 'subject=?'; $args[] = $subject; }
+            if ($difficulty >= 1 && $difficulty <= 3) { $where[] = 'difficulty=?'; $args[] = $difficulty; }
+            $args[] = $count;
+            $rows = dbFetchAll($db, 'SELECT id, subject, content, options, correct_answer, difficulty FROM questions WHERE ' . implode(' AND ', $where) . ' ORDER BY RANDOM() LIMIT ?', $args);
+            $items = [];
+            foreach ($rows as $row) {
+                $options = json_decode((string)$row['options'], true);
+                if (!is_array($options) || count($options) < 2) continue;
+                $options = array_values(array_map(static fn($o) => (string)$o, array_slice($options, 0, 6)));
+                $answer = gamePkAnswerIndex($options, (string)$row['correct_answer']);
+                if ($answer < 0) continue;
+                $items[] = [
+                    'subject' => (string)$row['subject'],
+                    'difficulty' => (int)$row['difficulty'],
+                    'content' => (string)$row['content'],
+                    'options' => $options,
+                    'answer' => $answer,
+                ];
+            }
+            if (!$items) jsonOut(false, '题库里暂时没有可用的单选题');
+            jsonOut(true, '', ['items' => $items, 'count' => count($items), 'source' => 'StudyScape 题库']);
+            break;
+        }
+
         default:
             jsonOut(false, '未知操作');
     }
+}
+
+// 把题库的 correct_answer 映射成选项下标；无法判断时返回 -1
+function gamePkAnswerIndex(array $options, string $answer): int {
+    $answer = trim($answer);
+    if ($answer === '') return -1;
+    $count = count($options);
+    if (preg_match('/^([A-Fa-f])$/', $answer, $m)) {
+        $i = ord(strtoupper($m[1])) - 65;
+        return $i >= 0 && $i < $count ? $i : -1;
+    }
+    if (preg_match('/^([A-Fa-f])\s*[.、)）:：]/u', $answer, $m)) {
+        $i = ord(strtoupper($m[1])) - 65;
+        if ($i >= 0 && $i < $count) return $i;
+    }
+    $needle = mb_strtolower(trim(preg_replace('/^\s*[A-Fa-f]\s*[.、)）:：]\s*/u', '', $answer) ?? $answer), 'UTF-8');
+    if ($needle === '') return -1;
+    foreach ($options as $i => $opt) {
+        $text = mb_strtolower(trim(preg_replace('/^\s*[A-Fa-f]\s*[.、)）:：]\s*/u', '', (string)$opt) ?? (string)$opt), 'UTF-8');
+        if ($text === $needle || ($text !== '' && str_contains($text, $needle))) return $i;
+    }
+    return -1;
 }
