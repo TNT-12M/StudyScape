@@ -1,0 +1,325 @@
+/* ============================================================
+ * 玻璃拟态设计系统 · Glassmorphism (iOS 风格参考)
+ * 半透明材质 + 背景模糊 + 细高光边框 + 柔和投影
+ * 所有页面共享同一套 token，暗色模式自动反转
+ * ============================================================ */
+
+:root {
+  --glass-blur: 26px;
+  --glass-saturate: 180%;
+  --glass-bg: rgba(255, 255, 255, 0.52);
+  --glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --glass-bg-soft: rgba(255, 255, 255, 0.34);
+  --glass-border: rgba(255, 255, 255, 0.62);
+  --glass-border-soft: rgba(255, 255, 255, 0.38);
+  --glass-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 8px 24px rgba(31, 38, 135, 0.08),
+    0 24px 48px -12px rgba(31, 38, 135, 0.10);
+  --glass-shadow-lg:
+    0 2px 4px rgba(16, 24, 40, 0.05),
+    0 16px 40px rgba(31, 38, 135, 0.12),
+    0 40px 80px -16px rgba(31, 38, 135, 0.16);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --glass-radius: 20px;
+  --glass-radius-sm: 12px;
+  --glass-hover: rgba(255, 255, 255, 0.55);
+  --aurora-1: rgba(120, 180, 255, 0.50);
+  --aurora-2: rgba(190, 150, 255, 0.42);
+  --aurora-3: rgba(120, 235, 210, 0.36);
+  --page-base: linear-gradient(160deg, #eef2fb 0%, #f8f9fd 45%, #eef6f6 100%);
+}
+
+html.dark {
+  --glass-bg: rgba(19, 24, 36, 0.74);
+  --glass-bg-strong: rgba(15, 20, 30, 0.92);
+  --glass-bg-soft: rgba(16, 21, 32, 0.64);
+  --glass-border: rgba(255, 255, 255, 0.17);
+  --glass-border-soft: rgba(255, 255, 255, 0.09);
+  --glass-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 8px 24px rgba(0, 0, 0, 0.38),
+    0 24px 48px -12px rgba(0, 0, 0, 0.42);
+  --glass-shadow-lg:
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    0 16px 40px rgba(0, 0, 0, 0.45),
+    0 40px 80px -16px rgba(0, 0, 0, 0.5);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --glass-hover: rgba(255, 255, 255, 0.09);
+  --aurora-1: rgba(46, 74, 150, 0.26);
+  --aurora-2: rgba(92, 58, 150, 0.20);
+  --aurora-3: rgba(24, 100, 92, 0.16);
+  --page-base: linear-gradient(160deg, #070b14 0%, #0b111d 50%, #081412 100%);
+}
+
+/* 暗色下文字统一交给 Naive UI 主题，玻璃只负责材质 */
+html.dark {
+  color-scheme: dark;
+}
+html.dark .n-card,
+html.dark .n-drawer-content,
+html.dark .n-modal .n-card,
+html.dark .n-popover-shared,
+html.dark .n-dropdown-menu {
+  color: rgba(255, 255, 255, 0.88);
+}
+html.dark .n-input .n-input__border,
+html.dark .n-base-selection .n-base-selection__border {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+html.dark .n-data-table .n-data-table-td {
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+html.dark .n-data-table .n-data-table-th {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+html.dark .n-card > .n-card-header {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* ---------- 页面底色：极光渐变 ---------- */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E") repeat,
+    radial-gradient(1100px 620px at 8% -10%, var(--aurora-1), transparent 62%),
+    radial-gradient(900px 560px at 104% 6%, var(--aurora-2), transparent 58%),
+    radial-gradient(820px 520px at 48% 112%, var(--aurora-3), transparent 62%),
+    var(--page-base) !important;
+  background-attachment: fixed !important;
+  background-blend-mode: overlay, normal, normal, normal, normal;
+}
+
+/* ---------- 通用玻璃材质 ---------- */
+.glass-panel,
+.n-card,
+.n-drawer-content,
+.n-modal .n-card,
+.n-popover-shared,
+.n-dropdown-menu {
+  background: var(--glass-bg) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) !important;
+}
+
+.n-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 38%),
+    var(--glass-bg) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: var(--glass-radius) !important;
+  box-shadow: var(--glass-shadow), var(--glass-highlight) !important;
+  overflow: hidden;
+}
+
+html.dark .n-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 42%),
+    var(--glass-bg) !important;
+}
+
+.n-card > .n-card-header {
+  border-bottom: 1px solid var(--glass-border-soft);
+  background: transparent !important;
+}
+
+.n-card > .n-card-header .n-card-header__main {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.n-modal .n-card {
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--glass-shadow-lg), var(--glass-highlight) !important;
+}
+
+.n-drawer-content {
+  border-left: 1px solid var(--glass-border);
+}
+
+.n-popover-shared,
+.n-dropdown-menu {
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--glass-shadow-lg) !important;
+}
+
+/* ---------- 表单控件 ---------- */
+.n-input,
+.n-base-selection,
+.n-input-number {
+  border-radius: var(--glass-radius-sm) !important;
+}
+
+.n-input .n-input__border,
+.n-input .n-input__state-border,
+.n-base-selection .n-base-selection__border,
+.n-base-selection .n-base-selection__state-border {
+  border-radius: var(--glass-radius-sm) !important;
+}
+
+.n-base-selection,
+.n-input {
+  background-color: var(--glass-bg-soft) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.n-button {
+  border-radius: 12px !important;
+  font-weight: 600;
+}
+
+.n-button--primary-type {
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--n-color) 35%, transparent);
+}
+
+/* ---------- 表格 / 列表 / 标签页 ---------- */
+.n-data-table {
+  background: transparent !important;
+  --n-td-color: transparent !important;
+  --n-th-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+html.dark .n-data-table {
+  --n-th-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+.n-data-table .n-data-table-tr:hover .n-data-table-td {
+  background-color: var(--glass-hover) !important;
+}
+
+.n-data-table .n-data-table-td,
+.n-data-table .n-data-table-th {
+  border-color: var(--glass-border-soft) !important;
+}
+
+.n-list,
+.n-list-item {
+  background: transparent !important;
+}
+
+.n-tabs .n-tabs-nav {
+  --n-tab-color: transparent !important;
+}
+
+.n-tag {
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+}
+
+/* ---------- 滚动条 ---------- */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--n-text-color) 18%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--n-text-color) 32%, transparent);
+  background-clip: content-box;
+}
+
+/* ---------- 壁纸模式：玻璃层更透一些，让壁纸透出 ---------- */
+.app-page--wallpaper {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+/* ---------- 高级简约感：克制的动效与细节 ---------- */
+.n-card {
+  transition:
+    box-shadow 0.28s ease,
+    border-color 0.28s ease;
+}
+.n-card:hover {
+  border-color: color-mix(in srgb, var(--n-primary-color) 26%, var(--glass-border)) !important;
+  box-shadow: var(--glass-shadow-lg), var(--glass-highlight) !important;
+}
+
+.n-button {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+.n-button:active:not(.n-button--disabled) {
+  transform: scale(0.98);
+}
+.n-button--primary-type {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--n-color) 86%, #fff),
+    var(--n-color) 58%,
+    color-mix(in srgb, var(--n-color) 84%, #000)
+  ) !important;
+}
+
+::selection {
+  background: color-mix(in srgb, rgb(var(--primary-color)) 26%, transparent);
+}
+
+.n-card-header__main {
+  letter-spacing: -0.01em;
+}
+
+.n-empty {
+  color: var(--n-text-color-3);
+}
+
+/* ---------- 精修细节 ---------- */
+.n-input.n-input--focus,
+.n-base-selection.n-base-selection--focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--n-primary-color) 15%, transparent);
+}
+
+.n-tag {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.n-data-table .n-data-table-th {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.n-button--primary-type:hover {
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--n-color) 42%, transparent);
+}
+
+/* 页面内容进入：轻上浮，避免生硬切换 */
+.admin-content > * {
+  animation: glass-rise 0.36s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes glass-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 标题：极淡的墨色渐变，不用纯黑/纯白 */
+.user-page-title,
+.page-title {
+  background: linear-gradient(
+    135deg,
+    var(--n-text-color),
+    color-mix(in srgb, var(--n-primary-color) 55%, var(--n-text-color))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

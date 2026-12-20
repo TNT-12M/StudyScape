@@ -36,7 +36,7 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/audit" @click="closeOnMobile">
           <span class="menu-icon">🛡️</span><span class="menu-text">审核中心</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/community" @click="closeOnMobile">
+        <RouterLink v-if="session.isRoot" to="/StudyScape/community" @click="closeOnMobile">
           <span class="menu-icon">💬</span><span class="menu-text">社区管理</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/practice-analysis" @click="closeOnMobile">
@@ -57,10 +57,7 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/materials" @click="closeOnMobile">
           <span class="menu-icon">📁</span><span class="menu-text">资料管理</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/material-requests" @click="closeOnMobile">
-          <span class="menu-icon">📝</span><span class="menu-text">资料需求</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/feedback" @click="closeOnMobile">
+        <RouterLink v-if="session.isAdmin" to="/StudyScape/feedback" @click="closeOnMobile">
           <span class="menu-icon">💬</span><span class="menu-text">反馈处理</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/announcements" @click="closeOnMobile">
@@ -279,9 +276,12 @@ async function logout() {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background: rgba(23, 32, 51, 0.82);
-  backdrop-filter: blur(8px);
-  color: #fff;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--n-text-color);
   transition: transform 0.25s ease;
   z-index: 100;
 }
@@ -298,8 +298,14 @@ async function logout() {
   font-size: 22px;
 }
 .logo-text {
-  background: linear-gradient(135deg, #fff, #b9c3d6);
+  letter-spacing: -0.02em;
+  background: linear-gradient(
+    135deg,
+    var(--n-text-color),
+    color-mix(in srgb, var(--n-primary-color) 65%, var(--n-text-color))
+  );
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .admin-menu {
@@ -310,12 +316,13 @@ async function logout() {
 .admin-menu a,
 .back-user {
   display: flex;
+  position: relative;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  color: #b9c3d6;
+  color: var(--n-text-color-2);
   text-decoration: none;
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 14px;
   transition:
     background-color 0.15s,
@@ -324,8 +331,25 @@ async function logout() {
 .admin-menu a:hover,
 .admin-menu a.router-link-active,
 .back-user:hover {
-  color: #fff;
-  background: #2a3957;
+  color: var(--n-text-color);
+  background: var(--glass-hover);
+  box-shadow:
+    var(--glass-highlight),
+    0 4px 14px rgba(31, 38, 135, 0.06);
+}
+.admin-menu a.router-link-active::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: var(--n-primary-color);
+}
+.admin-menu a.router-link-active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--n-primary-color) 14%, transparent), var(--glass-hover));
 }
 .menu-icon {
   font-size: 16px;
@@ -364,9 +388,10 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--n-border-color);
-  background: color-mix(in srgb, var(--n-color) 78%, transparent);
-  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
   font-weight: 600;
 }
 .header-left {
@@ -528,10 +553,10 @@ async function logout() {
 
   .admin-header {
     padding: 0 14px;
-    height: 56px;
+    height: 52px;
   }
   .admin-content {
-    padding: 16px 14px;
+    padding: 12px 10px;
   }
   .page-title {
     font-size: 14px;

@@ -37,12 +37,12 @@
         <n-gi>
           <n-card :bordered="false" class="game-card">
             <div class="game-cover island-cover">
-              <span class="cover-emoji">🏝️</span>
-              <span class="cover-title">化学小岛</span>
+              <span class="cover-emoji">🪐</span>
+              <span class="cover-title">化学星球</span>
             </div>
-            <h3>化学小岛</h3>
+            <h3>化学星球</h3>
             <p class="muted">
-              六座化学关卡串成一座小岛：通关保存进度、每天打卡、参与小岛榜单。
+              六座化学关卡串成一颗星球：通关保存进度、每天打卡、参与星球榜单。
             </p>
             <n-space align="center" justify="space-between">
               <n-tag size="small" type="success">
@@ -54,7 +54,7 @@
                 </template>
               </n-tag>
               <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
-                登上小岛
+                登上星球
               </n-button>
             </n-space>
           </n-card>
@@ -63,7 +63,7 @@
 
       <n-card title="接下来" :bordered="false">
         <n-list>
-          <n-list-item><n-thing title="更多学科小岛" description="物理岛、生物岛、数学岛会复用同一套进度/打卡/榜单底座。" /></n-list-item>
+          <n-list-item><n-thing title="更多学科星球" description="物理星球、生物星球、数学星球会复用同一套进度/打卡/榜单底座。" /></n-list-item>
           <n-list-item><n-thing title="题库联动" description="PK 擂台赛的题目可从 StudyScape 题库按学科/难度自动取题。" /></n-list-item>
           <n-list-item><n-thing title="班级对战" description="后续可加入房间码、班级榜单与赛季。" /></n-list-item>
         </n-list>
@@ -95,8 +95,12 @@ onMounted(async () => {
 
 <style scoped>
 .hub-hero {
-  background: linear-gradient(135deg, #172033, #2b3a55);
-  color: #fff;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--n-primary-color) 22%, transparent), transparent 65%),
+    var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  color: var(--n-text-color);
 }
 .hub-hero-inner {
   display: flex;
@@ -113,7 +117,7 @@ onMounted(async () => {
 }
 .hub-hero p {
   margin: 0;
-  color: #c7d0de;
+  color: var(--n-text-color-2);
   line-height: 1.8;
 }
 .game-card {

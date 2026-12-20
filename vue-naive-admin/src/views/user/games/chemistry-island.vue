@@ -4,12 +4,12 @@
       <n-card :bordered="false" class="island-card">
         <template #header>
           <n-space align="center" size="small" wrap>
-            <span class="island-title">🏝️ 化学小岛</span>
+            <span class="island-title">🪐 化学星球</span>
             <n-tag size="small" type="success">
               已通关 {{ aggregate.cleared }} 关
             </n-tag>
             <n-tag size="small" type="warning">
-              小岛积分 {{ aggregate.score }}
+              星球积分 {{ aggregate.score }}
             </n-tag>
             <n-tag size="small" type="info">
               排名 {{ myRank || '未上榜' }}
@@ -106,12 +106,12 @@
                 </div>
               </n-space>
             </template>
-            <n-empty v-else description="点击上方小岛上的站点" />
+            <n-empty v-else description="点击上方星球上的站点" />
           </n-card>
         </n-gi>
 
         <n-gi>
-          <n-card title="小岛榜单" :bordered="false">
+          <n-card title="星球榜单" :bordered="false">
             <template #header-extra>
               <n-button size="small" :loading="loading" @click="load">
                 刷新
@@ -184,7 +184,7 @@
           </p>
           <n-space justify="center">
             <n-button @click="quiz.show = false">
-              返回小岛
+              返回星球
             </n-button>
             <n-button type="primary" @click="startLevel(quiz.level)">
               再挑战一次
@@ -267,7 +267,7 @@ async function load() {
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
       selectedKey.value = nodes.value[0].key
   }
-  catch (e) { $message.error(e.message || '小岛加载失败') }
+  catch (e) { $message.error(e.message || '星球加载失败') }
   finally { loading.value = false }
 }
 
@@ -586,7 +586,7 @@ onMounted(load)
 
 @media (max-width: 900px) {
   .island-map {
-    height: 330px;
+    height: 280px;
   }
   .node {
     width: 74px;
