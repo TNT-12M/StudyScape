@@ -22,12 +22,48 @@ function questionApiResponse(int $status, bool $success, string $message, $data 
 
 function questionApiMarkdown(): string {
     return <<<'MD'
-# StudyScape 题库批量上传 API
+# StudyScape 题库 API
 
-## 请求
+所有业务接口均使用 `Authorization: Bearer ssq_...` 鉴权。
+
+## 分页查询与搜索题目
+
+- 地址：`GET /question-api.php?action=questions`
+- 默认第 1 页，每页 100 题
+- `page_size` 最小 1、最大 1000
+
+可传参数：
+
+| 参数 | 说明 |
+|---|---|
+| page | 页码，默认 1 |
+| page_size | 每页题数，默认 100，最大 1000 |
+| keyword | 搜索题干、答案和解析 |
+| subject | 按科目精确筛选 |
+| education_level | 按学段筛选：`junior` 或 `senior` |
+| question_type | 按题型精确筛选 |
+| category | 按分类精确筛选 |
+| id | 查看指定 ID 的单道题；传入后忽略其他筛选参数 |
+
+示例：
+
+```bash
+curl -H "Authorization: Bearer ssq_..." \
+  "https://你的域名/question-api.php?action=questions&page=2&page_size=50&subject=数学&keyword=函数"
+```
+
+查看单道题：
+
+```bash
+curl -H "Authorization: Bearer ssq_..." \
+  "https://你的域名/question-api.php?action=questions&id=123"
+```
+
+分页响应包含 `questions` 和 `pagination`，其中 `pagination` 提供 `page`、`page_size`、`total` 和 `total_pages`。
+
+## 批量上传题目
 
 - 地址：`POST /question-api.php`
-- 鉴权：`Authorization: Bearer ssq_...`
 - Content-Type：`application/json`
 - 单次请求上限：52 MB
 
@@ -84,6 +120,21 @@ MD;
 }
 
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'questions') {
+    if (!questionApiAuthenticate($db)) {
+        header('WWW-Authenticate: Bearer');
+        questionApiResponse(401, false, 'API 密钥错误、未启用或缺失');
+    }
+    try {
+        $data = questionApiGetQuestions($db, $_GET);
+        if (array_key_exists('question', $data) && $data['question'] === null) questionApiResponse(404, false, '题目不存在');
+        questionApiResponse(200, true, '题库数据获取成功', $data);
+    } catch (Throwable $e) {
+        error_log('question api query failed: ' . $e->getMessage());
+        questionApiResponse(500, false, '题库数据获取失败，请稍后重试');
+    }
+}
+
 if ($method === 'GET') {
     $markdown = questionApiMarkdown();
     if (isset($_GET['download']) && (string)$_GET['download'] === '1') {
@@ -96,7 +147,7 @@ if ($method === 'GET') {
     header('Content-Type: text/html; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     $escaped = htmlspecialchars($markdown, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    echo '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyScape 题库 API 文档</title><style>body{max-width:960px;margin:40px auto;padding:0 20px;font:16px/1.7 system-ui,sans-serif;color:#1f2937}h1{color:#111827}pre{padding:24px;overflow:auto;background:#f3f4f6;border-radius:10px;white-space:pre-wrap}a{color:#2563eb}</style></head><body><h1>StudyScape 题库批量上传 API</h1><p><a href="?download=1">下载 Markdown 文档</a></p><pre>' . $escaped . '</pre></body></html>';
+    echo '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyScape 题库 API 文档</title><style>body{max-width:960px;margin:40px auto;padding:0 20px;font:16px/1.7 system-ui,sans-serif;color:#1f2937}h1{color:#111827}pre{padding:24px;overflow:auto;background:#f3f4f6;border-radius:10px;white-space:pre-wrap}a{color:#2563eb}</style></head><body><h1>StudyScape 题库 API</h1><p><a href="?download=1">下载 Markdown 文档</a></p><pre>' . $escaped . '</pre></body></html>';
     exit;
 }
 

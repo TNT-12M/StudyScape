@@ -75,14 +75,14 @@
               <n-gi>
                 <n-form-item label="会员状态">
                   <n-space align="center">
-                    <n-tag v-if="session.user?.is_member" type="success" size="small">
-                      💎 会员
+                    <n-tag v-if="platform.vipActive" type="warning" size="small">
+                      VIP {{ platform.vipLevel }} 级
                     </n-tag>
                     <n-tag v-else size="small">
                       普通用户
                     </n-tag>
-                    <span v-if="session.user?.is_member && session.user?.member_until" class="member-tip">
-                      有效期至 {{ session.user.member_until }}
+                    <span v-if="platform.vipActive && platform.user?.vip?.expires_at" class="member-tip">
+                      有效期至 {{ platform.user.vip.expires_at }}
                     </span>
                   </n-space>
                 </n-form-item>

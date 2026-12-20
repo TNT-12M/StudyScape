@@ -70,6 +70,69 @@ function questionApiAuthenticate(SQLite3 $db): ?array {
     return dbFetchOne($db, "SELECT id, name, key_prefix FROM main.api_keys WHERE key_hash=? AND status='active'", [$hash]);
 }
 
+function questionApiGetQuestions(SQLite3 $db, array $query): array {
+    $id = (int)($query['id'] ?? 0);
+    $page = max(1, (int)($query['page'] ?? 1));
+    $pageSize = min(1000, max(1, (int)($query['page_size'] ?? 100)));
+    $where = [];
+    $params = [];
+
+    if ($id > 0) {
+        $where[] = 'id=?';
+        $params[] = $id;
+    } else {
+        $keyword = trim((string)($query['keyword'] ?? ''));
+        if ($keyword !== '') {
+            $where[] = '(content LIKE ? OR correct_answer LIKE ? OR explanation LIKE ?)';
+            $pattern = '%' . $keyword . '%';
+            array_push($params, $pattern, $pattern, $pattern);
+        }
+        foreach (['subject', 'education_level', 'question_type', 'category'] as $field) {
+            $value = trim((string)($query[$field] ?? ''));
+            if ($value !== '') {
+                $where[] = $field . '=?';
+                $params[] = $value;
+            }
+        }
+    }
+
+    $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+    $fields = 'id, subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, created_at, updated_at, is_html';
+    if ($id > 0) {
+        $question = dbFetchOne($db, "SELECT {$fields} FROM qdb.questions{$whereSql} LIMIT 1", $params);
+        if (!$question) return ['question' => null];
+        questionApiDecodeQuestion($question);
+        return ['question' => $question];
+    }
+
+    $totalRow = dbFetchOne($db, "SELECT COUNT(*) AS total FROM qdb.questions{$whereSql}", $params);
+    $offset = ($page - 1) * $pageSize;
+    $questions = dbFetchAll($db, "SELECT {$fields} FROM qdb.questions{$whereSql} ORDER BY id ASC LIMIT {$pageSize} OFFSET {$offset}", $params);
+    foreach ($questions as &$question) questionApiDecodeQuestion($question);
+    unset($question);
+    $total = (int)($totalRow['total'] ?? 0);
+    return [
+        'questions' => $questions,
+        'pagination' => [
+            'page' => $page,
+            'page_size' => $pageSize,
+            'total' => $total,
+            'total_pages' => $total === 0 ? 0 : (int)ceil($total / $pageSize),
+        ],
+    ];
+}
+
+function questionApiDecodeQuestion(array &$question): void {
+    foreach (['id', 'difficulty', 'is_html'] as $field) {
+        if (array_key_exists($field, $question) && $question[$field] !== null) $question[$field] = (int)$question[$field];
+    }
+    if (array_key_exists('points', $question) && $question['points'] !== null) $question['points'] = (float)$question['points'];
+    if (isset($question['options']) && is_string($question['options']) && $question['options'] !== '') {
+        $decoded = json_decode($question['options'], true);
+        if (json_last_error() === JSON_ERROR_NONE) $question['options'] = $decoded;
+    }
+}
+
 function questionApiBatchInsert(SQLite3 $db, array $questions): array {
     $inserted = 0;
     $skipped = 0;
