@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 22;
+$MIGRATION_VERSION = 23;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -602,7 +602,7 @@ _runOnce($db, 21, '作文素材手动库 writing_materials', function() use ($db
     $db->exec("CREATE INDEX IF NOT EXISTS idx_writing_materials_lang ON writing_materials(lang, is_active)");
 });
 
-_runOnce($db, 22, '题库外部 API 密钥 api_keys', function() use ($db) {
+$createApiKeysTable = static function() use ($db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS main.api_keys (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -616,4 +616,7 @@ _runOnce($db, 22, '题库外部 API 密钥 api_keys', function() use ($db) {
         last_used_ip TEXT
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS main.idx_api_keys_status ON api_keys(status)");
-});
+};
+
+_runOnce($db, 22, '题库外部 API 密钥 api_keys', $createApiKeysTable);
+_runOnce($db, 23, '修复缺失的题库外部 API 密钥表', $createApiKeysTable);
