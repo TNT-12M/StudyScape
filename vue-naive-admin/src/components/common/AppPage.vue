@@ -42,13 +42,13 @@ const backTopBottom = computed(() => (width.value <= 768 ? 84 : 20))
 
 <style scoped>
 .app-page {
-  background: #f5f6fb;
+  background: transparent;
 }
 .app-page-body {
   min-width: 0;
 }
 :global(html.dark) .app-page {
-  background: #121212;
+  background: transparent;
 }
 /* 有全局壁纸时，内容区改为半透明遮罩，让壁纸透出且文字仍然可读 */
 .app-page--wallpaper {

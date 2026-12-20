@@ -511,7 +511,7 @@ async function doReset() {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: linear-gradient(135deg, #eef4ff, #f8fafc 55%, #e8f7f4);
+  background: transparent;
   position: relative;
 }
 .back-home {
@@ -535,9 +535,8 @@ async function doReset() {
   text-decoration: none;
 }
 .login-card {
-  width: min(440px, 100%);
-  padding: 18px 12px;
-  box-shadow: 0 20px 60px rgb(28 49 84 / 12%);
+  width: min(460px, 100%);
+  padding: 24px 18px;
 }
 .login-heading {
   display: flex;

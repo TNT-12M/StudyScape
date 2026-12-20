@@ -269,9 +269,12 @@ async function logout() {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background: rgba(23, 32, 51, 0.82);
-  backdrop-filter: blur(8px);
-  color: #fff;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--n-text-color);
   transition: transform 0.25s ease;
   z-index: 100;
 }
@@ -288,9 +291,7 @@ async function logout() {
   font-size: 22px;
 }
 .logo-text {
-  background: linear-gradient(135deg, #fff, #b9c3d6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--n-text-color);
 }
 .admin-menu {
   display: flex;
@@ -303,9 +304,9 @@ async function logout() {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  color: #b9c3d6;
+  color: var(--n-text-color-2);
   text-decoration: none;
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 14px;
   transition:
     background-color 0.15s,
@@ -314,8 +315,11 @@ async function logout() {
 .admin-menu a:hover,
 .admin-menu a.router-link-active,
 .back-user:hover {
-  color: #fff;
-  background: #2a3957;
+  color: var(--n-text-color);
+  background: var(--glass-hover);
+  box-shadow:
+    var(--glass-highlight),
+    0 4px 14px rgba(31, 38, 135, 0.06);
 }
 .menu-icon {
   font-size: 16px;
@@ -349,9 +353,10 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--n-border-color);
-  background: color-mix(in srgb, var(--n-color) 78%, transparent);
-  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
   font-weight: 600;
 }
 .header-left {

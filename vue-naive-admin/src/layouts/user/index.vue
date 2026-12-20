@@ -414,9 +414,12 @@ async function logout() {
   flex: 0 0 232px;
   min-height: 100vh;
   padding: 26px 14px;
-  background: rgba(23, 32, 51, 0.82);
-  backdrop-filter: blur(8px);
-  color: #fff;
+  background: var(--glass-bg-soft);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--n-text-color);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -432,7 +435,7 @@ async function logout() {
 .user-brand span {
   display: block;
   margin-top: 7px;
-  color: #9eabc1;
+  color: var(--n-text-color-3);
   font-size: 12px;
 }
 .user-menu {
@@ -445,9 +448,9 @@ async function logout() {
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  color: #b9c3d6;
+  color: var(--n-text-color-2);
   text-decoration: none;
-  border-radius: 6px;
+  border-radius: 12px;
   font-size: 14px;
   transition:
     background-color 0.15s,
@@ -464,8 +467,11 @@ async function logout() {
 }
 .user-menu a:hover,
 .user-menu a.is-active {
-  color: #fff;
-  background: #2a3957;
+  color: var(--n-text-color);
+  background: var(--glass-hover);
+  box-shadow:
+    var(--glass-highlight),
+    0 4px 14px rgba(31, 38, 135, 0.06);
 }
 .back-admin {
   margin-top: auto;
@@ -473,14 +479,14 @@ async function logout() {
   align-items: center;
   gap: 10px;
   padding: 11px 14px;
-  color: #b9c3d6;
+  color: var(--n-text-color-2);
   text-decoration: none;
-  border-radius: 6px;
+  border-radius: 12px;
   font-size: 13px;
 }
 .back-admin:hover {
-  color: #fff;
-  background: #2a3957;
+  color: var(--n-text-color);
+  background: var(--glass-hover);
 }
 
 .user-main {
@@ -496,9 +502,10 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--n-border-color);
-  background: color-mix(in srgb, var(--n-color) 78%, transparent);
-  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -542,9 +549,10 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--n-border-color);
-  background: color-mix(in srgb, var(--n-color) 78%, transparent);
-  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -581,10 +589,11 @@ async function logout() {
   right: 0;
   height: 54px;
   display: flex;
-  background: color-mix(in srgb, var(--n-color) 82%, transparent);
-  backdrop-filter: blur(10px);
-  border-top: 1px solid var(--n-border-color);
-  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1px solid var(--glass-border);
+  box-shadow: 0 -8px 30px rgba(31, 38, 135, 0.08);
   z-index: 100;
   padding-bottom: env(safe-area-inset-bottom, 0);
 }

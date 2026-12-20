@@ -18,6 +18,7 @@ import { setupNaiveDiscreteApi } from './utils'
 import { applyFavicon } from './utils/site-icon'
 import '@/styles/reset.css'
 import '@/styles/global.css'
+import '@/styles/glass.css'
 import 'uno.css'
 
 async function bootstrap() {

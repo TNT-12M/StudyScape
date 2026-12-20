@@ -19,7 +19,19 @@ export const naiveThemeOverrides = {
     primaryColorHover: '#316C72E3',
     primaryColorPressed: '#2B4C59FF',
     primaryColorSuppl: '#316C72E3',
+    borderRadius: '12px',
+    borderRadiusSmall: '9px',
+    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+    fontSize: '14px',
+    heightMedium: '36px',
   },
+  Card: { borderRadius: '20px', paddingMedium: '20px 22px' },
+  Button: { borderRadiusMedium: '12px', borderRadiusSmall: '10px', fontWeight: '600' },
+  Input: { borderRadius: '12px' },
+  Select: { borderRadius: '12px' },
+  Modal: { borderRadius: '24px' },
+  DataTable: { borderRadius: '16px' },
+  Tabs: { tabFontWeightActive: '700' },
 }
 
 export const basePermissions = [
