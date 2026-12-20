@@ -301,6 +301,7 @@ async function logout() {
 .admin-menu a,
 .back-user {
   display: flex;
+  position: relative;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -320,6 +321,17 @@ async function logout() {
   box-shadow:
     var(--glass-highlight),
     0 4px 14px rgba(31, 38, 135, 0.06);
+}
+.admin-menu a.router-link-active::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: var(--n-primary-color);
 }
 .menu-icon {
   font-size: 16px;

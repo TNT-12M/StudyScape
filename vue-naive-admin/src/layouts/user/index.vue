@@ -445,6 +445,7 @@ async function logout() {
 }
 .user-menu a {
   display: flex;
+  position: relative;
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
@@ -472,6 +473,17 @@ async function logout() {
   box-shadow:
     var(--glass-highlight),
     0 4px 14px rgba(31, 38, 135, 0.06);
+}
+.user-menu a.is-active::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: var(--n-primary-color);
 }
 .back-admin {
   margin-top: auto;
