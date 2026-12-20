@@ -237,6 +237,9 @@ function gameAction($db, string $action): void {
             $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
             if (array_key_exists((string)$attempt, $attempts)) jsonOut(false, '本次作答已经判过分');
             $correctAnswer = (int)$questions[$key]['answer'];
+            if ($attempt === 1 && (!array_key_exists('0', $attempts) || (int)$attempts['0'] === $correctAnswer)) {
+                jsonOut(false, '当前题目不能补答');
+            }
             $attempts[(string)$attempt] = $picked;
             $answered[$key] = $attempts;
             dbQuery($db, 'UPDATE game_pk_sessions SET answered=? WHERE token=? AND user_id=?', [json_encode($answered), $token, $uid]);
