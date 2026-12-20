@@ -262,12 +262,20 @@ onMounted(async () => {
   gap: 20px;
   padding: 28px;
   margin-bottom: 20px;
-  border-radius: 12px;
-  background: linear-gradient(120deg, #e9f1ff, #f5fbff);
+  border-radius: 20px;
+  border: 1px solid var(--glass-border);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--n-primary-color) 14%, transparent), transparent 62%),
+    var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
 }
 :global(html.dark) .hero {
-  background: linear-gradient(120deg, rgba(59, 130, 246, 0.16), rgba(39, 210, 191, 0.08));
-  border: 1px solid var(--n-border-color);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--n-primary-color) 24%, transparent), transparent 62%),
+    var(--glass-bg);
+  border: 1px solid var(--glass-border);
 }
 :global(html.dark) .eyebrow {
   color: #7aa7ff;

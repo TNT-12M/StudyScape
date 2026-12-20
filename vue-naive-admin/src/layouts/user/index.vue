@@ -135,9 +135,15 @@
         </button>
       </header>
 
-      <main class="user-content" :class="{ 'user-content--mobile': isMobile }">
+      <main
+        class="user-content"
+        :class="{ 'user-content--mobile': isMobile }"
+        @touchstart.passive="onTouchStart"
+        @touchmove.passive="onTouchMove"
+        @touchend.passive="onTouchEnd"
+      >
         <RouterView v-slot="{ Component }">
-          <transition name="page-fade" mode="out-in">
+          <transition :name="pageTransition" mode="out-in">
             <component :is="Component" :key="$route.fullPath" />
           </transition>
         </RouterView>
@@ -145,6 +151,13 @@
 
       <!-- ============ MOBILE: 底部 tab bar ============ -->
       <nav v-if="isMobile" class="mobile-tabbar">
+        <span
+          class="tab-indicator"
+          :style="{
+            transform: `translateX(${Math.max(activeModuleIndex, 0) * 100}%)`,
+            opacity: activeModuleIndex < 0 ? 0 : 1,
+          }"
+        />
         <RouterLink to="/app" exact-active-class="is-active" class="mobile-tab-item">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
           <span>首页</span>
@@ -179,6 +192,17 @@
             <span>{{ session.user?.username || '未登录' }}</span>
           </div>
         </template>
+        <div class="drawer-quick-modules">
+          <RouterLink
+            v-for="item in quickModules" :key="item.path"
+            :to="item.path"
+            class="qm-pill"
+            :class="{ active: activeModuleIndex === item.index }"
+            @click="mobileDrawerShow = false"
+          >
+            <span>{{ item.icon }}</span>{{ item.label }}
+          </RouterLink>
+        </div>
         <div class="mobile-drawer-menu">
           <div class="drawer-section-title">
             学习
@@ -295,7 +319,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { phpNotificationApi } from '@/api/php-modules'
 import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
@@ -373,6 +397,87 @@ const currentTitle = computed(() => {
   if (path.startsWith('/app/profile'))
     return '个人资料'
   return routeTitleMap[path] || '学习中心'
+})
+
+/* ---------------- 移动端：左右滑动切换模块 ---------------- */
+const mobileModules = ['/app', '/app/practice', '/app/papers', '/app/materials', '/app/profile']
+const quickModules = mobileModules.map((path, index) => ({
+  path,
+  index,
+  label: ['首页', '刷题', '考试', '资料', '我的'][index],
+  icon: ['🏠', '✏️', '📝', '📁', '👤'][index],
+}))
+const slideDirection = ref('left')
+const swipe = { x: 0, y: 0, tracking: false }
+
+function moduleIndex(path) {
+  if (!path)
+    return -1
+  if (path === '/app')
+    return 0
+  return mobileModules.findIndex((p, idx) => idx > 0 && path.startsWith(p))
+}
+
+const activeModuleIndex = computed(() => moduleIndex(route.path))
+
+const pageTransition = computed(() => {
+  if (!isMobile.value)
+    return 'page-fade'
+  return slideDirection.value === 'left' ? 'page-slide-left' : 'page-slide-right'
+})
+
+// 横向交互控件内不抢手势，避免和轮播 / 表格 / 游戏冲突
+const NO_SWIPE = '.n-tabs, .n-carousel, .n-data-table, .island-map, iframe, input, textarea, select, .n-base-selection, .n-radio-group, [data-no-swipe]'
+
+function onTouchStart(event) {
+  if (!isMobile.value || event.touches.length !== 1 || event.target?.closest?.(NO_SWIPE)) {
+    swipe.tracking = false
+    return
+  }
+  swipe.x = event.touches[0].clientX
+  swipe.y = event.touches[0].clientY
+  swipe.tracking = true
+}
+
+function onTouchMove(event) {
+  if (!swipe.tracking || event.touches.length !== 1)
+    return
+  const touch = event.touches[0]
+  // 纵向意图更明显时让位给页面滚动
+  if (Math.abs(touch.clientY - swipe.y) > Math.abs(touch.clientX - swipe.x) + 24)
+    swipe.tracking = false
+}
+
+function onTouchEnd(event) {
+  if (!swipe.tracking)
+    return
+  swipe.tracking = false
+  const touch = event.changedTouches[0]
+  const dx = touch.clientX - swipe.x
+  const dy = touch.clientY - swipe.y
+  if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.4)
+    return
+  const index = activeModuleIndex.value
+  if (index < 0)
+    return
+  const next = dx < 0 ? index + 1 : index - 1
+  if (next < 0 || next >= mobileModules.length)
+    return
+  slideDirection.value = dx < 0 ? 'left' : 'right'
+  try {
+    navigator.vibrate?.(8)
+  }
+  catch {}
+  router.push(mobileModules[next])
+}
+
+watch(() => route.path, (to, from) => {
+  if (!isMobile.value)
+    return
+  const toIndex = moduleIndex(to)
+  const fromIndex = moduleIndex(from)
+  if (toIndex >= 0 && fromIndex >= 0 && toIndex !== fromIndex)
+    slideDirection.value = toIndex > fromIndex ? 'left' : 'right'
 })
 
 onMounted(() => {
@@ -620,13 +725,30 @@ async function logout() {
   text-decoration: none;
   font-size: 11px;
   padding: 6px 0;
-  transition: color 0.15s;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 .mobile-tab-item:hover {
   color: var(--n-primary-color);
 }
 .mobile-tab-item.is-active {
   color: var(--n-primary-color);
+  transform: translateY(-1px);
+}
+.mobile-tab-item.is-active svg {
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--n-primary-color) 45%, transparent));
+}
+.tab-indicator {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 20%;
+  height: 3px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--n-primary-color), transparent);
+  transition: transform 0.36s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 /* 汉堡抽屉 */
@@ -642,6 +764,46 @@ async function logout() {
 .mobile-drawer-brand span {
   font-size: 12px;
   color: var(--n-text-color-3);
+}
+.drawer-quick-modules {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 10px 4px 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.drawer-quick-modules::-webkit-scrollbar {
+  display: none;
+}
+.qm-pill {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-text-color-2);
+  text-decoration: none;
+  background: var(--glass-bg-soft);
+  border: 1px solid var(--glass-border-soft);
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+.qm-pill.active {
+  color: var(--n-primary-color);
+  border-color: color-mix(in srgb, var(--n-primary-color) 45%, transparent);
+  background: color-mix(in srgb, var(--n-primary-color) 12%, var(--glass-bg-soft));
+}
+.qm-pill:active {
+  transform: scale(0.97);
 }
 .mobile-drawer-menu {
   display: flex;
@@ -724,6 +886,38 @@ async function logout() {
 .page-fade-enter-from,
 .page-fade-leave-to {
   opacity: 0;
+}
+
+/* 左右滑动切换：带轻微缩放与柔化，接近 iOS 的手感 */
+.page-slide-left-enter-active,
+.page-slide-left-leave-active,
+.page-slide-right-enter-active,
+.page-slide-right-leave-active {
+  transition:
+    opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+    filter 0.3s ease;
+  will-change: transform, opacity;
+}
+.page-slide-left-enter-from {
+  opacity: 0;
+  transform: translate3d(28px, 0, 0) scale(0.985);
+  filter: blur(1px);
+}
+.page-slide-left-leave-to {
+  opacity: 0;
+  transform: translate3d(-22px, 0, 0) scale(0.99);
+  filter: blur(1px);
+}
+.page-slide-right-enter-from {
+  opacity: 0;
+  transform: translate3d(-28px, 0, 0) scale(0.985);
+  filter: blur(1px);
+}
+.page-slide-right-leave-to {
+  opacity: 0;
+  transform: translate3d(22px, 0, 0) scale(0.99);
+  filter: blur(1px);
 }
 
 /* 桌面端窄屏兼容（800-1024px 平板） */
