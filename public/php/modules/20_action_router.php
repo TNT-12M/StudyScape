@@ -723,6 +723,9 @@ if ($action) {
 
             // ==================== 首页公开概览（未登录即可访问，访客展示平台信息） ====================
             case 'public_overview':
+                $cachedOverview = publicOverviewCacheRead();
+                if ($cachedOverview !== null) jsonOut(true, '', $cachedOverview);
+
                 $typeLabels = [
                     'single'   => '单选题',
                     'multiple' => '多选题',
@@ -731,8 +734,6 @@ if ($action) {
                 ];
                 // 1) 统计
                 $question_count = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM questions")['c'] ?? 0);
-                $row = dbFetchOne($db, "SELECT COUNT(DISTINCT subject) AS c FROM questions");
-                $subject_count = (int)($row['c'] ?? 0);
                 $row = dbFetchOne($db, "SELECT COUNT(*) AS c FROM papers WHERE is_published=1");
                 $published_paper_count = (int)($row['c'] ?? 0);
                 $row = dbFetchOne($db, "SELECT COUNT(*) AS c FROM materials");
@@ -755,40 +756,39 @@ if ($action) {
                     if (!$found) $types[] = ['key' => $k, 'label' => $l, 'count' => 0];
                 }
 
-                // 3) 科目列表
-                $rows = dbFetchAll($db, "SELECT DISTINCT subject FROM questions WHERE subject IS NOT NULL AND subject<>'' ORDER BY subject ASC");
-                $subjects = array_map(function($r){ return $r['subject']; }, $rows);
+                // 3) 科目列表与题目按科目分布共用一次聚合
+                $allSubjectRows = dbFetchAll($db, "SELECT subject, COUNT(*) AS c FROM questions WHERE subject IS NOT NULL GROUP BY subject ORDER BY subject ASC");
+                $subject_count = count($allSubjectRows);
+                $subjectRows = array_values(array_filter($allSubjectRows, static fn($r) => $r['subject'] !== ''));
+                $subjects = array_column($subjectRows, 'subject');
+                $bySubjectRows = $subjectRows;
+                usort($bySubjectRows, static fn($a, $b) => (int)$b['c'] <=> (int)$a['c']);
+                $bySubject = array_map(function($r){
+                    return ['subject' => $r['subject'], 'count' => (int)$r['c']];
+                }, $bySubjectRows);
 
                 // 4) 已发布试卷（最多 6 份，按 id 倒序 = 最近发布）
                 // 注意：papers 表没有 subject 列，科目从关联题目中派生（取该试卷题量最多的科目）
-                $rows = dbFetchAll($db, "SELECT id, name, description, duration_minutes, created_at
-                                          FROM papers WHERE is_published=1 ORDER BY id DESC LIMIT 6");
-                $papers = [];
-                foreach ($rows as $r) {
-                    $pid = (int)$r['id'];
-                    $cnt = dbFetchOne($db, "SELECT COUNT(*) AS c FROM paper_questions WHERE paper_id=?", [$pid]);
-                    // 从关联题目的科目中派生（出现次数最多的 subject）
-                    $subjRow = dbFetchOne($db,
-                        "SELECT q.subject AS s, COUNT(*) AS c
-                         FROM paper_questions pq JOIN questions q ON q.id=pq.question_id
-                         WHERE pq.paper_id=? GROUP BY q.subject ORDER BY c DESC LIMIT 1",
-                        [$pid]
-                    );
-                    $papers[] = [
-                        'id' => $pid,
+                $rows = dbFetchAll($db, "SELECT p.id, p.name, p.description, p.duration_minutes, p.created_at,
+                                                 COUNT(pq.question_id) AS question_count,
+                                                 (SELECT q2.subject
+                                                    FROM paper_questions pq2 JOIN questions q2 ON q2.id=pq2.question_id
+                                                   WHERE pq2.paper_id=p.id
+                                                   GROUP BY q2.subject ORDER BY COUNT(*) DESC, q2.subject ASC LIMIT 1) AS subject
+                                          FROM papers p LEFT JOIN paper_questions pq ON pq.paper_id=p.id
+                                          WHERE p.is_published=1
+                                          GROUP BY p.id, p.name, p.description, p.duration_minutes, p.created_at
+                                          ORDER BY p.id DESC LIMIT 6");
+                $papers = array_map(static function($r) {
+                    return [
+                        'id' => (int)$r['id'],
                         'name' => $r['name'],
                         'description' => $r['description'],
-                        'subject' => $subjRow['s'] ?? null,
+                        'subject' => $r['subject'] ?? null,
                         'duration_minutes' => (int)$r['duration_minutes'],
-                        'question_count' => (int)($cnt['c'] ?? 0),
+                        'question_count' => (int)$r['question_count'],
                         'created_at' => $r['created_at']
                     ];
-                }
-
-                // 5) 题目按科目分布（用于饼图展示）
-                $rows = dbFetchAll($db, "SELECT subject, COUNT(*) AS c FROM questions WHERE subject IS NOT NULL AND subject<>'' GROUP BY subject ORDER BY c DESC");
-                $bySubject = array_map(function($r){
-                    return ['subject' => $r['subject'] ?: '未分类', 'count' => (int)$r['c']];
                 }, $rows);
 
                 // 6) 资料按科目统计（可选，丰富展示）
@@ -797,7 +797,7 @@ if ($action) {
                     return ['subject' => $r['subject'] ?: '未分类', 'count' => (int)$r['c']];
                 }, $rows);
 
-                jsonOut(true, '', [
+                $overviewData = [
                     'stats' => [
                         'question_count'        => $question_count,
                         'subject_count'         => $subject_count,
@@ -809,7 +809,9 @@ if ($action) {
                     'subjects'         => $subjects,
                     'published_papers' => $papers,
                     'materials'        => $materials
-                ]);
+                ];
+                publicOverviewCacheWrite($overviewData);
+                jsonOut(true, '', $overviewData);
                 break;
 
             // ==================== 检查会话 ====================
@@ -2611,7 +2613,10 @@ if ($action) {
                 $reason = trim((string)($_POST['reason'] ?? ''));
                 if ($qid <= 0) jsonOut(false, '无效题目 ID');
                 $ok = qualityTrashQuestion($db, $qid, (int)($_SESSION['user_id'] ?? 0), $reason);
-                if ($ok) jsonOut(true, '已移入回收站'); else jsonOut(false, '移入失败');
+                if ($ok) {
+                    publicOverviewCacheInvalidate();
+                    jsonOut(true, '已移入回收站');
+                } else jsonOut(false, '移入失败');
                 break;
 
             case 'quality_restore':
@@ -2619,7 +2624,10 @@ if ($action) {
                 $tid = (int)($_POST['trash_id'] ?? 0);
                 if ($tid <= 0) jsonOut(false, '无效回收站 ID');
                 $ok = qualityRestoreQuestion($db, $tid, (int)($_SESSION['user_id'] ?? 0));
-                if ($ok) jsonOut(true, '已恢复'); else jsonOut(false, '恢复失败');
+                if ($ok) {
+                    publicOverviewCacheInvalidate();
+                    jsonOut(true, '已恢复');
+                } else jsonOut(false, '恢复失败');
                 break;
 
             case 'quality_trash_list':
@@ -2968,6 +2976,7 @@ if ($action) {
                 unset($q);
                 dbQuery($db, 'UPDATE ocr_import_batches SET status=\'committed\', result_json=?, updated_at=CURRENT_TIMESTAMP, finished_at=CURRENT_TIMESTAMP WHERE id=?', [json_encode($data, JSON_UNESCAPED_UNICODE), $id]);
                 if ($inserted > 0) {
+                    publicOverviewCacheInvalidate();
                     notifyRootsOnContentUpload('内容管理员完成 OCR 入库', "OCR 批次 #{$id} 本次入库 {$inserted} 道题目，请抽空确认。", $id);
                 }
                 jsonOut(true, '审核题目已入库', ['inserted' => $inserted, 'skipped' => $skipped, 'total' => count($kept)]);
@@ -3420,6 +3429,7 @@ if ($action) {
                 dbQuery($db, "INSERT INTO questions (subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, is_html) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [$subject, $qtype, $category, $educationLevel, $content, $optionsJson, $answer, $explanation, $difficulty, $points, $isHtml]);
                 $newId = (int)$db->lastInsertRowID();
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "题目已保存", ['id' => $newId]);
                 break;
 
@@ -3478,6 +3488,7 @@ if ($action) {
                 $isHtml = preg_match('/<[a-z][\s\S]*>/i', $content) ? 1 : 0;
                 dbQuery($db, "UPDATE questions SET subject=?, question_type=?, category=?, education_level=?, content=?, options=?, correct_answer=?, explanation=?, difficulty=?, points=?, is_html=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
                     [$subject, $qtype, $category, $educationLevel, $content, $optionsJson, $answer, $explanation, $difficulty, $points, $isHtml, $qid]);
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "题目已更新");
                 break;
 
@@ -3499,6 +3510,7 @@ if ($action) {
                     @$db->exec('ROLLBACK');
                     jsonOut(false, "删除失败：" . $e->getMessage());
                 }
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "题目及关联记录已删除");
                 break;
 
@@ -3513,6 +3525,7 @@ if ($action) {
                 $in = implode(',', array_fill(0, count($ids), '?'));
                 $params = array_merge([$level], $ids);
                 dbQuery($db, "UPDATE questions SET education_level=?, updated_at=CURRENT_TIMESTAMP WHERE id IN ($in)", $params);
+                publicOverviewCacheInvalidate();
                 jsonOut(true, '批量移动学段成功', ['updated' => $db->changes()]);
                 break;
 
@@ -3526,6 +3539,7 @@ if ($action) {
                 $category = validateQuestionCategory($_POST['category'] ?? '', '');
                 $in = implode(',', array_fill(0, count($ids), '?'));
                 dbQuery($db, "UPDATE questions SET category=?, updated_at=CURRENT_TIMESTAMP WHERE id IN ($in)", array_merge([$category], $ids));
+                publicOverviewCacheInvalidate();
                 jsonOut(true, '批量修改分类成功', ['updated' => $db->changes()]);
                 break;
 
@@ -3540,6 +3554,7 @@ if ($action) {
                 $subject = normalizeSubject($subject);
                 $in = implode(',', array_fill(0, count($ids), '?'));
                 dbQuery($db, "UPDATE questions SET subject=?, updated_at=CURRENT_TIMESTAMP WHERE id IN ($in)", array_merge([$subject], $ids));
+                publicOverviewCacheInvalidate();
                 jsonOut(true, '批量修改学科成功', ['updated' => $db->changes()]);
                 break;
 
@@ -3562,6 +3577,7 @@ if ($action) {
                     @$db->exec('ROLLBACK');
                     jsonOut(false, '批量删除失败：' . $e->getMessage());
                 }
+                publicOverviewCacheInvalidate();
                 jsonOut(true, '题目及关联记录已批量删除', ['deleted' => count($ids)]);
                 break;
 
@@ -3746,6 +3762,7 @@ if ($action) {
                     jsonOut(false, '特殊题目导入失败：' . $importError->getMessage(), ['stats' => $stats, 'errors' => $errorDetails]);
                 }
                 if ($stats['inserted'] > 0) {
+                    publicOverviewCacheInvalidate();
                     notifyRootsOnContentUpload('内容管理员导入了特殊题目', "本次导入新增 {$stats['inserted']} 道（{$subject}），请抽空确认。", 0);
                 }
                 $message = "导入完成：新增 {$stats['inserted']} / 重复跳过 {$stats['skipped']} / 失败 {$stats['errors']} / 新图片 {$stats['images_downloaded']}";
@@ -3958,6 +3975,7 @@ if ($action) {
                 }
                 $msg = "导入完成: 新增 {$stats['inserted']} / 更新 {$stats['updated']} / 跳过 {$stats['skipped']} / 失败 {$stats['errors']}{$skipDetail}";
                 if (($stats['inserted'] + $stats['updated']) > 0) {
+                    publicOverviewCacheInvalidate();
                     notifyRootsOnContentUpload('内容管理员导入了题目', "本次导入新增 {$stats['inserted']} 道、更新 {$stats['updated']} 道（{$detectedSubject}），请抽空确认。", 0);
                 }
                 jsonOut(true, $msg, [
@@ -4116,6 +4134,7 @@ if ($action) {
                     @$db->exec('ROLLBACK');
                     jsonOut(false, "保存失败：" . $e->getMessage());
                 }
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "试卷已保存", ['paper_id' => $pid]);
                 break;
 
@@ -4132,6 +4151,7 @@ if ($action) {
                 dbQuery($db, "UPDATE papers SET is_published=1, updated_at=CURRENT_TIMESTAMP WHERE id=?", [$pid]);
                 $published = dbFetchOne($db, "SELECT is_published FROM papers WHERE id=?", [$pid]);
                 if (!$published || (int)$published['is_published'] !== 1) jsonOut(false, "发布失败，请稍后重试");
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "已发布", ['paper_id' => $pid]);
                 break;
 
@@ -4145,6 +4165,7 @@ if ($action) {
                 $cnt = (int)dbFetchOne($db, "SELECT COUNT(*) AS c FROM exam_attempts WHERE paper_id=? AND status='submitted'", [$pid])['c'];
                 if ($cnt > 0) jsonOut(false, "已有学生完成此试卷，无法下架");
                 dbQuery($db, "UPDATE papers SET is_published=0, updated_at=CURRENT_TIMESTAMP WHERE id=?", [$pid]);
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "已下架");
                 break;
 
@@ -4170,6 +4191,7 @@ if ($action) {
                     @$db->exec('ROLLBACK');
                     jsonOut(false, "删除失败：" . $e->getMessage());
                 }
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "已删除");
                 break;
 
@@ -4873,6 +4895,7 @@ if ($action) {
                     [$origName, $stored, '', $finalSize, $mime, $subject, $desc, getUid(), $educationLevel, $categoryId > 0 ? $categoryId : null, $finalSha, $sourceSha, 'home', $isPdf ? 1 : null, $watermarkStatus, $watermarkStatus]
                 );
                 $newId = (int)$db->lastInsertRowID();
+                publicOverviewCacheInvalidate();
                 notifyRootsOnContentUpload('内容管理员上传了新资料', '「' . $origName . '」已上传，请抽空确认内容与分类。', $newId);
                 jsonOut(true, "上传成功（家里云存储）", [
                     'material_id' => $newId, 'filename' => $origName,
@@ -4991,6 +5014,7 @@ if ($action) {
                 }
 
                 if ($successCount > 0) {
+                    publicOverviewCacheInvalidate();
                     notifyRootsOnContentUpload('内容管理员批量上传了资料', "本次批量入库 $successCount 个文件，请抽空确认。", 0);
                 }
                 jsonOut(true, "批量入库完成：成功 $successCount 个" . ($errors ? '，' . count($errors) . ' 个跳过' : ''), [
@@ -5014,6 +5038,7 @@ if ($action) {
                 $educationLevel = validateEducationLevel($rawEducationLevel);
                 if ($filename === '') jsonOut(false, '文件名不能为空');
                 dbQuery($db, 'UPDATE materials SET filename=?, subject=?, description=?, education_level=?, category_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=?', [$filename, $subject, $desc, $educationLevel, $categoryId > 0 ? $categoryId : null, $id]);
+                publicOverviewCacheInvalidate();
                 jsonOut(true, '资料信息已更新');
                 break;
 
@@ -5035,6 +5060,7 @@ if ($action) {
                     @$db->exec('ROLLBACK');
                     jsonOut(false, "删除失败：" . $e->getMessage());
                 }
+                publicOverviewCacheInvalidate();
                 jsonOut(true, "已删除");
                 break;
 

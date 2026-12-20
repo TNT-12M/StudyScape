@@ -351,7 +351,7 @@ async function logout() {
   background: var(--n-color-embedded);
 }
 .admin-shell.has-wallpaper .admin-main {
-  background: color-mix(in srgb, var(--n-color-embedded) 68%, transparent);
+  background: color-mix(in srgb, var(--n-color-embedded) 18%, transparent);
   backdrop-filter: blur(2px);
 }
 .admin-header {
@@ -411,12 +411,30 @@ async function logout() {
   box-shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
   backdrop-filter: blur(10px);
 }
+.admin-shell.has-wallpaper .admin-content :deep(.app-page),
+.admin-shell.has-wallpaper .admin-content :deep(.app-page--wallpaper) {
+  background: transparent !important;
+  backdrop-filter: none;
+}
 .admin-shell.has-wallpaper .admin-content :deep(.n-card) {
-  background: color-mix(in srgb, var(--n-color) 76%, transparent);
+  background: color-mix(in srgb, var(--n-color) 54%, transparent) !important;
+  border-color: color-mix(in srgb, var(--n-border-color) 55%, transparent);
 }
 .admin-content :deep(.n-data-table),
 .admin-content :deep(.n-list) {
   background: transparent;
+}
+.admin-shell.has-wallpaper .admin-content :deep(.n-data-table),
+.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-wrapper),
+.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-base-table),
+.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-table),
+.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-th),
+.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-td),
+.admin-shell.has-wallpaper .admin-content :deep(.n-list) {
+  --n-merged-th-color: color-mix(in srgb, var(--n-color) 58%, transparent) !important;
+  --n-merged-td-color: color-mix(in srgb, var(--n-color) 42%, transparent) !important;
+  --n-merged-border-color: color-mix(in srgb, var(--n-border-color) 58%, transparent) !important;
+  background-color: transparent !important;
 }
 
 /* 移动端菜单按钮 */

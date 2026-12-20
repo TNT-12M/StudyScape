@@ -619,6 +619,10 @@ function platformAdminAction($db, string $action): void {
                 jsonOut(false, '审核失败，请重试');
             }
 
+            if ($status === 'approved' && in_array($item['entity_type'], ['question_upload', 'material'], true)) {
+                publicOverviewCacheInvalidate();
+            }
+
             // ---------- 4) 奖励与通知：非关键路径，失败只记日志 ----------
             try {
                 if ($item['entity_type'] === 'question_upload') {
@@ -778,6 +782,7 @@ function platformAdminAction($db, string $action): void {
             $remark = mb_substr(platformReq('remark'), 0, 1000, 'UTF-8');
             $sourceNote = mb_substr(platformReq('source_note'), 0, 500, 'UTF-8');
             dbQuery($db, 'UPDATE materials SET access_level=?, remark=?, source_note=? WHERE id=?', [$access, $remark, $sourceNote, $id]);
+            publicOverviewCacheInvalidate();
             jsonOut(true, '资料元数据已保存', ['id' => $id, 'access_level' => $access]);
             break;
         }

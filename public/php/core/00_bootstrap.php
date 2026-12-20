@@ -52,6 +52,38 @@ if (!function_exists('studyscape_root')) {
     }
 }
 
+if (!function_exists('publicOverviewCachePath')) {
+    function publicOverviewCachePath(): string {
+        return studyscape_root() . '/runtime/cache/public_overview.json';
+    }
+
+    function publicOverviewCacheRead(int $ttl = 300): ?array {
+        $path = publicOverviewCachePath();
+        $mtime = @filemtime($path);
+        if ($mtime === false || $mtime < time() - $ttl) return null;
+        $raw = @file_get_contents($path);
+        if ($raw === false) return null;
+        $data = json_decode($raw, true);
+        return is_array($data) ? $data : null;
+    }
+
+    function publicOverviewCacheWrite(array $data): void {
+        $path = publicOverviewCachePath();
+        $dir = dirname($path);
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) return;
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) return;
+        $tmp = @tempnam($dir, 'public_overview.');
+        if ($tmp === false) return;
+        if (@file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $path)) @unlink($tmp);
+    }
+
+    function publicOverviewCacheInvalidate(): void {
+        $path = publicOverviewCachePath();
+        if (is_file($path)) @unlink($path);
+    }
+}
+
 if (!function_exists('loadEnvFile')) {
     /**
      * 加载 .env 格式文件 (KEY=VALUE, 支持 # 注释, 支持 "val with space" 引号)
