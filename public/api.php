@@ -43,6 +43,7 @@ require_once __DIR__ . '/php/core/20_ai.php';               // AI 答疑：迁�
 
 // ===== 业务模块 =====
 require_once __DIR__ . '/php/modules/21_import_helpers.php'; // importExtractQuestions, pcvl*, examB*
+require_once __DIR__ . '/php/modules/23_question_api.php';    // 外部题库 API + root 密钥管理
 require_once __DIR__ . '/php/modules/24_ai_actions.php';     // AI 答疑 actions
 require_once __DIR__ . '/php/modules/25_platform_user_actions.php';  // 平台运营 · 用户端
 require_once __DIR__ . '/php/modules/26_platform_admin_actions.php'; // 平台运营 · 管理端

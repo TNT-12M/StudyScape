@@ -76,6 +76,7 @@ export const basicRoutes = [
       { name: 'AdminMember', path: 'member', component: () => import('@/views/admin/member/index.vue'), meta: { title: '会员管理', requiresRoot: true } },
       { name: 'AdminOperations', path: 'operations', component: () => import('@/views/admin/operations/index.vue'), meta: { title: '运营中心', requiresRoot: true } },
       { name: 'AdminAi', path: 'ai', component: () => import('@/views/admin/ai/index.vue'), meta: { title: 'AI 管理', requiresRoot: true } },
+      { name: 'AdminApiKeys', path: 'api-keys', component: () => import('@/views/admin/api-keys/index.vue'), meta: { title: 'API 管理', requiresRoot: true } },
       { name: 'AdminAudit', path: 'audit', component: () => import('@/views/admin/audit/index.vue'), meta: { title: '审核中心', requiresPermission: 'question_view' } },
       { name: 'AdminPracticeAnalysis', path: 'practice-analysis', component: () => import('@/views/admin/practice/index.vue'), meta: { title: '刷题分析', requiresRoot: true } },
       { name: 'AdminCommunity', path: 'community', component: () => import('@/views/admin/community/index.vue'), meta: { title: '社区管理', requiresPermission: 'question_view' } },

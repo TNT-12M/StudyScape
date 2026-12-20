@@ -53,6 +53,12 @@ export const phpCheckinApi = {
   submit: data => phpAction('checkin_submit', data),
 }
 
+export const phpQuestionApiKeyApi = {
+  list: () => phpAction('api_key_list'),
+  create: data => phpAction('api_key_create', data),
+  toggle: data => phpAction('api_key_toggle', data),
+}
+
 export const phpQuestionsApi = {
   stats: () => phpAction('question_stats'),
   subjects: data => phpAction('get_subjects', data, { bypassCsrf: true }),

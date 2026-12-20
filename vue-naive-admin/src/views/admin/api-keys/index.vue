@@ -1,0 +1,247 @@
+<template>
+  <AppPage>
+    <NSpace vertical size="large">
+      <n-card title="题目 API" segmented>
+        <NSpace vertical size="large">
+          <n-alert type="info" :show-icon="false">
+            API 密钥仅用于访问题目接口，请勿写入前端代码、公开仓库或发送给无关人员。
+          </n-alert>
+          <n-form-item label="接口地址" :show-feedback="false">
+            <n-input :value="apiEndpoint" readonly>
+              <template #suffix>
+                <NButton text type="primary" @click="copyText(apiEndpoint, '接口地址')">
+                  复制
+                </NButton>
+              </template>
+            </n-input>
+          </n-form-item>
+          <NSpace>
+            <NButton type="primary" tag="a" :href="docsUrl" target="_blank" rel="noopener noreferrer">
+              打开在线文档
+            </NButton>
+            <NButton tag="a" :href="docsDownloadUrl" target="_blank" rel="noopener noreferrer">
+              下载文档
+            </NButton>
+          </NSpace>
+        </NSpace>
+      </n-card>
+
+      <n-card title="创建密钥" segmented>
+        <NSpace align="center" :wrap="true">
+          <n-input
+            v-model:value="keyName"
+            placeholder="请输入密钥名称，例如：数据分析服务"
+            maxlength="50"
+            show-count
+            style="width: min(420px, 100%)"
+            @keyup.enter="createKey"
+          />
+          <NButton type="primary" :loading="creating" @click="createKey">
+            创建密钥
+          </NButton>
+        </NSpace>
+      </n-card>
+
+      <n-card title="密钥列表" segmented>
+        <template #header-extra>
+          <NButton :loading="loading" @click="loadList">
+            刷新
+          </NButton>
+        </template>
+        <n-data-table
+          :columns="columns"
+          :data="items"
+          :loading="loading"
+          :row-key="row => row.id"
+          :scroll-x="1180"
+          :pagination="{ pageSize: 10 }"
+          bordered
+          size="small"
+        />
+        <n-empty v-if="!loading && !items.length" description="暂无 API 密钥" style="padding: 36px 0" />
+      </n-card>
+    </NSpace>
+
+    <n-modal
+      v-model:show="showCreatedKey"
+      preset="card"
+      title="API 密钥创建成功"
+      style="width: min(680px, 94vw)"
+      :mask-closable="false"
+      @after-leave="clearCreatedKey"
+    >
+      <n-alert type="warning" style="margin-bottom: 16px">
+        <template #header>
+          请立即复制并妥善保存
+        </template>
+        完整密钥只显示这一次，关闭弹窗后将无法再次查看。如不慎遗失，请创建新密钥并停用旧密钥。
+      </n-alert>
+      <n-input :value="createdKey" type="textarea" readonly :autosize="{ minRows: 3, maxRows: 6 }" />
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="copyText(createdKey, '完整密钥')">
+            复制密钥
+          </NButton>
+          <NButton type="primary" @click="showCreatedKey = false">
+            我已保存，关闭
+          </NButton>
+        </NSpace>
+      </template>
+    </n-modal>
+  </AppPage>
+</template>
+
+<script setup>
+import { NButton, NSpace, NTag } from 'naive-ui'
+import { computed, h, onMounted, ref } from 'vue'
+import { phpQuestionApiKeyApi } from '@/api/php-modules'
+
+const defaultApiEndpoint = new URL('/question-api.php', window.location.origin).href
+const defaultDocsUrl = defaultApiEndpoint
+const defaultDocsDownloadUrl = `${defaultApiEndpoint}?download=1`
+
+const loading = ref(false)
+const creating = ref(false)
+const togglingId = ref(null)
+const items = ref([])
+const keyName = ref('')
+const createdKey = ref('')
+const showCreatedKey = ref(false)
+const serviceInfo = ref({})
+
+const apiEndpoint = computed(() => serviceInfo.value.api_url || serviceInfo.value.api_endpoint || serviceInfo.value.endpoint || defaultApiEndpoint)
+const docsUrl = computed(() => serviceInfo.value.docs_url || serviceInfo.value.documentation_url || defaultDocsUrl)
+const docsDownloadUrl = computed(() => serviceInfo.value.docs_download_url || serviceInfo.value.download_url || defaultDocsDownloadUrl)
+
+function isEnabled(row) {
+  if (row.is_active !== undefined)
+    return Boolean(Number(row.is_active))
+  if (row.enabled !== undefined)
+    return Boolean(Number(row.enabled))
+  return !['disabled', 'inactive', '0'].includes(String(row.status ?? '').toLowerCase())
+}
+
+function formatDate(value) {
+  if (!value)
+    return '-'
+  return String(value)
+}
+
+const columns = [
+  { title: '名称', key: 'name', minWidth: 140, ellipsis: { tooltip: true } },
+  { title: '密钥前缀', key: 'key_prefix', width: 150, render: row => row.key_prefix || '-' },
+  {
+    title: '状态',
+    key: 'status',
+    width: 90,
+    render: row => h(NTag, { type: isEnabled(row) ? 'success' : 'default', size: 'small' }, { default: () => isEnabled(row) ? '已启用' : '已停用' }),
+  },
+  { title: '调用次数', key: 'usage_count', width: 100, render: row => Number(row.usage_count ?? row.call_count ?? 0).toLocaleString('zh-CN') },
+  { title: '最后调用时间', key: 'last_used_at', width: 170, render: row => formatDate(row.last_used_at || row.last_called_at) },
+  { title: '最后调用 IP', key: 'last_used_ip', width: 140, render: row => row.last_used_ip || row.last_ip || '-' },
+  { title: '创建时间', key: 'created_at', width: 170, render: row => formatDate(row.created_at) },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 100,
+    fixed: 'right',
+    render: row => h(NButton, {
+      size: 'small',
+      type: isEnabled(row) ? 'warning' : 'success',
+      ghost: true,
+      loading: togglingId.value === row.id,
+      onClick: () => toggleKey(row),
+    }, { default: () => isEnabled(row) ? '停用' : '启用' }),
+  },
+]
+
+async function loadList() {
+  loading.value = true
+  try {
+    const result = await phpQuestionApiKeyApi.list()
+    const data = result.data || {}
+    items.value = Array.isArray(data) ? data : (data.list || data.items || data.keys || [])
+    if (!Array.isArray(data))
+      serviceInfo.value = data.service || data.meta || data
+  }
+  catch (error) {
+    $message.error(error.message || '密钥列表加载失败')
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+async function createKey() {
+  const name = keyName.value.trim()
+  if (!name) {
+    $message.warning('请输入密钥名称')
+    return
+  }
+  creating.value = true
+  try {
+    const result = await phpQuestionApiKeyApi.create({ name })
+    const data = result.data || {}
+    const fullKey = data.api_key || data.full_key || data.key || data.token || ''
+    if (!fullKey)
+      throw new Error('密钥已创建，但服务端未返回完整密钥')
+    createdKey.value = fullKey
+    keyName.value = ''
+    showCreatedKey.value = true
+    await loadList()
+  }
+  catch (error) {
+    $message.error(error.message || '密钥创建失败')
+  }
+  finally {
+    creating.value = false
+  }
+}
+
+function toggleKey(row) {
+  const enabled = !isEnabled(row)
+  $dialog.warning({
+    title: enabled ? '启用密钥' : '停用密钥',
+    content: `确定要${enabled ? '启用' : '停用'}密钥“${row.name || row.key_prefix || row.id}”吗？${enabled ? '' : '停用后，使用该密钥的接口调用将立即失败。'}`,
+    positiveText: enabled ? '启用' : '停用',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      togglingId.value = row.id
+      try {
+        await phpQuestionApiKeyApi.toggle({ id: row.id, status: enabled ? 'active' : 'disabled' })
+        $message.success(enabled ? '密钥已启用' : '密钥已停用')
+        await loadList()
+      }
+      catch (error) {
+        $message.error(error.message || '状态更新失败')
+      }
+      finally {
+        togglingId.value = null
+      }
+    },
+  })
+}
+
+async function copyText(text, label) {
+  if (!text)
+    return
+  try {
+    await navigator.clipboard.writeText(text)
+  }
+  catch {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    document.body.appendChild(textarea)
+    textarea.select()
+    document.execCommand('copy')
+    document.body.removeChild(textarea)
+  }
+  $message.success(`${label}已复制`)
+}
+
+function clearCreatedKey() {
+  createdKey.value = ''
+}
+
+onMounted(loadList)
+</script>

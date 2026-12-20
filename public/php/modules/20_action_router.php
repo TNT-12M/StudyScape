@@ -362,6 +362,11 @@ function zxfSlideBgCrop(string $dataUri, int $targetW, int $targetH): string {
 
 if ($action) {
     try {
+        // root 管理题库 API 密钥
+        if (questionApiActionHandles((string)$action)) {
+            questionApiAdminAction($db, (string)$action);
+            exit;
+        }
         // AI 答疑接口必须在 platform 分发之前注册，不进入下面的巨型 switch
         if (aiActionHandles((string)$action)) {
             aiAction($db, (string)$action);

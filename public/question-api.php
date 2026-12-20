@@ -1,0 +1,131 @@
+<?php
+
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+
+require_once __DIR__ . '/php/core/00_bootstrap.php';
+require_once __DIR__ . '/php/core/04_config_and_auth.php';
+require_once __DIR__ . '/php/core/05_db_schema.php';
+require_once __DIR__ . '/php/core/12_user_and_db.php';
+require_once __DIR__ . '/php/core/03_security_scan.php';
+require_once __DIR__ . '/php/core/06_db_utils.php';
+require_once __DIR__ . '/php/core/10_json_and_sanitize.php';
+require_once __DIR__ . '/php/modules/23_question_api.php';
+
+function questionApiResponse(int $status, bool $success, string $message, $data = null): void {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['success' => $success, 'message' => $message, 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function questionApiMarkdown(): string {
+    return <<<'MD'
+# StudyScape 题库批量上传 API
+
+## 请求
+
+- 地址：`POST /question-api.php`
+- 鉴权：`Authorization: Bearer ssq_...`
+- Content-Type：`application/json`
+- 单次请求上限：52 MB
+
+```json
+{
+  "questions": [
+    {
+      "subject": "数学",
+      "question_type": "single",
+      "content": "1 + 1 = ?",
+      "correct_answer": "B",
+      "education_level": "junior",
+      "options": ["1", "2", "3", "4"],
+      "category": "single",
+      "difficulty": 1,
+      "points": 2,
+      "explanation": "基础加法"
+    }
+  ]
+}
+```
+
+## 字段
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| subject | 是 | 科目 |
+| question_type | 是 | 题型 |
+| content | 是 | 题干 |
+| correct_answer | 是 | 正确答案；字符串或可编码为 JSON 的值 |
+| education_level | 否 | `junior`（默认）或 `senior` |
+| options | 否 | 选项数组 |
+| category | 否 | 默认与 `question_type` 相同 |
+| difficulty | 否 | 1-5 的整数，默认 1 |
+| points | 否 | 大于等于 0，默认 1 |
+| explanation | 否 | 解析 |
+
+重复的“题干 + 科目 + 学段”会跳过。响应中的 `inserted`、`skipped` 和 `errors` 分别表示新增数、重复跳过数和逐条校验错误。只要 Bearer 密钥鉴权通过，每次 POST 都会累计一次调用次数，包括 JSON 或载荷错误的请求。
+
+## 响应示例
+
+```json
+{
+  "success": true,
+  "message": "批量上传完成",
+  "data": {
+    "inserted": 1,
+    "skipped": 0,
+    "errors": []
+  }
+}
+```
+MD;
+}
+
+$method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+if ($method === 'GET') {
+    $markdown = questionApiMarkdown();
+    if (isset($_GET['download']) && (string)$_GET['download'] === '1') {
+        header('Content-Type: text/markdown; charset=utf-8');
+        header('Content-Disposition: attachment; filename="studyscape-question-api.md"');
+        header('X-Content-Type-Options: nosniff');
+        echo $markdown;
+        exit;
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    $escaped = htmlspecialchars($markdown, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    echo '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyScape 题库 API 文档</title><style>body{max-width:960px;margin:40px auto;padding:0 20px;font:16px/1.7 system-ui,sans-serif;color:#1f2937}h1{color:#111827}pre{padding:24px;overflow:auto;background:#f3f4f6;border-radius:10px;white-space:pre-wrap}a{color:#2563eb}</style></head><body><h1>StudyScape 题库批量上传 API</h1><p><a href="?download=1">下载 Markdown 文档</a></p><pre>' . $escaped . '</pre></body></html>';
+    exit;
+}
+
+if ($method !== 'POST') {
+    header('Allow: GET, POST');
+    questionApiResponse(405, false, '仅支持 GET 和 POST');
+}
+
+if (!questionApiAuthenticate($db)) {
+    header('WWW-Authenticate: Bearer');
+    questionApiResponse(401, false, 'API 密钥错误、未启用或缺失');
+}
+
+$contentType = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+if ($contentType !== 'application/json') questionApiResponse(415, false, 'Content-Type 必须是 application/json');
+
+$raw = file_get_contents('php://input');
+$payload = json_decode($raw === false ? '' : $raw, true);
+if (json_last_error() !== JSON_ERROR_NONE || !is_array($payload)) questionApiResponse(400, false, 'JSON 格式无效');
+if (!isset($payload['questions']) || !is_array($payload['questions'])) questionApiResponse(400, false, 'questions 必须是数组');
+if (!$payload['questions']) questionApiResponse(400, false, 'questions 不能为空');
+
+try {
+    $result = questionApiBatchInsert($db, $payload['questions']);
+    if ($result['inserted'] === 0 && $result['skipped'] === 0 && $result['errors']) {
+        questionApiResponse(422, false, '所有题目均未通过校验', $result);
+    }
+    questionApiResponse(200, true, '批量上传完成', $result);
+} catch (Throwable $e) {
+    error_log('question api batch insert failed: ' . $e->getMessage());
+    questionApiResponse(500, false, '题目入库失败，请稍后重试');
+}

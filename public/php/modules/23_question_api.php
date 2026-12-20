@@ -1,0 +1,167 @@
+<?php
+
+function questionApiActionHandles(string $action): bool {
+    return in_array($action, ['api_key_list', 'api_key_create', 'api_key_toggle'], true);
+}
+
+function questionApiAdminAction(SQLite3 $db, string $action): void {
+    $rootId = requireRoot();
+
+    if ($action === 'api_key_list') {
+        $rows = dbFetchAll($db, 'SELECT id, name, key_prefix, status, usage_count, created_by, created_at, last_used_at, last_used_ip FROM main.api_keys ORDER BY id DESC');
+        foreach ($rows as &$row) {
+            $row['id'] = (int)$row['id'];
+            $row['usage_count'] = (int)$row['usage_count'];
+            $row['created_by'] = $row['created_by'] === null ? null : (int)$row['created_by'];
+        }
+        unset($row);
+        jsonOut(true, '', ['list' => $rows]);
+    }
+
+    if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+        jsonOut(false, '请使用 POST');
+    }
+
+    if ($action === 'api_key_create') {
+        $name = trim(strip_tags((string)($_POST['name'] ?? '')));
+        if ($name === '') jsonOut(false, '密钥名称不能为空');
+        if (mb_strlen($name, 'UTF-8') > 100) jsonOut(false, '密钥名称不能超过 100 个字符');
+
+        $plainKey = 'ssq_' . bin2hex(random_bytes(24));
+        $keyHash = hash('sha256', $plainKey);
+        $keyPrefix = substr($plainKey, 0, 12);
+        dbQuery($db, 'INSERT INTO main.api_keys(name, key_hash, key_prefix, created_by) VALUES(?,?,?,?)', [$name, $keyHash, $keyPrefix, $rootId]);
+        jsonOut(true, 'API 密钥已创建，明文仅显示本次，请立即保存', [
+            'id' => (int)$db->lastInsertRowID(),
+            'name' => $name,
+            'key' => $plainKey,
+            'key_prefix' => $keyPrefix,
+            'status' => 'active',
+        ]);
+    }
+
+    $id = (int)($_POST['id'] ?? 0);
+    $status = trim((string)($_POST['status'] ?? ''));
+    if ($id <= 0 || !in_array($status, ['active', 'disabled'], true)) jsonOut(false, '参数错误');
+    dbQuery($db, 'UPDATE main.api_keys SET status=? WHERE id=?', [$status, $id]);
+    if ($db->changes() === 0) jsonOut(false, 'API 密钥不存在或状态未变化');
+    jsonOut(true, $status === 'active' ? 'API 密钥已启用' : 'API 密钥已停用');
+}
+
+function questionApiClientIp(): string {
+    $forwarded = trim((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''));
+    if ($forwarded !== '') return substr(trim(explode(',', $forwarded)[0]), 0, 64);
+    return substr(trim((string)($_SERVER['REMOTE_ADDR'] ?? '')), 0, 64);
+}
+
+function questionApiAuthenticate(SQLite3 $db): ?array {
+    $header = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? ''));
+    if ($header === '' && function_exists('getallheaders')) {
+        $headers = getallheaders();
+        $header = trim((string)($headers['Authorization'] ?? $headers['authorization'] ?? ''));
+    }
+    if (!preg_match('/^Bearer\s+(ssq_[A-Za-z0-9]+)$/i', $header, $match)) return null;
+
+    $hash = hash('sha256', $match[1]);
+    dbQuery($db, "UPDATE main.api_keys
+        SET usage_count=usage_count+1, last_used_at=CURRENT_TIMESTAMP, last_used_ip=?
+        WHERE key_hash=? AND status='active'", [questionApiClientIp(), $hash]);
+    if ($db->changes() !== 1) return null;
+    return dbFetchOne($db, "SELECT id, name, key_prefix FROM main.api_keys WHERE key_hash=? AND status='active'", [$hash]);
+}
+
+function questionApiBatchInsert(SQLite3 $db, array $questions): array {
+    $inserted = 0;
+    $skipped = 0;
+    $errors = [];
+    $seen = [];
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $duplicateStmt = $db->prepare('SELECT id FROM qdb.questions WHERE subject=? AND education_level=? AND length(content)=length(?) AND content=? LIMIT 1');
+        $insertStmt = $db->prepare('INSERT INTO qdb.questions
+            (subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, is_html)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)');
+
+        foreach ($questions as $index => $question) {
+            if (!is_array($question)) {
+                $errors[] = ['index' => $index, 'message' => '题目必须是对象'];
+                continue;
+            }
+            $missing = [];
+            foreach (['subject', 'question_type', 'content', 'correct_answer'] as $field) {
+                if (!array_key_exists($field, $question) || (is_string($question[$field]) && trim($question[$field]) === '') || $question[$field] === null) $missing[] = $field;
+            }
+            if ($missing) {
+                $errors[] = ['index' => $index, 'message' => '缺少必填字段：' . implode(', ', $missing)];
+                continue;
+            }
+            if (isset($question['options']) && !is_array($question['options'])) {
+                $errors[] = ['index' => $index, 'message' => 'options 必须是数组'];
+                continue;
+            }
+
+            $subject = trim(strip_tags((string)$question['subject']));
+            $questionType = trim(strip_tags((string)$question['question_type']));
+            $content = sanitizeHtmlContent((string)$question['content']);
+            $educationLevel = strtolower(trim((string)($question['education_level'] ?? 'junior')));
+            $category = trim(strip_tags((string)($question['category'] ?? $questionType)));
+            $difficulty = isset($question['difficulty']) ? filter_var($question['difficulty'], FILTER_VALIDATE_INT) : 1;
+            $points = isset($question['points']) && is_numeric($question['points']) ? (float)$question['points'] : 1.0;
+            if ($subject === '' || $questionType === '' || $content === '') {
+                $errors[] = ['index' => $index, 'message' => '必填字段不能为空'];
+                continue;
+            }
+            if (!in_array($educationLevel, ['junior', 'senior'], true)) {
+                $errors[] = ['index' => $index, 'message' => 'education_level 只能是 junior 或 senior'];
+                continue;
+            }
+            if ($difficulty === false || $difficulty < 1 || $difficulty > 5) {
+                $errors[] = ['index' => $index, 'message' => 'difficulty 必须是 1-5 的整数'];
+                continue;
+            }
+            if ($points < 0) {
+                $errors[] = ['index' => $index, 'message' => 'points 不能小于 0'];
+                continue;
+            }
+
+            $dedupKey = hash('sha256', $subject . "\0" . $educationLevel . "\0" . $content);
+            if (isset($seen[$dedupKey])) {
+                $skipped++;
+                continue;
+            }
+            $seen[$dedupKey] = true;
+            foreach ([$subject, $educationLevel, $content, $content] as $position => $value) $duplicateStmt->bindValue($position + 1, $value, SQLITE3_TEXT);
+            $duplicateResult = $duplicateStmt->execute();
+            $duplicate = $duplicateResult && $duplicateResult->fetchArray(SQLITE3_NUM);
+            if ($duplicateResult) $duplicateResult->finalize();
+            $duplicateStmt->reset();
+            $duplicateStmt->clear();
+            if ($duplicate) {
+                $skipped++;
+                continue;
+            }
+
+            $answer = is_string($question['correct_answer']) ? $question['correct_answer'] : json_encode($question['correct_answer'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $options = isset($question['options']) ? json_encode($question['options'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+            $explanation = sanitizeHtmlContent((string)($question['explanation'] ?? ''));
+            $values = [$subject, $questionType, $category, $educationLevel, $content, $options, $answer, $explanation, $difficulty, $points, preg_match('/<[^>]+>/', $content) ? 1 : 0];
+            foreach ($values as $position => $value) {
+                $type = is_int($value) ? SQLITE3_INTEGER : (is_float($value) ? SQLITE3_FLOAT : ($value === null ? SQLITE3_NULL : SQLITE3_TEXT));
+                $insertStmt->bindValue($position + 1, $value, $type);
+            }
+            $result = $insertStmt->execute();
+            if ($result) $result->finalize();
+            $insertStmt->reset();
+            $insertStmt->clear();
+            $inserted++;
+        }
+        $duplicateStmt->close();
+        $insertStmt->close();
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+        throw $e;
+    }
+    if ($inserted > 0) publicOverviewCacheInvalidate();
+    return ['inserted' => $inserted, 'skipped' => $skipped, 'errors' => $errors];
+}
