@@ -288,6 +288,7 @@ onMounted(async () => {
 .hero h1 {
   margin: 0;
   font-size: 28px;
+  letter-spacing: -0.02em;
 }
 .muted {
   color: var(--n-text-color-3);
@@ -301,7 +302,11 @@ onMounted(async () => {
   margin-top: 8px;
   font-size: 28px;
   font-weight: 700;
-  color: var(--n-primary-color);
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(135deg, var(--n-primary-color), color-mix(in srgb, var(--n-primary-color) 45%, #7c4dff));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .mt-16 {
   margin-top: 16px;

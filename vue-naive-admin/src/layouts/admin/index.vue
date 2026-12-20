@@ -291,7 +291,15 @@ async function logout() {
   font-size: 22px;
 }
 .logo-text {
-  color: var(--n-text-color);
+  letter-spacing: -0.02em;
+  background: linear-gradient(
+    135deg,
+    var(--n-text-color),
+    color-mix(in srgb, var(--n-primary-color) 65%, var(--n-text-color))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .admin-menu {
   display: flex;
@@ -332,6 +340,9 @@ async function logout() {
   border-radius: 999px;
   transform: translateY(-50%);
   background: var(--n-primary-color);
+}
+.admin-menu a.router-link-active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--n-primary-color) 14%, transparent), var(--glass-hover));
 }
 .menu-icon {
   font-size: 16px;

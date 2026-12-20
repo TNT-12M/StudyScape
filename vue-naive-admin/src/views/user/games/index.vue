@@ -95,8 +95,12 @@ onMounted(async () => {
 
 <style scoped>
 .hub-hero {
-  background: linear-gradient(135deg, #172033, #2b3a55);
-  color: #fff;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--n-primary-color) 22%, transparent), transparent 65%),
+    var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  color: var(--n-text-color);
 }
 .hub-hero-inner {
   display: flex;
@@ -113,7 +117,7 @@ onMounted(async () => {
 }
 .hub-hero p {
   margin: 0;
-  color: #c7d0de;
+  color: var(--n-text-color-2);
   line-height: 1.8;
 }
 .game-card {

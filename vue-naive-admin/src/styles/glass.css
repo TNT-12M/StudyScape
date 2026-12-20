@@ -12,8 +12,14 @@
   --glass-bg-soft: rgba(255, 255, 255, 0.34);
   --glass-border: rgba(255, 255, 255, 0.62);
   --glass-border-soft: rgba(255, 255, 255, 0.38);
-  --glass-shadow: 0 10px 40px rgba(31, 38, 135, 0.10), 0 2px 8px rgba(31, 38, 135, 0.06);
-  --glass-shadow-lg: 0 24px 64px rgba(31, 38, 135, 0.16), 0 4px 16px rgba(31, 38, 135, 0.08);
+  --glass-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 8px 24px rgba(31, 38, 135, 0.08),
+    0 24px 48px -12px rgba(31, 38, 135, 0.10);
+  --glass-shadow-lg:
+    0 2px 4px rgba(16, 24, 40, 0.05),
+    0 16px 40px rgba(31, 38, 135, 0.12),
+    0 40px 80px -16px rgba(31, 38, 135, 0.16);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);
   --glass-radius: 20px;
   --glass-radius-sm: 12px;
@@ -30,8 +36,14 @@ html.dark {
   --glass-bg-soft: rgba(16, 21, 32, 0.64);
   --glass-border: rgba(255, 255, 255, 0.17);
   --glass-border-soft: rgba(255, 255, 255, 0.09);
-  --glass-shadow: 0 10px 40px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --glass-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --glass-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 8px 24px rgba(0, 0, 0, 0.38),
+    0 24px 48px -12px rgba(0, 0, 0, 0.42);
+  --glass-shadow-lg:
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    0 16px 40px rgba(0, 0, 0, 0.45),
+    0 40px 80px -16px rgba(0, 0, 0, 0.5);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.10);
   --glass-hover: rgba(255, 255, 255, 0.09);
   --aurora-1: rgba(46, 74, 150, 0.26);
@@ -70,11 +82,13 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E") repeat,
     radial-gradient(1100px 620px at 8% -10%, var(--aurora-1), transparent 62%),
     radial-gradient(900px 560px at 104% 6%, var(--aurora-2), transparent 58%),
     radial-gradient(820px 520px at 48% 112%, var(--aurora-3), transparent 62%),
     var(--page-base) !important;
   background-attachment: fixed !important;
+  background-blend-mode: overlay, normal, normal, normal, normal;
 }
 
 /* ---------- 通用玻璃材质 ---------- */
@@ -260,4 +274,52 @@ html.dark .n-data-table {
 
 .n-empty {
   color: var(--n-text-color-3);
+}
+
+/* ---------- 精修细节 ---------- */
+.n-input.n-input--focus,
+.n-base-selection.n-base-selection--focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--n-primary-color) 15%, transparent);
+}
+
+.n-tag {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.n-data-table .n-data-table-th {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.n-button--primary-type:hover {
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--n-color) 42%, transparent);
+}
+
+/* 页面内容进入：轻上浮，避免生硬切换 */
+.admin-content > * {
+  animation: glass-rise 0.36s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes glass-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 标题：极淡的墨色渐变，不用纯黑/纯白 */
+.user-page-title,
+.page-title {
+  background: linear-gradient(
+    135deg,
+    var(--n-text-color),
+    color-mix(in srgb, var(--n-primary-color) 55%, var(--n-text-color))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }

@@ -536,6 +536,15 @@ async function logout() {
   display: block;
   font-size: 19px;
   white-space: nowrap;
+  letter-spacing: -0.02em;
+  background: linear-gradient(
+    135deg,
+    var(--n-text-color),
+    color-mix(in srgb, var(--n-primary-color) 65%, var(--n-text-color))
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .user-brand span {
   display: block;
@@ -589,6 +598,9 @@ async function logout() {
   border-radius: 999px;
   transform: translateY(-50%);
   background: var(--n-primary-color);
+}
+.user-menu a.is-active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--n-primary-color) 14%, transparent), var(--glass-hover));
 }
 .back-admin {
   margin-top: auto;
@@ -714,6 +726,14 @@ async function logout() {
   z-index: 100;
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
+.mobile-tabbar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--n-primary-color), transparent);
+  opacity: 0.5;
+}
 .mobile-tab-item {
   flex: 1;
   display: flex;
@@ -741,7 +761,7 @@ async function logout() {
 }
 .tab-indicator {
   position: absolute;
-  top: 5px;
+  top: 0;
   left: 0;
   width: 20%;
   height: 3px;
