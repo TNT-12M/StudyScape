@@ -43,7 +43,7 @@
           {{ platform.disclaimerText || '暂无免责声明文本。' }}
         </n-alert>
         <template #header-extra>
-          <n-button size="small" @click="$router.push('/StudyScape/operations')">
+          <n-button size="small" @click="$router.push('/StudyScape/center/operations')">
             修改文案（运营中心）
           </n-button>
         </template>

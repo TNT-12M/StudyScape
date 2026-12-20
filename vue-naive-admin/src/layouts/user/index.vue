@@ -13,6 +13,9 @@
         <span>学习的新境界</span>
       </div>
       <nav class="user-menu" aria-label="用户导航">
+        <div class="nav-section">
+          学习
+        </div>
         <RouterLink to="/app" exact-active-class="is-active">
           <span class="nav-icon">🏠</span><span class="nav-text">学习首页</span>
         </RouterLink>
@@ -28,6 +31,10 @@
         <RouterLink to="/app/papers" active-class="is-active">
           <span class="nav-icon">📝</span><span class="nav-text">在线考试</span>
         </RouterLink>
+
+        <div class="nav-section">
+          资源
+        </div>
         <RouterLink to="/app/materials" active-class="is-active">
           <span class="nav-icon">📁</span><span class="nav-text">资料中心</span>
         </RouterLink>
@@ -37,18 +44,27 @@
         <RouterLink to="/app/questions" active-class="is-active">
           <span class="nav-icon">📚</span><span class="nav-text">题库浏览</span>
         </RouterLink>
-        <RouterLink to="/app/ai" active-class="is-active">
-          <span class="nav-icon">🤖</span><span class="nav-text">AI 答疑</span>
+        <RouterLink to="/app/writing" active-class="is-active">
+          <span class="nav-icon">✍️</span><span class="nav-text">作文素材</span>
         </RouterLink>
-        <RouterLink to="/app/feedback" active-class="is-active">
-          <span class="nav-icon">💬</span><span class="nav-text">开发者反馈</span>
+
+        <div class="nav-section">
+          社区
+        </div>
+        <RouterLink to="/app/community" active-class="is-active">
+          <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
         </RouterLink>
-        <RouterLink to="/app/about" active-class="is-active">
-          <span class="nav-icon">🤝</span><span class="nav-text">加入学境</span>
+        <RouterLink to="/app/community/messages" active-class="is-active">
+          <span class="nav-icon">✉️</span><span class="nav-text">私信</span>
+          <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
         </RouterLink>
-        <RouterLink to="/app/member/activate" active-class="is-active">
-          <span class="nav-icon">💎</span><span class="nav-text">激活会员</span>
+        <RouterLink to="/app/games" active-class="is-active">
+          <span class="nav-icon">🎮</span><span class="nav-text">学习小游戏</span>
         </RouterLink>
+
+        <div class="nav-section">
+          我的
+        </div>
         <RouterLink to="/app/vip" active-class="is-active">
           <span class="nav-icon">✨</span><span class="nav-text">VIP 中心</span>
         </RouterLink>
@@ -58,22 +74,16 @@
         <RouterLink to="/app/uploads" active-class="is-active">
           <span class="nav-icon">📤</span><span class="nav-text">我的上传</span>
         </RouterLink>
-        <RouterLink to="/app/writing" active-class="is-active">
-          <span class="nav-icon">📝</span><span class="nav-text">作文素材</span>
+        <RouterLink to="/app/feedback" active-class="is-active">
+          <span class="nav-icon">💡</span><span class="nav-text">开发者反馈</span>
         </RouterLink>
-        <RouterLink to="/app/community" active-class="is-active">
-          <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
+        <RouterLink to="/app/about" active-class="is-active">
+          <span class="nav-icon">🤝</span><span class="nav-text">加入学境</span>
         </RouterLink>
-        <RouterLink to="/app/games" active-class="is-active">
-          <span class="nav-icon">🎮</span><span class="nav-text">学习小游戏</span>
-        </RouterLink>
-        <RouterLink v-if="session.isAdmin" to="/StudyScape" class="nav-admin-link" active-class="is-active">
+        <RouterLink v-if="session.isAdmin" to="/StudyScape" active-class="is-active">
           <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
         </RouterLink>
       </nav>
-      <RouterLink v-if="session.isAdmin" class="back-admin" to="/StudyScape">
-        <span class="nav-icon">⚙️</span><span class="nav-text">进入管理后台</span>
-      </RouterLink>
     </aside>
 
     <!-- ============ MAIN CONTENT ============ -->
@@ -135,15 +145,9 @@
         </button>
       </header>
 
-      <main
-        class="user-content"
-        :class="{ 'user-content--mobile': isMobile }"
-        @touchstart.passive="onTouchStart"
-        @touchmove.passive="onTouchMove"
-        @touchend.passive="onTouchEnd"
-      >
+      <main class="user-content" :class="{ 'user-content--mobile': isMobile }">
         <RouterView v-slot="{ Component }">
-          <transition :name="pageTransition" mode="out-in">
+          <transition name="page-fade" mode="out-in">
             <component :is="Component" :key="$route.fullPath" />
           </transition>
         </RouterView>
@@ -151,13 +155,6 @@
 
       <!-- ============ MOBILE: 底部 tab bar ============ -->
       <nav v-if="isMobile" class="mobile-tabbar">
-        <span
-          class="tab-indicator"
-          :style="{
-            transform: `translateX(${Math.max(activeModuleIndex, 0) * 100}%)`,
-            opacity: activeModuleIndex < 0 ? 0 : 1,
-          }"
-        />
         <RouterLink to="/app" exact-active-class="is-active" class="mobile-tab-item">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
           <span>首页</span>
@@ -192,17 +189,6 @@
             <span>{{ session.user?.username || '未登录' }}</span>
           </div>
         </template>
-        <div class="drawer-quick-modules">
-          <RouterLink
-            v-for="item in quickModules" :key="item.path"
-            :to="item.path"
-            class="qm-pill"
-            :class="{ active: activeModuleIndex === item.index }"
-            @click="mobileDrawerShow = false"
-          >
-            <span>{{ item.icon }}</span>{{ item.label }}
-          </RouterLink>
-        </div>
         <div class="mobile-drawer-menu">
           <div class="drawer-section-title">
             学习
@@ -225,9 +211,6 @@
           <RouterLink to="/app/questions" active-class="is-active" @click="mobileDrawerShow = false">
             <span>📚</span> 题库浏览
           </RouterLink>
-          <RouterLink to="/app/ai" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🤖</span> AI 答疑
-          </RouterLink>
 
           <div class="drawer-section-title">
             资源
@@ -248,9 +231,6 @@
           <RouterLink to="/app/profile" active-class="is-active" @click="mobileDrawerShow = false">
             <span>👤</span> 个人资料
           </RouterLink>
-          <RouterLink to="/app/member/activate" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>💎</span> 激活会员
-          </RouterLink>
           <RouterLink to="/app/vip" active-class="is-active" @click="mobileDrawerShow = false">
             <span>✨</span> VIP 中心
           </RouterLink>
@@ -268,6 +248,10 @@
           </RouterLink>
           <RouterLink to="/app/games" active-class="is-active" @click="mobileDrawerShow = false">
             <span>🎮</span> 学习小游戏
+          </RouterLink>
+          <RouterLink to="/app/community/messages" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>✉️</span> 私信
+            <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
           </RouterLink>
           <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
             <span>💬</span> 开发者反馈
@@ -319,8 +303,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { communityApi } from '@/api/community'
 import { phpNotificationApi } from '@/api/php-modules'
 import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -339,6 +324,19 @@ const notifications = ref([])
 const unreadCount = ref(0)
 const mobileDrawerShow = ref(false)
 const mobileShowNotifications = ref(false)
+const pmUnread = ref(0)
+let pmTimer
+
+async function loadPmUnread() {
+  if (!session.isAuthenticated)
+    return
+  try {
+    const res = await communityApi.pmUnread()
+    pmUnread.value = Number(res.data?.unread || 0)
+  }
+  catch { /* 未登录或网络失败时忽略 */ }
+}
+
 async function loadNotifications() {
   try {
     const result = await phpNotificationApi.list({ page: 1, page_size: 10 })
@@ -364,7 +362,6 @@ const routeTitleMap = {
   '/app/materials': '资料中心',
   '/app/material-requests': '资料需求',
   '/app/questions': '题库浏览',
-  '/app/ai': 'AI 答疑',
   '/app/feedback': '开发者反馈',
   '/app/about': '加入学境',
   '/app/profile': '个人资料',
@@ -391,7 +388,7 @@ const currentTitle = computed(() => {
   if (path.startsWith('/app/community/'))
     return '帖子详情'
   if (path.startsWith('/app/games/'))
-    return path.startsWith('/app/games/pk') ? 'PK 擂台赛' : '化学星球'
+    return path.startsWith('/app/games/pk') ? 'PK 擂台赛' : '化学小岛'
   if (path.startsWith('/app/paper/'))
     return '考试中'
   if (path.startsWith('/app/profile'))
@@ -399,91 +396,19 @@ const currentTitle = computed(() => {
   return routeTitleMap[path] || '学习中心'
 })
 
-/* ---------------- 移动端：左右滑动切换模块 ---------------- */
-const mobileModules = ['/app', '/app/practice', '/app/papers', '/app/materials', '/app/profile']
-const quickModules = mobileModules.map((path, index) => ({
-  path,
-  index,
-  label: ['首页', '刷题', '考试', '资料', '我的'][index],
-  icon: ['🏠', '✏️', '📝', '📁', '👤'][index],
-}))
-const slideDirection = ref('left')
-const swipe = { x: 0, y: 0, tracking: false }
-
-function moduleIndex(path) {
-  if (!path)
-    return -1
-  if (path === '/app')
-    return 0
-  return mobileModules.findIndex((p, idx) => idx > 0 && path.startsWith(p))
-}
-
-const activeModuleIndex = computed(() => moduleIndex(route.path))
-
-const pageTransition = computed(() => {
-  if (!isMobile.value)
-    return 'page-fade'
-  return slideDirection.value === 'left' ? 'page-slide-left' : 'page-slide-right'
-})
-
-// 横向交互控件内不抢手势，避免和轮播 / 表格 / 游戏冲突
-const NO_SWIPE = '.n-tabs, .n-carousel, .n-data-table, .island-map, iframe, input, textarea, select, .n-base-selection, .n-radio-group, [data-no-swipe]'
-
-function onTouchStart(event) {
-  if (!isMobile.value || event.touches.length !== 1 || event.target?.closest?.(NO_SWIPE)) {
-    swipe.tracking = false
-    return
-  }
-  swipe.x = event.touches[0].clientX
-  swipe.y = event.touches[0].clientY
-  swipe.tracking = true
-}
-
-function onTouchMove(event) {
-  if (!swipe.tracking || event.touches.length !== 1)
-    return
-  const touch = event.touches[0]
-  // 纵向意图更明显时让位给页面滚动
-  if (Math.abs(touch.clientY - swipe.y) > Math.abs(touch.clientX - swipe.x) + 24)
-    swipe.tracking = false
-}
-
-function onTouchEnd(event) {
-  if (!swipe.tracking)
-    return
-  swipe.tracking = false
-  const touch = event.changedTouches[0]
-  const dx = touch.clientX - swipe.x
-  const dy = touch.clientY - swipe.y
-  if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.4)
-    return
-  const index = activeModuleIndex.value
-  if (index < 0)
-    return
-  const next = dx < 0 ? index + 1 : index - 1
-  if (next < 0 || next >= mobileModules.length)
-    return
-  slideDirection.value = dx < 0 ? 'left' : 'right'
-  try {
-    navigator.vibrate?.(8)
-  }
-  catch {}
-  router.push(mobileModules[next])
-}
-
-watch(() => route.path, (to, from) => {
-  if (!isMobile.value)
-    return
-  const toIndex = moduleIndex(to)
-  const fromIndex = moduleIndex(from)
-  if (toIndex >= 0 && fromIndex >= 0 && toIndex !== fromIndex)
-    slideDirection.value = toIndex > fromIndex ? 'left' : 'right'
-})
-
 onMounted(() => {
   loadNotifications()
   prefs.load()
   platform.load()
+  loadPmUnread()
+  pmTimer = window.setInterval(loadPmUnread, 60000)
+})
+
+onUnmounted(() => clearInterval(pmTimer))
+
+watch(() => route.path, (path) => {
+  if (!path.startsWith('/app/community/messages'))
+    loadPmUnread()
 })
 
 async function logout() {
@@ -519,12 +444,9 @@ async function logout() {
   flex: 0 0 232px;
   min-height: 100vh;
   padding: 26px 14px;
-  background: var(--glass-bg-soft);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  backdrop-filter: blur(28px) saturate(180%);
-  border-right: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  color: var(--n-text-color);
+  background: rgba(23, 32, 51, 0.82);
+  backdrop-filter: blur(8px);
+  color: #fff;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -536,20 +458,11 @@ async function logout() {
   display: block;
   font-size: 19px;
   white-space: nowrap;
-  letter-spacing: -0.02em;
-  background: linear-gradient(
-    135deg,
-    var(--n-text-color),
-    color-mix(in srgb, var(--n-primary-color) 65%, var(--n-text-color))
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 .user-brand span {
   display: block;
   margin-top: 7px;
-  color: var(--n-text-color-3);
+  color: #9eabc1;
   font-size: 12px;
 }
 .user-menu {
@@ -557,15 +470,25 @@ async function logout() {
   flex-direction: column;
   gap: 4px;
 }
+.nav-section {
+  padding: 14px 14px 2px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #7f8ba3;
+  text-transform: uppercase;
+  user-select: none;
+}
+.nav-section:first-child {
+  padding-top: 2px;
+}
 .user-menu a {
   display: flex;
-  position: relative;
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  color: var(--n-text-color-2);
+  color: #b9c3d6;
   text-decoration: none;
-  border-radius: 12px;
+  border-radius: 6px;
   font-size: 14px;
   transition:
     background-color 0.15s,
@@ -582,40 +505,8 @@ async function logout() {
 }
 .user-menu a:hover,
 .user-menu a.is-active {
-  color: var(--n-text-color);
-  background: var(--glass-hover);
-  box-shadow:
-    var(--glass-highlight),
-    0 4px 14px rgba(31, 38, 135, 0.06);
-}
-.user-menu a.is-active::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  width: 3px;
-  height: 18px;
-  border-radius: 999px;
-  transform: translateY(-50%);
-  background: var(--n-primary-color);
-}
-.user-menu a.is-active {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--n-primary-color) 14%, transparent), var(--glass-hover));
-}
-.back-admin {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  color: var(--n-text-color-2);
-  text-decoration: none;
-  border-radius: 12px;
-  font-size: 13px;
-}
-.back-admin:hover {
-  color: var(--n-text-color);
-  background: var(--glass-hover);
+  color: #fff;
+  background: #2a3957;
 }
 
 .user-main {
@@ -631,10 +522,9 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
+  border-bottom: 1px solid var(--n-border-color);
+  background: color-mix(in srgb, var(--n-color) 78%, transparent);
+  backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -664,24 +554,23 @@ async function logout() {
 
 /* ==================== MOBILE 布局 ==================== */
 .is-mobile .user-content {
-  padding: 8px 8px 0;
+  padding: 0;
   max-width: 100%;
   overflow-x: hidden;
 }
 .user-content--mobile {
-  padding-bottom: 64px !important;
+  padding-bottom: 72px !important;
 } /* 给底部 tab bar 留空间 */
 
 .mobile-header {
-  height: 48px;
+  height: 52px;
   padding: 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
+  border-bottom: 1px solid var(--n-border-color);
+  background: color-mix(in srgb, var(--n-color) 78%, transparent);
+  backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -716,23 +605,14 @@ async function logout() {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 54px;
+  height: 58px;
   display: flex;
-  background: var(--glass-bg-strong);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  border-top: 1px solid var(--glass-border);
-  box-shadow: 0 -8px 30px rgba(31, 38, 135, 0.08);
+  background: color-mix(in srgb, var(--n-color) 82%, transparent);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--n-border-color);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
   z-index: 100;
   padding-bottom: env(safe-area-inset-bottom, 0);
-}
-.mobile-tabbar::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--n-primary-color), transparent);
-  opacity: 0.5;
 }
 .mobile-tab-item {
   flex: 1;
@@ -745,30 +625,13 @@ async function logout() {
   text-decoration: none;
   font-size: 11px;
   padding: 6px 0;
-  transition:
-    color 0.2s ease,
-    transform 0.2s ease;
+  transition: color 0.15s;
 }
 .mobile-tab-item:hover {
   color: var(--n-primary-color);
 }
 .mobile-tab-item.is-active {
   color: var(--n-primary-color);
-  transform: translateY(-1px);
-}
-.mobile-tab-item.is-active svg {
-  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--n-primary-color) 45%, transparent));
-}
-.tab-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 20%;
-  height: 3px;
-  border-radius: 999px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--n-primary-color), transparent);
-  transition: transform 0.36s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 /* 汉堡抽屉 */
@@ -784,46 +647,6 @@ async function logout() {
 .mobile-drawer-brand span {
   font-size: 12px;
   color: var(--n-text-color-3);
-}
-.drawer-quick-modules {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  padding: 10px 4px 4px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.drawer-quick-modules::-webkit-scrollbar {
-  display: none;
-}
-.qm-pill {
-  flex: 0 0 auto;
-  scroll-snap-align: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--n-text-color-2);
-  text-decoration: none;
-  background: var(--glass-bg-soft);
-  border: 1px solid var(--glass-border-soft);
-  transition:
-    color 0.2s ease,
-    background 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease;
-}
-.qm-pill.active {
-  color: var(--n-primary-color);
-  border-color: color-mix(in srgb, var(--n-primary-color) 45%, transparent);
-  background: color-mix(in srgb, var(--n-primary-color) 12%, var(--glass-bg-soft));
-}
-.qm-pill:active {
-  transform: scale(0.97);
 }
 .mobile-drawer-menu {
   display: flex;
@@ -906,38 +729,6 @@ async function logout() {
 .page-fade-enter-from,
 .page-fade-leave-to {
   opacity: 0;
-}
-
-/* 左右滑动切换：带轻微缩放与柔化，接近 iOS 的手感 */
-.page-slide-left-enter-active,
-.page-slide-left-leave-active,
-.page-slide-right-enter-active,
-.page-slide-right-leave-active {
-  transition:
-    opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
-    transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
-    filter 0.3s ease;
-  will-change: transform, opacity;
-}
-.page-slide-left-enter-from {
-  opacity: 0;
-  transform: translate3d(28px, 0, 0) scale(0.985);
-  filter: blur(1px);
-}
-.page-slide-left-leave-to {
-  opacity: 0;
-  transform: translate3d(-22px, 0, 0) scale(0.99);
-  filter: blur(1px);
-}
-.page-slide-right-enter-from {
-  opacity: 0;
-  transform: translate3d(-28px, 0, 0) scale(0.985);
-  filter: blur(1px);
-}
-.page-slide-right-leave-to {
-  opacity: 0;
-  transform: translate3d(22px, 0, 0) scale(0.99);
-  filter: blur(1px);
 }
 
 /* 桌面端窄屏兼容（800-1024px 平板） */

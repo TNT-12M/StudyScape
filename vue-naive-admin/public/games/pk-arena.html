@@ -154,6 +154,10 @@
   .final-score span { color: var(--muted); font-size: 13px; }
 
   .hint { color: var(--muted); font-size: 12px; text-align: center; }
+  .review-list { width: 100%; max-width: 620px; max-height: 260px; margin-top: 10px; overflow-y: auto; display: grid; gap: 8px; text-align: left; }
+  .review-row { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; line-height: 1.6; }
+  .review-q { color: var(--text); }
+  .review-meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
 
   @media (max-width: 900px) {
     body { padding: 10px; }
@@ -306,6 +310,11 @@ const state = {
   ai: { level: 'normal', buzzTimer: null, answerTimer: null, active: false },
   challenge: null, // { name, score, rounds, seconds, questions }
   shadowScore: 0,
+  log: [],
+  answerRequests: new Map(),
+  finishRequests: new Map(),
+  lastMain: null,
+  lastSteal: null,
 }
 
 const AI_LEVELS = {
@@ -458,12 +467,18 @@ function scheduleAiAnswer() {
   if (!state.ai.active) return
   const cfg = AI_LEVELS[state.ai.level]
   state.ai.answerTimer = setTimeout(() => {
-    if (state.phase !== 'answering' || !state.ai.active || state.active !== 1) return
+    if (!['answering', 'steal'].includes(state.phase) || !state.ai.active || state.active !== 1) return
     const q = state.question
-    let pick = q.answer
-    if (Math.random() > cfg.accuracy) {
-      const wrong = q.options.map((_, i) => i).filter(i => i !== q.answer)
-      pick = wrong.length ? wrong[Math.floor(Math.random() * wrong.length)] : -1
+    let pick
+    if (Number.isInteger(q.answer)) {
+      pick = q.answer
+      if (Math.random() > cfg.accuracy) {
+        const wrong = q.options.map((_, i) => i).filter(i => i !== q.answer)
+        pick = wrong.length ? wrong[Math.floor(Math.random() * wrong.length)] : -1
+      }
+    }
+    else {
+      pick = Math.floor(Math.random() * q.options.length)
     }
     answer(pick)
   }, cfg.answerMin + Math.random() * (cfg.answerMax - cfg.answerMin))
@@ -474,7 +489,8 @@ function loadBank() {
   const injected = Array.isArray(window.SS_PK_QUESTIONS) ? window.SS_PK_QUESTIONS : []
   const configured = QUESTIONS.length ? QUESTIONS : DEMO_QUESTIONS
   const source = injected.length ? injected : configured
-  return source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer))
+  return source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2
+    && (Number.isInteger(q.answer) || Number.isInteger(q.question_id)))
 }
 
 function startGame() {
@@ -502,6 +518,9 @@ function startGame() {
   state.phase = 'ready'
   state.active = -1
   state.ai.active = false
+  state.log = []
+  state.lastMain = null
+  state.lastSteal = null
   clearAiTimers()
   state.players.forEach((p, i) => {
     p.name = (els.name[i].value || `选手${i + 1}`).trim().slice(0, 12) || `选手${i + 1}`
@@ -516,6 +535,8 @@ function nextRound() {
   if (state.round >= state.totalRounds) return endGame()
   state.round += 1
   state.question = state.order[state.round - 1]
+  state.lastMain = null
+  state.lastSteal = null
   els.roundPill.textContent = `第 ${state.round} / ${state.totalRounds} 回合`
   if (state.mode === 'challenge') {
     state.phase = 'answering'
@@ -576,47 +597,119 @@ function buzz(player) {
   if (isAi) scheduleAiAnswer()
 }
 
-function answer(index) {
-  if (state.phase !== 'answering') return
+async function answer(index) {
+  const phase = state.phase
+  if (phase !== 'answering' && phase !== 'steal') return
   if (state.mode === 'ai' && state.active === 1 && !state.ai.active) return
   clearAiTimers()
   stopTimer()
+  state.phase = 'judging'
   const q = state.question
   const player = state.active
-  const correct = index === q.answer
-  if (correct) {
-    state.players[player].score += 10
-    state.players[player].streak += 1
-    beep(1046, 0.12, 'triangle', 0.05)
-  } else {
-    state.players[player].score = Math.max(0, state.players[player].score - 5)
-    state.players[player].streak = 0
-    beep(180, 0.16, 'sawtooth', 0.04)
+  const isSteal = phase === 'steal'
+  let correct = index >= 0 && index === q.answer
+  if (!Number.isInteger(q.answer) && Number.isInteger(q.question_id)) {
+    setFlash('正在判题…', 'info')
+    try {
+      const result = await requestServerAnswer(q.question_id, index, isSteal ? 1 : 0)
+      correct = Boolean(result.correct)
+    }
+    catch (e) {
+      state.phase = phase
+      setFlash(e.message || '判题失败，请重试', 'bad')
+      document.querySelectorAll('#options .option').forEach(btn => { btn.disabled = false })
+      return
+    }
   }
+  if (correct) {
+    if (isSteal) {
+      state.players[player].score += 5
+      state.lastSteal = { player, picked: index, correct: true }
+    }
+    else {
+      const streak = state.players[player].streak + 1
+      const bonus = streak >= 2 ? Math.min(10, (streak - 1) * 5) : 0
+      state.players[player].streak = streak
+      state.players[player].score += 10 + bonus
+      state.lastMain = { player, picked: index, gained: 10 + bonus }
+    }
+    beep(1046, 0.12, 'triangle', 0.05)
+    renderScores()
+    await revealAnswer()
+    return
+  }
+  if (!isSteal) {
+    if (index >= 0) state.players[player].score = Math.max(0, state.players[player].score - 5)
+    state.players[player].streak = 0
+    state.lastMain = { player, picked: index, gained: 0 }
+    state.active = 1 - player
+    state.phase = 'steal'
+    state.ai.active = state.mode === 'ai' && state.active === 1
+    renderScores()
+    setFlash(`${state.players[player].name} ${index >= 0 ? '答错' : '超时'}！${state.players[state.active].name} 3 秒补答`, 'bad')
+    document.querySelectorAll('#options .option').forEach((btn) => {
+      btn.disabled = Number(btn.dataset.index) === index
+      if (Number(btn.dataset.index) === index) btn.classList.add('wrong')
+    })
+    startTimer(3, () => answer(-1))
+    if (state.ai.active) scheduleAiAnswer()
+    return
+  }
+  state.lastSteal = { player, picked: index, correct: false }
   renderScores()
-  revealAnswer(index)
+  await revealAnswer()
 }
 
-function revealAnswer(picked) {
+function requestServerAnswer(questionId, answerIndex, attempt) {
+  if (window.parent === window) return Promise.reject(new Error('题库判题需要在 StudyScape 页面内运行'))
+  const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { state.answerRequests.delete(requestId); reject(new Error('判题超时，请重试')) }, 10000)
+    state.answerRequests.set(requestId, { resolve, reject, timer })
+    window.parent.postMessage({ type: 'ss-pk-answer', requestId, questionId, answer: answerIndex, attempt }, '*')
+  })
+}
+
+function requestServerReview() {
+  if (window.parent === window) return Promise.reject(new Error('题库回顾需要在 StudyScape 页面内运行'))
+  const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { state.finishRequests.delete(requestId); reject(new Error('获取回顾超时')) }, 10000)
+    state.finishRequests.set(requestId, { resolve, reject, timer })
+    window.parent.postMessage({ type: 'ss-pk-finish', requestId }, '*')
+  })
+}
+
+async function revealAnswer() {
   stopTimer()
   state.ai.active = false
   state.phase = 'reveal'
   const q = state.question
+  const main = state.lastMain
+  const steal = state.lastSteal
+  let answerKnown = Number.isInteger(q.answer)
+  if (main && !steal && main.gained > 0) answerKnown = true
   document.querySelectorAll('#options .option').forEach((btn) => {
     btn.disabled = true
     const i = Number(btn.dataset.index)
-    if (i === q.answer) btn.classList.add('correct')
-    if (i === picked && picked !== q.answer) btn.classList.add('wrong')
-    if (i === picked) btn.classList.add('picked')
+    if (answerKnown && i === q.answer) btn.classList.add('correct')
+    if ((main && i === main.picked && main.gained === 0) || (steal && i === steal.picked)) btn.classList.add('picked')
   })
   renderTimer(0)
   els.timerText.textContent = '0s'
-  const who = picked >= 0 ? state.players[state.active].name : '无人抢答'
-  const kind = picked === q.answer ? 'good' : 'bad'
-  const text = picked === q.answer
-    ? `${who} 答对，+10 分！`
-    : (picked >= 0 ? `${who} 答错，−5 分。` : `${who}，本题超时。`) + `正确答案：${letter(q.answer)}`
-  setFlash(text + (q.explanation ? ` 解析：${q.explanation}` : ''), kind)
+  let text
+  let kind = 'bad'
+  if (main && main.gained > 0) {
+    text = `${state.players[main.player].name} 答对，+${main.gained} 分${state.players[main.player].streak >= 2 ? `（连击 x${state.players[main.player].streak}）` : ''}！`
+    kind = 'good'
+  }
+  else if (steal && steal.correct) {
+    text = `${state.players[steal.player].name} 补答成功，+5 分！`
+    kind = 'good'
+  }
+  else text = '本题作答结束，正确答案将在赛后回顾中公布。'
+  setFlash(text, kind)
+  state.log.push({ round: state.round, questionId: q.question_id, content: q.content, options: q.options.slice(), answer: q.answer, mainName: main ? state.players[main.player].name : '', mainPicked: main ? main.picked : -1, stealName: steal ? state.players[steal.player].name : '', stealPicked: steal ? steal.picked : -1 })
   els.buzz.forEach(b => { b.disabled = true })
   setTimeout(() => {
     if (state.round >= state.totalRounds) endGame()
@@ -624,10 +717,22 @@ function revealAnswer(picked) {
   }, 2200)
 }
 
-function endGame() {
+async function endGame() {
   state.phase = 'over'
   stopTimer()
   clearAiTimers()
+  if (state.log.some(row => Number.isInteger(row.questionId))) {
+    try {
+      const review = await requestServerReview()
+      state.log.forEach((row) => {
+        const item = review[String(row.questionId)]
+        if (!item) return
+        row.answer = Number(item.answer)
+        row.explanation = item.explanation || ''
+      })
+    }
+    catch (e) { setFlash(e.message || '赛后回顾加载失败', 'bad') }
+  }
   renderScores()
   if (state.mode === 'challenge') {
     const mine = state.players[0].score
@@ -657,6 +762,7 @@ function endGame() {
   els.roundPill.textContent = '比赛结束'
   els.timerText.textContent = '--'
   renderTimer(1)
+  const reviewHtml = state.log.length ? `<div class="review-list">${state.log.map(reviewRow).join('')}</div>` : ''
   els.stage.innerHTML = `
     <div class="result-screen">
       <div class="trophy">${winner ? '🏆' : '🤝'}</div>
@@ -665,12 +771,21 @@ function endGame() {
         <div class="final-score" style="border-color:var(--p1)"><b>${a.score}</b><span>${escapeHtml(a.name)} · 🦊</span></div>
         <div class="final-score" style="border-color:var(--p2)"><b>${b.score}</b><span>${escapeHtml(b.name)} · 🐼</span></div>
       </div>
+      ${reviewHtml}
       <button class="btn primary" type="button" data-action="start">再来一局</button>
     </div>`
   setFlash('比赛结束，可以重新开局', 'info')
   beep(784, 0.12, 'triangle', 0.05)
   setTimeout(() => beep(1046, 0.18, 'triangle', 0.05), 130)
   notifyParent()
+}
+
+function reviewRow(row) {
+  const opt = i => (i >= 0 && row.options[i] ? `${letter(i)}. ${escapeHtml(row.options[i])}` : '未作答')
+  const main = row.mainName ? `${escapeHtml(row.mainName)}：${opt(row.mainPicked)}` : '无人抢答'
+  const steal = row.stealName ? ` · 补答 ${escapeHtml(row.stealName)}：${opt(row.stealPicked)}` : ''
+  const explanation = row.explanation ? `<div class="review-meta">解析：${escapeHtml(row.explanation)}</div>` : ''
+  return `<div class="review-row"><div class="review-q">第 ${row.round} 题 · ${escapeHtml(row.content)}</div><div class="review-meta">正确答案：${opt(row.answer)}</div><div class="review-meta">${main}${steal}</div>${explanation}</div>`
 }
 
 function notifyParent() {
@@ -712,11 +827,11 @@ document.addEventListener('keydown', (e) => {  if (e.target && /INPUT|TEXTAREA|S
   const key = e.key.toLowerCase()
   if (key === 'q') { e.preventDefault(); buzz(0) }
   if (key === 'p') { e.preventDefault(); buzz(1) }
-  if (state.phase === 'answering' && !(state.mode === 'ai' && state.active === 1) && /^[1-4]$/.test(key)) {
+  if (['answering', 'steal'].includes(state.phase) && !(state.mode === 'ai' && state.active === 1) && /^[1-4]$/.test(key)) {
     e.preventDefault()
     answer(Number(key) - 1)
   }
-  if (state.phase === 'answering' && !(state.mode === 'ai' && state.active === 1) && /^[a-d]$/.test(key)) {
+  if (['answering', 'steal'].includes(state.phase) && !(state.mode === 'ai' && state.active === 1) && /^[a-d]$/.test(key)) {
     e.preventDefault()
     answer(key.charCodeAt(0) - 97)
   }
@@ -739,6 +854,8 @@ function setChallenge(data) {
         && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)
     : []
   if (!list.length) return false
+  // 服务端题目不含答案，不能导出成可脱离会话判题的挑战链接。
+  if (list.some(q => !Number.isInteger(q.answer))) return false
   state.challenge = {
     name: String(data.name || '好友').slice(0, 20),
     score: Math.max(0, Math.min(100000, Number(data.score) || 0)),
@@ -758,7 +875,7 @@ function buildChallenge(name, score) {
     score: Number(score) || 0,
     rounds: state.mode === 'challenge' && state.challenge ? state.totalRounds : (Number($('rounds').value) || 10),
     seconds: state.mode === 'challenge' && state.challenge ? state.questionSeconds : (Number($('seconds').value) || 25),
-    questions: bank,
+    questions: bank.filter(q => Number.isInteger(q.answer)),
   }
 }
 
@@ -770,6 +887,34 @@ window.SS_PK = {
   setMode,
   setAiLevel,
   setChallenge,
+  resolveAnswer(requestId, result) {
+    const request = state.answerRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.answerRequests.delete(requestId)
+    request.resolve(result)
+  },
+  rejectAnswer(requestId, message) {
+    const request = state.answerRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.answerRequests.delete(requestId)
+    request.reject(new Error(message || '判题失败'))
+  },
+  resolveFinish(requestId, review) {
+    const request = state.finishRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.finishRequests.delete(requestId)
+    request.resolve(review)
+  },
+  rejectFinish(requestId, message) {
+    const request = state.finishRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.finishRequests.delete(requestId)
+    request.reject(new Error(message || '获取回顾失败'))
+  },
   getQuestions: () => state.bank.slice(),
   buildChallenge,
   start: startGame,

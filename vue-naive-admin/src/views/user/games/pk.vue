@@ -76,6 +76,7 @@ const iframeRef = ref(null)
 const iframeReady = ref(false)
 const loadingBank = ref(false)
 const bankInfo = ref('')
+const bankSession = ref('')
 const subjects = ref([])
 const filters = reactive({ education_level: 'junior', subject: null, difficulty: null, count: 10 })
 
@@ -123,6 +124,7 @@ async function loadFromBank() {
   try {
     const res = await gameApi.pkQuestions({ ...filters })
     const items = res.data?.items || []
+    bankSession.value = res.data?.session || ''
     if (!items.length) {
       window.$message.warning('没有取到可用题目，换个科目或难度试试')
       return
@@ -136,6 +138,7 @@ async function loadFromBank() {
 }
 
 function useDemo() {
+  bankSession.value = ''
   iframeApi()?.setQuestions([])
   bankInfo.value = '使用内置示例题'
 }
@@ -196,11 +199,33 @@ async function copyChallenge() {
   window.$message.success('挑战链接已复制，发给好友即可同题 PK')
 }
 
-function onMessage(event) {
+async function onMessage(event) {
   const data = event.data
-  if (!data || data.type !== 'ss-pk-end')
+  if (!data)
     return
-  lastEnd.value = data
+  if (data.type === 'ss-pk-answer') {
+    try {
+      const res = await gameApi.pkAnswer({ session: bankSession.value, question_id: data.questionId, answer: data.answer, attempt: data.attempt })
+      iframeApi()?.resolveAnswer(data.requestId, res.data)
+    }
+    catch (e) {
+      iframeApi()?.rejectAnswer(data.requestId, e.message || '判题失败')
+    }
+    return
+  }
+  if (data.type === 'ss-pk-finish') {
+    try {
+      const res = await gameApi.pkFinish({ session: bankSession.value })
+      iframeApi()?.resolveFinish(data.requestId, res.data?.review || {})
+      bankSession.value = ''
+    }
+    catch (e) {
+      iframeApi()?.rejectFinish(data.requestId, e.message || '获取回顾失败')
+    }
+    return
+  }
+  if (data.type === 'ss-pk-end')
+    lastEnd.value = data
 }
 
 function onIframeLoad() {

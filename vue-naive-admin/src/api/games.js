@@ -9,4 +9,6 @@ export const gameApi = {
   islandSaveProgress: payload => post('game_island_save_progress', payload),
   islandCheckin: () => post('game_island_checkin'),
   pkQuestions: payload => get('game_pk_questions', payload),
+  pkAnswer: payload => post('game_pk_answer', payload),
+  pkFinish: payload => post('game_pk_finish', payload),
 }

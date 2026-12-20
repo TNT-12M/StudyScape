@@ -1,7 +1,6 @@
 <template>
   <div
     class="admin-shell"
-    :class="{ 'has-wallpaper': prefs.wallpaperUrl }"
     :style="prefs.wallpaperUrl ? { '--ss-wallpaper': `url(${prefs.wallpaperUrl})` } : undefined"
   >
     <!-- 全屏不透明全局壁纸：与用户端同一套显示层 -->
@@ -24,23 +23,8 @@
         <RouterLink v-if="session.isRoot" to="/StudyScape/member" @click="closeOnMobile">
           <span class="menu-icon">💎</span><span class="menu-text">会员管理</span>
         </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/operations" @click="closeOnMobile">
+        <RouterLink v-if="session.isAdmin" to="/StudyScape/center" @click="closeOnMobile">
           <span class="menu-icon">🛠️</span><span class="menu-text">运营中心</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/ai" @click="closeOnMobile">
-          <span class="menu-icon">🤖</span><span class="menu-text">AI 管理</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/api-keys" @click="closeOnMobile">
-          <span class="menu-icon">🔑</span><span class="menu-text">API 管理</span>
-        </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/audit" @click="closeOnMobile">
-          <span class="menu-icon">🛡️</span><span class="menu-text">审核中心</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/community" @click="closeOnMobile">
-          <span class="menu-icon">💬</span><span class="menu-text">社区管理</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/practice-analysis" @click="closeOnMobile">
-          <span class="menu-icon">🧮</span><span class="menu-text">刷题分析</span>
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/questions" @click="closeOnMobile">
           <span class="menu-icon">📚</span><span class="menu-text">题库管理</span>
@@ -57,7 +41,10 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/materials" @click="closeOnMobile">
           <span class="menu-icon">📁</span><span class="menu-text">资料管理</span>
         </RouterLink>
-        <RouterLink v-if="session.isAdmin" to="/StudyScape/feedback" @click="closeOnMobile">
+        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/material-requests" @click="closeOnMobile">
+          <span class="menu-icon">📝</span><span class="menu-text">资料需求</span>
+        </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/feedback" @click="closeOnMobile">
           <span class="menu-icon">💬</span><span class="menu-text">反馈处理</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/announcements" @click="closeOnMobile">
@@ -69,11 +56,8 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/ocr" @click="closeOnMobile">
           <span class="menu-icon">🔍</span><span class="menu-text">智能 OCR 审核</span>
         </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/settings" @click="closeOnMobile">
-          <span class="menu-icon">🧭</span><span class="menu-text">引导设置</span>
-        </RouterLink>
-        <RouterLink v-if="session.isRoot" to="/StudyScape/qr" @click="closeOnMobile">
-          <span class="menu-icon">📱</span><span class="menu-text">二维码管理</span>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/site" @click="closeOnMobile">
+          <span class="menu-icon">⚙️</span><span class="menu-text">站点设置</span>
         </RouterLink>
       </nav>
       <RouterLink class="back-user" to="/app" @click="closeOnMobile">
@@ -276,12 +260,9 @@ async function logout() {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background: var(--glass-bg-soft);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  backdrop-filter: blur(28px) saturate(180%);
-  border-right: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  color: var(--n-text-color);
+  background: rgba(23, 32, 51, 0.82);
+  backdrop-filter: blur(8px);
+  color: #fff;
   transition: transform 0.25s ease;
   z-index: 100;
 }
@@ -298,14 +279,8 @@ async function logout() {
   font-size: 22px;
 }
 .logo-text {
-  letter-spacing: -0.02em;
-  background: linear-gradient(
-    135deg,
-    var(--n-text-color),
-    color-mix(in srgb, var(--n-primary-color) 65%, var(--n-text-color))
-  );
+  background: linear-gradient(135deg, #fff, #b9c3d6);
   -webkit-background-clip: text;
-  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .admin-menu {
@@ -316,13 +291,12 @@ async function logout() {
 .admin-menu a,
 .back-user {
   display: flex;
-  position: relative;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  color: var(--n-text-color-2);
+  color: #b9c3d6;
   text-decoration: none;
-  border-radius: 12px;
+  border-radius: 8px;
   font-size: 14px;
   transition:
     background-color 0.15s,
@@ -331,25 +305,8 @@ async function logout() {
 .admin-menu a:hover,
 .admin-menu a.router-link-active,
 .back-user:hover {
-  color: var(--n-text-color);
-  background: var(--glass-hover);
-  box-shadow:
-    var(--glass-highlight),
-    0 4px 14px rgba(31, 38, 135, 0.06);
-}
-.admin-menu a.router-link-active::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 50%;
-  width: 3px;
-  height: 16px;
-  border-radius: 999px;
-  transform: translateY(-50%);
-  background: var(--n-primary-color);
-}
-.admin-menu a.router-link-active {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--n-primary-color) 14%, transparent), var(--glass-hover));
+  color: #fff;
+  background: #2a3957;
 }
 .menu-icon {
   font-size: 16px;
@@ -375,11 +332,6 @@ async function logout() {
   flex-direction: column;
   flex: 1;
   overflow: hidden;
-  background: var(--n-color-embedded);
-}
-.admin-shell.has-wallpaper .admin-main {
-  background: color-mix(in srgb, var(--n-color-embedded) 18%, transparent);
-  backdrop-filter: blur(2px);
 }
 .admin-header {
   height: 60px;
@@ -388,10 +340,9 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
+  border-bottom: 1px solid var(--n-border-color);
+  background: color-mix(in srgb, var(--n-color) 78%, transparent);
+  backdrop-filter: blur(10px);
   font-weight: 600;
 }
 .header-left {
@@ -422,47 +373,10 @@ async function logout() {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+  max-width: 1400px;
   width: 100%;
   padding: 24px 28px;
   box-sizing: border-box;
-}
-.admin-content :deep(.app-page) {
-  min-height: 100%;
-  background: transparent;
-}
-.admin-content :deep(.app-page > main) {
-  width: min(100%, 1400px);
-  margin: 0 auto;
-}
-.admin-content :deep(.n-card) {
-  background: color-mix(in srgb, var(--n-color) 92%, transparent);
-  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
-  backdrop-filter: blur(10px);
-}
-.admin-shell.has-wallpaper .admin-content :deep(.app-page),
-.admin-shell.has-wallpaper .admin-content :deep(.app-page--wallpaper) {
-  background: transparent !important;
-  backdrop-filter: none;
-}
-.admin-shell.has-wallpaper .admin-content :deep(.n-card) {
-  background: color-mix(in srgb, var(--n-color) 54%, transparent) !important;
-  border-color: color-mix(in srgb, var(--n-border-color) 55%, transparent);
-}
-.admin-content :deep(.n-data-table),
-.admin-content :deep(.n-list) {
-  background: transparent;
-}
-.admin-shell.has-wallpaper .admin-content :deep(.n-data-table),
-.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-wrapper),
-.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-base-table),
-.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-table),
-.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-th),
-.admin-shell.has-wallpaper .admin-content :deep(.n-data-table-td),
-.admin-shell.has-wallpaper .admin-content :deep(.n-list) {
-  --n-merged-th-color: color-mix(in srgb, var(--n-color) 58%, transparent) !important;
-  --n-merged-td-color: color-mix(in srgb, var(--n-color) 42%, transparent) !important;
-  --n-merged-border-color: color-mix(in srgb, var(--n-border-color) 58%, transparent) !important;
-  background-color: transparent !important;
 }
 
 /* 移动端菜单按钮 */
@@ -553,10 +467,10 @@ async function logout() {
 
   .admin-header {
     padding: 0 14px;
-    height: 52px;
+    height: 56px;
   }
   .admin-content {
-    padding: 12px 10px;
+    padding: 16px 14px;
   }
   .page-title {
     font-size: 14px;

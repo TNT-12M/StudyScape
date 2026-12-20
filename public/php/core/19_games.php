@@ -5,7 +5,7 @@
  * game_progress  每用户每游戏每节点每关卡一行（实时保存进度）
  * game_checkins  每日打卡（唯一约束保证一天一次，参与榜单）
  *
- * 目前承载「化学星球」：六个节点 × 三个关卡，题目由前端配置，进度/打卡/榜单走后端。
+ * 目前承载「化学小岛」：六个节点 × 三个关卡，题目由前端配置，进度/打卡/榜单走后端。
  */
 
 _runOnce($db, 32, '站内小游戏：进度与每日打卡', function () use ($db) {
@@ -37,9 +37,22 @@ _runOnce($db, 32, '站内小游戏：进度与每日打卡', function () use ($d
         UNIQUE(user_id, game_key, checkin_date)
     )");
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_checkins_user ON game_checkins(user_id, game_key, checkin_date DESC)');
+
 });
 
-// ===================== 化学星球节点 =====================
+_runOnce($db, 35, 'PK 擂台赛：服务端答题会话', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_pk_sessions (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        questions TEXT NOT NULL,
+        answered TEXT NOT NULL DEFAULT '{}',
+        expires_at DATETIME NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_sessions_user ON game_pk_sessions(user_id, expires_at)');
+});
+
+// ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
         ['key' => 'element_forest', 'name' => '元素森林', 'icon' => '🌲', 'desc' => '元素符号、化合价与常见物质', 'subject' => '化学', 'color' => '#27d2bf', 'x' => 18, 'y' => 68],
@@ -56,6 +69,14 @@ function gameIslandNodeByKey(string $key): ?array {
         if ($node['key'] === $key) return $node;
     }
     return null;
+}
+
+// 关卡星级：60 分 1 星，80 分 2 星，100 分 3 星
+function gameLevelStars(int $score): int {
+    if ($score >= 100) return 3;
+    if ($score >= 80) return 2;
+    if ($score >= 60) return 1;
+    return 0;
 }
 
 // 连续打卡天数（含今天；今天没打卡则从昨天往前算）
@@ -77,7 +98,7 @@ function gameIslandStreak($db, int $uid): int {
     return $streak;
 }
 
-// 个人星球汇总：通关关卡数、最好成绩之和、打卡次数
+// 个人小岛汇总：通关关卡数、最好成绩之和、打卡次数
 function gameIslandAggregate($db, int $uid): array {
     $p = dbFetchOne($db, "SELECT COUNT(*) AS cleared, COALESCE(SUM(best_score),0) AS score FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared'", [$uid]);
     $c = dbFetchOne($db, "SELECT COUNT(*) AS checkins FROM game_checkins WHERE user_id=? AND game_key='island'", [$uid]);
@@ -88,7 +109,7 @@ function gameIslandAggregate($db, int $uid): array {
     ];
 }
 
-// 星球榜单：先按通关数，再按最好成绩，再按打卡次数
+// 小岛榜单：先按通关数，再按最好成绩，再按打卡次数
 function gameIslandLeaderboard($db, int $limit = 20): array {
     $limit = max(1, min(100, $limit));
     $rows = dbFetchAll($db, "SELECT p.user_id, u.username, u.nickname, u.avatar,
@@ -110,4 +131,50 @@ function gameIslandLeaderboard($db, int $limit = 20): array {
     }
     unset($r);
     return $rows;
+}
+
+// 小岛成就：只根据已有进度/打卡实时计算，不额外存状态
+function gameIslandAchievements($db, int $uid): array {
+    $agg = gameIslandAggregate($db, $uid);
+    $streak = gameIslandStreak($db, $uid);
+    $perNode = dbFetchAll($db, "SELECT node_key, COUNT(*) AS c FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared' GROUP BY node_key", [$uid]);
+    $threeStarNodes = 0;
+    foreach ($perNode as $row) { if ((int)$row['c'] >= 3) $threeStarNodes++; }
+    $defs = [
+        ['key' => 'first_step',  'name' => '登岛第一步', 'desc' => '通关任意 1 关',      'icon' => '🌱', 'done' => $agg['cleared'] >= 1],
+        ['key' => 'three_star',  'name' => '三星旅人',   'desc' => '任意一站 3 关全通',  'icon' => '⭐', 'done' => $threeStarNodes >= 1],
+        ['key' => 'half_island', 'name' => '半岛之主',   'desc' => '累计通关 9 关',      'icon' => '🧭', 'done' => $agg['cleared'] >= 9],
+        ['key' => 'master',      'name' => '满星岛主',   'desc' => '累计通关 18 关',     'icon' => '👑', 'done' => $agg['cleared'] >= 18],
+        ['key' => 'streak3',     'name' => '三日不断更', 'desc' => '连续打卡 3 天',      'icon' => '🔥', 'done' => $streak >= 3],
+        ['key' => 'streak7',     'name' => '七日守岛人', 'desc' => '连续打卡 7 天',      'icon' => '💎', 'done' => $streak >= 7],
+        ['key' => 'score240',    'name' => '高分探索者', 'desc' => '小岛积分 ≥ 240',     'icon' => '🚀', 'done' => $agg['score'] >= 240],
+    ];
+    $earned = 0;
+    foreach ($defs as $d) { if ($d['done']) $earned++; }
+    return ['items' => $defs, 'earned' => $earned, 'total' => count($defs)];
+}
+
+// 近 N 天打卡日历（北京时间）
+function gameIslandCheckinDays($db, int $uid, int $days = 14): array {
+    $days = max(1, min(60, $days));
+    $tz = new DateTimeZone('Asia/Shanghai');
+    $start = (new DateTimeImmutable('today', $tz))->modify('-' . ($days - 1) . ' days');
+    $rows = dbFetchAll($db, 'SELECT checkin_date FROM game_checkins WHERE user_id=? AND game_key=\'island\' AND checkin_date>=?', [$uid, $start->format('Y-m-d')]);
+    $checked = [];
+    foreach ($rows as $r) $checked[(string)$r['checkin_date']] = true;
+    $today = (new DateTimeImmutable('today', $tz))->format('Y-m-d');
+    $out = [];
+    $weekday = ['一', '二', '三', '四', '五', '六', '日'];
+    for ($i = 0; $i < $days; $i++) {
+        $d = $start->modify('+' . $i . ' days');
+        $key = $d->format('Y-m-d');
+        $out[] = [
+            'date' => $key,
+            'label' => $d->format('m-d'),
+            'weekday' => '周' . $weekday[(int)$d->format('N') - 1],
+            'checked' => isset($checked[$key]),
+            'is_today' => $key === $today,
+        ];
+    }
+    return $out;
 }

@@ -48,6 +48,16 @@ function gameAction($db, string $action): void {
             $today = platformChinaDate();
             $checked = (bool)dbFetchOne($db, "SELECT 1 FROM game_checkins WHERE user_id=? AND game_key='island' AND checkin_date=?", [$uid, $today]);
             $aggregate = gameIslandAggregate($db, $uid);
+            $recommendation = null;
+            foreach ($nodes as $node) {
+                if (!$node['unlocked']) continue;
+                foreach ($node['levels'] as $lv) {
+                    if ($lv['status'] !== 'cleared') {
+                        $recommendation = ['node_key' => $node['key'], 'node_name' => $node['name'], 'level' => $lv['level']];
+                        break 2;
+                    }
+                }
+            }
             $board = gameIslandLeaderboard($db, 1000);
             $rank = 0;
             foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
@@ -63,6 +73,9 @@ function gameAction($db, string $action): void {
                 ],
                 'leaderboard' => array_slice($board, 0, 20),
                 'my_rank' => $rank,
+                'achievements' => gameIslandAchievements($db, $uid),
+                'checkin_days' => gameIslandCheckinDays($db, $uid),
+                'recommendation' => $recommendation,
             ]);
             break;
         }
@@ -166,25 +179,90 @@ function gameAction($db, string $action): void {
             $args = [$level];
             if ($subject !== '') { $where[] = 'subject=?'; $args[] = $subject; }
             if ($difficulty >= 1 && $difficulty <= 3) { $where[] = 'difficulty=?'; $args[] = $difficulty; }
-            $args[] = $count;
-            $rows = dbFetchAll($db, 'SELECT id, subject, content, options, correct_answer, difficulty FROM questions WHERE ' . implode(' AND ', $where) . ' ORDER BY RANDOM() LIMIT ?', $args);
+            $whereSql = implode(' AND ', $where);
+            $total = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM questions WHERE {$whereSql}", $args)['c'] ?? 0);
+            if ($total < 1) jsonOut(false, '题库里暂时没有可用的单选题');
+
+            // 随机偏移逐题读取，避免 ORDER BY RANDOM() 对整个十万级题库排序。
+            $offsets = [];
+            $target = min($total, max($count * 3, $count));
+            while (count($offsets) < $target) $offsets[random_int(0, $total - 1)] = true;
+            $rows = [];
+            foreach (array_keys($offsets) as $offset) {
+                $row = dbFetchOne($db, "SELECT id, subject, content, options, correct_answer, explanation, difficulty FROM questions WHERE {$whereSql} ORDER BY id LIMIT 1 OFFSET ?", array_merge($args, [(int)$offset]));
+                if ($row) $rows[] = $row;
+            }
+
             $items = [];
+            $answers = [];
             foreach ($rows as $row) {
                 $options = json_decode((string)$row['options'], true);
                 if (!is_array($options) || count($options) < 2) continue;
                 $options = array_values(array_map(static fn($o) => (string)$o, array_slice($options, 0, 6)));
                 $answer = gamePkAnswerIndex($options, (string)$row['correct_answer']);
                 if ($answer < 0) continue;
+                $index = count($items);
                 $items[] = [
+                    'question_id' => $index,
                     'subject' => (string)$row['subject'],
                     'difficulty' => (int)$row['difficulty'],
                     'content' => (string)$row['content'],
                     'options' => $options,
-                    'answer' => $answer,
                 ];
+                $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? '')];
+                if (count($items) >= $count) break;
             }
             if (!$items) jsonOut(false, '题库里暂时没有可用的单选题');
-            jsonOut(true, '', ['items' => $items, 'count' => count($items), 'source' => 'StudyScape 题库']);
+            $token = bin2hex(random_bytes(24));
+            dbQuery($db, 'DELETE FROM game_pk_sessions WHERE expires_at<CURRENT_TIMESTAMP OR user_id=?', [$uid]);
+            dbQuery($db, "INSERT INTO game_pk_sessions(token,user_id,questions,expires_at) VALUES(?,?,?,datetime('now','+2 hours'))", [$token, $uid, json_encode($answers, JSON_UNESCAPED_UNICODE)]);
+            jsonOut(true, '', ['session' => $token, 'items' => $items, 'count' => count($items), 'source' => 'StudyScape 题库']);
+            break;
+        }
+
+        case 'game_pk_answer': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_pk_answer_' . $uid, 120, 60)) jsonOut(false, '作答过于频繁');
+            $token = platformReq('session');
+            $questionId = platformReqInt('question_id', -1);
+            $picked = platformReqInt('answer', -1);
+            $session = dbFetchOne($db, 'SELECT questions,answered FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$token, $uid]);
+            if (!$session) jsonOut(false, '本局已过期，请重新取题');
+            $questions = json_decode((string)$session['questions'], true) ?: [];
+            $key = (string)$questionId;
+            if (!isset($questions[$key])) jsonOut(false, '题目不存在');
+            $attempt = max(0, min(1, platformReqInt('attempt', 0)));
+            $answered = json_decode((string)$session['answered'], true) ?: [];
+            $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
+            if (array_key_exists((string)$attempt, $attempts)) jsonOut(false, '本次作答已经判过分');
+            $correctAnswer = (int)$questions[$key]['answer'];
+            $attempts[(string)$attempt] = $picked;
+            $answered[$key] = $attempts;
+            dbQuery($db, 'UPDATE game_pk_sessions SET answered=? WHERE token=? AND user_id=?', [json_encode($answered), $token, $uid]);
+            jsonOut(true, '', ['correct' => $picked === $correctAnswer]);
+            break;
+        }
+
+        case 'game_pk_finish': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $token = platformReq('session');
+            $session = dbFetchOne($db, 'SELECT questions,answered FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$token, $uid]);
+            if (!$session) jsonOut(false, '本局已过期，请重新取题');
+            $questions = json_decode((string)$session['questions'], true) ?: [];
+            $answered = json_decode((string)$session['answered'], true) ?: [];
+            if (!$answered) jsonOut(false, '本局还没有作答记录');
+            $review = [];
+            foreach ($questions as $key => $question) {
+                if (!array_key_exists((string)$key, $answered)) continue;
+                $review[(string)$key] = [
+                    'answer' => (int)$question['answer'],
+                    'explanation' => (string)($question['explanation'] ?? ''),
+                ];
+            }
+            dbQuery($db, 'DELETE FROM game_pk_sessions WHERE token=? AND user_id=?', [$token, $uid]);
+            jsonOut(true, '', ['review' => $review]);
             break;
         }
 
@@ -208,9 +286,15 @@ function gamePkAnswerIndex(array $options, string $answer): int {
     }
     $needle = mb_strtolower(trim(preg_replace('/^\s*[A-Fa-f]\s*[.、)）:：]\s*/u', '', $answer) ?? $answer), 'UTF-8');
     if ($needle === '') return -1;
+    $normalized = [];
     foreach ($options as $i => $opt) {
         $text = mb_strtolower(trim(preg_replace('/^\s*[A-Fa-f]\s*[.、)）:：]\s*/u', '', (string)$opt) ?? (string)$opt), 'UTF-8');
-        if ($text === $needle || ($text !== '' && str_contains($text, $needle))) return $i;
+        $normalized[$i] = $text;
+        if ($text === $needle) return $i;
     }
-    return -1;
+    $fuzzy = [];
+    foreach ($normalized as $i => $text) {
+        if ($text !== '' && (str_contains($text, $needle) || str_contains($needle, $text))) $fuzzy[] = $i;
+    }
+    return count($fuzzy) === 1 ? $fuzzy[0] : -1;
 }

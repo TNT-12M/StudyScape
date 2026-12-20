@@ -51,6 +51,29 @@
             <div class="muted" style="margin-top:6px">
               当前积分 {{ platform.points }}，兑换比例 {{ redeemPerDay }} 积分/天，最多 {{ maxRedeemDays }} 天。
             </div>
+            <n-collapse style="margin-top:12px">
+              <n-collapse-item title="已有会员激活码？" name="activate">
+                <n-alert v-if="session.user?.is_member" type="success" :show-icon="false">
+                  你已经是会员用户，有效期至 {{ session.user?.member_until || '' }}，无需重复激活。
+                </n-alert>
+                <template v-else>
+                  <n-input
+                    v-model:value="activationCode"
+                    type="textarea"
+                    placeholder="粘贴激活码（如 ABCD-EFGH-2345-6789-JKLM，字母不区分大小写）"
+                    :autosize="{ minRows: 3, maxRows: 6 }"
+                  />
+                  <n-space justify="end" style="margin-top:8px">
+                    <n-button type="primary" size="small" :loading="activating" @click="activateMember">
+                      提交并发送确认邮件
+                    </n-button>
+                  </n-space>
+                  <n-alert v-if="activationEmail" type="success" :show-icon="false" style="margin-top:10px">
+                    确认邮件已发送至 <b>{{ activationEmail }}</b>，请登录邮箱查收并点击邮件内链接完成激活。
+                  </n-alert>
+                </template>
+              </n-collapse-item>
+            </n-collapse>
           </n-card>
         </n-gi>
 
@@ -199,6 +222,7 @@
 <script setup>
 import { NTag } from 'naive-ui'
 import { computed, h, onMounted, ref } from 'vue'
+import { phpMemberApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import CheckinCard from '@/components/common/CheckinCard.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -216,6 +240,23 @@ const boardType = ref('points')
 const board = ref([])
 const redeemDays = ref(1)
 const redeeming = ref(false)
+const activationCode = ref('')
+const activating = ref(false)
+const activationEmail = ref('')
+
+async function activateMember() {
+  const code = activationCode.value.trim()
+  if (!code)
+    return $message.warning('请输入激活码')
+  activating.value = true
+  try {
+    const res = await phpMemberApi.request({ code })
+    activationEmail.value = res.data?.email || ''
+    $message.success(res.message || '确认邮件已发送')
+  }
+  catch (e) { $message.error(e.message || '提交失败') }
+  finally { activating.value = false }
+}
 
 const frames = computed(() => status.value?.frames || [])
 const maxRedeemDays = computed(() => Number(status.value?.redeem?.max_days || 30))
