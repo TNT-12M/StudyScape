@@ -1,0 +1,3 @@
+external_id,course_title,title,subject,education_level,grade,textbook_versions,chapter,summary,key_points,m3u8_url,video_title,referer,cookie,sort_order
+chem-redox-csv-001,氧化还原反应,氧化还原反应,化学,senior,high1,人教版|苏教版,第一章 物质及其变化,从化合价升降和电子转移角度认识氧化还原反应。,化合价升降|电子转移,https://example.com/courses/redox/master.m3u8,氧化还原反应导入课,https://example.com/,,10
+chem-organic-csv-001,有机化学基础,烃的结构与性质,化学,senior,high2,人教版,第二章 烃和卤代烃,有机化学基础课程。,烃的结构|官能团,https://example.com/courses/organic/lesson-01/master.m3u8,第1讲 烃的结构与性质,https://example.com/,,20

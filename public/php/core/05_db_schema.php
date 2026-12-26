@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 36;
+$MIGRATION_VERSION = 37;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -641,4 +641,37 @@ _runOnce($db, 36, '题库 API 删除请求审计日志', function() use ($db) {
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS main.idx_question_api_delete_logs_key_created ON question_api_delete_logs(api_key_id, created_at DESC)");
     $db->exec("CREATE INDEX IF NOT EXISTS main.idx_question_api_delete_logs_status ON question_api_delete_logs(status, created_at DESC)");
+});
+
+_runOnce($db, 37, '远程 M3U8 课程批量导入', function() use ($db) {
+    $columns = [];
+    $columnResult = $db->query("PRAGMA table_info(knowledge_points)");
+    if ($columnResult) while ($column = $columnResult->fetchArray(SQLITE3_ASSOC)) {
+        $columns[] = strtolower((string)($column['name'] ?? ''));
+    }
+    if (!in_array('textbook_versions', $columns, true)) {
+        $db->exec("ALTER TABLE knowledge_points ADD COLUMN textbook_versions TEXT NOT NULL DEFAULT ''");
+    }
+    $rowsResult = $db->query("SELECT id, textbook_version FROM knowledge_points WHERE textbook_versions='' AND textbook_version<>''");
+    $update = $db->prepare("UPDATE knowledge_points SET textbook_versions=? WHERE id=?");
+    if ($rowsResult && $update) while ($row = $rowsResult->fetchArray(SQLITE3_ASSOC)) {
+        $update->bindValue(1, json_encode([(string)$row['textbook_version']], JSON_UNESCAPED_UNICODE), SQLITE3_TEXT);
+        $update->bindValue(2, (int)$row['id'], SQLITE3_INTEGER);
+        $update->execute();
+        $update->reset();
+    }
+
+    $db->exec("CREATE TABLE IF NOT EXISTS knowledge_course_imports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        external_id TEXT NOT NULL UNIQUE,
+        course_external_id TEXT NOT NULL DEFAULT '',
+        course_title TEXT NOT NULL DEFAULT '',
+        knowledge_point_id INTEGER NOT NULL,
+        media_token TEXT NOT NULL DEFAULT '',
+        source_url TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_course_imports_kp ON knowledge_course_imports(knowledge_point_id)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_course_imports_course ON knowledge_course_imports(course_external_id)");
 });
