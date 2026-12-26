@@ -618,8 +618,12 @@ $createApiKeysTable = static function() use ($db): void {
     $db->exec("CREATE INDEX IF NOT EXISTS main.idx_api_keys_status ON api_keys(status)");
 };
 
-_runOnce($db, 22, '题库外部 API 密钥 api_keys', $createApiKeysTable);
-_runOnce($db, 23, '修复缺失的题库外部 API 密钥表', $createApiKeysTable);
+// 迁移号必须全局唯一：v22 已被 16_platform.php（平台底座）、v23 已被 17_courses.php（课程五表）占用。
+// api.php 的加载顺序是 05 → 16 → 17，_runOnce 按 version 精确查 schema_migrations，
+// 因此原先写在 22/23 的这两次建表在任何「已建过平台/课程表」的库上都会被判定为「已应用」而跳过，
+// 导致 api_keys 表永远不存在（第二行「修复缺失」的补救同样被跳过）。
+// 建表语句本身是 CREATE TABLE IF NOT EXISTS，换到新号后：缺表的库会补建，已有表的库执行无副作用。
+_runOnce($db, 40, '题库外部 API 密钥 api_keys（换到未占用号，修复建表被平台/迁移抢占的问题）', $createApiKeysTable);
 
 _runOnce($db, 36, '题库 API 删除请求审计日志', function() use ($db) {
     $db->exec("CREATE TABLE IF NOT EXISTS main.question_api_delete_logs (
