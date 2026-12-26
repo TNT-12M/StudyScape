@@ -53,6 +53,7 @@
 - `knowledge_media_ticket` 动作之前没有在路由里注册，前端获取播放凭证会得到「未知操作」；现已接上 `knowledgeActionMediaTicket()`。
 - 媒体播放凭证密钥的目录可写判断在 Windows 上会误判（ACL 可写但 `is_writable()` 返回 false），改为以实际写入结果为准。
 - 知识点媒体上传支持 `purpose=course` 并在响应中返回 `token`，供课程课时直接引用。
+- **修复迁移号撞车导致 `api_keys` 表从未被创建**：`05_db_schema.php` 用 `_runOnce($db, 22, ...)` 与 `_runOnce($db, 23, ...)`（后者注释即「修复缺失的题库外部 API 密钥表」）建 `api_keys`，但 `16_platform.php:54` 已占用 v22、`17_courses.php:15` 已占用 v23；`api.php` 的加载顺序是 `core/05 → core/16 → core/17`，而 `_runOnce` 按 `schema_migrations.version` 精确判重，于是在任何已建过平台底座/课程表的库上，这两次建表都被当作「已应用」跳过，补救的那一行同样失效。现把建表迁到未被占用的 **v40**：建表语句本身是 `CREATE TABLE IF NOT EXISTS`，缺表的库会补建，已有表的库执行无副作用，索引 `idx_api_keys_status` 同样随迁移建立。影响面：此前外部题库 API（`question-api.php`）无法签发与校验密钥，题目查询/批量导入/元数据更新/删除（含本次新增的 `quality`、`delete` 与审计表）整条通道不可用；修复后恢复。本地实测（迁移记录含 22/23 而 `api_keys` 缺失的库）：改前 `api_keys exists: false` → 改后日志 `✅ Migration v40`、表 10 列齐全、`idx_api_keys_status` 已建，二次请求不再重复执行（幂等）。
 
 ### 变更
 
