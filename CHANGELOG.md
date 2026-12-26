@@ -53,6 +53,7 @@
 - `knowledge_media_ticket` 动作之前没有在路由里注册，前端获取播放凭证会得到「未知操作」；现已接上 `knowledgeActionMediaTicket()`。
 - 媒体播放凭证密钥的目录可写判断在 Windows 上会误判（ACL 可写但 `is_writable()` 返回 false），改为以实际写入结果为准。
 - 知识点媒体上传支持 `purpose=course` 并在响应中返回 `token`，供课程课时直接引用。
+- 后台「API 管理」页（`/StudyScape/api-keys`）此前只有路由注册、没有任何导航入口：UI 收口时其余管理页都归入了「运营中心 / 站点设置」，唯独这一页被漏掉，导致界面上看不到。现已在管理端侧栏补回 root 可见的「API 管理」入口（密钥页与路由本身未变，无需重新构建即可从菜单进入）。
 
 ### 变更
 

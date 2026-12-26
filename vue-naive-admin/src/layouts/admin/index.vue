@@ -56,6 +56,9 @@
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/ocr" @click="closeOnMobile">
           <span class="menu-icon">🔍</span><span class="menu-text">智能 OCR 审核</span>
         </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/api-keys" @click="closeOnMobile">
+          <span class="menu-icon">🔑</span><span class="menu-text">API 管理</span>
+        </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/site" @click="closeOnMobile">
           <span class="menu-icon">⚙️</span><span class="menu-text">站点设置</span>
         </RouterLink>
