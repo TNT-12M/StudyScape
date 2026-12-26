@@ -263,7 +263,7 @@ onMounted(() => {
 }
 .dq-label {
   margin-bottom: 8px;
-  color: var(--n-text-color-3, #6b7280);
+  color: var(--app-text-3);
   font-size: 12px;
   font-weight: 600;
 }
@@ -307,7 +307,7 @@ onMounted(() => {
 }
 .dq-meta {
   font-size: 12.5px;
-  color: var(--n-text-color-3, #9ca3af);
+  color: var(--app-text-3);
   text-align: right;
   margin-top: 2px;
   padding-right: 4px;
@@ -320,7 +320,7 @@ onMounted(() => {
 }
 .dq-translation {
   margin-top: 6px;
-  color: var(--n-text-color-2, #4b5563);
+  color: var(--app-text-2);
   font-size: 14px;
   line-height: 1.7;
 }

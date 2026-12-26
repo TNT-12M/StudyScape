@@ -214,7 +214,7 @@ onMounted(async () => {
   border-radius: 8px;
 }
 .active {
-  background: color-mix(in srgb, var(--n-primary-color) 8%, transparent);
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 8%, transparent);
 }
 .thread-excerpt {
   overflow: hidden;
@@ -223,7 +223,7 @@ onMounted(async () => {
   max-width: 100%;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .messages-box {
@@ -248,7 +248,7 @@ onMounted(async () => {
   border: 1px solid var(--n-border-color);
 }
 .bubble.mine {
-  background: color-mix(in srgb, var(--n-primary-color) 14%, var(--n-color));
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 14%, var(--n-color));
 }
 .bubble-content {
   white-space: pre-wrap;
@@ -258,7 +258,7 @@ onMounted(async () => {
 .bubble-time {
   margin-top: 4px;
   font-size: 11px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   text-align: right;
 }
 </style>

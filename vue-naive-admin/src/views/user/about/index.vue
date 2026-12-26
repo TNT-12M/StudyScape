@@ -105,7 +105,7 @@ function openPreview(item) {
   margin-bottom: 20px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .qr-grid {
@@ -125,7 +125,7 @@ function openPreview(item) {
 }
 .subject-item p {
   margin: 6px 0 0;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12.5px;
   line-height: 1.7;
 }
@@ -169,7 +169,7 @@ function openPreview(item) {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
   background: var(--n-color-embedded);
 }
@@ -188,7 +188,7 @@ function openPreview(item) {
   margin-top: 22px;
   padding-top: 16px;
   border-top: 1px solid var(--n-border-color);
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12.5px;
 }
 .domain-tip strong {

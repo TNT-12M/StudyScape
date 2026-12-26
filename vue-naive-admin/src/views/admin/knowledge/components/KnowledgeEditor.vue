@@ -642,15 +642,15 @@ async function save(status) {
   margin-top: 10px;
 }
 .upload-hint {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .question-hint {
   margin-top: -10px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .preview-placeholder {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 </style>

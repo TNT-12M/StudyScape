@@ -219,7 +219,7 @@ onMounted(loadPage)
 }
 .head-desc {
   margin: 8px 0 0;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .filter-form {
@@ -304,7 +304,7 @@ onMounted(loadPage)
   margin-top: 12px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .empty-state {

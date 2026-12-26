@@ -203,7 +203,7 @@ onMounted(load)
 .course-summary {
   margin-top: 6px;
   min-height: 38px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12.5px;
   line-height: 1.6;
   display: -webkit-box;
@@ -218,7 +218,7 @@ onMounted(load)
   gap: 4px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 </style>

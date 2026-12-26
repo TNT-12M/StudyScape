@@ -203,14 +203,14 @@ onMounted(loadFeedback)
 }
 .reply {
   margin-top: 8px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   white-space: pre-wrap;
 }
 .intro {
   margin-bottom: 24px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .thread {
@@ -234,7 +234,7 @@ onMounted(loadFeedback)
 }
 .bubble-meta {
   font-size: 11px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-bottom: 2px;
 }
 .bubble-body {

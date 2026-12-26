@@ -300,6 +300,6 @@ async function addToWrongBook() {
   object-fit: contain;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 </style>

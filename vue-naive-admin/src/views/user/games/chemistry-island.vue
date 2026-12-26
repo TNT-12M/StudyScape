@@ -723,12 +723,12 @@ onMounted(load)
   white-space: nowrap;
 }
 .board-meta {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
   white-space: nowrap;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .quiz-content {
@@ -743,7 +743,7 @@ onMounted(load)
 .result-score {
   font-size: 40px;
   font-weight: 900;
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
   margin-bottom: 8px;
 }
 .result-stars {
@@ -796,8 +796,8 @@ onMounted(load)
 .achievement.done {
   opacity: 1;
   border-style: solid;
-  border-color: color-mix(in srgb, var(--n-primary-color) 45%, var(--n-border-color));
-  background: color-mix(in srgb, var(--n-primary-color) 6%, transparent);
+  border-color: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 45%, var(--n-border-color));
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 6%, transparent);
 }
 .ach-icon {
   font-size: 26px;
@@ -826,15 +826,15 @@ onMounted(load)
   flex-direction: column;
   gap: 2px;
   font-size: 11px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .checkin-day.checked {
-  border-color: var(--n-primary-color);
-  color: var(--n-primary-color);
-  background: color-mix(in srgb, var(--n-primary-color) 8%, transparent);
+  border-color: rgb(var(--primary-color, 49, 108, 114));
+  color: rgb(var(--primary-color, 49, 108, 114));
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 8%, transparent);
 }
 .checkin-day.today {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--n-primary-color) 25%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 25%, transparent);
 }
 .cd-dot {
   font-size: 14px;

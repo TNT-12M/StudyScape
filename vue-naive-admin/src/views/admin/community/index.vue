@@ -563,7 +563,7 @@ function authorCell(row) {
   return h('div', [
     h('div', { style: 'font-weight: 600' }, authorName(row)),
     sub.length
-      ? h('div', { style: 'font-size: 12px; color: var(--n-text-color-3)' }, sub.join(' · '))
+      ? h('div', { style: 'font-size: 12px; color: var(--app-text-3)' }, sub.join(' · '))
       : null,
   ].filter(Boolean))
 }
@@ -810,7 +810,7 @@ const reportPager = reactive({
 
 function reportTargetCell(row) {
   if (!row.target) {
-    return h('span', { style: 'color: var(--n-text-color-3)' }, '目标不存在或已删除')
+    return h('span', { style: 'color: var(--app-text-3)' }, '目标不存在或已删除')
   }
   return h('div', [
     h(
@@ -1070,7 +1070,7 @@ onMounted(() => {
 
 .detail-meta {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 
 .detail-title {
@@ -1101,7 +1101,7 @@ onMounted(() => {
   flex: none;
   width: 64px;
   font-size: 13px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 
 .field-text {
@@ -1159,6 +1159,6 @@ onMounted(() => {
 .form-hint {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 </style>

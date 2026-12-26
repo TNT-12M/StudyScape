@@ -596,7 +596,7 @@ onMounted(loadAll)
 }
 .head-summary {
   margin: 10px 0 0;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   line-height: 1.8;
   white-space: pre-wrap;
 }
@@ -645,7 +645,7 @@ onMounted(loadAll)
   flex-wrap: wrap;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .learning-state {
@@ -663,7 +663,7 @@ onMounted(loadAll)
   flex-wrap: wrap;
 }
 .learning-mastery {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .learning-state-meta {
@@ -672,7 +672,7 @@ onMounted(loadAll)
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 8px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .learning-state-actions {
@@ -703,15 +703,15 @@ onMounted(loadAll)
 .note-quote {
   margin: 8px 0 0;
   padding-left: 10px;
-  border-left: 3px solid var(--n-warning-color);
-  color: var(--n-text-color-2);
+  border-left: 3px solid var(--app-warning);
+  color: var(--app-text-2);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
 }
 .note-content {
   margin-top: 6px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -731,7 +731,7 @@ onMounted(loadAll)
   border-radius: 8px;
 }
 .stat-label {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .stat-value {
@@ -739,10 +739,10 @@ onMounted(loadAll)
   font-weight: 700;
 }
 .stat-value.success {
-  color: var(--n-success-color);
+  color: var(--app-success);
 }
 .stat-value.error {
-  color: var(--n-error-color);
+  color: var(--app-error);
 }
 .wrong-link {
   margin-top: 4px;
@@ -751,7 +751,7 @@ onMounted(loadAll)
   margin: 0;
   padding-left: 20px;
   line-height: 1.8;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
 }
 .empty-state {

@@ -186,8 +186,8 @@ function updateBlank(index, value) {
   display: inline-block;
   padding: 1px 8px;
   margin: 0 3px;
-  color: var(--n-primary-color);
-  background: var(--n-primary-color-suppl);
+  color: rgb(var(--primary-color, 49, 108, 114));
+  background: rgba(var(--primary-color, 49, 108, 114), 0.12);
   border-radius: 4px;
   font-size: 12px;
 }
@@ -218,6 +218,6 @@ function updateBlank(index, value) {
   margin-bottom: 12px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 </style>

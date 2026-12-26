@@ -64,6 +64,7 @@
     padding: 16px;
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 10px;
     position: relative;
     overflow: hidden;
@@ -91,6 +92,11 @@
   }
   .buzzer:disabled { opacity: .35; box-shadow: none; }
   .buzzer small { display: block; font-weight: 500; opacity: .75; margin-top: 2px; }
+  /* 抢答条：放在题目舞台内，两位选手的按钮并排紧贴题目下方 */
+  .buzz-row { display: flex; gap: 12px; margin-top: auto; }
+  .buzz-row .buzzer { margin-top: 0; flex: 1; }
+  .buzz-row .buzzer.buzz1 { --accent: var(--p1); }
+  .buzz-row .buzzer.buzz2 { --accent: var(--p2); }
 
   .stage { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 14px; min-height: 420px; }
   .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -161,16 +167,21 @@
 
   @media (max-width: 900px) {
     body { padding: 10px; }
-    .arena { grid-template-columns: 1fr; }
-    .player { flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .player-avatar { width: 44px; height: 44px; font-size: 22px; }
-    .player-score { font-size: 30px; margin-left: auto; }
+    /* 抢答与主界面融合：题目舞台置顶，抢答按钮紧贴题目下方并吸底，
+       选手分数条并排放到最后，不用再滑到页面最低部才能抢答 */
+    .arena { grid-template-columns: 1fr 1fr; grid-template-areas: "p1 p2" "stage stage"; }
+    .stage { grid-area: stage; min-height: auto; padding: 14px; }
+    #player1 { grid-area: p1; }
+    #player2 { grid-area: p2; }
+    .player { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; }
+    .player-avatar { width: 40px; height: 40px; font-size: 20px; }
+    .player-score { font-size: 26px; margin-left: auto; }
     .player-meta { width: 100%; }
-    .buzzer { width: 100%; margin-top: 0; padding: 10px; }
+    .buzz-row { position: sticky; bottom: 0; z-index: 5; margin-top: 10px; padding: 10px 0 2px; background: linear-gradient(180deg, transparent, var(--panel) 40%); }
+    .buzzer { padding: 12px; }
     .options { grid-template-columns: 1fr; }
     .q-content { font-size: 17px; }
     .rules { grid-template-columns: 1fr; }
-    .stage { min-height: 360px; padding: 14px; }
   }
 </style>
 </head>
@@ -216,7 +227,6 @@
       <input class="player-name" id="name1" value="选手一" maxlength="12" aria-label="选手一名称">
       <div class="player-score" id="score1">0</div>
       <div class="player-meta"><span>连胜 <b id="streak1">0</b></span><span>抢答 Q</span></div>
-      <button class="buzzer" id="buzz1" type="button" disabled>抢答<small>键盘 Q</small></button>
     </section>
 
     <section class="stage">
@@ -226,6 +236,10 @@
         <span class="timer-text" id="timerText">--</span>
       </div>
       <div id="stageBody" style="display:flex;flex-direction:column;flex:1;gap:14px"></div>
+      <div class="buzz-row">
+        <button class="buzzer buzz1" id="buzz1" type="button" disabled>抢答<small>键盘 Q</small></button>
+        <button class="buzzer buzz2" id="buzz2" type="button" disabled>抢答<small>键盘 P</small></button>
+      </div>
       <div class="stage-foot">
         <span id="flash" class="flash info">按「开始」进入第一题</span>
         <span>抢答后 5 秒内作答 · 答对 +10 · 答错 −5</span>
@@ -237,7 +251,6 @@
       <input class="player-name" id="name2" value="选手二" maxlength="12" aria-label="选手二名称">
       <div class="player-score" id="score2">0</div>
       <div class="player-meta"><span>连胜 <b id="streak2">0</b></span><span>抢答 P</span></div>
-      <button class="buzzer" id="buzz2" type="button" disabled>抢答<small>键盘 P</small></button>
     </section>
   </div>
   <div class="hint">题目在文件顶部的 <code>QUESTIONS</code> 数组里填写；也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>

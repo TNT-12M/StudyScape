@@ -843,22 +843,22 @@ async function save() {
 }
 .avatar-tip {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .member-tip {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .avatar-error {
   font-size: 12px;
-  color: var(--n-color-target);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .wallpaper-item {
   width: 84px;
   cursor: pointer;
   text-align: center;
   font-size: 12px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
 }
 .wp-thumb {
   width: 84px;
@@ -900,12 +900,12 @@ async function save() {
   gap: 10px;
   margin-bottom: 12px;
   padding: 8px 12px;
-  background: var(--n-color-target-transparent, rgba(0, 0, 0, 0.03));
+  background: var(--app-fill-soft);
   border-radius: 6px;
 }
 .wp-admin-hint {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .wp-thumb {
   position: relative;
