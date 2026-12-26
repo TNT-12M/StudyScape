@@ -628,10 +628,10 @@ async function logout() {
   transition: color 0.15s;
 }
 .mobile-tab-item:hover {
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .mobile-tab-item.is-active {
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 
 /* 汉堡抽屉 */
@@ -677,7 +677,7 @@ async function logout() {
 }
 .mobile-drawer-menu a.is-active {
   background: var(--n-color-hover);
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .drawer-admin-link {
   margin-top: 8px;

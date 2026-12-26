@@ -242,7 +242,7 @@ html.dark .n-data-table {
     border-color 0.28s ease;
 }
 .n-card:hover {
-  border-color: color-mix(in srgb, var(--n-primary-color) 26%, var(--glass-border)) !important;
+  border-color: rgba(var(--primary-color, 49, 108, 114), 0.26) !important;
   box-shadow: var(--glass-shadow-lg), var(--glass-highlight) !important;
 }
 
@@ -279,7 +279,7 @@ html.dark .n-data-table {
 /* ---------- 精修细节 ---------- */
 .n-input.n-input--focus,
 .n-base-selection.n-base-selection--focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--n-primary-color) 15%, transparent);
+  box-shadow: 0 0 0 3px rgba(var(--primary-color, 49, 108, 114), 0.15);
 }
 
 .n-tag {
@@ -314,12 +314,21 @@ html.dark .n-data-table {
 /* 标题：极淡的墨色渐变，不用纯黑/纯白 */
 .user-page-title,
 .page-title {
-  background: linear-gradient(
-    135deg,
-    var(--n-text-color),
-    color-mix(in srgb, var(--n-primary-color) 55%, var(--n-text-color))
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  /* 同上：--n-* 变量只在 naive 组件根上注入，普通标题元素取不到；
+     旧写法一旦 background 失效，文字就被 fill-color: transparent 抹掉。
+     这里保留渐变观感，但任何情况下都有实色兜底。 */
+  color: var(--n-text-color, inherit);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .user-page-title,
+  .page-title {
+    background: linear-gradient(
+      135deg,
+      var(--n-text-color, currentColor),
+      rgb(var(--primary-color, 49, 108, 114))
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
 }

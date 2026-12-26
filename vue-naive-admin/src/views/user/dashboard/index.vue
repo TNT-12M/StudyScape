@@ -27,6 +27,9 @@
         <n-button size="large" @click="router.push('/app/knowledge')">
           知识点学习
         </n-button>
+        <n-button size="large" secondary type="primary" @click="router.push('/app/games/pk')">
+          ⚔️ 抢答 PK
+        </n-button>
       </n-space>
     </div>
 
@@ -77,6 +80,23 @@
         </n-card>
       </n-gi>
     </n-grid>
+
+    <n-card class="mt-16 game-strip" size="small" :bordered="false">
+      <div class="strip-inner">
+        <div class="strip-text">
+          <b>🎮 学习小游戏</b>
+          <span class="muted">抢答 PK、化学星球，随时来一局</span>
+        </div>
+        <n-space>
+          <n-button size="small" type="primary" secondary @click="router.push('/app/games/pk')">
+            ⚔️ 进入擂台
+          </n-button>
+          <n-button size="small" secondary @click="router.push('/app/games/chemistry-island')">
+            🪐 登上星球
+          </n-button>
+        </n-space>
+      </div>
+    </n-card>
 
     <n-grid class="mt-16" :cols="2" :x-gap="16" responsive="screen" item-responsive>
       <n-gi span="2 l:1">
@@ -265,7 +285,7 @@ onMounted(async () => {
   border-radius: 20px;
   border: 1px solid var(--glass-border);
   background:
-    linear-gradient(120deg, color-mix(in srgb, var(--n-primary-color) 14%, transparent), transparent 62%),
+    linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.14), transparent 62%),
     var(--glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
@@ -273,7 +293,7 @@ onMounted(async () => {
 }
 :global(html.dark) .hero {
   background:
-    linear-gradient(120deg, color-mix(in srgb, var(--n-primary-color) 24%, transparent), transparent 62%),
+    linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.24), transparent 62%),
     var(--glass-bg);
   border: 1px solid var(--glass-border);
 }
@@ -303,10 +323,36 @@ onMounted(async () => {
   font-size: 28px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  background: linear-gradient(135deg, var(--n-primary-color), color-mix(in srgb, var(--n-primary-color) 45%, #7c4dff));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  /* 关键：--n-primary-color 在 n-card 作用域内不存在，旧写法会让整条 background
+     失效，而 -webkit-text-fill-color: transparent 仍然生效，导致统计数字完全隐形。
+     这里改用 body 上真实存在的 --primary-color，并保证任何情况下文字都有实色可读。 */
+  color: rgb(var(--primary-color, 49, 108, 114));
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .stat-value {
+    background: linear-gradient(135deg, rgb(var(--primary-color, 49, 108, 114)), #7c4dff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+.game-strip {
+  background:
+    linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.1), transparent 60%),
+    var(--glass-bg);
+  border: 1px solid var(--glass-border);
+}
+.strip-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.strip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .mt-16 {
   margin-top: 16px;
