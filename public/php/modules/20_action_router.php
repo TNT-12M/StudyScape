@@ -389,6 +389,11 @@ if ($action) {
             gameAction($db, (string)$action);
             exit;
         }
+        // 今日学习台（study_*）只读聚合，独立分发器处理，不进入下面的巨型 switch
+        if (studyActionHandles((string)$action)) {
+            studyAction($db, (string)$action);
+            exit;
+        }
         switch ($action) {
             // ==================== 滑动验证码生成（auth 通用，purpose 区分 session） ====================
             // purpose: register | forgot_email | reset
