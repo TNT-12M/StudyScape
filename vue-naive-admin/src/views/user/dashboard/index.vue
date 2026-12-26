@@ -199,7 +199,7 @@ const materialOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--n-text-color-2)', fontSize: 12 },
+    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -239,7 +239,7 @@ const subjectOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--n-text-color-2)', fontSize: 12 },
+    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -311,11 +311,11 @@ onMounted(async () => {
   letter-spacing: -0.02em;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .stat-label {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .stat-value {

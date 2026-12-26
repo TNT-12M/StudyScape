@@ -55,6 +55,7 @@
 - 知识点媒体上传支持 `purpose=course` 并在响应中返回 `token`，供课程课时直接引用。
 - 学习首页四个统计数字（题库题目/科目数量/已发布试卷/学习资料）整站隐形：渐变文字引用了 `n-card` 作用域内不存在的 `--n-primary-color`，background 失效后 `-webkit-text-fill-color: transparent` 仍生效；改用全局主色 `--primary-color` 并加实色兜底，`.page-title` 同类问题一并修复。
 - PK 擂台赛抢答按钮与题目脱节：移动端选手卡片改为并排置顶，两个抢答按钮与题目同屏（原先选手二的抢答在整页最底部，必须下滑才能抢答）；桌面端抢答条移入题目舞台紧贴题目下方，选手列垂直居中。
+- 全站 CSS 变量审计：清理 13 个 naive-ui 从不输出（或仅在特定组件内）的 `--n-*` 变量引用约 190 处——`--n-primary-color(-suppl)`、`--n-color-primary(-embedded)`、`--n-error/success/warning/info`、`--n-text-color-2/3`、`--n-color-fill-soft`、`--n-color-hover` 等，统一改为真实的应用 token（新增 `--app-text-2/3`、`--app-success/warning/error/info`、`--app-fill-soft`、`--app-hover`，亮/暗两套）与 `rgb(var(--primary-color))`；并在 `glass.css` 为组件外使用的 `--n-color/--n-text-color/--n-border-color/...` 提供全局兜底。修复结果：次要文字恢复灰色层级、签到卡数字/选中态/危险与成功提示恢复配色、悬停高亮恢复生效、OCR 错误/审核状态颜色恢复。
 
 ### 变更
 

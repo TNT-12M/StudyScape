@@ -272,7 +272,7 @@ watch(tab, (value) => {
 
 <style scoped>
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 </style>

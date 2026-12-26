@@ -315,7 +315,7 @@ function toggleExpand(id) {
 function renderFullContent(value) {
   const content = String(value || '')
   if (!content.trim())
-    return '<span style="color:var(--n-text-color-3)">暂无内容</span>'
+    return '<span style="color:var(--app-text-3)">暂无内容</span>'
   return renderRichText(content)
 }
 function summaryHtml(value) {
@@ -780,7 +780,7 @@ onMounted(async () => {
 }
 .file-summary {
   margin-top: 10px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
 }
 .special-import-progress {
@@ -792,7 +792,7 @@ onMounted(async () => {
 }
 .progress-stats {
   margin-top: 12px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
 }
 .question-summary {
@@ -840,11 +840,11 @@ onMounted(async () => {
   padding: 4px 8px;
 }
 .question-placeholder {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .expanded-content {
   padding: 12px 20px;
-  background: var(--n-color-fill-soft);
+  background: var(--app-fill-soft);
   border-radius: 4px;
 }
 .expanded-section {
@@ -855,7 +855,7 @@ onMounted(async () => {
 }
 .expanded-label {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-bottom: 6px;
   font-weight: 500;
 }

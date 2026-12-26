@@ -182,5 +182,5 @@ onMounted(async () => {
 <style scoped>
 .practice-page { display: flex; flex-direction: column; gap: 16px; }
 .config-form { max-width: 820px; padding: 24px 0 8px; }
-.form-hint { margin-left: 10px; color: var(--n-text-color-3); font-size: 12px; }
+.form-hint { margin-left: 10px; color: var(--app-text-3); font-size: 12px; }
 </style>

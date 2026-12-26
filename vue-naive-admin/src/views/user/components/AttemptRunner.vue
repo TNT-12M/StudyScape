@@ -184,7 +184,7 @@ function doSubmit(forced) {
 .attempt-toolbar { position: sticky; top: 12px; z-index: 5; }
 .toolbar-content { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .attempt-title { font-size: 18px; font-weight: 650; }
-.muted { color: var(--n-text-color-3); font-size: 13px; }
+.muted { color: var(--app-text-3); font-size: 13px; }
 .question-nav-card { position: sticky; top: 106px; }
 .question-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 800px) { .attempt-toolbar { position: static; } .question-nav-card { position: static; } }

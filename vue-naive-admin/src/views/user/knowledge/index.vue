@@ -408,7 +408,7 @@ onMounted(async () => {
 }
 .intro-desc {
   margin: 8px 0 0;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -469,14 +469,14 @@ onMounted(async () => {
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 4px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .result-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .error-alert {
@@ -508,14 +508,14 @@ onMounted(async () => {
 }
 .card-context {
   margin-top: 6px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 .card-summary {
   margin: 10px 0 0;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
   line-height: 1.7;
   display: -webkit-box;
@@ -553,7 +553,7 @@ onMounted(async () => {
   gap: 10px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .empty-state {

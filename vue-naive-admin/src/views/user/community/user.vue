@@ -266,7 +266,7 @@ onMounted(load)
   margin-top: 10px;
   line-height: 1.8;
   white-space: pre-wrap;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
 }
 .stat {
   display: flex;
@@ -278,14 +278,14 @@ onMounted(load)
 }
 .stat strong {
   font-size: 20px;
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .stat span {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12.5px;
 }
 </style>

@@ -270,7 +270,7 @@ function formatSize(size) {
 }
 .material-description {
   min-height: 42px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -285,7 +285,7 @@ function formatSize(size) {
   margin-top: 18px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .empty {

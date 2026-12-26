@@ -426,7 +426,7 @@ const columns = [
     minWidth: 220,
     render: row => h('div', [
       h('div', { style: 'font-weight:600' }, row.title || '未命名课程'),
-      h('div', { style: 'font-size:12px;color:var(--n-text-color-3)' }, row.summary || ''),
+      h('div', { style: 'font-size:12px;color:var(--app-text-3)' }, row.summary || ''),
     ]),
   },
   {
@@ -999,6 +999,6 @@ onMounted(loadList)
 
 .field-hint {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 </style>

@@ -334,7 +334,7 @@ onBeforeUnmount(stopGeneration)
   min-height: calc(100vh - 150px);
 }
 .status-card {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--n-primary-color) 12%, var(--n-color)), var(--n-color));
+  background: linear-gradient(135deg, color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 12%, var(--n-color)), var(--n-color));
 }
 .page-title {
   margin: 0;
@@ -376,7 +376,7 @@ onBeforeUnmount(stopGeneration)
 }
 .conversation-item:hover,
 .conversation-item.active {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 .conversation-title {
   flex: 1;
@@ -434,7 +434,7 @@ onBeforeUnmount(stopGeneration)
   align-items: flex-end;
 }
 .message-label {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
   margin: 0 6px 4px;
 }
@@ -462,7 +462,7 @@ onBeforeUnmount(stopGeneration)
 }
 .message.user .message-body {
   color: #fff;
-  background: var(--n-primary-color);
+  background: rgb(var(--primary-color, 49, 108, 114));
 }
 .cursor {
   animation: blink 1s infinite;
@@ -493,7 +493,7 @@ onBeforeUnmount(stopGeneration)
   border-radius: 8px;
 }
 .question-result:hover {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 @keyframes blink {
   50% {

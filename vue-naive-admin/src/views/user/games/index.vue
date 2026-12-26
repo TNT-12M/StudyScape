@@ -117,7 +117,7 @@ onMounted(async () => {
 }
 .hub-hero p {
   margin: 0;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   line-height: 1.8;
 }
 .game-card {
@@ -162,7 +162,7 @@ onMounted(async () => {
   margin: 0 0 6px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
   line-height: 1.8;
   min-height: 48px;

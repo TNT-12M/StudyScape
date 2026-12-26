@@ -161,7 +161,7 @@ onMounted(loadState)
 }
 .step-no {
   font-size: 11px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .step-card h3 {
   margin: 8px 0 10px;
@@ -169,7 +169,7 @@ onMounted(loadState)
 }
 .step-card p {
   margin: 0;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   line-height: 1.8;
   font-size: 13.5px;
 }

@@ -1365,13 +1365,13 @@ async function loadStats(days) {
 <style scoped>
 .muted {
   font-size: 13px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .field-hint {
   margin-top: -6px;
   margin-bottom: 6px;
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .metric-card {
   padding: 16px;
@@ -1387,12 +1387,12 @@ async function loadStats(days) {
 .metric-label {
   margin-top: 2px;
   font-size: 13px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .metric-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .month-stat {
   padding: 12px 8px;
@@ -1407,6 +1407,6 @@ async function loadStats(days) {
 .month-label {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 </style>

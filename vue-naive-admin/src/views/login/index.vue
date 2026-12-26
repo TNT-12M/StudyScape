@@ -561,7 +561,7 @@ async function doReset() {
 }
 .login-heading p {
   margin: 3px 0 0;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .login-form {
@@ -569,7 +569,7 @@ async function doReset() {
 }
 .captcha-label {
   font-size: 13px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   margin-bottom: 6px;
 }
 .auth-captcha-row {

@@ -188,12 +188,12 @@ onMounted(loadList)
 .papers-page { display: flex; flex-direction: column; gap: 16px; }
 .paper-card { height: 100%; }
 .paper-title { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paper-description { min-height: 44px; color: var(--n-text-color-2); line-height: 1.6; overflow-wrap: anywhere; }
+.paper-description { min-height: 44px; color: var(--app-text-2); line-height: 1.6; overflow-wrap: anywhere; }
 .paper-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
 .paper-info { max-width: 960px; }
 .preview-row { display: flex; justify-content: space-between; gap: 16px; }
-.preview-content { margin-top: 8px; color: var(--n-text-color-2); line-height: 1.6; max-height: 100px; overflow: hidden; }
+.preview-content { margin-top: 8px; color: var(--app-text-2); line-height: 1.6; max-height: 100px; overflow: hidden; }
 .preview-content :deep(img) { max-width: 100%; max-height: 100px; object-fit: contain; }
-.muted { color: var(--n-text-color-3); font-size: 13px; }
+.muted { color: var(--app-text-3); font-size: 13px; }
 .empty { padding: 70px 0; }
 </style>

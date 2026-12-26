@@ -252,7 +252,7 @@
             <div style="font-weight:600; font-size:15px;">
               IP {{ logDrawerIp }} — 请求日志
             </div>
-            <div style="font-size:12px; color:var(--n-text-color-3); margin-top:4px;">
+            <div style="font-size:12px; color:var(--app-text-3); margin-top:4px;">
               日志文件：{{ logDrawerFile || '未检测到' }} | 共匹配 {{ logDrawerTotal.toLocaleString() }} 条，当前显示最后 {{ logLines.length }} 条
               <span style="margin-left:12px; opacity:.7;">按 Esc 或点右上角 ✕ 关闭</span>
             </div>
@@ -277,7 +277,7 @@
         <div v-if="logLoading" style="padding:60px; text-align:center;">
           <n-spin />
         </div>
-        <div v-else-if="!logLines.length" style="padding:60px; text-align:center; color:var(--n-text-color-3);">
+        <div v-else-if="!logLines.length" style="padding:60px; text-align:center; color:var(--app-text-3);">
           未找到该 IP 的请求日志记录
         </div>
         <n-scrollbar v-else style="flex:1; min-height:400px;">
@@ -399,13 +399,13 @@ const trendOption = computed(() => {
       data: dates,
       boundaryGap: false,
       axisLine: { lineStyle: { color: 'rgba(23, 23, 23, 0.12)' } },
-      axisLabel: { color: 'var(--n-text-color-3)', fontSize: 12 },
+      axisLabel: { color: 'var(--app-text-3)', fontSize: 12 },
       axisTick: { show: false },
     },
     yAxis: {
       type: 'value',
       splitLine: { lineStyle: { color: 'rgba(23, 23, 23, 0.06)', type: 'dashed' } },
-      axisLabel: { color: 'var(--n-text-color-3)', fontSize: 12 },
+      axisLabel: { color: 'var(--app-text-3)', fontSize: 12 },
       axisLine: { show: false },
       axisTick: { show: false },
     },
@@ -494,7 +494,7 @@ const subjectOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--n-text-color-2)', fontSize: 12 },
+    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -549,7 +549,7 @@ const materialSubjectOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--n-text-color-2)', fontSize: 12 },
+    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -679,7 +679,7 @@ const secColumns = [
       }
     }
     if (!list.length)
-      return h('span', { style: 'color: var(--n-text-color-3)' }, '-')
+      return h('span', { style: 'color: var(--app-text-3)' }, '-')
     return h('div', { class: 'sec-scenarios' }, list.map(sid =>
       h('n-tag', {
         size: 'small',
@@ -696,7 +696,7 @@ const secColumns = [
   { title: '地理位置', key: 'location', ellipsis: { tooltip: true } },
   { title: '关联用户', key: 'users', width: 160, render: (row) => {
     if (!row.users?.length)
-      return h('span', { style: 'color: var(--n-text-color-3)' }, '无')
+      return h('span', { style: 'color: var(--app-text-3)' }, '无')
     return h('div', { class: 'sec-users' }, row.users.map(u =>
       h('n-tag', { size: 'small', style: 'margin-right: 4px; margin-bottom: 4px;' }, { default: () => u.username }),
     ))
@@ -1106,7 +1106,7 @@ if (session.isRoot) {
 }
 .stat-label {
   font-size: 13px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-bottom: 4px;
 }
 .stat-value {
@@ -1118,7 +1118,7 @@ if (session.isRoot) {
 }
 .stat-sub {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-top: 4px;
 }
 
@@ -1132,7 +1132,7 @@ if (session.isRoot) {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
 }
 .legend-dot {
   width: 8px;
@@ -1171,7 +1171,7 @@ if (session.isRoot) {
   border: 1px solid var(--n-border-color);
 }
 .shortcut-item:hover {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
   transform: translateY(-1px);
 }
 .shortcut-icon {
@@ -1185,7 +1185,7 @@ if (session.isRoot) {
 }
 .shortcut-label {
   font-size: 13px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-weight: 500;
 }
 
@@ -1197,7 +1197,7 @@ if (session.isRoot) {
 }
 .sec-scan-time {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1211,7 +1211,7 @@ if (session.isRoot) {
   text-align: center;
   padding: 16px 12px;
   border-radius: 10px;
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 .sec-stat-value {
   font-size: 28px;
@@ -1221,7 +1221,7 @@ if (session.isRoot) {
 }
 .sec-stat-label {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-top: 4px;
 }
 .sec-stat--warn .sec-stat-value {
@@ -1291,6 +1291,6 @@ if (session.isRoot) {
 .month-label {
   margin-top: 4px;
   font-size: 13px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 </style>
