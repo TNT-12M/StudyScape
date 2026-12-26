@@ -45,8 +45,11 @@ function currentUser(): ?array {
 }
 
 function contentPermissions(string $role): array {
-    if (!in_array($role, ['root', 'content_admin'], true)) return [];
-    return ['question_view', 'question_edit', 'question_import', 'material_manage', 'knowledge_manage'];
+    if ($role === 'root') {
+        return ['question_view', 'question_edit', 'question_import', 'material_manage', 'knowledge_manage'];
+    }
+    if ($role === 'content_admin') return ['material_manage', 'knowledge_manage'];
+    return [];
 }
 
 function isAdmin(): bool {
@@ -93,8 +96,8 @@ function requireContentPermission(string $permission): int {
         jsonOut(false, "管理员会话已失效，请重新登录");
     }
     $user = currentUser();
-    if (!$user || !in_array($user['role'], ['root', 'content_admin'], true)) {
-        jsonOut(false, "权限不足，仅内容管理员或 root 可操作");
+    if (!$user || !in_array($permission, contentPermissions((string)$user['role']), true)) {
+        jsonOut(false, "权限不足，当前角色无此内容管理权限");
     }
     return (int)$user['id'];
 }

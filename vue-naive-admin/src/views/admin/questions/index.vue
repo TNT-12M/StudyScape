@@ -442,7 +442,7 @@ function openCreate() {
 }
 async function openEdit(id) {
   try {
-    const result = await phpQuestionsApi.get(id)
+    const result = await phpQuestionsApi.get(id, { scope: 'manage_all' })
     const q = result.data.question
     Object.assign(form, {
       ...defaultForm(),

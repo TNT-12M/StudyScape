@@ -2669,13 +2669,13 @@ if ($action) {
 
             // ==================== 题库质量质检 ====================
             case 'quality_scan_all':
-                requireAdmin();
+                requireRoot();
                 $stats = qualityBulkScan($db);
                 jsonOut(true, '质检完成', ['stats' => $stats]);
                 break;
 
             case 'quality_trash':
-                requireAdmin();
+                requireRoot();
                 $qid = (int)($_POST['question_id'] ?? 0);
                 $reason = trim((string)($_POST['reason'] ?? ''));
                 if ($qid <= 0) jsonOut(false, '无效题目 ID');
@@ -2687,7 +2687,7 @@ if ($action) {
                 break;
 
             case 'quality_restore':
-                requireAdmin();
+                requireRoot();
                 $tid = (int)($_POST['trash_id'] ?? 0);
                 if ($tid <= 0) jsonOut(false, '无效回收站 ID');
                 $ok = qualityRestoreQuestion($db, $tid, (int)($_SESSION['user_id'] ?? 0));
@@ -2698,7 +2698,7 @@ if ($action) {
                 break;
 
             case 'quality_trash_list':
-                requireAdmin();
+                requireRoot();
                 $page = max(1, (int)($_POST['page'] ?? 1));
                 $pageSize = min(100, max(10, (int)($_POST['page_size'] ?? 20)));
                 $offset = ($page - 1) * $pageSize;
@@ -2709,7 +2709,7 @@ if ($action) {
 
             // ==================== OCR 批次审核 ====================
             case 'ocr_batch_create':
-                $uid = requireContentPermission('question_import');
+                $uid = requireRoot();
                 if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) jsonOut(false, '请选择有效文件');
                 $file = $_FILES['file'];
                 $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
@@ -2774,7 +2774,7 @@ if ($action) {
 
             // ==================== 直接导入已有 JSON（跳过 OCR） ====================
             case 'ocr_batch_import_json':
-                $uid = requireContentPermission('question_import');
+                $uid = requireRoot();
                 if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) jsonOut(false, '请选择 JSON 文件');
                 $file = $_FILES['file'];
                 $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
@@ -2864,7 +2864,7 @@ if ($action) {
                 break;
 
             case 'ocr_batch_list':
-                requireContentPermission('question_import');
+                requireRoot();
                 // ★ 自动清理 committed/failed 旧记录 (10 分钟节流, 同一 worker 内)
                 ocrCleanupBatches();
 
@@ -2897,7 +2897,7 @@ if ($action) {
                 break;
 
             case 'ocr_batch_get':
-                requireContentPermission('question_import');
+                requireRoot();
                 $id = (int)($_POST['batch_id'] ?? $_GET['batch_id'] ?? 0);
                 $batch = dbFetchOne($db, 'SELECT id, file_name, stored_name, status, subject, education_level, bridge_job_id, result_json, error_message, retry_count, created_at, updated_at, finished_at FROM ocr_import_batches WHERE id=?', [$id]);
                 if (!$batch) jsonOut(false, 'OCR 批次不存在');
@@ -2908,7 +2908,7 @@ if ($action) {
                 break;
 
             case 'ocr_batch_retry':
-                $uid = requireContentPermission('question_import');
+                $uid = requireRoot();
                 $id = (int)($_POST['batch_id'] ?? 0);
                 $batch = dbFetchOne($db, 'SELECT * FROM ocr_import_batches WHERE id=?', [$id]);
                 if (!$batch) jsonOut(false, 'OCR 批次不存在');
@@ -2920,7 +2920,7 @@ if ($action) {
                 break;
 
             case 'ocr_batch_delete':
-                requireContentPermission('question_import');
+                requireRoot();
                 $id = (int)($_POST['batch_id'] ?? 0);
                 $batch = dbFetchOne($db, 'SELECT stored_name FROM ocr_import_batches WHERE id=?', [$id]);
                 if (!$batch) jsonOut(false, 'OCR 批次不存在');
@@ -2931,7 +2931,7 @@ if ($action) {
 
             case 'ocr_batch_set_meta':
                 // 审核时标记批次学科/学段 (commit 时 questions 继承批次的 subject/education_level)
-                requireContentPermission('question_import');
+                requireRoot();
                 $id = (int)($_POST['batch_id'] ?? 0);
                 $subject = normalizeSubject(sanitizeInput($_POST['subject'] ?? ''));
                 $level = validateEducationLevel($_POST['education_level'] ?? '', '');
@@ -2948,7 +2948,7 @@ if ($action) {
                 break;
 
             case 'ocr_batch_commit':
-                requireContentPermission('question_import');
+                requireRoot();
                 // ★ 入库后顺便清理旧 committed 记录
                 ocrCleanupBatches();
 
@@ -3051,7 +3051,7 @@ if ($action) {
 
             // ==================== OCR 导出: AI 提示词纯文本 ====================
             case 'ocr_batch_export':
-                requireContentPermission('question_import');
+                requireRoot();
                 $id = (int)($_POST['batch_id'] ?? $_GET['batch_id'] ?? 0);
                 $batch = dbFetchOne($db, 'SELECT id, file_name, result_json, status FROM ocr_import_batches WHERE id=?', [$id]);
                 if (!$batch) jsonOut(false, 'OCR 批次不存在');
@@ -3280,7 +3280,7 @@ if ($action) {
 
             // ---------- 题库统计 ----------
             case 'question_stats':
-                if (!isLoggedIn()) jsonOut(false, "请先登录");
+                requireRoot();
                 $total = (int)dbFetchOne($db, "SELECT COUNT(*) AS c FROM questions")['c'];
                 $bySubject = dbFetchAll($db, "SELECT subject, COUNT(*) AS c FROM questions GROUP BY subject ORDER BY c DESC");
                 $byType = dbFetchAll($db, "SELECT question_type, COUNT(*) AS c FROM questions GROUP BY question_type");
@@ -3325,10 +3325,9 @@ if ($action) {
                 $qtype     = isset($_GET['qtype'])     ? sanitizeInput($_GET['qtype'])     : (isset($_POST['qtype'])     ? sanitizeInput($_POST['qtype'])     : '');
                 $keyword   = isset($_GET['keyword'])   ? sanitizeInput($_GET['keyword'])   : (isset($_POST['keyword'])   ? sanitizeInput($_POST['keyword'])   : '');
                 $educationLevel = validateEducationLevel($_GET['education_level'] ?? $_POST['education_level'] ?? '', '');
-                // 仅在“题目管理”范围（scope=manage_all）要求内容管理员权限；
-                // 普通用户只能浏览题目，不能通过伪造 scope 进入管理数据范围。
+                // 题目管理范围仅 root 可读；普通用户读取仍供刷题、AI 等学习功能使用。
                 $scope = isset($_GET['scope']) ? (string)$_GET['scope'] : (isset($_POST['scope']) ? (string)$_POST['scope'] : '');
-                if ($scope === 'manage_all') requireContentPermission('question_view');
+                if ($scope === 'manage_all') requireRoot();
 
                 $category  = validateQuestionCategory($_GET['category'] ?? $_POST['category'] ?? '', '');
                 $quality   = trim((string)($_GET['quality'] ?? $_POST['quality'] ?? ''));
@@ -3368,7 +3367,7 @@ if ($action) {
                     $r['difficulty']  = (int)$r['difficulty'];
                     $r['points']      = (float)$r['points'];
                     $r['is_html']     = !empty($r['is_html']) ? 1 : 0;
-                    if (!isAdmin()) {
+                    if (!isRoot()) {
                         unset($r['correct_answer'], $r['explanation']);
                     }
                     $r = decorateQuestion($r);
@@ -3428,6 +3427,8 @@ if ($action) {
             // ---------- 题目详情 ----------
             case 'get_question':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
+                $scope = isset($_GET['scope']) ? (string)$_GET['scope'] : (isset($_POST['scope']) ? (string)$_POST['scope'] : '');
+                if ($scope === 'manage_all') requireRoot();
                 $qid = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
                 if ($qid <= 0) jsonOut(false, "题目ID无效");
                 $row = dbFetchOne($db, "SELECT * FROM questions WHERE id=?", [$qid]);
@@ -3437,7 +3438,7 @@ if ($action) {
                 $row['points']     = (float)$row['points'];
                 $row['is_html']    = !empty($row['is_html']) ? 1 : 0;
                 $row = decorateQuestion($row);
-                if (!isAdmin()) {
+                if (!isRoot()) {
                     unset($row['correct_answer'], $row['explanation']);
                 }
                 jsonOut(true, "", ['question' => $row]);
@@ -3446,7 +3447,7 @@ if ($action) {
             // ---------- 新增题目 ----------
             case 'add_question':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
-                requireContentPermission('question_edit');
+                requireRoot();
 
                 $subject     = normalizeSubject(sanitizeInput($_POST['subject'] ?? ''));
                 $qtype       = sanitizeInput($_POST['question_type'] ?? '');
@@ -3503,7 +3504,7 @@ if ($action) {
             // ---------- 修改题目 ----------
             case 'update_question':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
-                requireContentPermission('question_edit');
+                requireRoot();
 
                 $qid = (int)($_POST['id'] ?? 0);
                 if ($qid <= 0) jsonOut(false, "题目ID无效");
@@ -3562,7 +3563,7 @@ if ($action) {
             // ---------- 删除题目 ----------
             case 'delete_question':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
-                requireContentPermission('question_edit');
+                requireRoot();
                 $qid = (int)($_POST['id'] ?? 0);
                 if ($qid <= 0) jsonOut(false, "题目ID无效");
                 if (!dbFetchOne($db, "SELECT id FROM questions WHERE id=?", [$qid])) jsonOut(false, "题目不存在");
@@ -3583,7 +3584,7 @@ if ($action) {
 
             // ---------- 批量移动学段 ----------
             case 'bulk_move_questions':
-                requireContentPermission('question_edit');
+                requireRoot();
                 $ids = json_decode($_POST['ids'] ?? '[]', true);
                 if (!is_array($ids) || count($ids) < 1 || count($ids) > 500) jsonOut(false, '请选择1-500道题目');
                 $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
@@ -3598,7 +3599,7 @@ if ($action) {
 
             // ---------- 批量修改分类 ----------
             case 'bulk_update_question_category':
-                requireContentPermission('question_edit');
+                requireRoot();
                 $ids = json_decode($_POST['ids'] ?? '[]', true);
                 if (!is_array($ids) || count($ids) < 1 || count($ids) > 500) jsonOut(false, '请选择1-500道题目');
                 $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
@@ -3611,7 +3612,7 @@ if ($action) {
                 break;
 
             case 'bulk_update_question_subject':
-                requireContentPermission('question_edit');
+                requireRoot();
                 $ids = json_decode($_POST['ids'] ?? '[]', true);
                 if (!is_array($ids) || count($ids) < 1 || count($ids) > 500) jsonOut(false, '请选择1-500道题目');
                 $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
@@ -3627,7 +3628,7 @@ if ($action) {
 
             // ---------- 批量删除题目及其关联记录 ----------
             case 'bulk_delete_questions':
-                requireContentPermission('question_edit');
+                requireRoot();
                 $ids = json_decode($_POST['ids'] ?? '[]', true);
                 if (!is_array($ids) || count($ids) < 1 || count($ids) > 500) jsonOut(false, '请选择1-500道题目');
                 $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
@@ -3651,7 +3652,7 @@ if ($action) {
             // ---------- 特殊题库 JSON 导入（远程图片落盘） ----------
             case 'get_special_import_progress':
                 if (!isLoggedIn()) jsonOut(false, '请先登录');
-                $uid = requireContentPermission('question_import');
+                $uid = requireRoot();
                 $jobId = strtolower(trim((string)($_POST['job_id'] ?? $_GET['job_id'] ?? '')));
                 try {
                     $job = specialImportReadJob($jobId);
@@ -3664,7 +3665,7 @@ if ($action) {
 
             case 'import_special_questions_json':
                 if (!isLoggedIn()) jsonOut(false, '请先登录');
-                $uid = requireContentPermission('question_import');
+                $uid = requireRoot();
                 $jobId = strtolower(trim((string)($_POST['job_id'] ?? '')));
                 try {
                     specialImportJobPath($jobId);
@@ -3846,7 +3847,7 @@ if ($action) {
             // ---------- 批量导入（兼容 import_exam.json 结构） ----------
             case 'import_questions_json':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
-                requireContentPermission('question_import');
+                requireRoot();
 
                 $rawJson = $_POST['json_data'] ?? '';
                 if (trim($rawJson) === '') jsonOut(false, "请提供JSON数据");

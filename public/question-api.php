@@ -24,7 +24,16 @@ function questionApiMarkdown(): string {
     return <<<'MD'
 # StudyScape 题库 API
 
-所有业务接口均使用 `Authorization: Bearer ssq_...` 鉴权。
+所有业务接口均使用 `Authorization: Bearer ssq_...` 鉴权。有效密钥缺少接口所需权限时返回 HTTP `403`。
+
+权限要求：
+
+| 接口 | 所需权限 |
+|---|---|
+| `GET ?action=questions` | `question.read` |
+| `POST` | `question.create` |
+| `POST ?action=update` | `question.update` |
+| `POST ?action=delete` | `question.delete` |
 
 ## 分页查询与搜索题目
 
@@ -168,10 +177,12 @@ MD;
 
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'questions') {
-    if (!questionApiAuthenticate($db)) {
+    $apiKey = questionApiAuthenticate($db);
+    if (!$apiKey) {
         header('WWW-Authenticate: Bearer');
         questionApiResponse(401, false, 'API 密钥错误、未启用或缺失');
     }
+    questionApiRequirePermission($apiKey, 'question.read');
     try {
         $data = questionApiGetQuestions($db, $_GET);
         if (array_key_exists('question', $data) && $data['question'] === null) questionApiResponse(404, false, '题目不存在');
@@ -210,6 +221,12 @@ if (!$apiKey) {
 }
 
 $action = trim((string)($_GET['action'] ?? ''));
+$requiredPermissions = [
+    '' => 'question.create',
+    'update' => 'question.update',
+    'delete' => 'question.delete',
+];
+if (isset($requiredPermissions[$action])) questionApiRequirePermission($apiKey, $requiredPermissions[$action]);
 $contentType = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
 if ($contentType !== 'application/json') {
     if ($action === 'delete') {

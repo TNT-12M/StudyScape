@@ -27,18 +27,30 @@
       </n-card>
 
       <n-card title="创建密钥" segmented>
-        <NSpace align="center" :wrap="true">
-          <n-input
-            v-model:value="keyName"
-            placeholder="请输入密钥名称，例如：数据分析服务"
-            maxlength="50"
-            show-count
-            style="width: min(420px, 100%)"
-            @keyup.enter="createKey"
-          />
-          <NButton type="primary" :loading="creating" @click="createKey">
-            创建密钥
-          </NButton>
+        <NSpace vertical>
+          <NSpace align="center" :wrap="true">
+            <n-input
+              v-model:value="keyName"
+              placeholder="请输入密钥名称，例如：数据分析服务"
+              maxlength="50"
+              show-count
+              style="width: min(420px, 100%)"
+              @keyup.enter="createKey"
+            />
+            <NButton type="primary" :loading="creating" @click="createKey">
+              创建密钥
+            </NButton>
+          </NSpace>
+          <n-form-item label="接口权限" :show-feedback="false">
+            <n-checkbox-group v-model:value="createPermissions">
+              <NSpace vertical>
+                <n-checkbox v-for="permission in permissionDefinitions" :key="permission.code" :value="permission.code">
+                  <span :style="permission.danger ? { color: '#d03050' } : undefined">{{ permission.label }}</span>
+                  <n-text depth="3">（{{ permission.description }}）</n-text>
+                </n-checkbox>
+              </NSpace>
+            </n-checkbox-group>
+          </n-form-item>
         </NSpace>
       </n-card>
 
@@ -61,6 +73,35 @@
         <n-empty v-if="!loading && !items.length" description="暂无 API 密钥" style="padding: 36px 0" />
       </n-card>
     </NSpace>
+
+    <n-modal
+      v-model:show="showPermissionModal"
+      preset="card"
+      title="配置权限"
+      style="width: min(620px, 94vw)"
+    >
+      <n-checkbox-group v-model:value="editingPermissions">
+        <NSpace vertical>
+          <n-checkbox v-for="permission in permissionDefinitions" :key="permission.code" :value="permission.code">
+            <span :style="permission.danger ? { color: '#d03050' } : undefined">{{ permission.label }}</span>
+            <n-text depth="3">（{{ permission.description }}）</n-text>
+          </n-checkbox>
+        </NSpace>
+      </n-checkbox-group>
+      <n-alert v-if="!editingPermissions.length" type="warning" style="margin-top: 16px">
+        保存空权限将禁用此密钥的全部题库接口。
+      </n-alert>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="showPermissionModal = false">
+            取消
+          </NButton>
+          <NButton type="primary" :loading="savingPermissions" @click="savePermissions">
+            保存
+          </NButton>
+        </NSpace>
+      </template>
+    </n-modal>
 
     <n-modal
       v-model:show="showCreatedKey"
@@ -105,6 +146,12 @@ const creating = ref(false)
 const togglingId = ref(null)
 const items = ref([])
 const keyName = ref('')
+const createPermissions = ref([])
+const permissionDefinitions = ref([])
+const editingKey = ref(null)
+const editingPermissions = ref([])
+const showPermissionModal = ref(false)
+const savingPermissions = ref(false)
 const createdKey = ref('')
 const showCreatedKey = ref(false)
 const serviceInfo = ref({})
@@ -136,6 +183,17 @@ const columns = [
     width: 90,
     render: row => h(NTag, { type: isEnabled(row) ? 'success' : 'default', size: 'small' }, { default: () => isEnabled(row) ? '已启用' : '已停用' }),
   },
+  {
+    title: '权限',
+    key: 'permissions',
+    minWidth: 240,
+    render: row => h(NSpace, { size: 4, wrap: true }, {
+      default: () => (row.permissions || []).map((code) => {
+        const definition = permissionDefinitions.value.find(item => item.code === code)
+        return h(NTag, { size: 'small', type: definition?.danger ? 'error' : 'info' }, { default: () => definition?.label || code })
+      }),
+    }),
+  },
   { title: '调用次数', key: 'usage_count', width: 100, render: row => Number(row.usage_count ?? row.call_count ?? 0).toLocaleString('zh-CN') },
   { title: '最后调用时间', key: 'last_used_at', width: 170, render: row => formatDate(row.last_used_at || row.last_called_at) },
   { title: '最后调用 IP', key: 'last_used_ip', width: 140, render: row => row.last_used_ip || row.last_ip || '-' },
@@ -143,15 +201,20 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
-    width: 100,
+    width: 190,
     fixed: 'right',
-    render: row => h(NButton, {
-      size: 'small',
-      type: isEnabled(row) ? 'warning' : 'success',
-      ghost: true,
-      loading: togglingId.value === row.id,
-      onClick: () => toggleKey(row),
-    }, { default: () => isEnabled(row) ? '停用' : '启用' }),
+    render: row => h(NSpace, { size: 8, wrap: false }, {
+      default: () => [
+        h(NButton, { size: 'small', ghost: true, onClick: () => openPermissions(row) }, { default: () => '配置权限' }),
+        h(NButton, {
+          size: 'small',
+          type: isEnabled(row) ? 'warning' : 'success',
+          ghost: true,
+          loading: togglingId.value === row.id,
+          onClick: () => toggleKey(row),
+        }, { default: () => isEnabled(row) ? '停用' : '启用' }),
+      ],
+    }),
   },
 ]
 
@@ -161,8 +224,10 @@ async function loadList() {
     const result = await phpQuestionApiKeyApi.list()
     const data = result.data || {}
     items.value = Array.isArray(data) ? data : (data.list || data.items || data.keys || [])
-    if (!Array.isArray(data))
-      serviceInfo.value = data.service || data.meta || data
+    if (!Array.isArray(data)) {
+      serviceInfo.value = data.service || data.meta || {}
+      permissionDefinitions.value = data.permission_definitions || []
+    }
   }
   catch (error) {
     $message.error(error.message || '密钥列表加载失败')
@@ -172,21 +237,41 @@ async function loadList() {
   }
 }
 
-async function createKey() {
+function createKey() {
   const name = keyName.value.trim()
   if (!name) {
     $message.warning('请输入密钥名称')
     return
   }
+  if (!createPermissions.value.length) {
+    $message.warning('请至少选择一项权限')
+    return
+  }
+  const deletePermission = permissionDefinitions.value.find(item => item.danger && createPermissions.value.includes(item.code))
+  if (!deletePermission) {
+    persistCreateKey(name)
+    return
+  }
+  $dialog.warning({
+    title: '确认危险权限',
+    content: `当前配置包含“${deletePermission.label}”，该权限可能永久删除数据，确定创建吗？`,
+    positiveText: '确认创建',
+    negativeText: '取消',
+    onPositiveClick: () => persistCreateKey(name),
+  })
+}
+
+async function persistCreateKey(name) {
   creating.value = true
   try {
-    const result = await phpQuestionApiKeyApi.create({ name })
+    const result = await phpQuestionApiKeyApi.create({ name, permissions: JSON.stringify(createPermissions.value) })
     const data = result.data || {}
     const fullKey = data.api_key || data.full_key || data.key || data.token || ''
     if (!fullKey)
       throw new Error('密钥已创建，但服务端未返回完整密钥')
     createdKey.value = fullKey
     keyName.value = ''
+    createPermissions.value = []
     showCreatedKey.value = true
     await loadList()
   }
@@ -196,6 +281,46 @@ async function createKey() {
   finally {
     creating.value = false
   }
+}
+
+function openPermissions(row) {
+  editingKey.value = row
+  editingPermissions.value = [...(row.permissions || [])]
+  showPermissionModal.value = true
+}
+
+async function persistPermissions() {
+  savingPermissions.value = true
+  try {
+    await phpQuestionApiKeyApi.updatePermissions({
+      id: editingKey.value.id,
+      permissions: JSON.stringify(editingPermissions.value),
+    })
+    $message.success('权限已更新')
+    showPermissionModal.value = false
+    await loadList()
+  }
+  catch (error) {
+    $message.error(error.message || '权限更新失败')
+  }
+  finally {
+    savingPermissions.value = false
+  }
+}
+
+function savePermissions() {
+  const deletePermission = permissionDefinitions.value.find(item => item.danger && editingPermissions.value.includes(item.code))
+  if (!deletePermission) {
+    persistPermissions()
+    return
+  }
+  $dialog.warning({
+    title: '确认危险权限',
+    content: `当前配置包含“${deletePermission.label}”，该权限可能永久删除数据，确定保存吗？`,
+    positiveText: '确认保存',
+    negativeText: '取消',
+    onPositiveClick: persistPermissions,
+  })
 }
 
 function toggleKey(row) {

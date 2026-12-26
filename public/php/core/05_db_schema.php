@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 38;
+$MIGRATION_VERSION = 39;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -688,4 +688,21 @@ _runOnce($db, 38, 'API 登录令牌', function() use ($db) {
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_api_login_tokens_user ON api_login_tokens(user_id, created_at DESC)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_api_login_tokens_expiry ON api_login_tokens(expires_at)");
+});
+
+_runOnce($db, 39, '题库 API 密钥权限', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS main.api_key_permissions (
+        api_key_id INTEGER NOT NULL,
+        permission_code TEXT NOT NULL,
+        updated_by INTEGER,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(api_key_id, permission_code)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS main.idx_api_key_permissions_code ON api_key_permissions(permission_code, api_key_id)");
+    foreach (['question.read', 'question.create', 'question.update', 'question.delete'] as $permission) {
+        $stmt = $db->prepare("INSERT OR IGNORE INTO main.api_key_permissions(api_key_id, permission_code, updated_by)
+            SELECT id, ?, created_by FROM main.api_keys");
+        $stmt->bindValue(1, $permission, SQLITE3_TEXT);
+        $stmt->execute();
+    }
 });

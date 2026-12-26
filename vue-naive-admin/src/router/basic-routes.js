@@ -93,7 +93,7 @@ export const basicRoutes = [
       { path: 'practice-analysis', redirect: '/StudyScape/center/practice-analysis' },
       { name: 'AdminAi', path: 'ai', component: () => import('@/views/admin/ai/index.vue'), meta: { title: 'AI 管理', requiresRoot: true } },
       { name: 'AdminApiKeys', path: 'api-keys', component: () => import('@/views/admin/api-keys/index.vue'), meta: { title: 'API 管理', requiresRoot: true } },
-      { name: 'AdminQuestions', path: 'questions', component: () => import('@/views/admin/questions/index.vue'), meta: { title: '题库管理', requiresPermission: 'question_view' } },
+      { name: 'AdminQuestions', path: 'questions', component: () => import('@/views/admin/questions/index.vue'), meta: { title: '题库管理', requiresRoot: true } },
       { name: 'AdminKnowledge', path: 'knowledge', component: () => import('@/views/admin/knowledge/index.vue'), meta: { title: '知识点管理', requiresPermission: 'knowledge_manage' } },
       { name: 'AdminCourses', path: 'courses', component: () => import('@/views/admin/courses/index.vue'), meta: { title: '课程管理', requiresPermission: 'knowledge_manage' } },
       { name: 'AdminPapers', path: 'papers', component: () => import('@/views/admin/papers/index.vue'), meta: { title: '组卷管理', requiresRoot: true } },
@@ -115,7 +115,7 @@ export const basicRoutes = [
       // 旧入口保留重定向
       { path: 'settings', redirect: '/StudyScape/site/guide' },
       { path: 'qr', redirect: '/StudyScape/site/brand' },
-      { name: 'AdminOcr', path: 'ocr', component: () => import('@/views/admin/ocr/index.vue'), meta: { title: '智能 OCR 审核', requiresPermission: 'question_import' } },
+      { name: 'AdminOcr', path: 'ocr', component: () => import('@/views/admin/ocr/index.vue'), meta: { title: '智能 OCR 审核', requiresRoot: true } },
       { name: 'AdminProfile', path: 'profile', component: () => import('@/views/shared/profile/index.vue'), meta: { title: '个人资料' } },
     ],
   },

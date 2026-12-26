@@ -28,7 +28,7 @@ export const useSessionStore = defineStore('php-session', {
       const role = state.user?.role || (state.user?.is_admin ? 'root' : 'user')
       if (role === 'root')
         return true
-      return role === 'content_admin' && ['question_view', 'question_edit', 'question_import', 'material_manage', 'knowledge_manage'].includes(permission)
+      return role === 'content_admin' && ['material_manage', 'knowledge_manage'].includes(permission)
     },
   },
   actions: {

@@ -26,7 +26,7 @@
         <RouterLink v-if="session.isAdmin" to="/StudyScape/center" @click="closeOnMobile">
           <span class="menu-icon">🛠️</span><span class="menu-text">运营中心</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/questions" @click="closeOnMobile">
+        <RouterLink v-if="session.isRoot" to="/StudyScape/questions" @click="closeOnMobile">
           <span class="menu-icon">📚</span><span class="menu-text">题库管理</span>
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/knowledge" @click="closeOnMobile">
@@ -37,6 +37,9 @@
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/papers" @click="closeOnMobile">
           <span class="menu-icon">📝</span><span class="menu-text">考试管理</span>
+        </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/api-keys" @click="closeOnMobile">
+          <span class="menu-icon">🔑</span><span class="menu-text">API 接口</span>
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/materials" @click="closeOnMobile">
           <span class="menu-icon">📁</span><span class="menu-text">资料管理</span>
@@ -53,7 +56,7 @@
         <RouterLink v-if="session.isRoot" to="/StudyScape/writing" @click="closeOnMobile">
           <span class="menu-icon">📝</span><span class="menu-text">作文素材</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/ocr" @click="closeOnMobile">
+        <RouterLink v-if="session.isRoot" to="/StudyScape/ocr" @click="closeOnMobile">
           <span class="menu-icon">🔍</span><span class="menu-text">智能 OCR 审核</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/site" @click="closeOnMobile">
