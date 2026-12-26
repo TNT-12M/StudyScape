@@ -302,12 +302,16 @@ import VChart from 'vue-echarts'
 import { phpAdminApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import DailyQuote from '@/components/common/DailyQuote.vue'
-import { useSessionStore } from '@/store'
+import { useAppStore, useSessionStore } from '@/store'
+import { createThemeColorReader } from '@/utils/cssVar'
 
 use([CanvasRenderer, LineChart, PieChart, BarChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent])
 
 const router = useRouter()
 const session = useSessionStore()
+const appStore = useAppStore()
+// ECharts 是 Canvas 渲染，不解析 CSS 的 var()：必须读出计算后的真实颜色
+const chartColor = createThemeColorReader(() => appStore.isDark)
 const loading = ref(false)
 const loadError = ref('')
 const statistics = ref({})
@@ -399,13 +403,13 @@ const trendOption = computed(() => {
       data: dates,
       boundaryGap: false,
       axisLine: { lineStyle: { color: 'rgba(23, 23, 23, 0.12)' } },
-      axisLabel: { color: 'var(--app-text-3)', fontSize: 12 },
+        axisLabel: { color: chartColor('--app-text-3', '#767c82'), fontSize: 12 },
       axisTick: { show: false },
     },
     yAxis: {
       type: 'value',
       splitLine: { lineStyle: { color: 'rgba(23, 23, 23, 0.06)', type: 'dashed' } },
-      axisLabel: { color: 'var(--app-text-3)', fontSize: 12 },
+        axisLabel: { color: chartColor('--app-text-3', '#767c82'), fontSize: 12 },
       axisLine: { show: false },
       axisTick: { show: false },
     },
@@ -494,7 +498,7 @@ const subjectOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
+    textStyle: { color: chartColor('--app-text-2', '#333639'), fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -507,7 +511,7 @@ const subjectOption = computed(() => ({
     avoidLabelOverlap: true,
     itemStyle: {
       borderRadius: 4,
-      borderColor: 'var(--n-color)',
+      borderColor: chartColor('--n-color', '#ffffff'),
       borderWidth: 2,
     },
     label: { show: false },
@@ -549,7 +553,7 @@ const materialSubjectOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
+    textStyle: { color: chartColor('--app-text-2', '#333639'), fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -562,7 +566,7 @@ const materialSubjectOption = computed(() => ({
     avoidLabelOverlap: true,
     itemStyle: {
       borderRadius: 4,
-      borderColor: 'var(--n-color)',
+      borderColor: chartColor('--n-color', '#ffffff'),
       borderWidth: 2,
     },
     label: { show: false },

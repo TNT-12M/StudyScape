@@ -146,13 +146,17 @@ import VChart from 'vue-echarts'
 import { useRouter } from 'vue-router'
 import { phpPublicApi } from '@/api/php-modules'
 import DailyQuote from '@/components/common/DailyQuote.vue'
-import { usePlatformStore, useSessionStore } from '@/store'
+import { useAppStore, usePlatformStore, useSessionStore } from '@/store'
+import { createThemeColorReader } from '@/utils/cssVar'
 
 use([CanvasRenderer, PieChart, TitleComponent, TooltipComponent, LegendComponent])
 
 const router = useRouter()
 const session = useSessionStore()
 const platform = usePlatformStore()
+const appStore = useAppStore()
+// ECharts 是 Canvas 渲染，不解析 CSS 的 var()：必须读出计算后的真实颜色
+const chartColor = createThemeColorReader(() => appStore.isDark)
 
 const overview = reactive({ stats: {}, subjects: [], by_subject: [], published_papers: [], materials: [] })
 
@@ -199,7 +203,7 @@ const materialOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
+    textStyle: { color: chartColor('--app-text-2', '#333639'), fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -212,7 +216,7 @@ const materialOption = computed(() => ({
     avoidLabelOverlap: true,
     itemStyle: {
       borderRadius: 4,
-      borderColor: 'var(--n-color)',
+      borderColor: chartColor('--n-color', '#ffffff'),
       borderWidth: 2,
     },
     label: { show: false },
@@ -239,7 +243,7 @@ const subjectOption = computed(() => ({
     orient: 'vertical',
     right: 10,
     top: 'center',
-    textStyle: { color: 'var(--app-text-2)', fontSize: 12 },
+    textStyle: { color: chartColor('--app-text-2', '#333639'), fontSize: 12 },
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
@@ -252,7 +256,7 @@ const subjectOption = computed(() => ({
     avoidLabelOverlap: true,
     itemStyle: {
       borderRadius: 4,
-      borderColor: 'var(--n-color)',
+      borderColor: chartColor('--n-color', '#ffffff'),
       borderWidth: 2,
     },
     label: { show: false },
