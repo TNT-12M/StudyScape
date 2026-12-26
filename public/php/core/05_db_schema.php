@@ -2,21 +2,23 @@
 
 // ===================== SQLite 初始化 =====================
 $dbFile = __DIR__ . '/../../../exam.db';
+$db = null;
 try {
-    $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE);
+    $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE | SQLITE3_OPEN_CREATE);
     $db->enableExceptions(true);
 } catch (Exception $e) {
     // 锁被占时最多等 30s, 每次 sleep 0.1s
     for ($tries = 0; $tries < 300; $tries++) {
         usleep(100000);
         try {
-            $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE);
+            $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE | SQLITE3_OPEN_CREATE);
             $db->enableExceptions(true);
             break;
         } catch (\Throwable $_) {}
     }
     if (!$db) {
-        die(json_encode(['success' => false, 'message' => '数据库连接失败: ' . $e->getMessage()]));
+        die(json_encode(['success' => false, 'message' => '数据库连接失败: ' . $e->getMessage()
+            . '（请检查 ' . $dbFile . ' 所在目录对 PHP 进程可写）'], JSON_UNESCAPED_UNICODE));
     }
 }
 
@@ -48,6 +50,14 @@ if (!function_exists('_resolveQuestionsDbPath')) {
 }
 
 $questionsDbFile = _resolveQuestionsDbPath();
+
+// 全新安装时 data/ 目录可能还不存在：ATTACH 需要目录可写，文件由 SQLite 自动创建。
+// 缺这一步会让 ATTACH 失败、qdb 不存在，后续迁移直接 die。
+$_qdir = dirname($questionsDbFile);
+if (!is_dir($_qdir)) {
+    @mkdir($_qdir, 0775, true);
+}
+unset($_qdir);
 
 // ===== ATTACH 题库 DB =====
 $safeQPath = str_replace("'", "''", $questionsDbFile);
