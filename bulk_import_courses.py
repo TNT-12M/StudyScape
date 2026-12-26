@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import getpass
 import hashlib
 import json
 import logging
@@ -28,13 +29,16 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlparse
+from urllib.request import Request, urlopen
 
 APP_ROOT = Path(__file__).resolve().parent
 DEFAULT_DB = APP_ROOT / "exam.db"
 DEFAULT_FFMPEG = APP_ROOT / "bin" / "ffmpeg"
 DEFAULT_HLS_ROOT = APP_ROOT / "data" / "StudyScape" / "knowledge_hls"
 DEFAULT_LOG = APP_ROOT / "logs" / "bulk_import_courses.log"
+DEFAULT_API_URL = "http://127.0.0.1/api.php"
 
 SUBJECT_ALIASES = {
     "math": "数学", "mathematics": "数学", "数学": "数学",
@@ -58,6 +62,87 @@ GRADE_ALIASES = {
 DEFAULT_UA = "Mozilla/5.0 (compatible; StudyScapeCourseImporter/1.0)"
 
 log = logging.getLogger("bulk_import_courses")
+
+
+def effects_enabled(args) -> bool:
+    return not args.no_effects and sys.stdout.isatty()
+
+
+def effect_line(text: str, args, color: str = "36", delay: float = 0.18) -> None:
+    if effects_enabled(args):
+        print(f"\033[{color}m{text}\033[0m", flush=True)
+        time.sleep(delay)
+    else:
+        print(text, flush=True)
+
+
+def show_startup(args) -> None:
+    if effects_enabled(args):
+        print("\033[1;36m")
+        print("  学境   /  StudyScape")
+        print("  ███████╗████████╗██╗   ██╗██████╗ ██╗   ██╗")
+        print("  ██╔════╝╚══██╔══╝██║   ██║██╔══██╗╚██╗ ██╔╝")
+        print("  ███████╗   ██║   ██║   ██║██║  ██║ ╚████╔╝ ")
+        print("  ╚════██║   ██║   ██║   ██║██║  ██║  ╚██╔╝  ")
+        print("  ███████║   ██║   ╚██████╔╝██████╔╝   ██║   ")
+        print("  ╚══════╝   ╚═╝    ╚═════╝ ╚═════╝    ╚═╝   ")
+        print("\033[0m", end="")
+    else:
+        print("学境 / StudyScape 课程批量导入", flush=True)
+    effect_line("[启动扫描] 正在检查导入环境…", args)
+    effect_line("[本地密钥] 加密 HLS 密钥将在导入时安全生成", args)
+    effect_line("[服务端 token] 正式导入前将验证 API 登录", args)
+
+
+def api_login(args) -> tuple[str, dict]:
+    username = clean_text(args.username, 200)
+    if not username:
+        if not sys.stdin.isatty():
+            raise RuntimeError("非交互环境必须提供 --username")
+        username = clean_text(input("API 用户名："), 200)
+    password = args.password
+    if not password:
+        if not sys.stdin.isatty():
+            raise RuntimeError("非交互环境必须提供 --password")
+        password = getpass.getpass("API 密码：")
+    if not password:
+        raise RuntimeError("密码不能为空")
+
+    effect_line("[服务端 token] 正在验证账号与权限…", args, "33")
+    body = urlencode({"action": "api_login", "username": username, "password": password}).encode("utf-8")
+    request = Request(args.api_url, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    try:
+        with urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        try:
+            detail = json.loads(error.read().decode("utf-8")).get("message", "")
+        except Exception:
+            detail = ""
+        raise RuntimeError(detail or f"API 请求失败（HTTP {error.code}）") from error
+    except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"API 登录失败：{error}") from error
+
+    if not isinstance(payload, dict) or not payload.get("success"):
+        raise RuntimeError(clean_text(payload.get("message") if isinstance(payload, dict) else "", 300) or "用户名或密码错误")
+    data = payload.get("data")
+    if not isinstance(data, dict) or not data.get("token") or not isinstance(data.get("session"), dict):
+        raise RuntimeError("API 登录响应缺少 token/session")
+    session = data["session"]
+    returned_username = clean_text(session.get("username"), 200)
+    if returned_username != username:
+        raise RuntimeError("API 返回用户名与请求用户名不一致")
+    permissions = session.get("permissions")
+    if not isinstance(permissions, list) or "knowledge_manage" not in permissions:
+        raise RuntimeError("账号缺少 knowledge_manage 权限")
+
+    role = clean_text(session.get("role"), 40)
+    if role == "root":
+        effect_line("════════ ROOT 授权通过 ════════", args, "1;35", 0.28)
+        effect_line(f"最高优先级登录 {username}，欢迎你", args, "1;32", 0.28)
+    elif role == "content_admin":
+        effect_line(f"内容管理员 {username}，欢迎你", args, "1;32")
+    return username, data
 
 
 class ImportErrorWithCleanup(RuntimeError):
@@ -377,7 +462,7 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         raise RuntimeError("数据库缺少表：" + ", ".join(sorted(missing)))
     columns = {row[1] for row in conn.execute("PRAGMA table_info(knowledge_points)")}
     if "textbook_versions" not in columns:
-        raise RuntimeError("数据库缺少 textbook_versions 字段，请先运行新版应用完成 v20 迁移")
+        raise RuntimeError("数据库缺少 textbook_versions 字段，请先运行新版应用完成 v37 迁移")
     conn.execute("""CREATE TABLE IF NOT EXISTS knowledge_course_imports (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         external_id TEXT NOT NULL UNIQUE,
@@ -394,16 +479,13 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def resolve_admin(conn: sqlite3.Connection, username: str | None) -> int:
-    where = "(is_admin=1 OR role IN ('admin','root'))"
-    if username:
-        row = conn.execute(f"SELECT id FROM users WHERE username=? AND {where}", (username,)).fetchone()
-        if not row:
-            raise RuntimeError(f"找不到管理员账号：{username}")
-        return int(row["id"])
-    row = conn.execute(f"SELECT id FROM users WHERE {where} ORDER BY id LIMIT 1").fetchone()
+def resolve_admin(conn: sqlite3.Connection, username: str) -> int:
+    row = conn.execute(
+        "SELECT id FROM users WHERE username=? AND (username='lian' OR role IN ('root','content_admin'))",
+        (username,),
+    ).fetchone()
     if not row:
-        raise RuntimeError("数据库中没有管理员账号，请用 --admin-username 指定")
+        raise RuntimeError(f"找不到 root/content_admin 账号：{username}")
     return int(row["id"])
 
 
@@ -679,7 +761,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--ffmpeg", type=Path, default=DEFAULT_FFMPEG, help="ffmpeg 可执行文件路径")
     parser.add_argument("--hls-dir", type=Path, default=DEFAULT_HLS_ROOT, help="本地 HLS 输出根目录")
     parser.add_argument("--log-file", type=Path, default=DEFAULT_LOG, help="日志文件")
-    parser.add_argument("--admin-username", default="", help="入库创建人/修改人用户名；默认取第一个管理员")
+    parser.add_argument("--api-url", default=DEFAULT_API_URL, help="API 地址（默认 http://127.0.0.1/api.php）")
+    parser.add_argument("--username", default="", help="API 登录用户名；未提供时交互输入")
+    parser.add_argument("--password", default="", help="API 登录密码；仅供自动化，未提供时安全提示输入")
+    parser.add_argument("--no-effects", action="store_true", help="禁用彩色启动效果和延时")
     parser.add_argument("--status", choices=["published", "draft"], default="published", help="默认发布状态（清单可覆盖）")
     parser.add_argument("--draft", action="store_true", help="全部强制导入为草稿")
     parser.add_argument("--update", action="store_true", help="更新已存在的 external_id；源地址未变会复用 HLS")
@@ -700,6 +785,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    show_startup(args)
     configure_logging(args.log_file)
     args.hls_dir = args.hls_dir.resolve()
     args.db = args.db.resolve()
@@ -718,11 +804,12 @@ def main(argv: list[str] | None = None) -> int:
     admin_id = 0
     if not args.dry_run:
         try:
+            login_username, _login_data = api_login(args)
             conn = open_db(args.db)
             ensure_schema(conn)
-            admin_id = resolve_admin(conn, args.admin_username or None)
+            admin_id = resolve_admin(conn, login_username)
         except Exception as error:
-            log.error("数据库错误：%s", error)
+            log.error("登录或数据库检查失败：%s", error)
             return 2
     else:
         conn = None

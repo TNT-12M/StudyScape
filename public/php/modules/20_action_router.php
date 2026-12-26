@@ -581,6 +581,68 @@ if ($action) {
                 jsonOut(true, "注册成功，可直接登录");
                 break;
 
+            // ==================== API 登录（无 PHP 会话） ====================
+            case 'api_login':
+                if ($_SERVER['REQUEST_METHOD'] !== 'POST') jsonOut(false, '请使用 POST');
+                if (!checkLoginThrottle()) {
+                    recordLoginFail();
+                    $status = getLoginThrottleStatus();
+                    $mins = (int)ceil($status['lock_left'] / 60);
+                    jsonOut(false, "登录尝试次数过多，请 {$mins} 分钟后再试", ['throttle' => $status]);
+                }
+
+                $username = trim((string)($_POST['username'] ?? ''));
+                $password = (string)($_POST['password'] ?? '');
+                $u = null;
+                if ($username !== '' && $password !== '') {
+                    $u = dbFetchOne($db, "SELECT * FROM users WHERE username=?", [$username]);
+                }
+                if (!$u || !passwordMatches((string)$u['password'], $password)) {
+                    recordLoginFail($username);
+                    $status = getLoginThrottleStatus();
+                    $msg = $status['locked']
+                        ? "登录尝试次数过多，请 " . (int)ceil($status['lock_left'] / 60) . " 分钟后再试"
+                        : "用户名或密码错误，还可尝试 {$status['remaining']} 次";
+                    jsonOut(false, $msg, ['throttle' => $status]);
+                }
+                if (!(int)$u['is_active']) {
+                    recordLoginFail($username);
+                    jsonOut(false, '账号已被禁用，请联系管理员');
+                }
+                if (passwordNeedsRehash((string)$u['password'])) {
+                    dbQuery($db, "UPDATE users SET password=? WHERE id=?", [encryptPassword($password), (int)$u['id']]);
+                }
+
+                clearLoginFail();
+                $role = $u['username'] === 'lian' ? 'root' : (string)($u['role'] ?? 'user');
+                $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+                $tokenHash = hash('sha256', $token);
+                $expiresAt = gmdate('Y-m-d H:i:s', time() + 30 * 86400);
+                $userId = (int)$u['id'];
+                dbQuery($db, "DELETE FROM api_login_tokens WHERE user_id=? AND (expires_at<=CURRENT_TIMESTAMP OR revoked_at IS NOT NULL)", [$userId]);
+                dbQuery($db, "INSERT INTO api_login_tokens(user_id, token_hash, expires_at) VALUES(?, ?, ?)", [$userId, $tokenHash, $expiresAt]);
+                dbQuery($db, "DELETE FROM api_login_tokens WHERE user_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP AND id NOT IN (SELECT id FROM api_login_tokens WHERE user_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY created_at DESC, id DESC LIMIT 5)", [$userId, $userId]);
+                dbQuery($db, "UPDATE users SET last_login=CURRENT_TIMESTAMP, last_login_ip=?, last_login_time=? WHERE id=?", [
+                    $_SERVER['REMOTE_ADDR'] ?? '',
+                    date('Y-m-d H:i:s'),
+                    $userId
+                ]);
+                platformStatsBump('user_login');
+                jsonOut(true, '登录成功', [
+                    'token_type' => 'Bearer',
+                    'token' => $token,
+                    'expires_at' => $expiresAt . ' UTC',
+                    'session' => [
+                        'user_id' => $userId,
+                        'username' => (string)$u['username'],
+                        'role' => $role,
+                        'is_admin' => in_array($role, ['root', 'content_admin'], true),
+                        'is_initial_root' => $u['username'] === 'lian' || (bool)($u['is_initial_root'] ?? false),
+                        'permissions' => contentPermissions($role),
+                    ],
+                ]);
+                break;
+
             // ==================== 用户登录（P0-A3+A4：登录限流+会话再生） ====================
             case 'login':
                 // 先限流（统一错误信息，不枚举）

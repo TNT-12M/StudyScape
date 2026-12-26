@@ -44,6 +44,11 @@ function currentUser(): ?array {
     return $user;
 }
 
+function contentPermissions(string $role): array {
+    if (!in_array($role, ['root', 'content_admin'], true)) return [];
+    return ['question_view', 'question_edit', 'question_import', 'material_manage', 'knowledge_manage'];
+}
+
 function isAdmin(): bool {
     $user = currentUser();
     return $user !== null && in_array($user['role'], ['root', 'content_admin'], true);

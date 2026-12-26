@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 37;
+$MIGRATION_VERSION = 38;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -674,4 +674,18 @@ _runOnce($db, 37, '远程 M3U8 课程批量导入', function() use ($db) {
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_course_imports_kp ON knowledge_course_imports(knowledge_point_id)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_knowledge_course_imports_course ON knowledge_course_imports(course_external_id)");
+});
+
+_runOnce($db, 38, 'API 登录令牌', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS api_login_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NOT NULL,
+        last_used_at DATETIME,
+        revoked_at DATETIME
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_api_login_tokens_user ON api_login_tokens(user_id, created_at DESC)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_api_login_tokens_expiry ON api_login_tokens(expires_at)");
 });
