@@ -40,6 +40,7 @@ require_once __DIR__ . '/php/core/17_courses.php';          // 课程系统：�
 require_once __DIR__ . '/php/core/18_community.php';        // 问答社区：帖子/回复/点赞/举报/图片
 require_once __DIR__ . '/php/core/19_games.php';            // 站内小游戏：进度/打卡/榜单
 require_once __DIR__ . '/php/core/20_ai.php';               // AI 答疑：迁移/配置/Responses API 流式客户端
+require_once __DIR__ . '/php/core/21_material_storage.php';  // 家里云存储 bridge 客户端（api.php 与 question-api.php 共用）
 
 // ===== 业务模块 =====
 require_once __DIR__ . '/php/modules/21_import_helpers.php'; // importExtractQuestions, pcvl*, examB*
