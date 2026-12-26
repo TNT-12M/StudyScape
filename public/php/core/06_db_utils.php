@@ -308,8 +308,12 @@ try {
         $db->exec("INSERT INTO schema_migrations(version) VALUES('roles_password_feedback_v1')");
         $db->exec('COMMIT');
     }
-    $db->exec("UPDATE users SET role='root', is_admin=1, is_initial_root=1 WHERE username='lian'");
-    $db->exec("UPDATE users SET role='root' WHERE is_admin=1 AND role='user'");
+    // issue #5：不再每次请求把 username='lian' 的账号无条件刷回 root。
+    // 初始 root 身份以 is_initial_root 字段为准（上面的一次性迁移已为现存 lian 置 1；
+    // 历史库的补标见 05_db_schema.php 迁移 v37）。管理员撤销/降级后必须保持住。
+    if (!$migration) {
+        $db->exec("UPDATE users SET role='root' WHERE is_admin=1 AND role='user'");
+    }
     // 历史数据库中的裸密码只在启动迁移时读取一次，之后统一改写为密文。
     // 已经是单向哈希（$2y$/$argon2...）的口令绝不能再次哈希，否则用户将无法登录。
     $legacyUsers = dbFetchAll($db, "SELECT id, password FROM users
