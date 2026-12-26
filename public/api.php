@@ -50,6 +50,7 @@ require_once __DIR__ . '/php/modules/26_platform_admin_actions.php'; // 平台�
 require_once __DIR__ . '/php/modules/27_course_actions.php';         // 课程系统 · 用户端 + 管理端
 require_once __DIR__ . '/php/modules/28_community_actions.php';      // 问答社区 · 用户端 + 管理端
 require_once __DIR__ . '/php/modules/29_game_actions.php';           // 站内小游戏 · 化学星球
+require_once __DIR__ . '/php/modules/30_study_actions.php';          // 今日学习台 · study_*（只读聚合）
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();
