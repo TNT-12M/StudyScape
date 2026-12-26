@@ -57,6 +57,16 @@ function memberFormatCode(string $code): string {
     return trim(chunk_split($code, 4, '-'), '-');
 }
 
+// 列表展示用掩码：保留前 4 位与后 2 位，中间打星。
+// issue #6：member_list 不再把未激活码的全文返回给前端，按需走 member_code_reveal。
+function memberMaskCode(string $code): string {
+    $len = strlen($code);
+    if ($len <= 6) {
+        return $len <= 2 ? str_repeat('*', $len) : substr($code, 0, 1) . str_repeat('*', $len - 2) . substr($code, -1);
+    }
+    return substr($code, 0, 4) . str_repeat('*', $len - 6) . substr($code, -2);
+}
+
 // 加密生成激活码密文
 function memberEncryptCode(array $payload): string {
     $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

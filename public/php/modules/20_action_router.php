@@ -915,9 +915,30 @@ if ($action) {
                     $r['activated_at'] = !empty($r['activated_at']) ? formatDbUtcTimestamp($r['activated_at']) : null;
                     $r['code_expires_at'] = formatDbUtcTimestamp($r['code_expires_at'] ?? null);
                     $r['expired'] = ((int)$r['status'] === 0) && !empty($r['code_expires_at']) && (strtotime($r['code_expires_at'] . ' UTC') < time());
+                    // issue #6：列表只回掩码，全文必须走 member_code_reveal 逐条获取（留审计）
+                    $r['code_masked'] = memberMaskCode((string)($r['code'] ?? ''));
+                    unset($r['code']);
                 }
                 unset($r);
                 jsonOut(true, '', ['items' => $rows]);
+                break;
+
+            // 后台：按需查看单条激活码全文（requireRoot + POST + 审计留痕）
+            case 'member_code_reveal':
+                requireRoot();
+                if ($_SERVER['REQUEST_METHOD'] !== 'POST') jsonOut(false, '该操作仅支持 POST');
+                $codeId = (int)($_POST['code_id'] ?? 0);
+                if ($codeId <= 0) jsonOut(false, '参数错误');
+                if (!siteRateAllowed('member_reveal_ip_' . getClientIp(), 30, 60)) jsonOut(false, '查看过于频繁，请稍后再试');
+                $row = dbFetchOne($db, "SELECT id, code, status FROM member_codes WHERE id=?", [$codeId]);
+                if (!$row) jsonOut(false, '激活码不存在');
+                log_admin_action('member_code_reveal', $codeId);
+                jsonOut(true, '', [
+                    'code_id' => (int)$row['id'],
+                    'code' => (string)$row['code'],
+                    'display' => memberFormatCode((string)$row['code']),
+                    'status' => (int)$row['status'],
+                ]);
                 break;
 
             // 后台：作废激活码

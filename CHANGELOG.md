@@ -46,6 +46,7 @@
 - 积分、VIP、限额计数改为事务/条件更新，修复并发丢失更新与超额；审核处理加并发保护。
 - 壁纸投稿增加尺寸预检、频率限制与文件名白名单；课程视频只允许 `purpose=course` 的媒体；资料存储名改用 CSPRNG。
 - 媒体票据密钥并发创建与 Windows 可写判断问题修复，并补注册 `knowledge_media_ticket` 动作。
+- 会员激活码不再批量明文下发（issue #6）：`member_list` 改为仅返回掩码 `code_masked`（前 4 后 2，中段星号）并移除 `code` 字段；新增 `member_code_reveal`（仅 root + POST/CSRF + 频率限制 + `log_admin_action` 审计）按需查看单条全文；后台会员管理页改为「查看并复制」逐条揭示，生成结果弹窗仍可一次性复制新码。
 - 详细审查记录见 `docs/SECURITY-REVIEW.md`。
 
 ### 修复
