@@ -33,10 +33,7 @@ function currentUser(): ?array {
         unset($_SESSION['user_id'], $_SESSION['username'], $_SESSION['is_admin'], $_SESSION['is_approved'], $_SESSION['role']);
         return null;
     }
-    if ($user['username'] === 'lian') {
-        $user['role'] = 'root';
-        $user['is_initial_root'] = 1;
-    }
+    // issue #5：不再按用户名 lian 强刷角色，数据库中的 role / is_initial_root 即权威。
     $_SESSION['username'] = $user['username'];
     $_SESSION['is_admin'] = in_array($user['role'], ['root', 'content_admin'], true);
     $_SESSION['is_approved'] = (bool)$user['is_approved'];
@@ -56,7 +53,7 @@ function isRoot(): bool {
 
 function isInitialRoot(): bool {
     $user = currentUser();
-    return $user !== null && $user['username'] === 'lian';
+    return $user !== null && (int)($user['is_initial_root'] ?? 0) === 1;
 }
 
 function requireAdmin() {

@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 36;
+$MIGRATION_VERSION = 37;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -641,4 +641,16 @@ _runOnce($db, 36, '题库 API 删除请求审计日志', function() use ($db) {
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS main.idx_question_api_delete_logs_key_created ON question_api_delete_logs(api_key_id, created_at DESC)");
     $db->exec("CREATE INDEX IF NOT EXISTS main.idx_question_api_delete_logs_status ON question_api_delete_logs(status, created_at DESC)");
+});
+
+_runOnce($db, 37, 'issue #5：初始 root 身份收敛到 is_initial_root 字段（只补标，不按用户名强刷）', function() use ($db) {
+    // 历史库里 lian 可能因早先启动逻辑没拿到 is_initial_root=1；这里一次性补标，
+    // 仅当它当前确实是 root/is_admin 时才补——绝不反向提权，也绝不降级任何人。
+    $res = $db->query("SELECT id FROM users WHERE username='lian' AND (role='root' OR is_admin=1) LIMIT 1");
+    $row = $res ? $res->fetchArray(SQLITE3_ASSOC) : false;
+    if ($row) {
+        $stmt = $db->prepare("UPDATE users SET is_initial_root=1 WHERE id=?");
+        $stmt->bindValue(1, (int)$row['id'], SQLITE3_INTEGER);
+        $stmt->execute();
+    }
 });

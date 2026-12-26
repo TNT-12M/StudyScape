@@ -46,6 +46,7 @@
 - 积分、VIP、限额计数改为事务/条件更新，修复并发丢失更新与超额；审核处理加并发保护。
 - 壁纸投稿增加尺寸预检、频率限制与文件名白名单；课程视频只允许 `purpose=course` 的媒体；资料存储名改用 CSPRNG。
 - 媒体票据密钥并发创建与 Windows 可写判断问题修复，并补注册 `knowledge_media_ticket` 动作。
+- 初始 root 身份改以 `is_initial_root` 字段为准（issue #5）：移除每次请求/启动把 `username='lian'` 的账号强刷为 root 的逻辑以及按用户名硬编码的权限判断（`11_auth.php`、`06_db_utils.php`、`20_action_router.php`），并新增迁移 v37 为历史上已是 root 的 `lian` 一次性补标 `is_initial_root=1`。
 - 详细审查记录见 `docs/SECURITY-REVIEW.md`。
 
 ### 修复
