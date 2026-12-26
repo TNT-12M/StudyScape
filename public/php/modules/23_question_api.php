@@ -94,21 +94,26 @@ function questionApiGetQuestions(SQLite3 $db, array $query): array {
                 $params[] = $value;
             }
         }
+        $difficulty = filter_var($query['difficulty'] ?? null, FILTER_VALIDATE_INT);
+        if ($difficulty !== false && $difficulty >= 1 && $difficulty <= 5) {
+            $where[] = 'difficulty=?';
+            $params[] = $difficulty;
+        }
     }
 
     $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-    $fields = 'id, subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, created_at, updated_at, is_html';
+    $fields = 'id, subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, remark, frequency, textbook_version, textbook_unit, textbook_chapter, created_at, updated_at, is_html';
     if ($id > 0) {
         $question = dbFetchOne($db, "SELECT {$fields} FROM qdb.questions{$whereSql} LIMIT 1", $params);
         if (!$question) return ['question' => null];
-        questionApiDecodeQuestion($question);
+        questionApiDecodeQuestion($db, $question);
         return ['question' => $question];
     }
 
     $totalRow = dbFetchOne($db, "SELECT COUNT(*) AS total FROM qdb.questions{$whereSql}", $params);
     $offset = ($page - 1) * $pageSize;
     $questions = dbFetchAll($db, "SELECT {$fields} FROM qdb.questions{$whereSql} ORDER BY id ASC LIMIT {$pageSize} OFFSET {$offset}", $params);
-    foreach ($questions as &$question) questionApiDecodeQuestion($question);
+    foreach ($questions as &$question) questionApiDecodeQuestion($db, $question);
     unset($question);
     $total = (int)($totalRow['total'] ?? 0);
     return [
@@ -122,8 +127,8 @@ function questionApiGetQuestions(SQLite3 $db, array $query): array {
     ];
 }
 
-function questionApiDecodeQuestion(array &$question): void {
-    foreach (['id', 'difficulty', 'is_html'] as $field) {
+function questionApiDecodeQuestion(SQLite3 $db, array &$question): void {
+    foreach (['id', 'difficulty', 'frequency', 'is_html'] as $field) {
         if (array_key_exists($field, $question) && $question[$field] !== null) $question[$field] = (int)$question[$field];
     }
     if (array_key_exists('points', $question) && $question['points'] !== null) $question['points'] = (float)$question['points'];
@@ -131,6 +136,8 @@ function questionApiDecodeQuestion(array &$question): void {
         $decoded = json_decode($question['options'], true);
         if (json_last_error() === JSON_ERROR_NONE) $question['options'] = $decoded;
     }
+    $tagRows = dbFetchAll($db, 'SELECT t.name FROM main.question_tags qt JOIN main.tags t ON t.id=qt.tag_id WHERE qt.question_id=? ORDER BY t.name', [(int)$question['id']]);
+    $question['tags'] = array_column($tagRows, 'name');
 }
 
 function questionApiBatchInsert(SQLite3 $db, array $questions): array {
@@ -227,4 +234,186 @@ function questionApiBatchInsert(SQLite3 $db, array $questions): array {
     }
     if ($inserted > 0) publicOverviewCacheInvalidate();
     return ['inserted' => $inserted, 'skipped' => $skipped, 'errors' => $errors];
+}
+
+function questionApiBatchUpdate(SQLite3 $db, array $updates): array {
+    $updated = 0;
+    $notFound = 0;
+    $errors = [];
+    $allowed = ['subject', 'question_type', 'category', 'education_level', 'difficulty', 'points', 'remark', 'frequency', 'textbook_version', 'textbook_unit', 'textbook_chapter', 'tags'];
+    $stringLimits = [
+        'subject' => 100,
+        'question_type' => 50,
+        'category' => 50,
+        'remark' => 1000,
+        'textbook_version' => 60,
+        'textbook_unit' => 60,
+        'textbook_chapter' => 60,
+    ];
+
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $findStmt = $db->prepare('SELECT subject FROM qdb.questions WHERE id=?');
+        $deleteTagsStmt = $db->prepare('DELETE FROM main.question_tags WHERE question_id=?');
+        $insertTagStmt = $db->prepare("INSERT OR IGNORE INTO main.tags(name, subject, kind) VALUES(?,?,'knowledge')");
+        $findTagStmt = $db->prepare("SELECT id FROM main.tags WHERE name=? AND subject=? AND kind='knowledge'");
+        $mapTagStmt = $db->prepare('INSERT OR IGNORE INTO main.question_tags(question_id, tag_id) VALUES(?,?)');
+
+        foreach ($updates as $index => $item) {
+            if (!is_array($item)) {
+                $errors[] = ['index' => $index, 'message' => '更新项必须是对象'];
+                continue;
+            }
+            $id = filter_var($item['id'] ?? null, FILTER_VALIDATE_INT);
+            if ($id === false || $id <= 0) {
+                $errors[] = ['index' => $index, 'message' => 'id 必须是正整数'];
+                continue;
+            }
+            $provided = array_values(array_intersect($allowed, array_keys($item)));
+            if (!$provided) {
+                $errors[] = ['index' => $index, 'id' => $id, 'message' => '至少提供一个可更新字段'];
+                continue;
+            }
+
+            $values = [];
+            $error = '';
+            foreach ($provided as $field) {
+                $value = $item[$field];
+                if (isset($stringLimits[$field])) {
+                    if (!is_string($value)) {
+                        $error = $field . ' 必须是字符串';
+                        break;
+                    }
+                    $value = trim(strip_tags($value));
+                    if (in_array($field, ['subject', 'question_type', 'category'], true) && $value === '') {
+                        $error = $field . ' 不能为空';
+                        break;
+                    }
+                    if (mb_strlen($value, 'UTF-8') > $stringLimits[$field]) {
+                        $error = $field . ' 不能超过 ' . $stringLimits[$field] . ' 个字符';
+                        break;
+                    }
+                } elseif ($field === 'education_level') {
+                    if (!is_string($value) || !in_array(strtolower(trim($value)), ['junior', 'senior'], true)) {
+                        $error = 'education_level 只能是 junior 或 senior';
+                        break;
+                    }
+                    $value = strtolower(trim($value));
+                } elseif ($field === 'difficulty') {
+                    $value = filter_var($value, FILTER_VALIDATE_INT);
+                    if ($value === false || $value < 1 || $value > 5) {
+                        $error = 'difficulty 必须是 1-5 的整数';
+                        break;
+                    }
+                } elseif ($field === 'frequency') {
+                    $value = filter_var($value, FILTER_VALIDATE_INT);
+                    if ($value === false || $value < 0) {
+                        $error = 'frequency 必须是大于等于 0 的整数';
+                        break;
+                    }
+                } elseif ($field === 'points') {
+                    if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
+                        $error = 'points 必须是大于等于 0 的数值';
+                        break;
+                    }
+                    $value = (float)$value;
+                    if (!is_finite($value) || $value < 0) {
+                        $error = 'points 必须是大于等于 0 的数值';
+                        break;
+                    }
+                } elseif ($field === 'tags') {
+                    if (!is_array($value)) {
+                        $error = 'tags 必须是字符串数组';
+                        break;
+                    }
+                    $tags = [];
+                    foreach ($value as $tag) {
+                        if (!is_string($tag)) {
+                            $error = 'tags 必须是字符串数组';
+                            break 2;
+                        }
+                        $tag = trim(strip_tags($tag));
+                        if ($tag === '') continue;
+                        if (mb_strlen($tag, 'UTF-8') > 30) {
+                            $error = '标签不能超过 30 个字符';
+                            break 2;
+                        }
+                        $tags[$tag] = true;
+                    }
+                    if (count($tags) > 30) {
+                        $error = 'tags 最多包含 30 个标签';
+                        break;
+                    }
+                    $value = array_keys($tags);
+                }
+                $values[$field] = $value;
+            }
+            if ($error !== '') {
+                $errors[] = ['index' => $index, 'id' => $id, 'message' => $error];
+                continue;
+            }
+
+            $findStmt->bindValue(1, $id, SQLITE3_INTEGER);
+            $result = $findStmt->execute();
+            $current = $result ? $result->fetchArray(SQLITE3_ASSOC) : false;
+            if ($result) $result->finalize();
+            $findStmt->reset();
+            $findStmt->clear();
+            if (!$current) {
+                $notFound++;
+                continue;
+            }
+
+            $set = [];
+            $params = [];
+            foreach ($values as $field => $value) {
+                if ($field === 'tags') continue;
+                $set[] = $field . '=?';
+                $params[] = $value;
+            }
+            $set[] = 'updated_at=CURRENT_TIMESTAMP';
+            $params[] = $id;
+            dbQuery($db, 'UPDATE qdb.questions SET ' . implode(', ', $set) . ' WHERE id=?', $params);
+
+            if (array_key_exists('tags', $values)) {
+                $deleteTagsStmt->bindValue(1, $id, SQLITE3_INTEGER);
+                $deleteResult = $deleteTagsStmt->execute();
+                if ($deleteResult) $deleteResult->finalize();
+                $deleteTagsStmt->reset();
+                $deleteTagsStmt->clear();
+                $tagSubject = (string)($values['subject'] ?? $current['subject']);
+                foreach ($values['tags'] as $tagName) {
+                    foreach ([$tagName, $tagSubject] as $position => $tagValue) $insertTagStmt->bindValue($position + 1, $tagValue, SQLITE3_TEXT);
+                    $tagResult = $insertTagStmt->execute();
+                    if ($tagResult) $tagResult->finalize();
+                    $insertTagStmt->reset();
+                    $insertTagStmt->clear();
+
+                    foreach ([$tagName, $tagSubject] as $position => $tagValue) $findTagStmt->bindValue($position + 1, $tagValue, SQLITE3_TEXT);
+                    $tagResult = $findTagStmt->execute();
+                    $tagRow = $tagResult ? $tagResult->fetchArray(SQLITE3_ASSOC) : false;
+                    if ($tagResult) $tagResult->finalize();
+                    $findTagStmt->reset();
+                    $findTagStmt->clear();
+                    if ($tagRow) {
+                        $mapTagStmt->bindValue(1, $id, SQLITE3_INTEGER);
+                        $mapTagStmt->bindValue(2, (int)$tagRow['id'], SQLITE3_INTEGER);
+                        $mapResult = $mapTagStmt->execute();
+                        if ($mapResult) $mapResult->finalize();
+                        $mapTagStmt->reset();
+                        $mapTagStmt->clear();
+                    }
+                }
+            }
+            $updated++;
+        }
+
+        foreach ([$findStmt, $deleteTagsStmt, $insertTagStmt, $findTagStmt, $mapTagStmt] as $stmt) $stmt->close();
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+        throw $e;
+    }
+    if ($updated > 0) publicOverviewCacheInvalidate();
+    return ['updated' => $updated, 'not_found' => $notFound, 'errors' => $errors];
 }

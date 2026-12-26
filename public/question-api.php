@@ -43,6 +43,7 @@ function questionApiMarkdown(): string {
 | education_level | 按学段筛选：`junior` 或 `senior` |
 | question_type | 按题型精确筛选 |
 | category | 按分类精确筛选 |
+| difficulty | 按难度筛选：1-5 |
 | id | 查看指定 ID 的单道题；传入后忽略其他筛选参数 |
 
 示例：
@@ -59,7 +60,31 @@ curl -H "Authorization: Bearer ssq_..." \
   "https://你的域名/question-api.php?action=questions&id=123"
 ```
 
-分页响应包含 `questions` 和 `pagination`，其中 `pagination` 提供 `page`、`page_size`、`total` 和 `total_pages`。
+分页响应包含 `questions` 和 `pagination`，其中 `pagination` 提供 `page`、`page_size`、`total` 和 `total_pages`。题目数据包含 `tags`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter` 等元数据。
+
+## 批量更新题目属性
+
+- 地址：`POST /question-api.php?action=update`
+- Content-Type：`application/json`
+- `updates` 每项必须包含正整数 `id`，并至少包含一个可更新字段
+- 可更新字段：`subject`、`question_type`、`category`、`education_level`、`difficulty`、`points`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter`、`tags`
+- `tags` 必须是字符串数组，语义为替换该题的全部标签；空字符串会被忽略，重复标签会去重
+
+```json
+{
+  "updates": [
+    {
+      "id": 123,
+      "difficulty": 3,
+      "frequency": 12,
+      "remark": "期中常考",
+      "tags": ["函数", "单调性"]
+    }
+  ]
+}
+```
+
+响应中的 `updated`、`not_found` 和 `errors` 分别表示更新成功数、不存在题目数和逐条校验错误。请求在同一事务中执行；校验不通过的更新项不会影响其他有效项。
 
 ## 批量上传题目
 
@@ -167,6 +192,24 @@ if ($contentType !== 'application/json') questionApiResponse(415, false, 'Conten
 $raw = file_get_contents('php://input');
 $payload = json_decode($raw === false ? '' : $raw, true);
 if (json_last_error() !== JSON_ERROR_NONE || !is_array($payload)) questionApiResponse(400, false, 'JSON 格式无效');
+$action = trim((string)($_GET['action'] ?? ''));
+
+if ($action === 'update') {
+    if (!isset($payload['updates']) || !is_array($payload['updates'])) questionApiResponse(400, false, 'updates 必须是数组');
+    if (!$payload['updates']) questionApiResponse(400, false, 'updates 不能为空');
+    try {
+        $result = questionApiBatchUpdate($db, $payload['updates']);
+        if ($result['updated'] === 0 && $result['not_found'] === 0 && $result['errors']) {
+            questionApiResponse(422, false, '所有更新项均未通过校验', $result);
+        }
+        questionApiResponse(200, true, '批量更新完成', $result);
+    } catch (Throwable $e) {
+        error_log('question api batch update failed: ' . $e->getMessage());
+        questionApiResponse(500, false, '题目更新失败，请稍后重试');
+    }
+}
+if ($action !== '') questionApiResponse(404, false, '不支持的 action');
+
 if (!isset($payload['questions']) || !is_array($payload['questions'])) questionApiResponse(400, false, 'questions 必须是数组');
 if (!$payload['questions']) questionApiResponse(400, false, 'questions 不能为空');
 
