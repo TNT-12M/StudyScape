@@ -10,7 +10,9 @@ require_once __DIR__ . '/php/core/12_user_and_db.php';
 require_once __DIR__ . '/php/core/03_security_scan.php';
 require_once __DIR__ . '/php/core/06_db_utils.php';
 require_once __DIR__ . '/php/core/10_json_and_sanitize.php';
+require_once __DIR__ . '/php/core/21_material_storage.php';  // 资料上传要复用站内同一套家里云存储链路
 require_once __DIR__ . '/php/modules/23_question_api.php';
+require_once __DIR__ . '/php/modules/32_material_api.php';   // 外部 API · 资料通道（material_*）
 
 function questionApiResponse(int $status, bool $success, string $message, $data = null): void {
     http_response_code($status);
@@ -150,6 +152,76 @@ curl -H "Authorization: Bearer ssq_..." \
 
 重复的“题干 + 科目 + 学段”会跳过。响应中的 `inserted`、`skipped` 和 `errors` 分别表示新增数、重复跳过数和逐条校验错误。只要 Bearer 密钥鉴权通过，每次 POST 都会累计一次调用次数，包括 JSON 或载荷错误的请求。
 
+## 分页查询与搜索资料
+
+- 地址：`GET /question-api.php?action=materials`
+- 默认第 1 页，每页 50 条，`page_size` 最小 1、最大 200
+
+可传参数：
+
+| 参数 | 说明 |
+|---|---|
+| page / page_size | 分页 |
+| subject | 按科目精确筛选 |
+| education_level | 按学段筛选：`junior` 或 `senior` |
+| access_level | 按可见性筛选：`free` 或 `vip` |
+| category_id | 按资料分类 ID 筛选 |
+| keyword | 搜索文件名与简介（中文需 URL 编码） |
+| sha256 | 按成品或源文件 SHA256 精确反查（核验落库用） |
+
+响应包含 `materials` 与 `pagination`。每条资料带 `id`、`filename`、`size`、`mime_type`、`subject`、`education_level`、`category_id`、`access_level`、`sha256`、`source_sha256`、`downloads`、`description`、`remark`、`source_note`、`audit_status`、`uploaded_at`。
+
+## 批量上传资料
+
+- 地址：`POST /question-api.php?action=materials`
+- Content-Type：`multipart/form-data`（不是 JSON）
+- 文件字段：`files[]`（多个）或 `file`（单个），单次最多 10 个，单文件最大 50 MB
+- 允许扩展名：`pdf`、`doc`、`docx`、`txt`、`md`、`xls`、`xlsx`、`ppt`、`pptx`；**压缩包（zip/rar/7z）不接受**，解压需要人工确认，请走后台「资料管理」或先解压再逐个上传
+
+整批共用的表单字段：
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| education_level | 是 | `junior` 或 `senior` |
+| subject | 否 | 科目 |
+| description | 否 | 简介，最长 300 字 |
+| remark | 否 | 备注，最长 200 字 |
+| category_id | 否 | 资料分类 ID，必须存在且与学段匹配 |
+| access_level | 否 | `free`（默认）或 `vip` |
+| filename | 否 | 仅单文件时生效，覆盖显示名（扩展名始终以实际文件为准） |
+
+```bash
+curl -H "Authorization: Bearer ssq_..." \
+  -F "files[]=@讲义-力学.pdf" -F "files[]=@讲义-电学.pdf" \
+  -F education_level=senior -F subject=物理 -F access_level=vip \
+  "https://你的域名/question-api.php?action=materials"
+```
+
+说明：
+
+- 与站内上传走**同一条存储链路**：家里云存储 → PDF 自动加平台水印 → 源/成品双 SHA256 校验，校验失败自动回滚删除，不会产生半成品
+- 按文件 SHA256 幂等：内容相同的资料重复上传计 `skipped`（不再传第二次），脚本可安全断点续传
+- `source_note` 自动记录来源密钥（`api_key:ID:名称`），`uploaded_by` 归属密钥创建人
+- 逐文件独立处理：`uploaded`、`skipped`、`errors`（含 index 与文件名）、`items`（每项 material_id/状态）
+
+## 批量更新资料元数据
+
+- 地址：`POST /question-api.php?action=material_meta`
+- Content-Type：`application/json`
+- `updates` 每项必须包含正整数 `id`；单次最多 100 条
+- 可更新字段：`subject`、`description`、`remark`、`source_note`、`education_level`、`access_level`、`category_id`（只改元数据，不触碰文件本体）
+
+```json
+{
+  "updates": [
+    { "id": 6, "access_level": "free", "remark": "改判免费" },
+    { "id": 7, "education_level": "junior" }
+  ]
+}
+```
+
+响应中的 `updated`、`not_found` 和 `errors` 分别表示更新成功数、不存在资料数和逐条校验错误；校验不通过的项不影响其他有效项。
+
 ## 响应示例
 
 ```json
@@ -182,6 +254,20 @@ if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'questions') {
     }
 }
 
+// GET ?action=materials —— 资料列表（只读，供脚本核验落库结果）
+if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'materials') {
+    if (!questionApiAuthenticate($db)) {
+        header('WWW-Authenticate: Bearer');
+        questionApiResponse(401, false, 'API 密钥错误、未启用或缺失');
+    }
+    try {
+        questionApiResponse(200, true, '资料数据获取成功', materialApiList($db, $_GET));
+    } catch (Throwable $e) {
+        error_log('material api query failed: ' . $e->getMessage());
+        questionApiResponse(500, false, '资料数据获取失败，请稍后重试');
+    }
+}
+
 if ($method === 'GET') {
     $markdown = questionApiMarkdown();
     if (isset($_GET['download']) && (string)$_GET['download'] === '1') {
@@ -210,6 +296,18 @@ if (!$apiKey) {
 }
 
 $action = trim((string)($_GET['action'] ?? ''));
+
+// POST ?action=materials —— 资料上传走 multipart/form-data，
+// 必须在下方的 application/json 强制校验之前分流，否则会被 415 挡掉。
+if ($action === 'materials') {
+    try {
+        materialApiUpload($db, $apiKey);
+    } catch (Throwable $e) {
+        error_log('material api upload failed: ' . $e->getMessage());
+        questionApiResponse(500, false, '资料上传失败，请稍后重试');
+    }
+}
+
 $contentType = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
 if ($contentType !== 'application/json') {
     if ($action === 'delete') {
@@ -266,6 +364,18 @@ if ($action === 'update') {
     } catch (Throwable $e) {
         error_log('question api batch update failed: ' . $e->getMessage());
         questionApiResponse(500, false, '题目更新失败，请稍后重试');
+    }
+}
+if ($action === 'material_meta') {
+    try {
+        $result = materialApiMetaUpdate($db, $payload);
+        if ($result['updated'] === 0 && $result['not_found'] === 0 && $result['errors']) {
+            questionApiResponse(422, false, '所有更新项均未通过校验', $result);
+        }
+        questionApiResponse(200, true, '资料元数据更新完成', $result);
+    } catch (Throwable $e) {
+        error_log('material api meta update failed: ' . $e->getMessage());
+        questionApiResponse(500, false, '资料元数据更新失败，请稍后重试');
     }
 }
 if ($action !== '') questionApiResponse(404, false, '不支持的 action');

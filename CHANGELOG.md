@@ -34,6 +34,7 @@
 - 刷题增强：服务端自动保存与恢复草稿、完成页「再练一组」、root 刷题分析页（次数/题目数/用时）。
 - 签到连续 30 天奖励 VIP（天数与周期可配置）；所有积分增减统一走流水。
 
+- 外部题库 API 新增**资料通道**（`question-api.php?action=materials` / `material_meta`，Bearer 密钥鉴权，新模块 `modules/32_material_api.php`）：支持批量上传资料（multipart，单批 ≤10 个、单文件 ≤50MB，PDF 自动平台水印，源/成品双 SHA256 校验、失败自动回滚删除，按内容 SHA256 幂等可断点续传，`source_note` 记录来源密钥）、分页查询（科目/学段/可见性/分类/关键词/SHA256 反查，供脚本核验落库）、批量更新资料元数据（≤100 条/次，不触碰文件本体）。为此把家里云 bridge 客户端（`_bridge_storage` 等 4 个函数）从 `20_action_router.php` 原样抽到新的 `core/21_material_storage.php`，`api.php` 与 `question-api.php` 共用同一实现，保留 `function_exists` 守卫防重复声明；压缩包仍只走站内「解压→确认」人工流程。API 自文档页同步补充三个端点说明。
 - 协作规范 `CONTRIBUTING.md`、发布流程 `docs/RELEASE.md`、PR 模板；本更新日志。
 - 部署脚本 `deploy/deploy-release.sh`（按 tag 部署：快照数据库 → 切 tag → 构建 → reload → 健康检查，失败自动回滚）与 `deploy/rollback.sh`（回滚，可选连数据库快照一起恢复）。
 
