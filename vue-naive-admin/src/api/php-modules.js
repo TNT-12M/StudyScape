@@ -57,6 +57,7 @@ export const phpQuestionApiKeyApi = {
   list: () => phpAction('api_key_list'),
   create: data => phpAction('api_key_create', data),
   toggle: data => phpAction('api_key_toggle', data),
+  deleteLogs: data => phpAction('question_api_delete_logs', data),
 }
 
 export const phpQuestionsApi = {

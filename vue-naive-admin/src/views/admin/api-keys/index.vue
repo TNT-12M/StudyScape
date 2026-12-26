@@ -60,6 +60,37 @@
         />
         <n-empty v-if="!loading && !items.length" description="暂无 API 密钥" style="padding: 36px 0" />
       </n-card>
+
+      <n-card title="删除审计日志" segmented>
+        <template #header-extra>
+          <NSpace align="center">
+            <n-select
+              v-model:value="auditStatus"
+              :options="auditStatusOptions"
+              size="small"
+              style="width: 130px"
+              @update:value="reloadAudit"
+            />
+            <NButton :loading="auditLoading" @click="reloadAudit">
+              刷新
+            </NButton>
+          </NSpace>
+        </template>
+        <n-alert type="default" :show-icon="false" style="margin-bottom: 12px">
+          通过外部题库 API（Bearer 密钥）发起的每一次删除请求都会留痕，包含被拒绝的请求。
+        </n-alert>
+        <n-data-table
+          :columns="auditColumns"
+          :data="auditItems"
+          :loading="auditLoading"
+          :row-key="row => row.id"
+          :remote="true"
+          :pagination="auditPagination"
+          :scroll-x="1280"
+          bordered
+          size="small"
+        />
+      </n-card>
     </NSpace>
 
     <n-modal
@@ -93,7 +124,7 @@
 
 <script setup>
 import { NButton, NSpace, NTag } from 'naive-ui'
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, onMounted, reactive, ref } from 'vue'
 import { phpQuestionApiKeyApi } from '@/api/php-modules'
 
 const defaultApiEndpoint = new URL('/question-api.php', window.location.origin).href
@@ -108,6 +139,24 @@ const keyName = ref('')
 const createdKey = ref('')
 const showCreatedKey = ref(false)
 const serviceInfo = ref({})
+const auditItems = ref([])
+const auditLoading = ref(false)
+const auditStatus = ref('')
+const auditStatusOptions = [
+  { label: '全部状态', value: '' },
+  { label: '进行中', value: 'started' },
+  { label: '已完成', value: 'completed' },
+  { label: '失败', value: 'failed' },
+]
+const auditPagination = reactive({
+  page: 1,
+  pageSize: 20,
+  itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [10, 20, 50],
+  onChange: (page) => { auditPagination.page = page; loadAuditLogs() },
+  onUpdatePageSize: (size) => { auditPagination.pageSize = size; auditPagination.page = 1; loadAuditLogs() },
+})
 
 const apiEndpoint = computed(() => serviceInfo.value.api_url || serviceInfo.value.api_endpoint || serviceInfo.value.endpoint || defaultApiEndpoint)
 const docsUrl = computed(() => serviceInfo.value.docs_url || serviceInfo.value.documentation_url || defaultDocsUrl)
@@ -155,6 +204,50 @@ const columns = [
   },
 ]
 
+function auditStatusTag(status) {
+  const map = {
+    completed: { type: 'success', text: '已完成' },
+    failed: { type: 'error', text: '失败' },
+    started: { type: 'warning', text: '进行中' },
+  }
+  return map[status] || { type: 'default', text: status || '-' }
+}
+
+const auditColumns = [
+  { title: 'ID', key: 'id', width: 70 },
+  { title: '时间', key: 'created_at', width: 170, render: row => formatDate(row.completed_at || row.created_at) },
+  {
+    title: '调用密钥',
+    key: 'api_key',
+    width: 150,
+    render: row => h('div', [
+      h('div', { style: 'font-weight:600' }, row.api_key_name || `#${row.api_key_id}`),
+      h('div', { style: 'font-size:12px;color:var(--n-text-color-3)' }, row.api_key_prefix || ''),
+    ]),
+  },
+  { title: '来源 IP', key: 'client_ip', width: 140, render: row => row.client_ip || '-' },
+  {
+    title: '状态',
+    key: 'status',
+    width: 90,
+    render: (row) => {
+      const s = auditStatusTag(row.status)
+      return h(NTag, { type: s.type, size: 'small' }, { default: () => s.text })
+    },
+  },
+  { title: '请求', key: 'requested_count', width: 60 },
+  { title: '已删', key: 'deleted_count', width: 60 },
+  { title: '不存在', key: 'not_found_count', width: 70 },
+  {
+    title: '删除的题目 ID',
+    key: 'deleted_ids',
+    minWidth: 130,
+    ellipsis: { tooltip: true },
+    render: row => (row.deleted_ids || []).join(', ') || '-',
+  },
+  { title: '错误信息', key: 'error_message', minWidth: 160, ellipsis: { tooltip: true }, render: row => row.error_message || '-' },
+]
+
 async function loadList() {
   loading.value = true
   try {
@@ -170,6 +263,31 @@ async function loadList() {
   finally {
     loading.value = false
   }
+}
+
+async function loadAuditLogs() {
+  auditLoading.value = true
+  try {
+    const result = await phpQuestionApiKeyApi.deleteLogs({
+      status: auditStatus.value || '',
+      page: auditPagination.page,
+      page_size: auditPagination.pageSize,
+    })
+    const data = result.data || {}
+    auditItems.value = Array.isArray(data.list) ? data.list : []
+    auditPagination.itemCount = Number(data.pagination?.total || 0)
+  }
+  catch (error) {
+    $message.error(error.message || '删除审计日志加载失败')
+  }
+  finally {
+    auditLoading.value = false
+  }
+}
+
+function reloadAudit() {
+  auditPagination.page = 1
+  loadAuditLogs()
 }
 
 async function createKey() {
@@ -243,5 +361,8 @@ function clearCreatedKey() {
   createdKey.value = ''
 }
 
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  loadAuditLogs()
+})
 </script>

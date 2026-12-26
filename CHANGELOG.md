@@ -53,6 +53,7 @@
 - `knowledge_media_ticket` 动作之前没有在路由里注册，前端获取播放凭证会得到「未知操作」；现已接上 `knowledgeActionMediaTicket()`。
 - 媒体播放凭证密钥的目录可写判断在 Windows 上会误判（ACL 可写但 `is_writable()` 返回 false），改为以实际写入结果为准。
 - 知识点媒体上传支持 `purpose=course` 并在响应中返回 `token`，供课程课时直接引用。
+- 题库 API 管理界面补齐删除审计：后台新增只读接口 `question_api_delete_logs`（root 权限、分页、状态过滤、ID 数组解码），API 密钥页新增「删除审计日志」卡片展示每次外部删除请求的密钥、来源 IP、数量、删除 ID、状态与错误信息。
 
 ### 变更
 
