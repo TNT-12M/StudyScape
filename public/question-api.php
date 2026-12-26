@@ -44,6 +44,7 @@ function questionApiMarkdown(): string {
 | question_type | 按题型精确筛选 |
 | category | 按分类精确筛选 |
 | difficulty | 按难度筛选：1-5 |
+| quality | 按质量筛选：`good`、`poor` 或 `trash` |
 | id | 查看指定 ID 的单道题；传入后忽略其他筛选参数 |
 
 示例：
@@ -60,14 +61,15 @@ curl -H "Authorization: Bearer ssq_..." \
   "https://你的域名/question-api.php?action=questions&id=123"
 ```
 
-分页响应包含 `questions` 和 `pagination`，其中 `pagination` 提供 `page`、`page_size`、`total` 和 `total_pages`。题目数据包含 `tags`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter` 等元数据。
+分页响应包含 `questions` 和 `pagination`，其中 `pagination` 提供 `page`、`page_size`、`total` 和 `total_pages`。题目数据包含 `quality`、`quality_flags`、`quality_scanned_at`、`tags`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter` 等元数据。
 
 ## 批量更新题目属性
 
 - 地址：`POST /question-api.php?action=update`
 - Content-Type：`application/json`
 - `updates` 每项必须包含正整数 `id`，并至少包含一个可更新字段
-- 可更新字段：`subject`、`question_type`、`category`、`education_level`、`difficulty`、`points`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter`、`tags`
+- 可更新字段：`subject`、`question_type`、`category`、`education_level`、`difficulty`、`points`、`quality`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter`、`tags`
+- `quality` 只能是 `good`（正常）、`poor`（有瑕疵）或 `trash`（严重问题）
 - `tags` 必须是字符串数组，语义为替换该题的全部标签；空字符串会被忽略，重复标签会去重
 
 ```json
@@ -76,6 +78,7 @@ curl -H "Authorization: Bearer ssq_..." \
     {
       "id": 123,
       "difficulty": 3,
+      "quality": "good",
       "frequency": 12,
       "remark": "期中常考",
       "tags": ["函数", "单调性"]

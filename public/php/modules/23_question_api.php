@@ -87,7 +87,7 @@ function questionApiGetQuestions(SQLite3 $db, array $query): array {
             $pattern = '%' . $keyword . '%';
             array_push($params, $pattern, $pattern, $pattern);
         }
-        foreach (['subject', 'education_level', 'question_type', 'category'] as $field) {
+        foreach (['subject', 'education_level', 'question_type', 'category', 'quality'] as $field) {
             $value = trim((string)($query[$field] ?? ''));
             if ($value !== '') {
                 $where[] = $field . '=?';
@@ -102,7 +102,7 @@ function questionApiGetQuestions(SQLite3 $db, array $query): array {
     }
 
     $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-    $fields = 'id, subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, remark, frequency, textbook_version, textbook_unit, textbook_chapter, created_at, updated_at, is_html';
+    $fields = 'id, subject, question_type, category, education_level, content, options, correct_answer, explanation, difficulty, points, quality, quality_flags, quality_scanned_at, remark, frequency, textbook_version, textbook_unit, textbook_chapter, created_at, updated_at, is_html';
     if ($id > 0) {
         $question = dbFetchOne($db, "SELECT {$fields} FROM qdb.questions{$whereSql} LIMIT 1", $params);
         if (!$question) return ['question' => null];
@@ -135,6 +135,12 @@ function questionApiDecodeQuestion(SQLite3 $db, array &$question): void {
     if (isset($question['options']) && is_string($question['options']) && $question['options'] !== '') {
         $decoded = json_decode($question['options'], true);
         if (json_last_error() === JSON_ERROR_NONE) $question['options'] = $decoded;
+    }
+    if (isset($question['quality_flags']) && is_string($question['quality_flags']) && $question['quality_flags'] !== '') {
+        $decoded = json_decode($question['quality_flags'], true);
+        $question['quality_flags'] = json_last_error() === JSON_ERROR_NONE && is_array($decoded) ? $decoded : [];
+    } elseif (array_key_exists('quality_flags', $question)) {
+        $question['quality_flags'] = [];
     }
     $tagRows = dbFetchAll($db, 'SELECT t.name FROM main.question_tags qt JOIN main.tags t ON t.id=qt.tag_id WHERE qt.question_id=? ORDER BY t.name', [(int)$question['id']]);
     $question['tags'] = array_column($tagRows, 'name');
@@ -240,7 +246,7 @@ function questionApiBatchUpdate(SQLite3 $db, array $updates): array {
     $updated = 0;
     $notFound = 0;
     $errors = [];
-    $allowed = ['subject', 'question_type', 'category', 'education_level', 'difficulty', 'points', 'remark', 'frequency', 'textbook_version', 'textbook_unit', 'textbook_chapter', 'tags'];
+    $allowed = ['subject', 'question_type', 'category', 'education_level', 'difficulty', 'points', 'quality', 'remark', 'frequency', 'textbook_version', 'textbook_unit', 'textbook_chapter', 'tags'];
     $stringLimits = [
         'subject' => 100,
         'question_type' => 50,
@@ -296,6 +302,12 @@ function questionApiBatchUpdate(SQLite3 $db, array $updates): array {
                 } elseif ($field === 'education_level') {
                     if (!is_string($value) || !in_array(strtolower(trim($value)), ['junior', 'senior'], true)) {
                         $error = 'education_level 只能是 junior 或 senior';
+                        break;
+                    }
+                    $value = strtolower(trim($value));
+                } elseif ($field === 'quality') {
+                    if (!is_string($value) || !in_array(strtolower(trim($value)), ['good', 'poor', 'trash'], true)) {
+                        $error = 'quality 只能是 good、poor 或 trash';
                         break;
                     }
                     $value = strtolower(trim($value));
