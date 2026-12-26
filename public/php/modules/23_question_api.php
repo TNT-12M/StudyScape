@@ -246,7 +246,7 @@ function questionApiBatchUpdate(SQLite3 $db, array $updates): array {
     $updated = 0;
     $notFound = 0;
     $errors = [];
-    $allowed = ['subject', 'question_type', 'category', 'education_level', 'difficulty', 'points', 'quality', 'remark', 'frequency', 'textbook_version', 'textbook_unit', 'textbook_chapter', 'tags'];
+    $allowed = ['subject', 'question_type', 'category', 'education_level', 'difficulty', 'points', 'quality', 'quality_flags', 'remark', 'frequency', 'textbook_version', 'textbook_unit', 'textbook_chapter', 'tags'];
     $stringLimits = [
         'subject' => 100,
         'question_type' => 50,
@@ -311,6 +311,30 @@ function questionApiBatchUpdate(SQLite3 $db, array $updates): array {
                         break;
                     }
                     $value = strtolower(trim($value));
+                } elseif ($field === 'quality_flags') {
+                    if (!is_array($value)) {
+                        $error = 'quality_flags 必须是字符串数组';
+                        break;
+                    }
+                    $flags = [];
+                    foreach ($value as $flag) {
+                        if (!is_string($flag)) {
+                            $error = 'quality_flags 必须是字符串数组';
+                            break 2;
+                        }
+                        $flag = trim(strip_tags($flag));
+                        if ($flag === '') continue;
+                        if (mb_strlen($flag, 'UTF-8') > 60) {
+                            $error = '质量标签不能超过 60 个字符';
+                            break 2;
+                        }
+                        $flags[$flag] = true;
+                    }
+                    if (count($flags) > 30) {
+                        $error = 'quality_flags 最多包含 30 个标签';
+                        break;
+                    }
+                    $value = json_encode(array_keys($flags), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 } elseif ($field === 'difficulty') {
                     $value = filter_var($value, FILTER_VALIDATE_INT);
                     if ($value === false || $value < 1 || $value > 5) {
@@ -383,6 +407,9 @@ function questionApiBatchUpdate(SQLite3 $db, array $updates): array {
                 $set[] = $field . '=?';
                 $params[] = $value;
             }
+            if (array_key_exists('quality', $values) || array_key_exists('quality_flags', $values)) {
+                $set[] = 'quality_scanned_at=CURRENT_TIMESTAMP';
+            }
             $set[] = 'updated_at=CURRENT_TIMESTAMP';
             $params[] = $id;
             dbQuery($db, 'UPDATE qdb.questions SET ' . implode(', ', $set) . ' WHERE id=?', $params);
@@ -428,4 +455,119 @@ function questionApiBatchUpdate(SQLite3 $db, array $updates): array {
     }
     if ($updated > 0) publicOverviewCacheInvalidate();
     return ['updated' => $updated, 'not_found' => $notFound, 'errors' => $errors];
+}
+
+function questionApiTableExists(SQLite3 $db, string $schema, string $table): bool {
+    $row = dbFetchOne($db, "SELECT 1 FROM {$schema}.sqlite_master WHERE type='table' AND name=? LIMIT 1", [$table]);
+    return (bool)$row;
+}
+
+function questionApiLogRejectedDelete(SQLite3 $db, array $apiKey, $requestedIds, string $message): int {
+    $ids = is_array($requestedIds) ? $requestedIds : [];
+    $encoded = json_encode($ids, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($encoded === false) $encoded = '[]';
+    dbQuery($db, "INSERT INTO main.question_api_delete_logs
+        (api_key_id,api_key_name,api_key_prefix,client_ip,requested_ids,requested_count,status,error_message,completed_at)
+        VALUES(?,?,?,?,?,?,'failed',?,CURRENT_TIMESTAMP)", [
+        (int)$apiKey['id'],
+        (string)$apiKey['name'],
+        (string)$apiKey['key_prefix'],
+        questionApiClientIp(),
+        $encoded,
+        count($ids),
+        mb_substr($message, 0, 1000, 'UTF-8'),
+    ]);
+    return (int)$db->lastInsertRowID();
+}
+
+function questionApiBatchDelete(SQLite3 $db, array $ids, array $apiKey): array {
+    if (count($ids) > 100) throw new InvalidArgumentException('单次最多删除 100 道题目');
+
+    $normalizedIds = [];
+    foreach ($ids as $id) {
+        $id = filter_var($id, FILTER_VALIDATE_INT);
+        if ($id === false || $id <= 0) throw new InvalidArgumentException('question_ids 必须是正整数数组');
+        $normalizedIds[$id] = true;
+    }
+    $normalizedIds = array_keys($normalizedIds);
+    if (!$normalizedIds) throw new InvalidArgumentException('question_ids 不能为空');
+
+    $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    dbQuery($db, "INSERT INTO main.question_api_delete_logs
+        (api_key_id,api_key_name,api_key_prefix,client_ip,requested_ids,requested_count,status)
+        VALUES(?,?,?,?,?,?,'started')", [
+        (int)$apiKey['id'],
+        (string)$apiKey['name'],
+        (string)$apiKey['key_prefix'],
+        questionApiClientIp(),
+        json_encode($normalizedIds, $jsonFlags),
+        count($normalizedIds),
+    ]);
+    $logId = (int)$db->lastInsertRowID();
+
+    try {
+        $placeholders = implode(',', array_fill(0, count($normalizedIds), '?'));
+        $rows = dbFetchAll($db, "SELECT id FROM qdb.questions WHERE id IN ({$placeholders})", $normalizedIds);
+        $foundIds = array_map(static fn(array $row): int => (int)$row['id'], $rows);
+        $foundMap = array_fill_keys($foundIds, true);
+        $notFoundIds = array_values(array_filter($normalizedIds, static fn(int $id): bool => !isset($foundMap[$id])));
+
+        $db->exec('BEGIN IMMEDIATE');
+        if ($foundIds) {
+            $foundPlaceholders = implode(',', array_fill(0, count($foundIds), '?'));
+            if (questionApiTableExists($db, 'main', 'ai_conversations') && questionApiTableExists($db, 'main', 'ai_messages')) {
+                dbQuery($db, "DELETE FROM main.ai_messages WHERE conversation_id IN (
+                    SELECT id FROM main.ai_conversations WHERE question_id IN ({$foundPlaceholders})
+                )", $foundIds);
+            }
+            $relatedTables = [
+                ['qdb', 'paper_questions'],
+                ['main', 'exam_answers'],
+                ['main', 'question_tags'],
+                ['main', 'knowledge_question_links'],
+                ['main', 'knowledge_answers'],
+                ['main', 'wrong_book'],
+                ['main', 'lesson_question_links'],
+                ['main', 'ai_conversations'],
+            ];
+            foreach ($relatedTables as [$schema, $table]) {
+                if (questionApiTableExists($db, $schema, $table)) {
+                    dbQuery($db, "DELETE FROM {$schema}.{$table} WHERE question_id IN ({$foundPlaceholders})", $foundIds);
+                }
+            }
+            if (questionApiTableExists($db, 'main', 'exam_attempts') && questionApiTableExists($db, 'main', 'exam_answers')) {
+                dbQuery($db, 'DELETE FROM main.exam_attempts WHERE id NOT IN (SELECT DISTINCT attempt_id FROM main.exam_answers)', []);
+            }
+            dbQuery($db, "DELETE FROM qdb.questions WHERE id IN ({$foundPlaceholders})", $foundIds);
+        }
+        $db->exec('COMMIT');
+
+        dbQuery($db, "UPDATE main.question_api_delete_logs
+            SET deleted_ids=?,deleted_count=?,not_found_ids=?,not_found_count=?,status='completed',completed_at=CURRENT_TIMESTAMP
+            WHERE id=?", [
+            json_encode($foundIds, $jsonFlags),
+            count($foundIds),
+            json_encode($notFoundIds, $jsonFlags),
+            count($notFoundIds),
+            $logId,
+        ]);
+        if ($foundIds) publicOverviewCacheInvalidate();
+        return [
+            'request_log_id' => $logId,
+            'deleted' => count($foundIds),
+            'deleted_ids' => $foundIds,
+            'not_found' => count($notFoundIds),
+            'not_found_ids' => $notFoundIds,
+        ];
+    } catch (Throwable $e) {
+        try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+        try {
+            dbQuery($db, "UPDATE main.question_api_delete_logs
+                SET status='failed',error_message=?,completed_at=CURRENT_TIMESTAMP WHERE id=?", [
+                mb_substr($e->getMessage(), 0, 1000, 'UTF-8'),
+                $logId,
+            ]);
+        } catch (Throwable $ignored) {}
+        throw $e;
+    }
 }

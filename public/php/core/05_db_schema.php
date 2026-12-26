@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 23;
+$MIGRATION_VERSION = 36;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -620,3 +620,25 @@ $createApiKeysTable = static function() use ($db): void {
 
 _runOnce($db, 22, '题库外部 API 密钥 api_keys', $createApiKeysTable);
 _runOnce($db, 23, '修复缺失的题库外部 API 密钥表', $createApiKeysTable);
+
+_runOnce($db, 36, '题库 API 删除请求审计日志', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS main.question_api_delete_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        api_key_id INTEGER NOT NULL,
+        api_key_name TEXT NOT NULL DEFAULT '',
+        api_key_prefix TEXT NOT NULL DEFAULT '',
+        client_ip TEXT NOT NULL DEFAULT '',
+        requested_ids TEXT NOT NULL,
+        requested_count INTEGER NOT NULL DEFAULT 0,
+        deleted_ids TEXT NOT NULL DEFAULT '[]',
+        deleted_count INTEGER NOT NULL DEFAULT 0,
+        not_found_ids TEXT NOT NULL DEFAULT '[]',
+        not_found_count INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'started' CHECK(status IN ('started', 'completed', 'failed')),
+        error_message TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        completed_at DATETIME
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS main.idx_question_api_delete_logs_key_created ON question_api_delete_logs(api_key_id, created_at DESC)");
+    $db->exec("CREATE INDEX IF NOT EXISTS main.idx_question_api_delete_logs_status ON question_api_delete_logs(status, created_at DESC)");
+});
