@@ -28,6 +28,25 @@
   --aurora-2: rgba(190, 150, 255, 0.42);
   --aurora-3: rgba(120, 235, 210, 0.36);
   --page-base: linear-gradient(160deg, #eef2fb 0%, #f8f9fd 45%, #eef6f6 100%);
+  /* 应用级文本/语义色 token：历史代码里引用了 naive-ui 并不输出的 --n-text-color-2/3、
+     --n-error-color 等变量，统一改用这里的真实 token（暗色在 html.dark 中覆盖）。 */
+  --app-text-2: rgb(51, 54, 57);
+  --app-text-3: rgb(118, 124, 130);
+  --app-success: #18a058;
+  --app-warning: #f0a020;
+  --app-error: #d03050;
+  --app-info: #2080f0;
+  --app-fill-soft: rgba(0, 0, 0, 0.035);
+  --app-hover: rgba(46, 51, 61, 0.06);
+  /* naive-ui 的组件级变量只在其组件根上注入；自定义元素（布局、固定栏、独立卡片等）
+     不在这些子树里时取不到。这里给出全局默认值，组件自身的声明优先级更高、不受影响。 */
+  --n-color: #ffffff;
+  --n-color-embedded: rgb(250, 250, 252);
+  --n-color-modal: #ffffff;
+  --n-text-color: rgb(31, 34, 37);
+  --n-border-color: rgba(0, 0, 0, 0.09);
+  --n-divider-color: rgba(0, 0, 0, 0.09);
+  --n-action-color: rgb(250, 250, 252);
 }
 
 html.dark {
@@ -50,6 +69,21 @@ html.dark {
   --aurora-2: rgba(92, 58, 150, 0.20);
   --aurora-3: rgba(24, 100, 92, 0.16);
   --page-base: linear-gradient(160deg, #070b14 0%, #0b111d 50%, #081412 100%);
+  --app-text-2: rgba(255, 255, 255, 0.82);
+  --app-text-3: rgba(255, 255, 255, 0.52);
+  --app-success: #63e2b7;
+  --app-warning: #f2c97d;
+  --app-error: #e88080;
+  --app-info: #70c0e8;
+  --app-fill-soft: rgba(255, 255, 255, 0.06);
+  --app-hover: rgba(255, 255, 255, 0.09);
+  --n-color: rgb(24, 24, 28);
+  --n-color-embedded: rgb(32, 32, 38);
+  --n-color-modal: rgb(44, 44, 50);
+  --n-text-color: rgba(255, 255, 255, 0.88);
+  --n-border-color: rgba(255, 255, 255, 0.18);
+  --n-divider-color: rgba(255, 255, 255, 0.12);
+  --n-action-color: rgb(32, 32, 38);
 }
 
 /* 暗色下文字统一交给 Naive UI 主题，玻璃只负责材质 */
@@ -242,7 +276,7 @@ html.dark .n-data-table {
     border-color 0.28s ease;
 }
 .n-card:hover {
-  border-color: color-mix(in srgb, var(--n-primary-color) 26%, var(--glass-border)) !important;
+  border-color: rgba(var(--primary-color, 49, 108, 114), 0.26) !important;
   box-shadow: var(--glass-shadow-lg), var(--glass-highlight) !important;
 }
 
@@ -273,13 +307,13 @@ html.dark .n-data-table {
 }
 
 .n-empty {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 
 /* ---------- 精修细节 ---------- */
 .n-input.n-input--focus,
 .n-base-selection.n-base-selection--focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--n-primary-color) 15%, transparent);
+  box-shadow: 0 0 0 3px rgba(var(--primary-color, 49, 108, 114), 0.15);
 }
 
 .n-tag {
@@ -314,12 +348,21 @@ html.dark .n-data-table {
 /* 标题：极淡的墨色渐变，不用纯黑/纯白 */
 .user-page-title,
 .page-title {
-  background: linear-gradient(
-    135deg,
-    var(--n-text-color),
-    color-mix(in srgb, var(--n-primary-color) 55%, var(--n-text-color))
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  /* 同上：--n-* 变量只在 naive 组件根上注入，普通标题元素取不到；
+     旧写法一旦 background 失效，文字就被 fill-color: transparent 抹掉。
+     这里保留渐变观感，但任何情况下都有实色兜底。 */
+  color: var(--n-text-color, inherit);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .user-page-title,
+  .page-title {
+    background: linear-gradient(
+      135deg,
+      var(--n-text-color, currentColor),
+      rgb(var(--primary-color, 49, 108, 114))
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
 }

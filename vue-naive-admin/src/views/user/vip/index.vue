@@ -370,7 +370,7 @@ onMounted(() => {
   font-weight: 700;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .quota-row {
@@ -397,7 +397,7 @@ onMounted(() => {
 .benefit-desc {
   margin-top: 6px;
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .frame-item {
   text-align: center;
@@ -406,8 +406,8 @@ onMounted(() => {
   padding: 12px 8px;
 }
 .frame-item.worn {
-  border-color: var(--n-primary-color);
-  box-shadow: 0 0 0 1px var(--n-primary-color) inset;
+  border-color: rgb(var(--primary-color, 49, 108, 114));
+  box-shadow: 0 0 0 1px rgb(var(--primary-color, 49, 108, 114)) inset;
 }
 .frame-avatar {
   width: 56px;
@@ -445,7 +445,7 @@ onMounted(() => {
   border-bottom: 1px dashed var(--n-border-color);
 }
 .board-row.me {
-  background: color-mix(in srgb, var(--n-primary-color) 8%, transparent);
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 8%, transparent);
   border-radius: 6px;
 }
 .board-rank {

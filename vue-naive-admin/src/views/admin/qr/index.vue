@@ -191,7 +191,7 @@ async function onFileChange(key, event) {
   display: block;
 }
 .icon-placeholder {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .icon-meta {
@@ -247,14 +247,14 @@ async function onFileChange(key, event) {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .placeholder small {
   font-size: 11px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
   margin: 0 0 14px;
   line-height: 1.7;

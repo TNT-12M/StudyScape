@@ -361,7 +361,7 @@ onMounted(load)
   overflow-wrap: anywhere;
 }
 .reply-to {
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .comment-form-title {
   font-weight: 700;
@@ -370,7 +370,7 @@ onMounted(load)
   gap: 8px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 </style>

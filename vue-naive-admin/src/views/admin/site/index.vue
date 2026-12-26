@@ -51,7 +51,7 @@ onMounted(() => {
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid transparent;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   text-decoration: none;
   font-size: 13px;
   transition:
@@ -60,12 +60,12 @@ onMounted(() => {
     border-color 0.15s;
 }
 .center-tab:hover {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 .center-tab.active {
   background: var(--n-color);
   border-color: var(--n-border-color);
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
   font-weight: 700;
 }
 .tab-icon {

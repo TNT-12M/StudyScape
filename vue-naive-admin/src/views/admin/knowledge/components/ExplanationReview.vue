@@ -259,7 +259,7 @@ onMounted(loadList)
 }
 .detail-label {
   width: 72px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   flex-shrink: 0;
 }
 .detail-content {

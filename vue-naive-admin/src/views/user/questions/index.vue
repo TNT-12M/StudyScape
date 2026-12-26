@@ -244,7 +244,7 @@ onMounted(async () => {
   padding: 5px 10px;
   border-radius: 6px;
   color: #fff;
-  background: var(--n-primary-color);
+  background: rgb(var(--primary-color, 49, 108, 114));
   cursor: pointer;
 }
 </style>

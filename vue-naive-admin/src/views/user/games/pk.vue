@@ -282,7 +282,7 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
 }
 .muted {
   margin-top: 10px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 @media (max-width: 768px) {

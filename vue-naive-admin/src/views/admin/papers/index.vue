@@ -436,8 +436,8 @@ onMounted(() => {
   transition: all 0.15s;
 }
 .pool-item.selected {
-  border-color: var(--n-color-primary);
-  background: var(--n-color-primary-embedded);
+  border-color: rgb(var(--primary-color, 49, 108, 114));
+  background: rgba(var(--primary-color, 49, 108, 114), 0.12);
 }
 .pool-item-top {
   display: flex;
@@ -465,7 +465,7 @@ onMounted(() => {
   line-height: 1.5;
 }
 .pool-content:hover {
-  color: var(--n-color-primary);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .pool-preview {
   flex: 1;
@@ -479,11 +479,11 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   cursor: pointer;
 }
 .sel-content:hover {
-  color: var(--n-color-primary);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .preview-wrap {
   line-height: 1.8;

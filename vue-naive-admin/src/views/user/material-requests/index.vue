@@ -168,8 +168,8 @@ onMounted(() => {
 .empty-state { padding: 40px 0; text-align: center; }
 .request-list { display: flex; flex-direction: column; gap: 12px; }
 .request-item { transition: all 0.2s; }
-.meta { color: var(--n-text-color-3); font-size: 13px; }
-.content { white-space: pre-wrap; line-height: 1.7; color: var(--n-text-color-2); }
-.muted { color: var(--n-text-color-3); font-size: 13px; }
+.meta { color: var(--app-text-3); font-size: 13px; }
+.content { white-space: pre-wrap; line-height: 1.7; color: var(--app-text-2); }
+.muted { color: var(--app-text-3); font-size: 13px; }
 .pagination-wrap { display: flex; justify-content: center; margin-top: 20px; }
 </style>

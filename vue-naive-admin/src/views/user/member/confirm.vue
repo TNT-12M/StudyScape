@@ -153,14 +153,14 @@ function goHome() {
   font-size: 44px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .info-box {
   margin: 14px auto 0;
   max-width: 300px;
   text-align: left;
-  background: var(--n-color-target);
+  background: rgb(var(--primary-color, 49, 108, 114));
   border-radius: 10px;
   padding: 12px 16px;
 }
@@ -171,7 +171,7 @@ function goHome() {
   font-size: 13px;
 }
 .info-box .k {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .info-box .v {
   font-weight: 600;

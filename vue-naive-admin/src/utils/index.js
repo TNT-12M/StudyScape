@@ -8,6 +8,7 @@
  **********************************/
 
 export * from './common'
+export * from './cssVar'
 export * from './http'
 export * from './is'
 export * from './naiveTools'

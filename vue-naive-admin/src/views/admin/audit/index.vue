@@ -1000,7 +1000,7 @@ onMounted(() => {
 
 .detail-meta {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 
 .detail-title {
@@ -1031,7 +1031,7 @@ onMounted(() => {
   flex: none;
   width: 56px;
   font-size: 13px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 
 .field-text {
@@ -1052,7 +1052,7 @@ onMounted(() => {
   flex: none;
   width: 20px;
   font-weight: 600;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
 }
 
 .attr-row {
