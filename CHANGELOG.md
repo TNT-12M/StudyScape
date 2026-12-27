@@ -60,6 +60,7 @@
 - PK 好友挑战分享链接过长：不再把整包题目 base64 塞进 URL，改为服务端保存挑战内容并只带 24 位随机 token（`game_pk_challenge_create` / `game_pk_challenge_get`，24 小时有效、带频率限制），旧长链接继续兼容。
 - 全新安装无法引导（#7）：`exam.db` 打开补 `SQLITE3_OPEN_CREATE` 并初始化 `$db=null`；`ATTACH` 前自动创建题库文件所在目录；`06_db_utils.php` 的 questions 补列/回填/索引按实际 schema 定位，表不存在时跳过，不再把首次安装 die 在学段迁移上。
 - **修复迁移号撞车导致 `api_keys` 表从未被创建**：`05_db_schema.php` 用 `_runOnce($db, 22, ...)` 与 `_runOnce($db, 23, ...)`（后者注释即「修复缺失的题库外部 API 密钥表」）建 `api_keys`，但 `16_platform.php:54` 已占用 v22、`17_courses.php:15` 已占用 v23；`api.php` 的加载顺序是 `core/05 → core/16 → core/17`，而 `_runOnce` 按 `schema_migrations.version` 精确判重，于是在任何已建过平台底座/课程表的库上，这两次建表都被当作「已应用」跳过，补救的那一行同样失效。现把建表迁到未被占用的 **v44**（本仓库 main 上 v40 已被 PK 擂台赛挑战表占用）：建表语句本身是 `CREATE TABLE IF NOT EXISTS`，缺表的库会补建，已有表的库执行无副作用，索引 `idx_api_keys_status` 同样随迁移建立。影响面：此前外部题库 API（`question-api.php`）无法签发与校验密钥，题目查询/批量导入/元数据更新/删除（含本次新增的 `quality`、`delete` 与审计表）整条通道不可用；修复后恢复。本地实测（迁移记录含 22/23 而 `api_keys` 缺失的库）：改前 `api_keys exists: false` → 改后日志 `✅ Migration v40`、表 10 列齐全、`idx_api_keys_status` 已建，二次请求不再重复执行（幂等）。
+- 题库 API 管理界面补齐删除审计：后台新增只读接口 `question_api_delete_logs`（root 权限、分页、状态过滤、ID 数组解码），API 密钥页新增「删除审计日志」卡片展示每次外部删除请求的密钥、来源 IP、数量、删除 ID、状态与错误信息。
 
 ### 变更
 
