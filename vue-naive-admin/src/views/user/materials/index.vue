@@ -78,7 +78,14 @@
             </n-card>
           </n-gi>
         </n-grid>
-        <n-empty v-if="!loading && !materials.length" description="暂无符合条件的资料" class="empty" />
+        <n-empty v-if="!loading && !materials.length" class="empty">
+          <template #description>
+            {{ hasActiveFilters ? '暂无符合条件的资料，试试放宽或清除筛选条件' : '资料中心暂无资料' }}
+          </template>
+          <n-button v-if="hasActiveFilters" size="small" secondary @click="clearFilters">
+            清除筛选
+          </n-button>
+        </n-empty>
       </n-spin>
       <n-pagination
         v-if="pagination.total > pagination.pageSize"
@@ -138,6 +145,16 @@ function onCategoryChange() {
 
 function onPageChange(page) {
   pagination.page = page
+  loadMaterials()
+}
+
+const hasActiveFilters = computed(() =>
+  Boolean(filters.category_id || filters.subject || filters.keyword),
+)
+
+function clearFilters() {
+  Object.assign(filters, { category_id: null, subject: null, keyword: '' })
+  pagination.page = 1
   loadMaterials()
 }
 

@@ -54,7 +54,14 @@
           @update:page="handlePageChange"
           @update:page-size="handlePageSizeChange"
         />
-        <n-empty v-if="!loading && !questions.length" description="暂无符合条件的题目" class="empty" />
+        <n-empty v-if="!loading && !questions.length" class="empty">
+          <template #description>
+            {{ hasActiveFilters ? '暂无符合条件的题目，试试放宽或清除筛选条件' : '题库暂无题目' }}
+          </template>
+          <n-button v-if="hasActiveFilters" size="small" secondary @click="clearFilters">
+            清除筛选
+          </n-button>
+        </n-empty>
       </n-spin>
     </n-card>
   </AppPage>
@@ -165,6 +172,16 @@ async function changeLevel() {
 }
 
 function search() {
+  pagination.page = 1
+  loadQuestions()
+}
+
+const hasActiveFilters = computed(() =>
+  Boolean(filters.subject || filters.qtype || filters.keyword || filters.difficulty || filters.tag || filters.textbook_unit),
+)
+
+function clearFilters() {
+  Object.assign(filters, { subject: '', qtype: '', keyword: '', difficulty: null, tag: null, textbook_unit: null })
   pagination.page = 1
   loadQuestions()
 }

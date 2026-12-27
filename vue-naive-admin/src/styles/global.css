@@ -261,3 +261,20 @@ body {
     max-width: 94vw !important;
   }
 }
+
+/* 触屏设备：适当放大过小的可点击目标，降低误触 */
+@media (pointer: coarse) {
+  .n-button--small-type {
+    min-height: 34px;
+  }
+
+  .n-pagination-item {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .n-tabs-tab {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}

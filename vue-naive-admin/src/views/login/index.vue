@@ -15,7 +15,7 @@
         <n-tab-pane name="login" tab="登录">
           <n-form class="login-form" @submit.prevent="login">
             <n-form-item label="用户名">
-              <n-input v-model:value="form.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" @keydown.enter="login" />
+              <n-input ref="loginUsernameRef" v-model:value="form.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" @keydown.enter="login" />
             </n-form-item>
             <n-form-item label="密码">
               <n-input v-model:value="form.password" type="password" show-password-on="mousedown" placeholder="请输入密码" @keydown.enter="login" />
@@ -32,7 +32,7 @@
         <n-tab-pane name="register" tab="注册">
           <n-form class="login-form" @submit.prevent="register">
             <n-form-item label="用户名">
-              <n-input v-model:value="regForm.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" />
+              <n-input ref="regUsernameRef" v-model:value="regForm.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" />
             </n-form-item>
             <n-form-item label="邮箱">
               <n-input v-model:value="regForm.email" placeholder="@example.com" />
@@ -193,6 +193,16 @@ const loading = ref(false)
 
 // ===== 登录 =====
 const form = reactive({ username: '', password: '' })
+const loginUsernameRef = ref(null)
+const regUsernameRef = ref(null)
+
+onMounted(() => {
+  // 进入页面即聚焦账号输入框，减少一次点击
+  if (mode.value === 'register')
+    regUsernameRef.value?.focus?.()
+  else if (mode.value === 'login')
+    loginUsernameRef.value?.focus?.()
+})
 
 async function login() {
   if (loading.value)
