@@ -200,7 +200,7 @@ function questionApiAuthenticate(SQLite3 $db): ?array {
         WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>CURRENT_TIMESTAMP AND u.is_active=1", [$hash]);
     if (!$row) return null;
     dbQuery($db, 'UPDATE main.api_login_tokens SET last_used_at=CURRENT_TIMESTAMP WHERE id=?', [(int)$row['token_id']]);
-    $role = $row['username'] === 'lian' ? 'root' : (string)$row['role'];
+    $role = (string)($row['role'] ?? '') !== '' ? (string)$row['role'] : ((int)$row['is_admin'] ? 'root' : 'user');
     $permissions = array_values(array_filter(
         contentPermissions($role),
         static fn(string $permission): bool => str_starts_with($permission, 'question.')
@@ -210,7 +210,7 @@ function questionApiAuthenticate(SQLite3 $db): ?array {
         'username' => (string)$row['username'],
         'role' => $role,
         'is_admin' => in_array($role, ['root', 'content_admin'], true),
-        'is_initial_root' => $row['username'] === 'lian' || (bool)$row['is_initial_root'],
+        'is_initial_root' => (bool)$row['is_initial_root'],
     ];
     return [
         'auth_type' => 'user_token',

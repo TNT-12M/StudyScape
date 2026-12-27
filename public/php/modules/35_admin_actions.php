@@ -69,18 +69,18 @@ function adminUserAction($db, string $action): void {
                 $uid = (int)($_POST['user_id'] ?? 0);
                 $target = dbFetchOne($db, "SELECT id, username, role, is_initial_root, is_active FROM users WHERE id=?", [$uid]);
                 if (!$target) jsonOut(false, '用户不存在');
-                if ((int)$target['is_initial_root'] === 1 || $target['username'] === 'lian') jsonOut(false, '初始 root 不可禁用');
-                if ($target['role'] === 'root' && !isInitialRoot()) jsonOut(false, '只有初始 lian 可以禁用其他 root');
+                if ((int)$target['is_initial_root'] === 1) jsonOut(false, '初始 root 不可禁用');
+                if ($target['role'] === 'root' && !isInitialRoot()) jsonOut(false, '只有初始 root 可以禁用其他 root');
                 dbQuery($db, "UPDATE users SET is_active = CASE WHEN is_active=1 THEN 0 ELSE 1 END WHERE id=?", [$uid]);
                 log_admin_action('toggle_user', $uid);
                 jsonOut(true, "状态已更新");
                 break;
 
-            // ==================== 创建 root（仅初始 lian） ====================
+            // ==================== 创建 root（仅初始 root） ====================
             case 'create_admin':
             case 'create_root':
                 requireRoot();
-                if (!isInitialRoot()) jsonOut(false, '仅初始 lian 可以创建 root');
+                if (!isInitialRoot()) jsonOut(false, '仅初始 root 可以创建 root');
                 $username = sanitizeInput($_POST['username'] ?? '');
                 $email = sanitizeInput($_POST['email'] ?? '');
                 $password = (string)($_POST['password'] ?? '');
@@ -104,7 +104,7 @@ function adminUserAction($db, string $action): void {
                 if (!validateEmail($email)) jsonOut(false, '邮箱格式不正确');
                 if (strlen($password) < 6) jsonOut(false, '初始密码至少 6 位');
                 if (!in_array($role, ['user', 'content_admin', 'root'], true)) jsonOut(false, '角色无效');
-                if ($role === 'root' && !isInitialRoot()) jsonOut(false, '仅初始 lian 可以创建 root 账号');
+                if ($role === 'root' && !isInitialRoot()) jsonOut(false, '仅初始 root 可以创建 root 账号');
                 if (dbFetchOne($db, "SELECT id FROM users WHERE username=? OR email=?", [$username, $email])) jsonOut(false, '用户名或邮箱已存在');
                 $isAdmin = $role === 'user' ? 0 : 1;
                 dbQuery($db, "INSERT INTO users(username,email,password,role,is_initial_root,is_admin,is_approved,is_active) VALUES(?,?,?,?,0,?,1,1)",
@@ -118,21 +118,21 @@ function adminUserAction($db, string $action): void {
             // ==================== 授权/撤销角色 ====================
             case 'grant_root':
                 requireRoot();
-                if (!isInitialRoot()) jsonOut(false, '仅初始 lian 可以授权 root');
+                if (!isInitialRoot()) jsonOut(false, '仅初始 root 可以授权 root');
                 $uid = (int)($_POST['user_id'] ?? 0);
                 $target = dbFetchOne($db, "SELECT id, username, role FROM users WHERE id=?", [$uid]);
                 if (!$target) jsonOut(false, '用户不存在');
-                dbQuery($db, "UPDATE users SET role='root', is_admin=1 WHERE id=? AND username<>'lian'", [$uid]);
+                dbQuery($db, "UPDATE users SET role='root', is_admin=1 WHERE id=? AND is_initial_root=0", [$uid]);
                 createAuthorizationNotification($uid, 'root', '已授予 root 权限');
                 jsonOut(true, '已授予 root 权限');
                 break;
             case 'revoke_root':
                 requireRoot();
-                if (!isInitialRoot()) jsonOut(false, '仅初始 lian 可以撤销 root');
+                if (!isInitialRoot()) jsonOut(false, '仅初始 root 可以撤销 root');
                 $uid = (int)($_POST['user_id'] ?? 0);
                 $target = dbFetchOne($db, "SELECT id, username, role, is_initial_root FROM users WHERE id=?", [$uid]);
                 if (!$target) jsonOut(false, '用户不存在');
-                if ((int)$target['is_initial_root'] === 1 || $target['username'] === 'lian') jsonOut(false, '初始 root 不可撤销');
+                if ((int)$target['is_initial_root'] === 1) jsonOut(false, '初始 root 不可撤销');
                 dbQuery($db, "UPDATE users SET role='user', is_admin=0 WHERE id=?", [$uid]);
                 createAuthorizationNotification($uid, 'root_revoked', 'root 权限已撤销');
                 jsonOut(true, '已撤销 root 权限');
@@ -168,8 +168,8 @@ function adminUserAction($db, string $action): void {
                 $uid = (int)($_POST['user_id'] ?? 0);
                 $target = dbFetchOne($db, "SELECT id, username, role, is_initial_root FROM users WHERE id=?", [$uid]);
                 if (!$target) jsonOut(false, '用户不存在');
-                if ((int)$target['is_initial_root'] === 1 || $target['username'] === 'lian') jsonOut(false, '初始 root 不可删除');
-                if ($target['role'] === 'root' && !isInitialRoot()) jsonOut(false, '只有初始 lian 可以删除其他 root');
+                if ((int)$target['is_initial_root'] === 1) jsonOut(false, '初始 root 不可删除');
+                if ($target['role'] === 'root' && !isInitialRoot()) jsonOut(false, '只有初始 root 可以删除其他 root');
                 dbQuery($db, "DELETE FROM users WHERE id=?", [$uid]);
                 log_admin_action('delete_user', $uid);
                 jsonOut(true, "用户已删除");

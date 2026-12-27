@@ -725,3 +725,15 @@ _runOnce($db, 39, '题库 API 密钥权限', function() use ($db) {
         $stmt->execute();
     }
 });
+
+_runOnce($db, 45, 'issue #5：初始 root 身份收敛到 is_initial_root 字段（只补标，不按用户名强刷）', function() use ($db) {
+    // 历史库里 lian 可能因早先启动逻辑没拿到 is_initial_root=1；这里一次性补标，
+    // 仅当它当前确实是 root/is_admin 时才补——绝不反向提权，也绝不降级任何人。
+    $res = $db->query("SELECT id FROM users WHERE username='lian' AND (role='root' OR is_admin=1) LIMIT 1");
+    $row = $res ? $res->fetchArray(SQLITE3_ASSOC) : false;
+    if ($row) {
+        $stmt = $db->prepare("UPDATE users SET is_initial_root=1 WHERE id=?");
+        $stmt->bindValue(1, (int)$row['id'], SQLITE3_INTEGER);
+        $stmt->execute();
+    }
+});

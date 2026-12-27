@@ -128,11 +128,11 @@ function userAction($db, string $action): void {
 
                 // 用户名修改（可选）
                 $newUsername = trim((string)($_POST['username'] ?? ''));
-                $currentUser = dbFetchOne($db, 'SELECT username, avatar FROM users WHERE id=?', [$uid]);
+                $currentUser = dbFetchOne($db, 'SELECT username, avatar, is_initial_root FROM users WHERE id=?', [$uid]);
                 $usernameChanged = false;
                 if ($newUsername !== '' && $currentUser && $newUsername !== $currentUser['username']) {
                     // root 账号用户名不可修改
-                    if ($currentUser['username'] === 'lian') {
+                    if ((int)($currentUser['is_initial_root'] ?? 0) === 1) {
                         jsonOut(false, 'root 账号用户名不可修改');
                     }
                     // 校验格式
@@ -182,8 +182,8 @@ function userAction($db, string $action): void {
                 }
                 $updated = dbFetchOne($db, "SELECT id, username, email, nickname, avatar, gender, grade, role, is_initial_root, is_admin, is_approved, is_active, created_at, last_login FROM users WHERE id=?", [$uid]);
                 if (!$updated || !(int)$updated['is_active']) jsonOut(false, '用户资料更新失败');
-                $updated['role'] = $updated['username'] === 'lian' ? 'root' : ($updated['role'] ?? ((int)$updated['is_admin'] ? 'root' : 'user'));
-                $updated['is_initial_root'] = $updated['username'] === 'lian' ? 1 : (int)($updated['is_initial_root'] ?? 0);
+                $updated['role'] = ($updated['role'] ?? '') !== '' ? $updated['role'] : ((int)$updated['is_admin'] ? 'root' : 'user');
+                $updated['is_initial_root'] = (int)($updated['is_initial_root'] ?? 0);
                 $updated['is_admin'] = in_array($updated['role'], ['root', 'content_admin'], true) ? 1 : 0;
                 $_SESSION['username'] = $updated['username'];
                 $_SESSION['role'] = $updated['role'];

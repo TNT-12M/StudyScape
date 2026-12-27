@@ -63,6 +63,8 @@
 - **修复迁移号撞车导致 `api_keys` 表从未被创建**：`05_db_schema.php` 用 `_runOnce($db, 22, ...)` 与 `_runOnce($db, 23, ...)`（后者注释即「修复缺失的题库外部 API 密钥表」）建 `api_keys`，但 `16_platform.php:54` 已占用 v22、`17_courses.php:15` 已占用 v23；`api.php` 的加载顺序是 `core/05 → core/16 → core/17`，而 `_runOnce` 按 `schema_migrations.version` 精确判重，于是在任何已建过平台底座/课程表的库上，这两次建表都被当作「已应用」跳过，补救的那一行同样失效。现把建表迁到未被占用的 **v44**（本仓库 main 上 v40 已被 PK 擂台赛挑战表占用）：建表语句本身是 `CREATE TABLE IF NOT EXISTS`，缺表的库会补建，已有表的库执行无副作用，索引 `idx_api_keys_status` 同样随迁移建立。影响面：此前外部题库 API（`question-api.php`）无法签发与校验密钥，题目查询/批量导入/元数据更新/删除（含本次新增的 `quality`、`delete` 与审计表）整条通道不可用；修复后恢复。本地实测（迁移记录含 22/23 而 `api_keys` 缺失的库）：改前 `api_keys exists: false` → 改后日志 `✅ Migration v40`、表 10 列齐全、`idx_api_keys_status` 已建，二次请求不再重复执行（幂等）。
 - 题库 API 管理界面补齐删除审计：后台新增只读接口 `question_api_delete_logs`（root 权限、分页、状态过滤、ID 数组解码），API 密钥页新增「删除审计日志」卡片展示每次外部删除请求的密钥、来源 IP、数量、删除 ID、状态与错误信息。
 
+- **修复初始 root 身份被用户名硬编码绑死（issue #5）**：`currentUser()`/`isInitialRoot()` 以及用户管理各接口原先都以 `username === 'lian'` 判定初始 root，管理员改名或降级后会被每次请求的启动迁移刷回 root。现收敛到 `users.is_initial_root` 字段：一次性迁移为现存 lian 补标（v45），撤销/删除/禁用/授权/建 root 等校验统一按字段判断，授权动态通知改为广播给全体在职 root（初始 root 优先）。
+
 ### 变更
 
 - UI 收口：后台「运营配置 / 内容审核 / 社区管理 / 刷题分析」合并为单一「运营中心」子导航，「引导设置 / 品牌设置」合并为「站点设置」；用户侧导航按学习/资源/社区/我的分组；会员激活并入 VIP 中心；个人资料页去掉与 VIP 中心重复的签到卡片。
