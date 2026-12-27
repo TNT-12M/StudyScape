@@ -690,6 +690,11 @@ _runOnce($db, 38, 'API 登录令牌', function() use ($db) {
     $db->exec("CREATE INDEX IF NOT EXISTS idx_api_login_tokens_expiry ON api_login_tokens(expires_at)");
 });
 
+_runOnce($db, 43, '题库索引：学段+质量筛选', function() use ($db) {
+    $schema = $db->querySingle("SELECT 1 FROM pragma_database_list WHERE name='qdb'") ? 'qdb.' : '';
+    $db->exec("CREATE INDEX IF NOT EXISTS {$schema}idx_questions_level_quality ON questions(education_level, quality)");
+});
+
 _runOnce($db, 39, '题库 API 密钥权限', function() use ($db) {
     $db->exec("CREATE TABLE IF NOT EXISTS main.api_key_permissions (
         api_key_id INTEGER NOT NULL,

@@ -41,7 +41,21 @@
 | SQLite 写并发 | WAL + 30s busy timeout，批量导入与前台写入仍会串行等待。 |
 | 生产 TTFB / OCR 超时 | 需要线上基线数据，本地无法复现。 |
 
-## 5. 复现
+## 5. 13.6 万题真实数据压测（2026-12-27）
+
+方法：把 136,239 条真实题目 NDJSON 导入隔离 SQLite 库（331 MB），对核心 SQL 跑 `EXPLAIN QUERY PLAN` 与 5 次平均耗时，只依据实测结果做改动；线上 TTFB 等指标仍需在生产基线验证。
+
+| 查询 | 优化前 | 优化后 | 手段 |
+| --- | --- | --- | --- |
+| `education_level + quality` 分页筛选 | 16.63 ms（`idx_questions_quality`，回表过滤学段） | 0.24 ms | 迁移 v43：`qdb.idx_questions_level_quality(education_level, quality)` |
+| PK 取题 `game_pk_questions`（count=10，30 次随机 `OFFSET`） | ~1753 ms（30 次大 OFFSET 逐题回表） | ~23 ms（查询本身） | 随机起点连续取 `count*6` 候选 + `shuffle`，末尾不足时从头补齐 |
+| `get_subjects` 学段去重 | 7.79 ms | 0.04 ms | `ANALYZE` 后优化器改用 `(education_level, subject)` 覆盖索引范围搜索 |
+
+未采用的方案：包含 `options` 大字段的覆盖索引 `idx_questions_pk_draw(education_level, question_type, options)` 增加约 24 MB 索引体积，但优化器未选用、耗时仍约 48 ms；题干 `LIKE '%x%'` 搜索仍按第 4 节说明保持现状，不引入 FTS5 同步触发器风险。
+
+迁移 v43 使用 `CREATE INDEX IF NOT EXISTS qdb.idx_questions_level_quality ON questions(...)`：索引名带 schema 前缀、表名不带，与仓库既有 qdb 索引写法一致；并通过 `pragma_database_list` 判断 qdb 是否附加，兼容同库兜底环境。
+
+## 6. 复现
 
 ```bash
 # 查询计划
