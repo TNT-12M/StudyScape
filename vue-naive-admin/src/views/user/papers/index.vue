@@ -67,6 +67,8 @@
           <n-tab-pane name="history" tab="我的考试历史">
             <AttemptTable
               :attempts="examAttempts"
+              :loading="loading"
+              empty-text="还没有参加考试"
               @resume="resumeAttempt"
               @result="showResult"
             />
