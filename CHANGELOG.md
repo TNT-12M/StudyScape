@@ -70,6 +70,7 @@
 - 前端质量与性能：抽出 `utils/chartOptions.js` 统一管理员/用户看板 4 处重复的 ECharts 分布饼图配置（减少约 130 行，保留暗色主题响应式依赖）；清理 ESLint 检出的 5 处死变量/死函数（含 PK 短链改造后遗留的 `encodePayload`）；二维码管理页图片加 `loading="lazy"`。
 - 前端静态检查清零：按项目 ESLint 规则统一 39 个文件的格式，修复登录页未使用 ref、两处 `computed` 声明顺序、OCR 正则全角字符范围与潜在回溯风险、JSDoc 返回值描述；`npx eslint src --ext .js,.vue` 现为 0 error / 0 warning。
 - 题库查询性能（13.6 万题真实数据压测）：新增迁移 v43 的 `education_level + quality` 复合索引（16.63ms → 0.24ms）；PK 取题改为随机起点批量取候选 + 洗牌，替代 30 次大 OFFSET 逐题回表（约 1753ms → 23ms）。详见 `docs/PERFORMANCE.md`。
+- 前端超大页面拆分：运营中心页（1412 → 1223 行）的积分调整、VIP 发放/收回、质量反馈奖励、壁纸审核 4 个弹窗拆为 `views/admin/operations/components/` 下的独立组件，父页面通过 `ref.open()` 与 `@done` 刷新回调衔接，行为不变。
 - 修复知识模块 16 个已实现但未在路由接线的 action（笔记、收藏、复习、批量导入/发布/关联、覆盖度、转码状态等），前端调用不再返回「未知操作」。
 
 ## [0.1.0] - 2026-12-19
