@@ -161,6 +161,12 @@ const columns = [
     ]),
   },
   { title: '会员时长', key: 'duration_days', width: 90, render: row => `${row.duration_days} 天` },
+  {
+    title: '激活码',
+    key: 'code_masked',
+    width: 150,
+    render: row => h('span', { style: 'font-family:monospace;font-size:12px;color:var(--n-text-color-3)' }, row.code_masked || '-'),
+  },
   { title: '码过期时间', key: 'code_expires_at', width: 160 },
   { title: '创建时间', key: 'created_at', width: 160 },
   { title: '激活时间', key: 'activated_at', width: 160, render: row => row.activated_at || '-' },
@@ -180,7 +186,7 @@ const columns = [
     title: '操作',
     key: 'actions',
     width: 140,
-    render: row => h(NButton, { size: 'small', onClick: () => copyCode(row.code) }, { default: () => '复制码' }),
+    render: row => h(NButton, { size: 'small', onClick: () => revealAndCopy(row) }, { default: () => '查看并复制' }),
   },
   {
     title: '',
@@ -255,6 +261,38 @@ function formatCode(code) {
   return raw
 }
 
+// issue #6：列表不再带全文码，点击时逐条走 member_code_reveal（后台 requireRoot + 审计留痕）
+async function revealAndCopy(row) {
+  let code = ''
+  try {
+    const res = await phpMemberApi.reveal(row.id)
+    code = formatCode(res.data?.display || res.data?.code || '')
+  }
+  catch (e) {
+    $message.error(e.message || '获取激活码失败')
+    return
+  }
+  if (!code) {
+    $message.error('激活码为空')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(code)
+    $message.success('激活码已复制到剪贴板（本次查看已记录审计）')
+  }
+  catch {
+    // 兼容降级
+    const ta = document.createElement('textarea')
+    ta.value = code
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+    $message.success('激活码已复制（本次查看已记录审计）')
+  }
+}
+
+// 生成结果弹窗内纯复制（明文由 member_generate 当次返回，不经列表）
 async function copyCode(code) {
   if (!code)
     return
@@ -264,7 +302,6 @@ async function copyCode(code) {
     $message.success('激活码已复制到剪贴板')
   }
   catch {
-    // 兼容降级
     const ta = document.createElement('textarea')
     ta.value = code
     document.body.appendChild(ta)
