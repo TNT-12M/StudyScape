@@ -623,65 +623,8 @@ function generateMatchKey(string $fileName, string $extraHint = ''): string {
 }
 
 // 解析答案文本，返回 {题号 => 答案}
-function parseAnswerText(string $text): array {
-    $answers = [];
-    // 模式1：区间格式 "1-5: DBCCB"
-    preg_match_all('/(\d{1,3})\s*[-~—]\s*(\d{1,3})\s*[:：]\s*([A-Za-z]+)/', $text, $rangeMatches, PREG_SET_ORDER);
-    foreach ($rangeMatches as $m) {
-        $start = (int)$m[1];
-        $end = (int)$m[2];
-        $letters = strtoupper($m[3]);
-        $len = strlen($letters);
-        for ($i = 0; $i < $len && $start + $i <= $end; $i++) {
-            $answers[$start + $i] = $letters[$i];
-        }
-    }
-    // 模式2：单行 "1. A"
-    preg_match_all('/^\s*(\d{1,3})\s*[.、)）:：]\s*([A-Za-z]+)\s*$/m', $text, $singleMatches, PREG_SET_ORDER);
-    foreach ($singleMatches as $m) {
-        $num = (int)$m[1];
-        $ans = strtoupper($m[2]);
-        if (!isset($answers[$num])) $answers[$num] = $ans;
-    }
-    // 模式3：内联 "1 A 2 B"
-    preg_match_all('/(\d{1,3})\s+([A-Za-z])/', $text, $inlineMatches, PREG_SET_ORDER);
-    foreach ($inlineMatches as $m) {
-        $num = (int)$m[1];
-        $ans = strtoupper($m[2]);
-        if (!isset($answers[$num]) && $num > 0 && $num <= 200) {
-            $answers[$num] = $ans;
-        }
-    }
-    ksort($answers);
-    return $answers;
-}
 
 // 将答案回填到题目数组中（按题号匹配）
-function applyAnswersToQuestions(array $questions, array $answers): array {
-    $result = $questions;
-    $filled = 0;
-    foreach ($result as &$q) {
-        $qNum = $q['number'] ?? $q['question_id'] ?? 0;
-        if ($qNum > 0 && isset($answers[$qNum])) {
-            $ansLetter = $answers[$qNum];
-            if (!empty($q['options']) && is_array($q['options'])) {
-                foreach ($q['options'] as $opt) {
-                    if (preg_match('/^\s*' . preg_quote($ansLetter, '/') . '\s*[.、)）:：]\s*/i', $opt)) {
-                        $q['correct_answer'] = $opt;
-                        $filled++;
-                        break;
-                    }
-                }
-            }
-            if (empty($q['correct_answer'])) {
-                $q['correct_answer'] = $ansLetter;
-                $filled++;
-            }
-        }
-    }
-    unset($q);
-    return ['questions' => $result, 'filled_count' => $filled];
-}
 
 // ==========================================================
 // 每日签到：users.points 积分字段 + checkin_records 签到记录表

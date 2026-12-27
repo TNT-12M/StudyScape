@@ -97,15 +97,6 @@ function normalizeQuestionContent(string $content): string {
  * @param array $rows 题目行数组，每行至少有 "content" key
  * @return array 同一数组，content 被就地修改
  */
-function normalizeQuestionRows(array $rows): array {
-    foreach ($rows as &$row) {
-        if (isset($row['content']) && is_string($row['content'])) {
-            $row['content'] = normalizeQuestionContent($row['content']);
-        }
-    }
-    unset($row);
-    return $rows;
-}
 
 /**
  * 给单个题目数组加 display_id 字段，返回浅拷贝（不就地修改原数组）
@@ -121,14 +112,6 @@ function decorateQuestion(array $q): array {
     return $q;
 }
 
-/**
- * 批量 decorateQuestion
- */
-function decorateQuestions(array $rows): array {
-    $out = [];
-    foreach ($rows as $q) $out[] = decorateQuestion($q);
-    return $out;
-}
 
 /**
  * 校验用户名：2-20 字符，仅允许中英文、数字、下划线、emoji

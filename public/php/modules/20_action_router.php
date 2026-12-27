@@ -47,52 +47,6 @@ if (!function_exists('_bridge_storage')) {
         return $last;
     }
 
-    function _bridge_storage_download(array $body, string $tmpPath, string $expectedSha = ''): array {
-        $fh = @fopen($tmpPath, 'w+b');
-        if (!$fh) return ['ok' => false, 'status' => 0, 'error' => '无法创建下载临时文件'];
-
-        $headers = [];
-        $ch = curl_init('http://127.0.0.1:1201/storage/retrieve');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_FILE => $fh,
-            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$headers): int {
-                $pos = strpos($line, ':');
-                if ($pos !== false) {
-                    $headers[strtolower(trim(substr($line, 0, $pos)))] = trim(substr($line, $pos + 1));
-                }
-                return strlen($line);
-            },
-            CURLOPT_TIMEOUT => 190,
-            CURLOPT_CONNECTTIMEOUT => 5,
-        ]);
-        $ok = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
-        curl_close($ch);
-        fflush($fh);
-        fclose($fh);
-
-        if ($ok === false || $status < 200 || $status >= 300) {
-            @unlink($tmpPath);
-            return ['ok' => false, 'status' => $status, 'error' => $error ?: "存储后端返回 HTTP {$status}"];
-        }
-
-        $actualSize = (int)(filesize($tmpPath) ?: 0);
-        $headerSize = filter_var($headers['x-storage-size'] ?? null, FILTER_VALIDATE_INT);
-        $headerSha = strtolower((string)($headers['x-storage-sha256'] ?? ''));
-        $actualSha = hash_file('sha256', $tmpPath);
-        if ($headerSize === false || $headerSize < 0 || $actualSize !== $headerSize
-            || !preg_match('/^[a-f0-9]{64}$/', $headerSha) || !hash_equals($headerSha, $actualSha)
-            || ($expectedSha !== '' && !hash_equals(strtolower($expectedSha), $actualSha))) {
-            @unlink($tmpPath);
-            return ['ok' => false, 'status' => 502, 'error' => '下载文件大小或 SHA256 校验失败'];
-        }
-        return ['ok' => true, 'status' => $status, 'size' => $actualSize, 'sha256' => $actualSha];
-    }
-
     /** 文件 → base64 + SHA256 */
     function _file_b64_sha(string $absPath): array {
         $raw = file_get_contents($absPath);
@@ -336,29 +290,8 @@ function ensureWritableDir(string $dir): bool {
     return false;
 }
 
-// zxf/captcha makeSlideData() 返回 3× bg_height 高的合成图（第一行=带缺口背景, 第二行=滑块填充, 第三行=完整背景）
+// 合成图高 3× bg_height（第一行=带缺口背景, 第二行=滑块填充, 第三行=完整背景）
 // 但前端 SlideCaptcha 只需要第一行（带缺口的完整背景）作为 background-image，所以裁前 bg_height 行再返回
-function zxfSlideBgCrop(string $dataUri, int $targetW, int $targetH): string {
-    $commaPos = strpos($dataUri, ',');
-    if ($commaPos === false) return $dataUri;
-    $prefix = substr($dataUri, 0, $commaPos + 1);
-    $raw = base64_decode(substr($dataUri, $commaPos + 1));
-    if ($raw === false || $raw === '') return $dataUri;
-    $src = @imagecreatefromstring($raw);
-    if (!$src) return $dataUri;
-    $crop = imagecreatetruecolor($targetW, $targetH);
-    imagealphablending($crop, false);
-    imagesavealpha($crop, true);
-    imagecopy($crop, $src, 0, 0, 0, 0, $targetW, $targetH);
-    imagedestroy($src);
-    ob_start();
-    $fmt = preg_match('#data:image/(png|webp);base64#i', $prefix, $m) ? strtolower($m[1]) : 'png';
-    if ($fmt === 'webp' && function_exists('imagewebp')) imagewebp($crop, null, 85);
-    else imagepng($crop, null, 6);
-    $blob = ob_get_clean();
-    imagedestroy($crop);
-    return $prefix . base64_encode($blob);
-}
 
 if ($action) {
     try {
@@ -447,7 +380,7 @@ if ($action) {
             case 'lookup_reset_email':
                 $email = sanitizeInput($_POST['email'] ?? '');
                 if (!validateEmail($email)) jsonOut(false, '邮箱格式不正确');
-                // 滑动验证码校验（zxf/captcha, session_prefix=auth_forgot_email）
+                // 滑动验证码校验（session_prefix=auth_forgot_email）
                 if (!checkCaptchaPassed('forgot_email')) jsonOut(false, '请先完成滑动验证');
                 $u = dbFetchOne($db, 'SELECT username, nickname FROM users WHERE email=?', [$email]);
                 if (!$u) jsonOut(false, '该邮箱未注册，请确认后再试');
@@ -5592,6 +5525,18 @@ if ($action) {
             case 'knowledge_upload_media':       knowledgeActionUploadMedia($db); break;
             case 'knowledge_media':              knowledgeActionMediaStream($db); break;
             case 'knowledge_media_ticket':       knowledgeActionMediaTicket($db); break;
+            case 'knowledge_transcode_status':   knowledgeActionTranscodeStatus($db); break;
+            case 'knowledge_learning_overview':  knowledgeActionLearningOverview($db); break;
+            case 'knowledge_review_list':        knowledgeActionReviewList($db); break;
+            case 'knowledge_mark_studied':       knowledgeActionMarkStudied($db); break;
+            case 'knowledge_review_complete':    knowledgeActionReviewComplete($db); break;
+            case 'knowledge_bookmark_toggle':    knowledgeActionBookmarkToggle($db); break;
+            case 'knowledge_bookmark_list':      knowledgeActionBookmarkList($db); break;
+            case 'knowledge_note_list':          knowledgeActionNoteList($db); break;
+            case 'knowledge_note_save':          knowledgeActionNoteSave($db); break;
+            case 'knowledge_note_delete':        knowledgeActionNoteDelete($db); break;
+            case 'knowledge_export_notes':       knowledgeActionExportNotes($db); break;
+            case 'knowledge_export_point':       knowledgeActionExportPoint($db); break;
 
             // ==================== 知识点学习（内容管理员） ====================
             case 'admin_knowledge_list':   adminKnowledgeActionList($db); break;
@@ -5600,6 +5545,10 @@ if ($action) {
             case 'admin_knowledge_publish': adminKnowledgeActionPublish($db); break;
             case 'admin_knowledge_explanation_list':   adminKnowledgeActionExplanationList($db); break;
             case 'admin_knowledge_explanation_review': adminKnowledgeActionExplanationReview($db); break;
+            case 'admin_knowledge_batch_import':   adminKnowledgeActionBatchImport($db); break;
+            case 'admin_knowledge_batch_publish':  adminKnowledgeActionBatchPublish($db); break;
+            case 'admin_knowledge_batch_link':     adminKnowledgeActionBatchLink($db); break;
+            case 'admin_knowledge_coverage':       adminKnowledgeActionCoverage($db); break;
 
             // ==================== 默认 ====================
             default:

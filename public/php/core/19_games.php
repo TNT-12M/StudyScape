@@ -72,12 +72,6 @@ function gameIslandNodeByKey(string $key): ?array {
 }
 
 // 关卡星级：60 分 1 星，80 分 2 星，100 分 3 星
-function gameLevelStars(int $score): int {
-    if ($score >= 100) return 3;
-    if ($score >= 80) return 2;
-    if ($score >= 60) return 1;
-    return 0;
-}
 
 // 连续打卡天数（含今天；今天没打卡则从昨天往前算）
 function gameIslandStreak($db, int $uid): int {

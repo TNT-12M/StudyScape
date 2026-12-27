@@ -5,7 +5,6 @@ const post = (action, payload = {}) => phpAction(action, payload)
 
 export const gameApi = {
   islandBootstrap: () => get('game_island_bootstrap'),
-  islandLeaderboard: payload => get('game_island_leaderboard', payload),
   islandSaveProgress: payload => post('game_island_save_progress', payload),
   islandCheckin: () => post('game_island_checkin'),
   pkQuestions: payload => get('game_pk_questions', payload),
