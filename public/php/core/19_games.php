@@ -52,6 +52,17 @@ _runOnce($db, 35, 'PK 擂台赛：服务端答题会话', function () use ($db) 
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_sessions_user ON game_pk_sessions(user_id, expires_at)');
 });
 
+_runOnce($db, 37, 'PK 擂台赛：好友挑战短链接', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_pk_challenges (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        payload TEXT NOT NULL,
+        expires_at DATETIME NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_challenges_expires ON game_pk_challenges(expires_at)');
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [

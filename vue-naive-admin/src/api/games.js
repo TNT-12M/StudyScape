@@ -11,4 +11,6 @@ export const gameApi = {
   pkQuestions: payload => get('game_pk_questions', payload),
   pkAnswer: payload => post('game_pk_answer', payload),
   pkFinish: payload => post('game_pk_finish', payload),
+  pkChallengeCreate: payload => post('game_pk_challenge_create', { payload }),
+  pkChallengeGet: token => get('game_pk_challenge_get', { token }),
 }

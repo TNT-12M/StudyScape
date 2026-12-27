@@ -10,7 +10,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_pk_questions'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_pk_questions', 'game_pk_challenge_get'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -266,6 +266,50 @@ function gameAction($db, string $action): void {
             }
             dbQuery($db, 'DELETE FROM game_pk_sessions WHERE token=? AND user_id=?', [$token, $uid]);
             jsonOut(true, '', ['review' => $review]);
+            break;
+        }
+
+        case 'game_pk_challenge_create': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_pk_challenge_create_' . $uid, 20, 60)) jsonOut(false, '生成挑战链接过于频繁，请稍后再试');
+            $payload = platformReqJson('payload');
+            $questions = is_array($payload) && is_array($payload['questions'] ?? null) ? array_slice($payload['questions'], 0, 50) : [];
+            if (!$questions) jsonOut(false, '当前没有可用题目，请先取题或使用示例题');
+            foreach ($questions as $q) {
+                if (!is_array($q) || !is_string($q['content'] ?? null) || !is_array($q['options'] ?? null)
+                    || count($q['options']) < 2 || !is_int($q['answer'] ?? null)) {
+                    jsonOut(false, '挑战题目格式无效');
+                }
+            }
+            $clean = [
+                'v' => 1,
+                'name' => mb_substr(trim((string)($payload['name'] ?? '好友')), 0, 20),
+                'score' => max(0, min(100000, (int)($payload['score'] ?? 0))),
+                'rounds' => max(1, min(50, (int)($payload['rounds'] ?? count($questions)))),
+                'seconds' => max(5, min(120, (int)($payload['seconds'] ?? 25))),
+                'questions' => $questions,
+            ];
+            $json = json_encode($clean, JSON_UNESCAPED_UNICODE);
+            if ($json === false || strlen($json) > 262144) jsonOut(false, '挑战内容过大，请减少题目');
+            $token = bin2hex(random_bytes(12));
+            dbQuery($db, 'DELETE FROM game_pk_challenges WHERE expires_at<CURRENT_TIMESTAMP');
+            dbQuery($db, "INSERT INTO game_pk_challenges(token,user_id,payload,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))", [$token, $uid, $json]);
+            jsonOut(true, '', ['token' => $token, 'expires_in' => 86400]);
+            break;
+        }
+
+        case 'game_pk_challenge_get': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_pk_challenge_get_' . $uid, 60, 60)) jsonOut(false, '访问过于频繁');
+            $token = platformReq('token');
+            if (!preg_match('/^[a-f0-9]{24}$/', $token)) jsonOut(false, '挑战链接无效');
+            $row = dbFetchOne($db, 'SELECT payload FROM game_pk_challenges WHERE token=? AND expires_at>=CURRENT_TIMESTAMP', [$token]);
+            if (!$row) jsonOut(false, '挑战链接已过期或不存在');
+            $data = json_decode((string)$row['payload'], true);
+            if (!is_array($data) || empty($data['questions'])) jsonOut(false, '挑战内容无效');
+            jsonOut(true, '', ['challenge' => $data]);
             break;
         }
 

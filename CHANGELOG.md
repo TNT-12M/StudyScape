@@ -53,6 +53,7 @@
 - `knowledge_media_ticket` 动作之前没有在路由里注册，前端获取播放凭证会得到「未知操作」；现已接上 `knowledgeActionMediaTicket()`。
 - 媒体播放凭证密钥的目录可写判断在 Windows 上会误判（ACL 可写但 `is_writable()` 返回 false），改为以实际写入结果为准。
 - 知识点媒体上传支持 `purpose=course` 并在响应中返回 `token`，供课程课时直接引用。
+- PK 好友挑战分享链接过长：不再把整包题目 base64 塞进 URL，改为服务端保存挑战内容并只带 24 位随机 token（`game_pk_challenge_create` / `game_pk_challenge_get`，24 小时有效、带频率限制），旧长链接继续兼容。
 
 ### 变更
 
