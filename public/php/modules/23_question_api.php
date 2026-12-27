@@ -127,18 +127,56 @@ function questionApiAuthenticate(SQLite3 $db): ?array {
         $headers = getallheaders();
         $header = trim((string)($headers['Authorization'] ?? $headers['authorization'] ?? ''));
     }
-    if (!preg_match('/^Bearer\s+(ssq_[A-Za-z0-9]+)$/i', $header, $match)) return null;
+    if (!preg_match('/^Bearer\s+(\S+)$/i', $header, $match)) return null;
 
-    $hash = hash('sha256', $match[1]);
-    dbQuery($db, "UPDATE main.api_keys
-        SET usage_count=usage_count+1, last_used_at=CURRENT_TIMESTAMP, last_used_ip=?
-        WHERE key_hash=? AND status='active'", [questionApiClientIp(), $hash]);
-    if ($db->changes() !== 1) return null;
-    $apiKey = dbFetchOne($db, "SELECT id, name, key_prefix FROM main.api_keys WHERE key_hash=? AND status='active'", [$hash]);
-    if (!$apiKey) return null;
-    $permissionRows = dbFetchAll($db, 'SELECT permission_code FROM main.api_key_permissions WHERE api_key_id=? ORDER BY permission_code', [(int)$apiKey['id']]);
-    $apiKey['permissions'] = array_column($permissionRows, 'permission_code');
-    return $apiKey;
+    $token = $match[1];
+    $hash = hash('sha256', $token);
+    if (str_starts_with($token, 'ssq_')) {
+        dbQuery($db, "UPDATE main.api_keys
+            SET usage_count=usage_count+1, last_used_at=CURRENT_TIMESTAMP, last_used_ip=?
+            WHERE key_hash=? AND status='active'", [questionApiClientIp(), $hash]);
+        if ($db->changes() !== 1) return null;
+        $apiKey = dbFetchOne($db, "SELECT id, name, key_prefix FROM main.api_keys WHERE key_hash=? AND status='active'", [$hash]);
+        if (!$apiKey) return null;
+        $permissionRows = dbFetchAll($db, 'SELECT permission_code FROM main.api_key_permissions WHERE api_key_id=? ORDER BY permission_code', [(int)$apiKey['id']]);
+        return [
+            'auth_type' => 'api_key',
+            'id' => (int)$apiKey['id'],
+            'name' => (string)$apiKey['name'],
+            'key_prefix' => (string)$apiKey['key_prefix'],
+            'api_key' => $apiKey,
+            'user' => null,
+            'permissions' => array_column($permissionRows, 'permission_code'),
+        ];
+    }
+
+    $row = dbFetchOne($db, "SELECT t.id AS token_id, u.id AS user_id, u.username, u.role, u.is_initial_root, u.is_admin
+        FROM main.api_login_tokens t
+        JOIN main.users u ON u.id=t.user_id
+        WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>CURRENT_TIMESTAMP AND u.is_active=1", [$hash]);
+    if (!$row) return null;
+    dbQuery($db, 'UPDATE main.api_login_tokens SET last_used_at=CURRENT_TIMESTAMP WHERE id=?', [(int)$row['token_id']]);
+    $role = $row['username'] === 'lian' ? 'root' : (string)$row['role'];
+    $permissions = array_values(array_filter(
+        contentPermissions($role),
+        static fn(string $permission): bool => str_starts_with($permission, 'question.')
+    ));
+    $user = [
+        'id' => (int)$row['user_id'],
+        'username' => (string)$row['username'],
+        'role' => $role,
+        'is_admin' => in_array($role, ['root', 'content_admin'], true),
+        'is_initial_root' => $row['username'] === 'lian' || (bool)$row['is_initial_root'],
+    ];
+    return [
+        'auth_type' => 'user_token',
+        'id' => 0,
+        'name' => (string)$row['username'],
+        'key_prefix' => 'user_token',
+        'api_key' => null,
+        'user' => $user,
+        'permissions' => $permissions,
+    ];
 }
 
 function questionApiHasPermission(array $apiKey, string $permission): bool {
@@ -147,7 +185,7 @@ function questionApiHasPermission(array $apiKey, string $permission): bool {
 
 function questionApiRequirePermission(array $apiKey, string $permission): void {
     if (!questionApiHasPermission($apiKey, $permission)) {
-        questionApiResponse(403, false, '当前 API 密钥没有所需权限');
+        questionApiResponse(403, false, '当前登录 Token 或 API Key 没有所需权限');
     }
 }
 

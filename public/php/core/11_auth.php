@@ -46,7 +46,7 @@ function currentUser(): ?array {
 
 function contentPermissions(string $role): array {
     if ($role === 'root') {
-        return ['question_view', 'question_edit', 'question_import', 'material_manage', 'knowledge_manage'];
+        return ['question_view', 'question_edit', 'question_import', 'material_manage', 'knowledge_manage', 'question.read', 'question.create', 'question.update', 'question.delete'];
     }
     if ($role === 'content_admin') return ['material_manage', 'knowledge_manage'];
     return [];
