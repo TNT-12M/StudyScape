@@ -419,7 +419,7 @@ onMounted(() => {
   transition: border-color 0.15s;
 }
 .post-card:hover {
-  border-color: var(--n-primary-color);
+  border-color: rgb(var(--primary-color, 49, 108, 114));
 }
 .post-head {
   display: flex;
@@ -436,7 +436,7 @@ onMounted(() => {
   cursor: pointer;
 }
 .author-link:hover {
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .post-title {
   margin: 12px 0 6px;
@@ -444,10 +444,10 @@ onMounted(() => {
   cursor: pointer;
 }
 .post-title:hover {
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .post-content {
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   line-height: 1.8;
   font-size: 13.5px;
   white-space: pre-wrap;
@@ -471,7 +471,7 @@ onMounted(() => {
   margin-top: 12px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .upload-preview {

@@ -208,7 +208,7 @@ onBeforeUnmount(destroyHls)
 }
 .hybrid-video-error {
   margin-top: 6px;
-  color: var(--n-error-color);
+  color: var(--app-error);
   font-size: 12px;
 }
 </style>

@@ -425,7 +425,7 @@ async function downloadMaterial(material) {
   min-width: 110px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12.5px;
 }
 .lesson-index {
@@ -440,16 +440,16 @@ async function downloadMaterial(material) {
   flex-shrink: 0;
 }
 .active {
-  background: color-mix(in srgb, var(--n-primary-color) 8%, transparent);
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 8%, transparent);
 }
 .unit-title {
   margin: 10px 0 4px;
   padding: 4px 8px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--n-text-color-2);
-  border-left: 3px solid var(--n-primary-color);
-  background: color-mix(in srgb, var(--n-primary-color) 6%, transparent);
+  color: var(--app-text-2);
+  border-left: 3px solid rgb(var(--primary-color, 49, 108, 114));
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 6%, transparent);
   border-radius: 2px;
 }
 .lesson-toolbar {

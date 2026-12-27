@@ -860,7 +860,7 @@ onMounted(async () => {
 
 .file-meta {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-top: 4px;
 }
 

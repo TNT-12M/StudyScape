@@ -64,7 +64,7 @@
         <n-form-item label="激活码有效期" required>
           <n-space align="center">
             <n-input-number v-model:value="form.code_expire_hours" :min="1" :max="720" placeholder="小时" style="width: 140px" />
-            <span style="font-size:12px;color:var(--n-text-color-3)">小时（过期后激活码作废）</span>
+            <span style="font-size:12px;color:var(--app-text-3)">小时（过期后激活码作废）</span>
           </n-space>
         </n-form-item>
       </n-form>
@@ -157,7 +157,7 @@ const columns = [
     key: 'user',
     render: row => h('div', [
       h('div', { style: 'font-weight:600' }, row.nickname || row.bound_username || '-'),
-      h('div', { style: 'font-size:12px;color:var(--n-text-color-3)' }, row.email || ''),
+      h('div', { style: 'font-size:12px;color:var(--app-text-3)' }, row.email || ''),
     ]),
   },
   { title: '会员时长', key: 'duration_days', width: 90, render: row => `${row.duration_days} 天` },

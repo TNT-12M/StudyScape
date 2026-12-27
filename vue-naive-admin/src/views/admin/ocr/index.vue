@@ -260,7 +260,7 @@ const batchColumns = [
   { title: '文件名', key: 'file_name', ellipsis: { tooltip: true } },
   { title: '状态', key: 'status', width: 180, render: renderBatchStatus },
   { title: '题目数', key: 'question_count', width: 90 },
-  { title: '错误', key: 'error_message', ellipsis: { tooltip: true }, render: row => row.error_message ? h('span', { style: 'color: var(--n-error-color)' }, prettyOcrError(row.error_message)) : '-' },
+  { title: '错误', key: 'error_message', ellipsis: { tooltip: true }, render: row => row.error_message ? h('span', { style: 'color: var(--app-error)' }, prettyOcrError(row.error_message)) : '-' },
   { title: '操作', key: 'actions', width: 280, render: row => h('div', { class: 'actions' }, [
     h('button', { class: 'action-button primary', onClick: () => loadBatch(row.id) }, '审核'),
     (row.status === 'review' || row.status === 'committed')
@@ -584,8 +584,8 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 .ocr-error-detail .ocr-error-msg { line-height: 1.6; }
 .ocr-error-raw { margin-top: 8px; }
 .ocr-error-raw summary { cursor: pointer; font-size: 12px; opacity: 0.7; }
-.ocr-error-raw pre { margin: 8px 0 0; padding: 10px; background: rgba(0,0,0,0.06); border-radius: 4px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto; }.review-card { scroll-margin-top: 20px; }.excluded { opacity: .45; }.preview { padding: 10px 0; line-height: 1.7; white-space: pre-wrap; }.preview :deep(img) { max-width: 100%; max-height: 360px; }.option-edit-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }.option-edit-row { display: flex; align-items: center; gap: 8px; }.option-letter { font-weight: 600; flex-shrink: 0; min-width: 22px; }.option-input { flex: 1; min-width: 0; }.option-rendered { flex: 1; min-height: 22px; line-height: 1.6; padding: 4px 8px; cursor: text; border: 1px dashed transparent; border-radius: 4px; word-break: break-word; }.option-rendered:hover { border-color: var(--n-border-color); background: var(--n-color-hover); }.stem-rendered { min-height: 60px; line-height: 1.7; padding: 8px 10px; cursor: text; border: 1px dashed transparent; border-radius: 4px; white-space: pre-wrap; word-break: break-word; }.stem-rendered:hover { border-color: var(--n-border-color); background: var(--n-color-hover); }.opt-btn { width: 30px; height: 30px; border: 1px solid var(--n-border-color); background: var(--n-color); color: var(--n-text-color); border-radius: 4px; cursor: pointer; font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }.opt-btn.del:hover { color: #fff; background: var(--n-error-color); border-color: var(--n-error-color); }.opt-btn.add:hover { color: #fff; background: var(--n-primary-color); border-color: var(--n-primary-color); }.question-image { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; }.edit-form { margin-top: 12px; }.actions { display: flex; gap: 8px; }.action-button { border: 1px solid var(--n-border-color); background: var(--n-color); color: var(--n-text-color); padding: 5px 10px; border-radius: 4px; cursor: pointer; }.action-button.primary { color: #fff; background: var(--n-primary-color); border-color: var(--n-primary-color); }.action-button.danger { color: #fff; background: var(--n-error-color); border-color: var(--n-error-color); }
-.status-progress { font-size: 12px; color: var(--n-text-color-3); line-height: 1.4; margin-top: 2px; }
+.ocr-error-raw pre { margin: 8px 0 0; padding: 10px; background: rgba(0,0,0,0.06); border-radius: 4px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto; }.review-card { scroll-margin-top: 20px; }.excluded { opacity: .45; }.preview { padding: 10px 0; line-height: 1.7; white-space: pre-wrap; }.preview :deep(img) { max-width: 100%; max-height: 360px; }.option-edit-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }.option-edit-row { display: flex; align-items: center; gap: 8px; }.option-letter { font-weight: 600; flex-shrink: 0; min-width: 22px; }.option-input { flex: 1; min-width: 0; }.option-rendered { flex: 1; min-height: 22px; line-height: 1.6; padding: 4px 8px; cursor: text; border: 1px dashed transparent; border-radius: 4px; word-break: break-word; }.option-rendered:hover { border-color: var(--n-border-color); background: var(--app-hover); }.stem-rendered { min-height: 60px; line-height: 1.7; padding: 8px 10px; cursor: text; border: 1px dashed transparent; border-radius: 4px; white-space: pre-wrap; word-break: break-word; }.stem-rendered:hover { border-color: var(--n-border-color); background: var(--app-hover); }.opt-btn { width: 30px; height: 30px; border: 1px solid var(--n-border-color); background: var(--n-color); color: var(--n-text-color); border-radius: 4px; cursor: pointer; font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }.opt-btn.del:hover { color: #fff; background: var(--app-error); border-color: var(--app-error); }.opt-btn.add:hover { color: #fff; background: rgb(var(--primary-color, 49, 108, 114)); border-color: rgb(var(--primary-color, 49, 108, 114)); }.question-image { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; }.edit-form { margin-top: 12px; }.actions { display: flex; gap: 8px; }.action-button { border: 1px solid var(--n-border-color); background: var(--n-color); color: var(--n-text-color); padding: 5px 10px; border-radius: 4px; cursor: pointer; }.action-button.primary { color: #fff; background: rgb(var(--primary-color, 49, 108, 114)); border-color: rgb(var(--primary-color, 49, 108, 114)); }.action-button.danger { color: #fff; background: var(--app-error); border-color: var(--app-error); }
+.status-progress { font-size: 12px; color: var(--app-text-3); line-height: 1.4; margin-top: 2px; }
 .risk-review-alert {
   margin-bottom: 12px;
 }
@@ -609,13 +609,13 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
   border-radius: 4px;
 }
 .candidate-pending {
-  border-left-color: var(--n-warning-color);
+  border-left-color: var(--app-warning);
 }
 .candidate-keep {
-  border-left-color: var(--n-success-color);
+  border-left-color: var(--app-success);
 }
 .candidate-remove {
-  border-left-color: var(--n-error-color);
+  border-left-color: var(--app-error);
   opacity: 0.65;
 }
 .candidate-meta {
@@ -626,7 +626,7 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
   flex-wrap: wrap;
 }
 .candidate-reasons {
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
 }
 </style>

@@ -1,0 +1,48 @@
+[
+  {
+    "external_id": "chem-redox-001",
+    "title": "氧化还原反应",
+    "subject": "化学",
+    "education_level": "senior",
+    "grade": "high1",
+    "textbook_versions": ["人教版", "苏教版"],
+    "chapter": "第一章 物质及其变化",
+    "summary": "从化合价升降和电子转移角度认识氧化还原反应。",
+    "content_html": "<p>氧化还原反应的本质是电子转移。</p>",
+    "key_points": ["化合价升降", "电子转移"],
+    "difficulties": ["氧化剂与还原剂的判断"],
+    "common_mistakes": ["把氧化反应等同于得氧"],
+    "m3u8_url": "https://example.com/courses/redox/master.m3u8",
+    "video_title": "氧化还原反应导入课",
+    "headers": {
+      "Referer": "https://example.com/",
+      "User-Agent": "Mozilla/5.0"
+    },
+    "sort_order": 10
+  },
+  {
+    "external_id": "chem-organic-001",
+    "course_title": "有机化学基础",
+    "subject": "化学",
+    "education_level": "senior",
+    "grade": "high2",
+    "textbook_versions": ["人教版"],
+    "chapter": "第二章 烃和卤代烃",
+    "summary": "有机化学基础课程。",
+    "sort_order": 20,
+    "lessons": [
+      {
+        "external_id": "chem-organic-001-lesson-01",
+        "title": "烃的结构与性质",
+        "m3u8_url": "https://example.com/courses/organic/lesson-01/master.m3u8",
+        "video_title": "第1讲 烃的结构与性质"
+      },
+      {
+        "external_id": "chem-organic-001-lesson-02",
+        "title": "官能团与反应",
+        "m3u8_url": "https://example.com/courses/organic/lesson-02/master.m3u8",
+        "video_title": "第2讲 官能团与反应"
+      }
+    ]
+  }
+]

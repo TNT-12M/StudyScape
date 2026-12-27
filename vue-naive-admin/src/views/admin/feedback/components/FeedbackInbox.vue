@@ -254,7 +254,7 @@ onMounted(loadFeedback)
 }
 .bubble-meta {
   font-size: 11px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-bottom: 2px;
 }
 .bubble-body {

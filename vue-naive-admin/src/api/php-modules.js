@@ -56,6 +56,7 @@ export const phpCheckinApi = {
 export const phpQuestionApiKeyApi = {
   list: () => phpAction('api_key_list'),
   create: data => phpAction('api_key_create', data),
+  updatePermissions: data => phpAction('api_key_permissions_update', data),
   toggle: data => phpAction('api_key_toggle', data),
 }
 
@@ -63,7 +64,7 @@ export const phpQuestionsApi = {
   stats: () => phpAction('question_stats'),
   subjects: data => phpAction('get_subjects', data, { bypassCsrf: true }),
   list: data => phpAction('list_questions', data, { bypassCsrf: true }),
-  get: id => phpAction('get_question', { id }, { bypassCsrf: true }),
+  get: (id, data = {}) => phpAction('get_question', { id, ...data }, { bypassCsrf: true }),
   add: data => phpAction('add_question', data),
   update: data => phpAction('update_question', data),
   remove: id => phpAction('delete_question', { id }),

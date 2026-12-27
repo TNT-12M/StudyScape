@@ -244,7 +244,7 @@ function saveGrades() {
   font-weight: 700;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .summary-grid {
@@ -260,11 +260,11 @@ function saveGrades() {
   display: block;
   margin-top: 6px;
   font-size: 22px;
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .summary-hint {
   font-size: 11px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .similar-item {
   width: 100%;

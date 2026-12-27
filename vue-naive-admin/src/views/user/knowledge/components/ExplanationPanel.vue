@@ -321,11 +321,11 @@ async function submit() {
   font-weight: 600;
 }
 .mine {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .date {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .explanation-content {
@@ -364,7 +364,7 @@ async function submit() {
   background: #000;
 }
 .upload-hint {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .explanation-form {
@@ -391,7 +391,7 @@ async function submit() {
 }
 .review-note {
   margin-top: 6px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
   overflow-wrap: anywhere;
 }

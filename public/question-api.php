@@ -4,31 +4,157 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 
 require_once __DIR__ . '/php/core/00_bootstrap.php';
+require_once __DIR__ . '/php/core/02_session.php';
 require_once __DIR__ . '/php/core/04_config_and_auth.php';
 require_once __DIR__ . '/php/core/05_db_schema.php';
 require_once __DIR__ . '/php/core/12_user_and_db.php';
+require_once __DIR__ . '/php/core/11_auth.php';
 require_once __DIR__ . '/php/core/03_security_scan.php';
 require_once __DIR__ . '/php/core/06_db_utils.php';
 require_once __DIR__ . '/php/core/10_json_and_sanitize.php';
 require_once __DIR__ . '/php/modules/23_question_api.php';
 
-function questionApiResponse(int $status, bool $success, string $message, $data = null): void {
+function questionApiResponse(int $status, bool $success, string $message, $data = null, int $cacheSeconds = 0): void {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
+    header($cacheSeconds > 0 ? "Cache-Control: public, max-age={$cacheSeconds}" : 'Cache-Control: no-store');
     echo json_encode(['success' => $success, 'message' => $message, 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+function questionApiPublicStats(SQLite3 $db, int $ttl = 60): array {
+    $path = studyscape_root() . '/runtime/cache/public_stats.json';
+    $mtime = @filemtime($path);
+    if ($mtime !== false && $mtime >= time() - $ttl) {
+        $cached = json_decode((string)@file_get_contents($path), true);
+        if (is_array($cached)) return $cached;
+    }
+
+    $data = [
+        'online_users' => (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM users WHERE last_seen_at IS NOT NULL AND last_seen_at >= datetime('now','-10 minutes')")['c'] ?? 0),
+        'questions' => [
+            'total' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM questions')['c'] ?? 0),
+            'subjects' => (int)(dbFetchOne($db, "SELECT COUNT(DISTINCT subject) AS c FROM questions WHERE subject IS NOT NULL AND subject <> ''")['c'] ?? 0),
+        ],
+        'materials' => [
+            'total' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM materials')['c'] ?? 0),
+            'downloads' => (int)(dbFetchOne($db, 'SELECT COALESCE(SUM(downloads), 0) AS c FROM materials')['c'] ?? 0),
+        ],
+        'practice' => [
+            'questions_answered' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM exam_answers')['c'] ?? 0),
+            'attempts' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM exam_attempts')['c'] ?? 0),
+        ],
+        'online_window_minutes' => 10,
+        'cached_seconds' => $ttl,
+    ];
+
+    $dir = dirname($path);
+    if ((is_dir($dir) || @mkdir($dir, 0750, true)) && ($json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) !== false) {
+        $tmp = @tempnam($dir, 'public_stats.');
+        if ($tmp !== false && (@file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $path))) @unlink($tmp);
+    }
+    return $data;
 }
 
 function questionApiMarkdown(): string {
     return <<<'MD'
 # StudyScape 题库 API
 
-所有业务接口均使用 `Authorization: Bearer ssq_...` 鉴权。
+题库业务接口支持以下两种 Bearer 鉴权方式；凭据无效或缺失时返回 HTTP `401`，凭据有效但缺少接口权限时返回 HTTP `403`。
+
+## 公开站点统计（无需鉴权）
+
+- 地址：`GET https://x9b1.cc/question-api.php?action=stats`
+- 普通用户、软件和脚本均可直接调用，无需登录 Token 或 API Key
+- 数据最多缓存 60 秒
+- 仅返回可公开的聚合数据：最近 10 分钟在线用户数、题目总数和科目数、资料总数和累计下载数、刷题量和练习次数
+- 不返回用户总数、待处理反馈、今日/近 7 日浏览量或访客数，也不返回用户、IP 等明细
+
+```bash
+curl "https://x9b1.cc/question-api.php?action=stats"
+```
+
+```json
+{
+  "success": true,
+  "message": "公开统计获取成功",
+  "data": {
+    "online_users": 0,
+    "questions": { "total": 136000, "subjects": 9 },
+    "materials": { "total": 5162, "downloads": 110 },
+    "practice": { "questions_answered": 184, "attempts": 26 },
+    "online_window_minutes": 10,
+    "cached_seconds": 60
+  }
+}
+```
+
+## 方式 A：root 账号登录 Token
+
+直接向题库 API 提交 JSON 用户名和密码：
+
+```bash
+curl -X POST "https://x9b1.cc/question-api.php?action=login" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"YOUR_ROOT_USERNAME","password":"YOUR_PASSWORD"}'
+```
+
+登录成功响应：
+
+```json
+{
+  "success": true,
+  "message": "登录成功，请在接下来的请求中携带此 Token",
+  "data": {
+    "token_type": "Bearer",
+    "token": "YOUR_LOGIN_TOKEN",
+    "expires_at": "2027-01-26 12:00:00 UTC",
+    "session": {
+      "user_id": 1,
+      "username": "YOUR_ROOT_USERNAME",
+      "role": "root",
+      "is_admin": true,
+      "is_initial_root": true,
+      "permissions": ["question_view", "question_edit", "question_import", "material_manage", "knowledge_manage", "question.read", "question.create", "question.update", "question.delete"]
+    }
+  }
+}
+```
+
+登录失败仍返回 HTTP `200`，响应中 `success` 为 `false`，并包含统一的用户名或密码错误/限流提示。不要从失败响应判断账号是否存在。
+
+后续请求携带返回的 Token：
+
+```bash
+curl -H "Authorization: Bearer YOUR_LOGIN_TOKEN" \
+  "https://x9b1.cc/question-api.php?action=questions&page=1&page_size=100"
+```
+
+登录 Token 的权限在每次请求时按用户当前角色实时计算，不会把权限复制到令牌表。按当前角色规则，仅 `root` 拥有 `question.*` 权限，因此只有 root 登录 Token 可以操作题库 CRUD；用户被禁用、令牌被撤销或过期后立即失效。
+
+兼容入口 `POST https://x9b1.cc/api.php`（表单字段 `action=api_login`、`username`、`password`）仍可使用，并与本接口复用同一登录签发机制。
+
+## 方式 B：后台签发的 API Key
+
+root 可在后台签发以 `ssq_` 开头的 API Key，并动态配置 `question.read`、`question.create`、`question.update`、`question.delete` 权限。API Key 的权限在每次请求时读取后台当前授权，停用或修改权限会实时生效。使用方式：
+
+```bash
+curl -H "Authorization: Bearer ssq_..." \
+  "https://x9b1.cc/question-api.php?action=questions"
+```
+
+## 权限要求
+
+| 接口 | 所需权限 |
+|---|---|
+| `GET https://x9b1.cc/question-api.php?action=questions` | `question.read` |
+| `POST https://x9b1.cc/question-api.php` | `question.create` |
+| `POST https://x9b1.cc/question-api.php?action=update` | `question.update` |
+| `POST https://x9b1.cc/question-api.php?action=delete` | `question.delete` |
 
 ## 分页查询与搜索题目
 
-- 地址：`GET /question-api.php?action=questions`
+- 地址：`GET https://x9b1.cc/question-api.php?action=questions`
 - 默认第 1 页，每页 100 题
 - `page_size` 最小 1、最大 1000
 
@@ -51,21 +177,21 @@ function questionApiMarkdown(): string {
 
 ```bash
 curl -H "Authorization: Bearer ssq_..." \
-  "https://你的域名/question-api.php?action=questions&page=2&page_size=50&subject=数学&keyword=函数"
+  "https://x9b1.cc/question-api.php?action=questions&page=2&page_size=50&subject=数学&keyword=函数"
 ```
 
 查看单道题：
 
 ```bash
 curl -H "Authorization: Bearer ssq_..." \
-  "https://你的域名/question-api.php?action=questions&id=123"
+  "https://x9b1.cc/question-api.php?action=questions&id=123"
 ```
 
 分页响应包含 `questions` 和 `pagination`，其中 `pagination` 提供 `page`、`page_size`、`total` 和 `total_pages`。题目数据包含 `quality`、`quality_flags`、`quality_scanned_at`、`tags`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter` 等元数据。
 
 ## 批量更新题目属性
 
-- 地址：`POST /question-api.php?action=update`
+- 地址：`POST https://x9b1.cc/question-api.php?action=update`
 - Content-Type：`application/json`
 - `updates` 每项必须包含正整数 `id`，并至少包含一个可更新字段
 - 可更新字段：`subject`、`question_type`、`category`、`education_level`、`difficulty`、`points`、`quality`、`quality_flags`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter`、`tags`
@@ -93,12 +219,12 @@ curl -H "Authorization: Bearer ssq_..." \
 
 ## 批量删除题目
 
-- 地址：`POST /question-api.php?action=delete`
+- 地址：`POST https://x9b1.cc/question-api.php?action=delete`
 - Content-Type：`application/json`
 - `question_ids` 必须是正整数数组
 - 单次最多提交 100 个题目 ID，重复 ID 会自动去重
 - 删除会同步清理该题的试卷关联、作答记录、标签、知识点、错题本、课程和 AI 会话关联
-- 每次通过鉴权的删除请求都会计入 API Key 调用次数，并创建独立审计记录；包括成功、部分题目不存在、参数非法、超过 100 条、JSON 错误和 Content-Type 错误，记录密钥、IP、请求 ID、成功删除 ID、不存在 ID、状态、错误及时间
+- 每次通过鉴权的删除请求都会创建独立审计记录；API Key 请求还会累计调用次数。审计包括成功、部分题目不存在、参数非法、超过 100 条、JSON 错误和 Content-Type 错误，并记录鉴权凭据标识快照、IP、请求 ID、成功删除 ID、不存在 ID、状态、错误及时间
 
 ```json
 {
@@ -110,7 +236,7 @@ curl -H "Authorization: Bearer ssq_..." \
 
 ## 批量上传题目
 
-- 地址：`POST /question-api.php`
+- 地址：`POST https://x9b1.cc/question-api.php`
 - Content-Type：`application/json`
 - 单次请求上限：52 MB
 
@@ -148,7 +274,7 @@ curl -H "Authorization: Bearer ssq_..." \
 | points | 否 | 大于等于 0，默认 1 |
 | explanation | 否 | 解析 |
 
-重复的“题干 + 科目 + 学段”会跳过。响应中的 `inserted`、`skipped` 和 `errors` 分别表示新增数、重复跳过数和逐条校验错误。只要 Bearer 密钥鉴权通过，每次 POST 都会累计一次调用次数，包括 JSON 或载荷错误的请求。
+重复的“题干 + 科目 + 学段”会跳过。响应中的 `inserted`、`skipped` 和 `errors` 分别表示新增数、重复跳过数和逐条校验错误。使用 API Key 时，只要 Bearer 鉴权通过，每次 POST 都会累计一次调用次数，包括 JSON 或载荷错误的请求；登录 Token 仅更新最后使用时间。
 
 ## 响应示例
 
@@ -167,11 +293,21 @@ MD;
 }
 
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
-if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'questions') {
-    if (!questionApiAuthenticate($db)) {
-        header('WWW-Authenticate: Bearer');
-        questionApiResponse(401, false, 'API 密钥错误、未启用或缺失');
+if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'stats') {
+    try {
+        questionApiResponse(200, true, '公开统计获取成功', questionApiPublicStats($db), 60);
+    } catch (Throwable $e) {
+        error_log('public stats query failed: ' . $e->getMessage());
+        questionApiResponse(500, false, '公开统计获取失败，请稍后重试');
     }
+}
+if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'questions') {
+    $apiKey = questionApiAuthenticate($db);
+    if (!$apiKey) {
+        header('WWW-Authenticate: Bearer');
+        questionApiResponse(401, false, '登录 Token/API Key 错误、已失效或缺失');
+    }
+    questionApiRequirePermission($apiKey, 'question.read');
     try {
         $data = questionApiGetQuestions($db, $_GET);
         if (array_key_exists('question', $data) && $data['question'] === null) questionApiResponse(404, false, '题目不存在');
@@ -203,13 +339,30 @@ if ($method !== 'POST') {
     questionApiResponse(405, false, '仅支持 GET 和 POST');
 }
 
+$action = trim((string)($_GET['action'] ?? ''));
+if ($action === 'login') {
+    $contentType = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+    if ($contentType !== 'application/json') questionApiResponse(415, false, 'Content-Type 必须是 application/json');
+    $raw = file_get_contents('php://input');
+    $credentials = json_decode($raw === false ? '' : $raw, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($credentials)) questionApiResponse(400, false, 'JSON 格式无效');
+    $result = issueApiLoginToken($db, (string)($credentials['username'] ?? ''), (string)($credentials['password'] ?? ''));
+    if (!$result['success']) questionApiResponse(200, false, $result['message'], $result['data']);
+    questionApiResponse(200, true, '登录成功，请在接下来的请求中携带此 Token', $result['data']);
+}
+
 $apiKey = questionApiAuthenticate($db);
 if (!$apiKey) {
     header('WWW-Authenticate: Bearer');
-    questionApiResponse(401, false, 'API 密钥错误、未启用或缺失');
+    questionApiResponse(401, false, '登录 Token/API Key 错误、已失效或缺失');
 }
 
-$action = trim((string)($_GET['action'] ?? ''));
+$requiredPermissions = [
+    '' => 'question.create',
+    'update' => 'question.update',
+    'delete' => 'question.delete',
+];
+if (isset($requiredPermissions[$action])) questionApiRequirePermission($apiKey, $requiredPermissions[$action]);
 $contentType = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
 if ($contentType !== 'application/json') {
     if ($action === 'delete') {

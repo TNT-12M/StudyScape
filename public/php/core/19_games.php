@@ -52,7 +52,7 @@ _runOnce($db, 35, 'PK 擂台赛：服务端答题会话', function () use ($db) 
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_sessions_user ON game_pk_sessions(user_id, expires_at)');
 });
 
-_runOnce($db, 37, 'PK 擂台赛：好友挑战短链接', function () use ($db) {
+_runOnce($db, 40, 'PK 擂台赛：好友挑战短链接', function () use ($db) {
     $db->exec("CREATE TABLE IF NOT EXISTS game_pk_challenges (
         token TEXT PRIMARY KEY,
         user_id INTEGER NOT NULL,

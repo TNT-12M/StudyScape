@@ -193,7 +193,7 @@ onMounted(load)
 }
 .notes-desc {
   margin: 8px 0 0;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .notes-list {
@@ -221,22 +221,22 @@ onMounted(load)
 .note-quote {
   margin: 10px 0 0;
   padding-left: 10px;
-  border-left: 3px solid var(--n-warning-color);
-  color: var(--n-text-color-2);
+  border-left: 3px solid var(--app-warning);
+  color: var(--app-text-2);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
 }
 .note-content {
   margin-top: 6px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
 }
 .muted {
   margin-top: 4px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 .empty-state {

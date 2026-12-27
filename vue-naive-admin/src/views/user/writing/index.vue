@@ -159,7 +159,7 @@ onMounted(() => {
   white-space: pre-wrap;
 }
 .quote-translation {
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   line-height: 1.8;
   margin: 0;
   white-space: pre-wrap;
@@ -167,11 +167,11 @@ onMounted(() => {
 .quote-author {
   margin-top: 12px;
   text-align: right;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 13px;
 }
 .muted {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   font-size: 12px;
 }
 </style>

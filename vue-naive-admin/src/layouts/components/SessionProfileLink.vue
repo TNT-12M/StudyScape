@@ -59,7 +59,7 @@ watch(() => props.to, () => {
   font: inherit;
 }
 .profile-link:hover {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 .profile-link__name {
   max-width: 150px;

@@ -231,13 +231,13 @@ onMounted(() => {
 .stat {
   text-align: center;
   padding: 10px 6px;
-  background: var(--n-color-target-transparent, rgba(0, 0, 0, 0.04));
+  background: var(--app-fill-soft);
   border-radius: 8px;
 }
 .stat-num {
   font-size: 22px;
   font-weight: 700;
-  color: var(--n-color-primary);
+  color: rgb(var(--primary-color, 49, 108, 114));
   line-height: 1.2;
 }
 .stat-num.streak {
@@ -245,7 +245,7 @@ onMounted(() => {
 }
 .stat-label {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-top: 2px;
 }
 .checkin-done {
@@ -253,13 +253,13 @@ onMounted(() => {
   text-align: center;
 }
 .done-line {
-  color: var(--n-color-success, #18a058);
+  color: var(--app-success);
   font-size: 14px;
   margin: 0 0 4px;
 }
 .done-next {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin: 0;
 }
 .checkin-captcha-area {
@@ -267,7 +267,7 @@ onMounted(() => {
 }
 .captcha-tip {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   margin-top: 8px;
   text-align: center;
 }
@@ -277,14 +277,14 @@ onMounted(() => {
   justify-content: center;
   gap: 10px;
   padding: 16px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .checkin-ready {
   text-align: center;
 }
 .ready-tip {
   font-size: 13px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   margin: 0 0 12px;
 }
 </style>

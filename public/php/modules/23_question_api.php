@@ -1,7 +1,38 @@
 <?php
 
+function questionApiPermissionDefinitions(): array {
+    return [
+        ['code' => 'question.read', 'label' => '读取题目', 'description' => '查询、搜索和查看题目', 'danger' => false],
+        ['code' => 'question.create', 'label' => '创建题目', 'description' => '批量上传并创建题目', 'danger' => false],
+        ['code' => 'question.update', 'label' => '更新题目', 'description' => '批量修改题目属性', 'danger' => false],
+        ['code' => 'question.delete', 'label' => '删除题目', 'description' => '批量永久删除题目及关联数据', 'danger' => true],
+    ];
+}
+
+function questionApiParsePermissions($value, bool $allowEmpty): array {
+    if (!is_string($value)) jsonOut(false, 'permissions 必须是 JSON 数组');
+    $permissions = json_decode($value, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($permissions)) jsonOut(false, 'permissions 必须是 JSON 数组');
+    $allowed = array_column(questionApiPermissionDefinitions(), 'code');
+    $normalized = [];
+    foreach ($permissions as $permission) {
+        if (!is_string($permission) || !in_array($permission, $allowed, true)) jsonOut(false, '包含无效的权限');
+        $normalized[$permission] = true;
+    }
+    $normalized = array_keys($normalized);
+    if (!$allowEmpty && !$normalized) jsonOut(false, '请至少选择一项权限');
+    return $normalized;
+}
+
+function questionApiReplacePermissions(SQLite3 $db, int $apiKeyId, array $permissions, int $updatedBy): void {
+    dbQuery($db, 'DELETE FROM main.api_key_permissions WHERE api_key_id=?', [$apiKeyId]);
+    foreach ($permissions as $permission) {
+        dbQuery($db, 'INSERT INTO main.api_key_permissions(api_key_id, permission_code, updated_by, updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP)', [$apiKeyId, $permission, $updatedBy]);
+    }
+}
+
 function questionApiActionHandles(string $action): bool {
-    return in_array($action, ['api_key_list', 'api_key_create', 'api_key_toggle'], true);
+    return in_array($action, ['api_key_list', 'api_key_create', 'api_key_toggle', 'api_key_permissions_update'], true);
 }
 
 function questionApiAdminAction(SQLite3 $db, string $action): void {
@@ -9,40 +40,76 @@ function questionApiAdminAction(SQLite3 $db, string $action): void {
 
     if ($action === 'api_key_list') {
         $rows = dbFetchAll($db, 'SELECT id, name, key_prefix, status, usage_count, created_by, created_at, last_used_at, last_used_ip FROM main.api_keys ORDER BY id DESC');
+        $permissionRows = dbFetchAll($db, 'SELECT api_key_id, permission_code FROM main.api_key_permissions ORDER BY permission_code');
+        $permissionsByKey = [];
+        foreach ($permissionRows as $permissionRow) $permissionsByKey[(int)$permissionRow['api_key_id']][] = $permissionRow['permission_code'];
         foreach ($rows as &$row) {
             $row['id'] = (int)$row['id'];
             $row['usage_count'] = (int)$row['usage_count'];
             $row['created_by'] = $row['created_by'] === null ? null : (int)$row['created_by'];
+            $row['permissions'] = $permissionsByKey[$row['id']] ?? [];
         }
         unset($row);
-        jsonOut(true, '', ['list' => $rows]);
+        $baseUrl = rtrim((string)env('APP_URL', ''), '/');
+        jsonOut(true, '', [
+            'list' => $rows,
+            'permission_definitions' => questionApiPermissionDefinitions(),
+            'service' => [
+                'api_url' => $baseUrl !== '' ? $baseUrl . '/question-api.php' : '',
+                'docs_url' => $baseUrl !== '' ? $baseUrl . '/question-api.php' : '',
+                'docs_download_url' => $baseUrl !== '' ? $baseUrl . '/question-api.php?download=1' : '',
+            ],
+        ]);
     }
 
-    if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
-        jsonOut(false, '请使用 POST');
-    }
+    if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 
     if ($action === 'api_key_create') {
         $name = trim(strip_tags((string)($_POST['name'] ?? '')));
         if ($name === '') jsonOut(false, '密钥名称不能为空');
         if (mb_strlen($name, 'UTF-8') > 100) jsonOut(false, '密钥名称不能超过 100 个字符');
-
+        $permissions = questionApiParsePermissions($_POST['permissions'] ?? null, false);
         $plainKey = 'ssq_' . bin2hex(random_bytes(24));
         $keyHash = hash('sha256', $plainKey);
         $keyPrefix = substr($plainKey, 0, 12);
-        dbQuery($db, 'INSERT INTO main.api_keys(name, key_hash, key_prefix, created_by) VALUES(?,?,?,?)', [$name, $keyHash, $keyPrefix, $rootId]);
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            dbQuery($db, 'INSERT INTO main.api_keys(name, key_hash, key_prefix, created_by) VALUES(?,?,?,?)', [$name, $keyHash, $keyPrefix, $rootId]);
+            $id = (int)$db->lastInsertRowID();
+            questionApiReplacePermissions($db, $id, $permissions, $rootId);
+            $db->exec('COMMIT');
+        } catch (Throwable $e) {
+            try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+            throw $e;
+        }
         jsonOut(true, 'API 密钥已创建，明文仅显示本次，请立即保存', [
-            'id' => (int)$db->lastInsertRowID(),
+            'id' => $id,
             'name' => $name,
             'key' => $plainKey,
             'key_prefix' => $keyPrefix,
             'status' => 'active',
+            'permissions' => $permissions,
         ]);
     }
 
     $id = (int)($_POST['id'] ?? 0);
+    if ($id <= 0) jsonOut(false, '参数错误');
+    if ($action === 'api_key_permissions_update') {
+        $permissions = questionApiParsePermissions($_POST['permissions'] ?? null, true);
+        if (!dbFetchOne($db, 'SELECT id FROM main.api_keys WHERE id=?', [$id])) jsonOut(false, 'API 密钥不存在');
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            questionApiReplacePermissions($db, $id, $permissions, $rootId);
+            $db->exec('COMMIT');
+        } catch (Throwable $e) {
+            try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+            throw $e;
+        }
+        jsonOut(true, 'API 密钥权限已更新');
+    }
+
     $status = trim((string)($_POST['status'] ?? ''));
-    if ($id <= 0 || !in_array($status, ['active', 'disabled'], true)) jsonOut(false, '参数错误');
+    if (!in_array($status, ['active', 'disabled'], true)) jsonOut(false, '参数错误');
     dbQuery($db, 'UPDATE main.api_keys SET status=? WHERE id=?', [$status, $id]);
     if ($db->changes() === 0) jsonOut(false, 'API 密钥不存在或状态未变化');
     jsonOut(true, $status === 'active' ? 'API 密钥已启用' : 'API 密钥已停用');
@@ -60,14 +127,66 @@ function questionApiAuthenticate(SQLite3 $db): ?array {
         $headers = getallheaders();
         $header = trim((string)($headers['Authorization'] ?? $headers['authorization'] ?? ''));
     }
-    if (!preg_match('/^Bearer\s+(ssq_[A-Za-z0-9]+)$/i', $header, $match)) return null;
+    if (!preg_match('/^Bearer\s+(\S+)$/i', $header, $match)) return null;
 
-    $hash = hash('sha256', $match[1]);
-    dbQuery($db, "UPDATE main.api_keys
-        SET usage_count=usage_count+1, last_used_at=CURRENT_TIMESTAMP, last_used_ip=?
-        WHERE key_hash=? AND status='active'", [questionApiClientIp(), $hash]);
-    if ($db->changes() !== 1) return null;
-    return dbFetchOne($db, "SELECT id, name, key_prefix FROM main.api_keys WHERE key_hash=? AND status='active'", [$hash]);
+    $token = $match[1];
+    $hash = hash('sha256', $token);
+    if (str_starts_with($token, 'ssq_')) {
+        dbQuery($db, "UPDATE main.api_keys
+            SET usage_count=usage_count+1, last_used_at=CURRENT_TIMESTAMP, last_used_ip=?
+            WHERE key_hash=? AND status='active'", [questionApiClientIp(), $hash]);
+        if ($db->changes() !== 1) return null;
+        $apiKey = dbFetchOne($db, "SELECT id, name, key_prefix FROM main.api_keys WHERE key_hash=? AND status='active'", [$hash]);
+        if (!$apiKey) return null;
+        $permissionRows = dbFetchAll($db, 'SELECT permission_code FROM main.api_key_permissions WHERE api_key_id=? ORDER BY permission_code', [(int)$apiKey['id']]);
+        return [
+            'auth_type' => 'api_key',
+            'id' => (int)$apiKey['id'],
+            'name' => (string)$apiKey['name'],
+            'key_prefix' => (string)$apiKey['key_prefix'],
+            'api_key' => $apiKey,
+            'user' => null,
+            'permissions' => array_column($permissionRows, 'permission_code'),
+        ];
+    }
+
+    $row = dbFetchOne($db, "SELECT t.id AS token_id, u.id AS user_id, u.username, u.role, u.is_initial_root, u.is_admin
+        FROM main.api_login_tokens t
+        JOIN main.users u ON u.id=t.user_id
+        WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>CURRENT_TIMESTAMP AND u.is_active=1", [$hash]);
+    if (!$row) return null;
+    dbQuery($db, 'UPDATE main.api_login_tokens SET last_used_at=CURRENT_TIMESTAMP WHERE id=?', [(int)$row['token_id']]);
+    $role = $row['username'] === 'lian' ? 'root' : (string)$row['role'];
+    $permissions = array_values(array_filter(
+        contentPermissions($role),
+        static fn(string $permission): bool => str_starts_with($permission, 'question.')
+    ));
+    $user = [
+        'id' => (int)$row['user_id'],
+        'username' => (string)$row['username'],
+        'role' => $role,
+        'is_admin' => in_array($role, ['root', 'content_admin'], true),
+        'is_initial_root' => $row['username'] === 'lian' || (bool)$row['is_initial_root'],
+    ];
+    return [
+        'auth_type' => 'user_token',
+        'id' => 0,
+        'name' => (string)$row['username'],
+        'key_prefix' => 'user_token',
+        'api_key' => null,
+        'user' => $user,
+        'permissions' => $permissions,
+    ];
+}
+
+function questionApiHasPermission(array $apiKey, string $permission): bool {
+    return in_array($permission, $apiKey['permissions'] ?? [], true);
+}
+
+function questionApiRequirePermission(array $apiKey, string $permission): void {
+    if (!questionApiHasPermission($apiKey, $permission)) {
+        questionApiResponse(403, false, '当前登录 Token 或 API Key 没有所需权限');
+    }
 }
 
 function questionApiGetQuestions(SQLite3 $db, array $query): array {

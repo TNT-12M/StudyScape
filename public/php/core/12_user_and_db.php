@@ -267,6 +267,63 @@ function clearLoginFail(): void {
     if (is_file($file)) @unlink($file);
 }
 
+function issueApiLoginToken(SQLite3 $db, string $username, string $password): array {
+    $username = trim($username);
+    if (!checkLoginThrottle()) {
+        recordLoginFail($username);
+        $status = getLoginThrottleStatus();
+        $mins = (int)ceil($status['lock_left'] / 60);
+        return ['success' => false, 'message' => "登录尝试次数过多，请 {$mins} 分钟后再试", 'data' => ['throttle' => $status]];
+    }
+
+    $user = null;
+    if ($username !== '' && $password !== '') {
+        $user = dbFetchOne($db, 'SELECT * FROM users WHERE username=?', [$username]);
+    }
+    if (!$user || !passwordMatches((string)$user['password'], $password) || !(int)$user['is_active']) {
+        recordLoginFail($username);
+        $status = getLoginThrottleStatus();
+        $message = $status['locked']
+            ? '登录尝试次数过多，请 ' . (int)ceil($status['lock_left'] / 60) . ' 分钟后再试'
+            : "用户名或密码错误，还可尝试 {$status['remaining']} 次";
+        return ['success' => false, 'message' => $message, 'data' => ['throttle' => $status]];
+    }
+
+    if (passwordNeedsRehash((string)$user['password'])) {
+        dbQuery($db, 'UPDATE users SET password=? WHERE id=?', [encryptPassword($password), (int)$user['id']]);
+    }
+    clearLoginFail();
+    $role = $user['username'] === 'lian' ? 'root' : (string)($user['role'] ?? 'user');
+    do {
+        $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    } while (str_starts_with($token, 'ssq_'));
+    $expiresAt = gmdate('Y-m-d H:i:s', time() + 30 * 86400);
+    $userId = (int)$user['id'];
+    dbQuery($db, 'DELETE FROM api_login_tokens WHERE user_id=? AND (expires_at<=CURRENT_TIMESTAMP OR revoked_at IS NOT NULL)', [$userId]);
+    dbQuery($db, 'INSERT INTO api_login_tokens(user_id, token_hash, expires_at) VALUES(?, ?, ?)', [$userId, hash('sha256', $token), $expiresAt]);
+    dbQuery($db, 'DELETE FROM api_login_tokens WHERE user_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP AND id NOT IN (SELECT id FROM api_login_tokens WHERE user_id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP ORDER BY created_at DESC, id DESC LIMIT 5)', [$userId, $userId]);
+    dbQuery($db, 'UPDATE users SET last_login=CURRENT_TIMESTAMP, last_login_ip=?, last_login_time=? WHERE id=?', [
+        $_SERVER['REMOTE_ADDR'] ?? '',
+        date('Y-m-d H:i:s'),
+        $userId,
+    ]);
+    if (function_exists('platformStatsBump')) platformStatsBump('user_login');
+
+    return ['success' => true, 'message' => '登录成功', 'data' => [
+        'token_type' => 'Bearer',
+        'token' => $token,
+        'expires_at' => $expiresAt . ' UTC',
+        'session' => [
+            'user_id' => $userId,
+            'username' => (string)$user['username'],
+            'role' => $role,
+            'is_admin' => in_array($role, ['root', 'content_admin'], true),
+            'is_initial_root' => $user['username'] === 'lian' || (bool)($user['is_initial_root'] ?? false),
+            'permissions' => contentPermissions($role),
+        ],
+    ]];
+}
+
 // SQLite 操作
 function dbQuery($db, $sql, $params = []) {
     $stmt = $db->prepare($sql);

@@ -26,7 +26,7 @@
         <RouterLink v-if="session.isAdmin" to="/StudyScape/center" @click="closeOnMobile">
           <span class="menu-icon">🛠️</span><span class="menu-text">运营中心</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/questions" @click="closeOnMobile">
+        <RouterLink v-if="session.isRoot" to="/StudyScape/questions" @click="closeOnMobile">
           <span class="menu-icon">📚</span><span class="menu-text">题库管理</span>
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/knowledge" @click="closeOnMobile">
@@ -37,6 +37,9 @@
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/papers" @click="closeOnMobile">
           <span class="menu-icon">📝</span><span class="menu-text">考试管理</span>
+        </RouterLink>
+        <RouterLink v-if="session.isRoot" to="/StudyScape/api-keys" @click="closeOnMobile">
+          <span class="menu-icon">🔑</span><span class="menu-text">API 接口</span>
         </RouterLink>
         <RouterLink v-if="session.isContentAdmin" to="/StudyScape/materials" @click="closeOnMobile">
           <span class="menu-icon">📁</span><span class="menu-text">资料管理</span>
@@ -53,7 +56,7 @@
         <RouterLink v-if="session.isRoot" to="/StudyScape/writing" @click="closeOnMobile">
           <span class="menu-icon">📝</span><span class="menu-text">作文素材</span>
         </RouterLink>
-        <RouterLink v-if="session.isContentAdmin" to="/StudyScape/ocr" @click="closeOnMobile">
+        <RouterLink v-if="session.isRoot" to="/StudyScape/ocr" @click="closeOnMobile">
           <span class="menu-icon">🔍</span><span class="menu-text">智能 OCR 审核</span>
         </RouterLink>
         <RouterLink v-if="session.isRoot" to="/StudyScape/site" @click="closeOnMobile">
@@ -359,12 +362,12 @@ async function logout() {
   gap: 10px;
   font-size: 13px;
   font-weight: 400;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
 }
 .role-tag {
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--n-color-info);
+  background: var(--app-info);
   color: var(--n-text-color);
   font-size: 12px;
 }
@@ -391,13 +394,13 @@ async function logout() {
   border-radius: 6px;
 }
 .mobile-menu-btn:hover {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 .hamburger {
   display: block;
   width: 100%;
   height: 2px;
-  background: var(--n-text-color-2);
+  background: var(--app-text-2);
   position: relative;
   border-radius: 2px;
 }
@@ -408,7 +411,7 @@ async function logout() {
   left: 0;
   width: 100%;
   height: 2px;
-  background: var(--n-text-color-2);
+  background: var(--app-text-2);
   border-radius: 2px;
 }
 .hamburger::before {
@@ -516,7 +519,7 @@ async function logout() {
   height: 20px;
   border: none;
   background: transparent;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   cursor: pointer;
   border-radius: 4px;
   font-size: 14px;
@@ -533,6 +536,6 @@ async function logout() {
 }
 .notify-del-btn:hover {
   color: #fff !important;
-  background: var(--n-error-color);
+  background: var(--app-error);
 }
 </style>

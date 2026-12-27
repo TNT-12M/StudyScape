@@ -538,7 +538,7 @@ async function logout() {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--n-text-color-2);
+  color: var(--app-text-2);
   font-size: 13px;
 }
 
@@ -589,7 +589,7 @@ async function logout() {
   transition: background 0.15s;
 }
 .mobile-header-btn:hover {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 .mobile-header-title {
   font-size: 15px;
@@ -621,17 +621,17 @@ async function logout() {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   text-decoration: none;
   font-size: 11px;
   padding: 6px 0;
   transition: color 0.15s;
 }
 .mobile-tab-item:hover {
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .mobile-tab-item.is-active {
-  color: var(--n-primary-color);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 
 /* 汉堡抽屉 */
@@ -646,7 +646,7 @@ async function logout() {
 }
 .mobile-drawer-brand span {
   font-size: 12px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
 }
 .mobile-drawer-menu {
   display: flex;
@@ -656,7 +656,7 @@ async function logout() {
 }
 .drawer-section-title {
   font-size: 11px;
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   padding: 12px 14px 4px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -673,11 +673,11 @@ async function logout() {
   transition: background 0.15s;
 }
 .mobile-drawer-menu a:hover {
-  background: var(--n-color-hover);
+  background: var(--app-hover);
 }
 .mobile-drawer-menu a.is-active {
-  background: var(--n-color-hover);
-  color: var(--n-primary-color);
+  background: var(--app-hover);
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .drawer-admin-link {
   margin-top: 8px;
@@ -716,7 +716,7 @@ async function logout() {
   font-weight: 600;
 }
 .mobile-notify-empty {
-  color: var(--n-text-color-3);
+  color: var(--app-text-3);
   text-align: center;
   padding: 32px 0;
 }
