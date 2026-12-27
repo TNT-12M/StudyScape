@@ -58,6 +58,7 @@
 - 全站 CSS 变量审计：清理 13 个 naive-ui 从不输出（或仅在特定组件内）的 `--n-*` 变量引用约 190 处——`--n-primary-color(-suppl)`、`--n-color-primary(-embedded)`、`--n-error/success/warning/info`、`--n-text-color-2/3`、`--n-color-fill-soft`、`--n-color-hover` 等，统一改为真实的应用 token（新增 `--app-text-2/3`、`--app-success/warning/error/info`、`--app-fill-soft`、`--app-hover`，亮/暗两套）与 `rgb(var(--primary-color))`；并在 `glass.css` 为组件外使用的 `--n-color/--n-text-color/--n-border-color/...` 提供全局兜底。修复结果：次要文字恢复灰色层级、签到卡数字/选中态/危险与成功提示恢复配色、悬停高亮恢复生效、OCR 错误/审核状态颜色恢复。
 - ECharts 图表颜色不解析 `var()`：仪表盘的图例/坐标轴文字与饼图描边改为通过 `utils/cssVar.js` 的 `readCssVar()` 取计算后的真实颜色，并以 `isDark` 作为 computed 依赖，主题切换时图表配色随之重算（Canvas/zrender 只接受具体色值）。
 - PK 好友挑战分享链接过长：不再把整包题目 base64 塞进 URL，改为服务端保存挑战内容并只带 24 位随机 token（`game_pk_challenge_create` / `game_pk_challenge_get`，24 小时有效、带频率限制），旧长链接继续兼容。
+- 全新安装无法引导（#7）：`exam.db` 打开补 `SQLITE3_OPEN_CREATE` 并初始化 `$db=null`；`ATTACH` 前自动创建题库文件所在目录；`06_db_utils.php` 的 questions 补列/回填/索引按实际 schema 定位，表不存在时跳过，不再把首次安装 die 在学段迁移上。
 
 ### 变更
 
