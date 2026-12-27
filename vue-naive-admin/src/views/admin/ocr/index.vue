@@ -166,7 +166,6 @@ const levels = [{ label: '初中', value: 'junior' }, { label: '高中', value: 
 // OCR 页面专用科目下拉 (从 questions 表全量枚举 + 常用预设)
 const subjects = ref([])
 const ocrSubjectOptions = computed(() => {
-  const fromDB = subjects.value.map(s => ({ label: s, value: s }))
   const preset = ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '政治', '道德与法治', '道法', '综合']
   const all = [...preset, ...subjects.value]
   const seen = new Set()
@@ -472,13 +471,11 @@ function confirmImportAI() {
     if (!Array.isArray(answers) || !answers.length) { message.error('没找到 answers 数组'); return }
 
     let matched = 0
-    let qidFieldOk = false
     for (const ans of answers) {
       const qid = ans.qid ?? ans.question_id ?? ans.index ?? ans.num
       let target = null
       // 1. 按 source_qid 匹配 (pipeline 输出里的 qid)
       if (qid != null) {
-        qidFieldOk = true
         target = questions.value.find(q => String(q.source_qid) === String(qid))
         // 2. 按 index 匹配 (如果上面找不到)
         if (!target && typeof qid === 'number') {

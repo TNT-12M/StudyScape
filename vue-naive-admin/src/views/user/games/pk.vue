@@ -143,14 +143,7 @@ function useDemo() {
   bankInfo.value = '使用内置示例题'
 }
 
-/* ---------------- 好友挑战链接 ---------------- */
-function encodePayload(obj) {
-  const bytes = new TextEncoder().encode(JSON.stringify(obj))
-  let bin = ''
-  for (const b of bytes) bin += String.fromCharCode(b)
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
+/* ---------------- 好友挑战链接（兼容旧长链接） ---------------- */
 function decodePayload(str) {
   const b = String(str).replace(/-/g, '+').replace(/_/g, '/')
   const bin = atob(b + '='.repeat((4 - (b.length % 4)) % 4))
