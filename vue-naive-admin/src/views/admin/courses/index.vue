@@ -49,95 +49,7 @@
     </n-card>
 
     <!-- 新建 / 编辑课程 -->
-    <n-modal
-      v-model:show="showCourseModal"
-      preset="card"
-      :title="courseForm.id ? '编辑课程' : '新建课程'"
-      style="width: 780px; max-width: 94vw"
-      :mask-closable="false"
-    >
-      <n-spin :show="courseLoading">
-        <div class="modal-body">
-          <n-form :model="courseForm" label-placement="top">
-            <n-form-item label="课程标题" required>
-              <n-input v-model:value="courseForm.title" placeholder="例如：初中数学 · 有理数精讲" maxlength="120" show-count />
-            </n-form-item>
-            <n-form-item label="简介">
-              <n-input v-model:value="courseForm.summary" type="textarea" :rows="2" placeholder="一句话介绍课程" maxlength="300" show-count />
-            </n-form-item>
-            <n-form-item label="描述">
-              <n-input v-model:value="courseForm.description" type="textarea" :rows="3" placeholder="课程详细介绍" maxlength="2000" show-count />
-            </n-form-item>
-
-            <n-grid :cols="2" :x-gap="16" responsive="screen" item-responsive>
-              <n-gi span="2 m:1">
-                <n-form-item label="学科" required>
-                  <n-input v-model:value="courseForm.subject" placeholder="例如：数学" maxlength="30" />
-                </n-form-item>
-              </n-gi>
-              <n-gi span="2 m:1">
-                <n-form-item label="学段">
-                  <n-select v-model:value="courseForm.education_level" :options="levelOptions" />
-                </n-form-item>
-              </n-gi>
-              <n-gi span="2 m:1">
-                <n-form-item label="年级">
-                  <n-input v-model:value="courseForm.grade" placeholder="例如：七年级 / 高一" maxlength="20" />
-                </n-form-item>
-              </n-gi>
-              <n-gi span="2 m:1">
-                <n-form-item label="主题">
-                  <n-input v-model:value="courseForm.theme" placeholder="例如：同步提升" maxlength="60" />
-                </n-form-item>
-              </n-gi>
-              <n-gi span="2 m:1">
-                <n-form-item label="访问级别">
-                  <n-select v-model:value="courseForm.access_level" :options="accessOptions" />
-                </n-form-item>
-              </n-gi>
-              <n-gi span="2 m:1">
-                <n-form-item label="试看课时数">
-                  <n-input-number v-model:value="courseForm.trial_lessons" :min="0" :max="999" style="width: 100%" />
-                </n-form-item>
-              </n-gi>
-              <n-gi span="2 m:1">
-                <n-form-item label="状态">
-                  <n-select v-model:value="courseForm.status" :options="courseStatusOptions" />
-                </n-form-item>
-              </n-gi>
-              <n-gi span="2 m:1">
-                <n-form-item label="排序（越小越靠前）">
-                  <n-input-number v-model:value="courseForm.sort_order" :min="0" :max="100000" style="width: 100%" />
-                </n-form-item>
-              </n-gi>
-            </n-grid>
-
-            <n-form-item label="封面 URL">
-              <n-input v-model:value="courseForm.cover" placeholder="https://… 或 /uploads/…" maxlength="500" />
-            </n-form-item>
-            <n-form-item label="标签">
-              <n-dynamic-tags v-model:value="courseTags" />
-            </n-form-item>
-            <n-form-item label="关联知识点 ID">
-              <NSpace vertical style="width: 100%">
-                <n-dynamic-tags v-model:value="knowledgeIdTags" />
-                <span class="field-hint">输入知识点 ID 后回车，提交时转为数字数组；留空则解除全部关联</span>
-              </NSpace>
-            </n-form-item>
-          </n-form>
-        </div>
-      </n-spin>
-      <template #footer>
-        <NSpace justify="end">
-          <NButton @click="showCourseModal = false">
-            取消
-          </NButton>
-          <NButton type="primary" :loading="courseSaving" :disabled="courseLoading" @click="saveCourse">
-            保存
-          </NButton>
-        </NSpace>
-      </template>
-    </n-modal>
+    <CourseFormModal ref="courseModalRef" v-model:show="courseModalShow" @done="onCourseSaved" />
 
     <!-- 课时管理 -->
     <n-drawer v-model:show="showLessonDrawer" :width="drawerWidth" placement="right">
@@ -167,106 +79,7 @@
     </n-drawer>
 
     <!-- 新建 / 编辑课时 -->
-    <n-modal
-      v-model:show="showLessonModal"
-      preset="card"
-      :title="lessonForm.id ? '编辑课时' : '新增课时'"
-      style="width: 760px; max-width: 94vw"
-      :mask-closable="false"
-    >
-      <div class="modal-body">
-        <n-form :model="lessonForm" label-placement="top">
-          <n-form-item label="课时标题" required>
-            <n-input v-model:value="lessonForm.title" placeholder="例如：第一讲 · 正负数的意义" maxlength="120" show-count />
-          </n-form-item>
-          <n-form-item label="简介">
-            <n-input v-model:value="lessonForm.summary" type="textarea" :rows="2" placeholder="一句话介绍本课时" maxlength="300" show-count />
-          </n-form-item>
-          <n-form-item label="所属单元">
-            <n-input v-model:value="lessonForm.unit" placeholder="例如：第一单元 · 数与式（可留空）" maxlength="60" />
-          </n-form-item>
-          <n-form-item label="图文内容（支持 HTML）">
-            <n-input
-              v-model:value="lessonForm.content_html"
-              type="textarea"
-              :rows="8"
-              placeholder="支持基础 HTML，例如 &lt;p&gt;…&lt;/p&gt;、&lt;img src=&quot;…&quot;&gt;"
-            />
-          </n-form-item>
-
-          <n-grid :cols="2" :x-gap="16" responsive="screen" item-responsive>
-            <n-gi span="2 m:1">
-              <n-form-item label="时长（分钟）">
-                <n-input-number v-model:value="lessonForm.duration_minutes" :min="0" :max="600" style="width: 100%" />
-              </n-form-item>
-            </n-gi>
-            <n-gi span="2 m:1">
-              <n-form-item label="排序（越小越靠前）">
-                <n-input-number v-model:value="lessonForm.sort_order" :min="0" :max="100000" style="width: 100%" />
-              </n-form-item>
-            </n-gi>
-          </n-grid>
-
-          <n-form-item label="状态">
-            <n-select v-model:value="lessonForm.status" :options="lessonStatusOptions" style="width: 200px" />
-          </n-form-item>
-
-          <n-form-item label="视频">
-            <NSpace vertical style="width: 100%">
-              <NSpace align="center">
-                <n-upload
-                  :show-file-list="false"
-                  :custom-request="noopRequest"
-                  @before-upload="handleVideoBeforeUpload"
-                >
-                  <NButton :loading="videoUploading" :disabled="videoUploading">
-                    选择视频文件
-                  </NButton>
-                </n-upload>
-                <span class="field-hint">上传用途为 course，成功后自动填入 token</span>
-              </NSpace>
-              <n-input
-                v-model:value="lessonForm.video_token"
-                clearable
-                :maxlength="32"
-                placeholder="32 位视频 token，可手动粘贴"
-              />
-              <NSpace v-if="lessonForm.video_token" align="center">
-                <NTag size="small" type="success">
-                  已设置视频
-                </NTag>
-                <NButton size="tiny" text type="error" @click="lessonForm.video_token = ''">
-                  清空
-                </NButton>
-              </NSpace>
-            </NSpace>
-          </n-form-item>
-
-          <n-form-item label="课后练习题目 ID">
-            <NSpace vertical style="width: 100%">
-              <n-dynamic-tags v-model:value="lessonQuestionTags" />
-              <span class="field-hint">输入题目 ID 后回车，提交时转为数字数组</span>
-            </NSpace>
-          </n-form-item>
-          <n-form-item label="关联资料 ID">
-            <NSpace vertical style="width: 100%">
-              <n-dynamic-tags v-model:value="lessonMaterialTags" />
-              <span class="field-hint">讲义/试卷等资料中心文件 ID，学生可在课时页下载</span>
-            </NSpace>
-          </n-form-item>
-        </n-form>
-      </div>
-      <template #footer>
-        <NSpace justify="end">
-          <NButton @click="showLessonModal = false">
-            取消
-          </NButton>
-          <NButton type="primary" :loading="lessonSaving" @click="saveLesson">
-            保存
-          </NButton>
-        </NSpace>
-      </template>
-    </n-modal>
+    <LessonFormModal ref="lessonModalRef" v-model:show="lessonModalShow" @done="onLessonSaved" />
 
     <!-- 学习进度 -->
     <n-drawer v-model:show="showProgressDrawer" :width="drawerWidth" placement="right">
@@ -303,8 +116,9 @@
 import { NButton, NSpace, NTag } from 'naive-ui'
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import { courseApi } from '@/api/courses'
-import { phpKnowledgeApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store'
+import CourseFormModal from './components/CourseFormModal.vue'
+import LessonFormModal from './components/LessonFormModal.vue'
 
 const session = useSessionStore()
 const drawerWidth = 'min(920px, 94vw)'
@@ -323,24 +137,6 @@ const statusFilterOptions = [
   { label: '已发布', value: 'published' },
   { label: '已归档', value: 'archived' },
 ]
-const levelOptions = [
-  { label: '初中', value: 'junior' },
-  { label: '高中', value: 'senior' },
-]
-const accessOptions = [
-  { label: '免费', value: 'free' },
-  { label: 'VIP 专区', value: 'vip' },
-]
-const courseStatusOptions = [
-  { label: '草稿', value: 'draft' },
-  { label: '已发布', value: 'published' },
-  { label: '已归档', value: 'archived' },
-]
-const lessonStatusOptions = [
-  { label: '草稿', value: 'draft' },
-  { label: '已发布', value: 'published' },
-]
-
 const COURSE_STATUS_MAP = {
   draft: { label: '草稿', type: 'default' },
   published: { label: '已发布', type: 'success' },
@@ -388,19 +184,6 @@ function formatSeconds(value) {
   if (minutes)
     return `${minutes} 分 ${rest} 秒`
   return `${rest} 秒`
-}
-
-function normalizeIdList(list) {
-  const seen = new Set()
-  const out = []
-  for (const item of list || []) {
-    const id = Number(String(item).trim())
-    if (!Number.isInteger(id) || id <= 0 || seen.has(id))
-      continue
-    seen.add(id)
-    out.push(id)
-  }
-  return out
 }
 
 function confirmDialog({ title, content, positiveText = '确定', type = 'warning' }) {
@@ -510,150 +293,19 @@ function handlePageChange(value) {
 }
 
 // ===== 课程表单 =====
-const showCourseModal = ref(false)
-const courseLoading = ref(false)
-const courseSaving = ref(false)
-const courseTags = ref([])
-const knowledgeIdTags = ref([])
-const courseForm = reactive({
-  id: 0,
-  title: '',
-  summary: '',
-  description: '',
-  subject: '',
-  education_level: 'junior',
-  grade: '',
-  cover: '',
-  theme: '',
-  access_level: 'free',
-  trial_lessons: 0,
-  status: 'draft',
-  sort_order: 0,
-})
-
-function resetCourseForm() {
-  Object.assign(courseForm, {
-    id: 0,
-    title: '',
-    summary: '',
-    description: '',
-    subject: '',
-    education_level: 'junior',
-    grade: '',
-    cover: '',
-    theme: '',
-    access_level: 'free',
-    trial_lessons: 0,
-    status: 'draft',
-    sort_order: 0,
-  })
-  courseTags.value = []
-  knowledgeIdTags.value = []
-}
-
-function fillCourseForm(course = {}, knowledgeIds = []) {
-  Object.assign(courseForm, {
-    id: Number(course.id) || 0,
-    title: course.title || '',
-    summary: course.summary || '',
-    description: course.description || '',
-    subject: course.subject || '',
-    education_level: course.education_level || 'junior',
-    grade: course.grade || '',
-    cover: course.cover || '',
-    theme: course.theme || '',
-    access_level: course.access_level === 'vip' ? 'vip' : 'free',
-    trial_lessons: Number(course.trial_lessons) || 0,
-    status: course.status || 'draft',
-    sort_order: Number(course.sort_order) || 0,
-  })
-  courseTags.value = Array.isArray(course.tags) ? course.tags.map(item => String(item)) : []
-  knowledgeIdTags.value = (knowledgeIds || []).map(id => String(id))
-}
-
-let courseEditSeq = 0
+const courseModalRef = ref(null)
+const courseModalShow = ref(false)
 
 function openCreate() {
-  courseEditSeq += 1
-  resetCourseForm()
-  showCourseModal.value = true
+  courseModalRef.value?.open()
 }
 
-async function openEdit(row) {
-  const seq = ++courseEditSeq
-  resetCourseForm()
-  Object.assign(courseForm, {
-    id: Number(row.id) || 0,
-    title: row.title || '',
-    summary: row.summary || '',
-    subject: row.subject || '',
-    education_level: row.education_level || 'junior',
-    grade: row.grade || '',
-    cover: row.cover || '',
-    theme: row.theme || '',
-    access_level: row.access_level === 'vip' ? 'vip' : 'free',
-    trial_lessons: Number(row.trial_lessons) || 0,
-    status: row.status || 'draft',
-    sort_order: Number(row.sort_order) || 0,
-  })
-  courseTags.value = Array.isArray(row.tags) ? row.tags.map(item => String(item)) : []
-  showCourseModal.value = true
-  courseLoading.value = true
-  try {
-    const res = await courseApi.adminGet(row.id)
-    if (seq !== courseEditSeq)
-      return
-    const data = res.data || {}
-    fillCourseForm(data.course || {}, data.knowledge_point_ids || [])
-  }
-  catch (e) {
-    if (seq === courseEditSeq)
-      $message.error(e.message || '请求失败')
-  }
-  finally {
-    if (seq === courseEditSeq)
-      courseLoading.value = false
-  }
+function openEdit(row) {
+  courseModalRef.value?.open(row)
 }
 
-async function saveCourse() {
-  if (!courseForm.title.trim()) {
-    $message.warning('请填写课程标题')
-    return
-  }
-  if (!courseForm.subject.trim()) {
-    $message.warning('请填写课程学科')
-    return
-  }
-  courseSaving.value = true
-  try {
-    await courseApi.adminSave({
-      id: courseForm.id || undefined,
-      title: courseForm.title.trim(),
-      summary: courseForm.summary,
-      description: courseForm.description,
-      subject: courseForm.subject.trim(),
-      education_level: courseForm.education_level,
-      grade: courseForm.grade,
-      cover: courseForm.cover,
-      theme: courseForm.theme,
-      tags: courseTags.value.map(item => String(item).trim()).filter(Boolean),
-      access_level: courseForm.access_level,
-      trial_lessons: Number(courseForm.trial_lessons) || 0,
-      status: courseForm.status,
-      sort_order: Number(courseForm.sort_order) || 0,
-      knowledge_point_ids: normalizeIdList(knowledgeIdTags.value),
-    })
-    $message.success('课程已保存')
-    showCourseModal.value = false
-    await loadList()
-  }
-  catch (e) {
-    $message.error(e.message || '请求失败')
-  }
-  finally {
-    courseSaving.value = false
-  }
+async function onCourseSaved() {
+  await loadList()
 }
 
 async function archiveCourse(row) {
@@ -758,106 +410,20 @@ function refreshLessons() {
 }
 
 // ===== 课时表单 =====
-const showLessonModal = ref(false)
-const lessonSaving = ref(false)
-const videoUploading = ref(false)
-const lessonQuestionTags = ref([])
-const lessonMaterialTags = ref([])
-const lessonForm = reactive({
-  id: 0,
-  course_id: 0,
-  title: '',
-  summary: '',
-  unit: '',
-  content_html: '',
-  video_token: '',
-  duration_minutes: 0,
-  sort_order: 0,
-  status: 'draft',
-})
-
-function resetLessonForm(courseId) {
-  Object.assign(lessonForm, {
-    id: 0,
-    course_id: courseId || 0,
-    title: '',
-    summary: '',
-    unit: '',
-    content_html: '',
-    video_token: '',
-    duration_minutes: 0,
-    sort_order: 0,
-    status: 'draft',
-  })
-  lessonQuestionTags.value = []
-  lessonMaterialTags.value = []
-}
+const lessonModalRef = ref(null)
+const lessonModalShow = ref(false)
 
 function openLessonCreate() {
-  resetLessonForm(lessonCourse.value?.id)
-  lessonForm.sort_order = lessons.value.length
-  showLessonModal.value = true
+  lessonModalRef.value?.open({ courseId: lessonCourse.value?.id, sortOrder: lessons.value.length })
 }
 
 function openLessonEdit(row) {
-  Object.assign(lessonForm, {
-    id: Number(row.id) || 0,
-    course_id: Number(row.course_id) || lessonCourse.value?.id || 0,
-    title: row.title || '',
-    summary: row.summary || '',
-    unit: row.unit || '',
-    content_html: row.content_html || '',
-    video_token: row.video_token || '',
-    duration_minutes: Number(row.duration_minutes) || 0,
-    sort_order: Number(row.sort_order) || 0,
-    status: row.status === 'published' ? 'published' : 'draft',
-  })
-  lessonQuestionTags.value = (row.question_ids || []).map(id => String(id))
-  lessonMaterialTags.value = (row.material_ids || []).map(id => String(id))
-  showLessonModal.value = true
+  lessonModalRef.value?.open({ courseId: lessonCourse.value?.id, lesson: row })
 }
 
-async function saveLesson() {
-  if (!lessonForm.course_id) {
-    $message.warning('缺少所属课程')
-    return
-  }
-  if (!lessonForm.title.trim()) {
-    $message.warning('请填写课时标题')
-    return
-  }
-  const token = String(lessonForm.video_token || '').trim().toLowerCase()
-  if (token && !/^[a-f0-9]{32}$/.test(token)) {
-    $message.warning('视频标识须为 32 位十六进制 token')
-    return
-  }
-  lessonSaving.value = true
-  try {
-    await courseApi.adminLessonSave({
-      id: lessonForm.id || undefined,
-      course_id: lessonForm.course_id,
-      title: lessonForm.title.trim(),
-      summary: lessonForm.summary,
-      unit: lessonForm.unit,
-      content_html: lessonForm.content_html,
-      video_token: token,
-      duration_minutes: Number(lessonForm.duration_minutes) || 0,
-      sort_order: Number(lessonForm.sort_order) || 0,
-      status: lessonForm.status,
-      question_ids: normalizeIdList(lessonQuestionTags.value),
-      material_ids: normalizeIdList(lessonMaterialTags.value),
-    })
-    $message.success('课时已保存')
-    showLessonModal.value = false
-    await loadLessons(lessonForm.course_id)
-    await loadList()
-  }
-  catch (e) {
-    $message.error(e.message || '请求失败')
-  }
-  finally {
-    lessonSaving.value = false
-  }
+async function onLessonSaved(courseId) {
+  await loadLessons(courseId)
+  await loadList()
 }
 
 async function deleteLesson(row) {
@@ -878,33 +444,6 @@ async function deleteLesson(row) {
   catch (e) {
     $message.error(e.message || '请求失败')
   }
-}
-
-function noopRequest() {}
-
-async function handleVideoBeforeUpload({ file } = {}) {
-  const raw = file?.file
-  if (!raw)
-    return false
-  videoUploading.value = true
-  try {
-    const res = await phpKnowledgeApi.uploadMedia(raw, 'course')
-    const token = String(res.data?.token || '').trim().toLowerCase()
-    if (!token) {
-      $message.error('上传成功但未返回视频标识')
-    }
-    else {
-      lessonForm.video_token = token
-      $message.success('视频已上传')
-    }
-  }
-  catch (e) {
-    $message.error(e.message || '视频上传失败')
-  }
-  finally {
-    videoUploading.value = false
-  }
-  return false
 }
 
 // ===== 学习进度 =====
@@ -989,16 +528,5 @@ onMounted(loadList)
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
-}
-
-.modal-body {
-  max-height: 68vh;
-  overflow: auto;
-  padding-right: 6px;
-}
-
-.field-hint {
-  font-size: 12px;
-  color: var(--app-text-3);
 }
 </style>
