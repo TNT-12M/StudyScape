@@ -54,6 +54,53 @@ if (!function_exists('_bridge_storage')) {
     }
 
     /** 文件 → base64 + SHA256 */
+    function _bridge_storage_download(array $body, string $tmpPath, string $expectedSha = ''): array {
+        $fh = @fopen($tmpPath, 'w+b');
+        if (!$fh) return ['ok' => false, 'status' => 0, 'error' => '无法创建下载临时文件'];
+
+        $headers = [];
+        $ch = curl_init('http://127.0.0.1:1201/storage/retrieve');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_FILE => $fh,
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$headers): int {
+                $pos = strpos($line, ':');
+                if ($pos !== false) {
+                    $headers[strtolower(trim(substr($line, 0, $pos)))] = trim(substr($line, $pos + 1));
+                }
+                return strlen($line);
+            },
+            CURLOPT_TIMEOUT => 190,
+            CURLOPT_CONNECTTIMEOUT => 5,
+        ]);
+        $ok = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        fflush($fh);
+        fclose($fh);
+
+        if ($ok === false || $status < 200 || $status >= 300) {
+            @unlink($tmpPath);
+            return ['ok' => false, 'status' => $status, 'error' => $error ?: "存储后端返回 HTTP {$status}"];
+        }
+
+        $actualSize = (int)(filesize($tmpPath) ?: 0);
+        $headerSize = filter_var($headers['x-storage-size'] ?? null, FILTER_VALIDATE_INT);
+        $headerSha = strtolower((string)($headers['x-storage-sha256'] ?? ''));
+        $actualSha = hash_file('sha256', $tmpPath);
+        if ($headerSize === false || $headerSize < 0 || $actualSize !== $headerSize
+            || !preg_match('/^[a-f0-9]{64}$/', $headerSha) || !hash_equals($headerSha, $actualSha)
+            || ($expectedSha !== '' && !hash_equals(strtolower($expectedSha), $actualSha))) {
+            @unlink($tmpPath);
+            return ['ok' => false, 'status' => 502, 'error' => '下载文件大小或 SHA256 校验失败'];
+        }
+        return ['ok' => true, 'status' => $status, 'size' => $actualSize, 'sha256' => $actualSha];
+    }
+
+    /** 文件 → base64 + SHA256 */
     function _file_b64_sha(string $absPath): array {
         $raw = file_get_contents($absPath);
         return [base64_encode($raw), hash('sha256', $raw), strlen($raw)];
