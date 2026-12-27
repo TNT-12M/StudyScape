@@ -74,6 +74,7 @@
 - 学习记录体验：`AttemptTable` 增加加载态（加载时不再先闪「暂无数据」）、可定制空状态文案（考试历史 / 刷题历史各自提示）以及超过 10 条时自动分页；学习记录、在线考试、自由刷题三处调用同步传入 loading 状态。
 - 空状态与移动端触控：题库浏览、资料中心在筛选无结果时显示引导文案与「清除筛选」按钮；登录/注册页进入自动聚焦账号输入框；触屏设备（`pointer: coarse`）下放大 `small` 按钮、分页项与标签页的点击区域。
 - 前端公共工具抽取：新增 `utils/format.js`（`formatFileSize`、`optionLetter`、`materialRequestTagType`）与 `utils/clipboard.js`（`copyToClipboard`，复制失败时提示改为明确错误），`utils/knowledge.js` 增加 `isInternalMediaUrl`；17 个页面/组件中重复的本地实现统一改为引用公共工具（净减约 119 行）。
+- 审核中心页拆分：`views/admin/audit/index.vue`（1098 → 937 行）的标签编辑与教材单元编辑弹窗拆为 `components/TagEditModal.vue`、`UnitEditModal.vue`，与运营中心弹窗保持同一 `ref.open()` / `@done` 模式。
 - 修复知识模块 16 个已实现但未在路由接线的 action（笔记、收藏、复习、批量导入/发布/关联、覆盖度、转码状态等），前端调用不再返回「未知操作」。
 
 ## [0.1.0] - 2026-12-19
