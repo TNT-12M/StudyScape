@@ -95,6 +95,8 @@
           <n-tab-pane name="history" tab="我的刷题历史">
             <AttemptTable
               :attempts="practiceAttempts"
+              :loading="loading"
+              empty-text="还没有刷题记录"
               @resume="resumeAttempt"
               @result="showResult"
             />

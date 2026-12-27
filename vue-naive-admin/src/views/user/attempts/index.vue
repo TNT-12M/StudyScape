@@ -10,6 +10,7 @@
         <n-tab-pane name="all" tab="全部记录">
           <AttemptTable
             :attempts="attempts"
+            :loading="loading"
             @resume="resume"
             @result="showResult"
           />
@@ -17,6 +18,8 @@
         <n-tab-pane name="exam" tab="组卷考试">
           <AttemptTable
             :attempts="examAttempts"
+            :loading="loading"
+            empty-text="还没有参加考试"
             @resume="resume"
             @result="showResult"
           />
@@ -24,6 +27,8 @@
         <n-tab-pane name="practice" tab="自由刷题">
           <AttemptTable
             :attempts="practiceAttempts"
+            :loading="loading"
+            empty-text="还没有刷题记录"
             @resume="resume"
             @result="showResult"
           />
