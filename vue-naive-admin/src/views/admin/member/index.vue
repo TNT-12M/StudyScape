@@ -165,7 +165,7 @@ const columns = [
     title: '激活码',
     key: 'code_masked',
     width: 150,
-    render: row => h('span', { style: 'font-family:monospace;font-size:12px;color:var(--n-text-color-3)' }, row.code_masked || '-'),
+    render: row => h('span', { style: 'font-family:monospace;font-size:12px;color:var(--app-text-3)' }, row.code_masked || '-'),
   },
   { title: '码过期时间', key: 'code_expires_at', width: 160 },
   { title: '创建时间', key: 'created_at', width: 160 },
