@@ -206,8 +206,15 @@ const auditPagination = reactive({
   itemCount: 0,
   showSizePicker: true,
   pageSizes: [10, 20, 50],
-  onChange: (page) => { auditPagination.page = page; loadAuditLogs() },
-  onUpdatePageSize: (size) => { auditPagination.pageSize = size; auditPagination.page = 1; loadAuditLogs() },
+  onChange: (page) => {
+    auditPagination.page = page
+    loadAuditLogs()
+  },
+  onUpdatePageSize: (size) => {
+    auditPagination.pageSize = size
+    auditPagination.page = 1
+    loadAuditLogs()
+  },
 })
 
 const apiEndpoint = computed(() => serviceInfo.value.api_url || serviceInfo.value.api_endpoint || serviceInfo.value.endpoint || defaultApiEndpoint)
