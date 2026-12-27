@@ -67,6 +67,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { phpQuestionsApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store'
+import { copyToClipboard as copyText } from '@/utils/clipboard'
 
 const route = useRoute()
 const router = useRouter()
@@ -149,24 +150,6 @@ function decodePayload(str) {
   const bin = atob(b + '='.repeat((4 - (b.length % 4)) % 4))
   const bytes = Uint8Array.from(bin, c => c.charCodeAt(0))
   return JSON.parse(new TextDecoder().decode(bytes))
-}
-
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  }
-  catch {
-    const ta = document.createElement('textarea')
-    ta.value = text
-    ta.style.position = 'fixed'
-    ta.style.opacity = '0'
-    document.body.appendChild(ta)
-    ta.select()
-    const ok = document.execCommand('copy')
-    ta.remove()
-    return ok
-  }
 }
 
 async function copyChallenge() {

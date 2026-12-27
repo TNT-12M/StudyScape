@@ -103,6 +103,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { phpWrongBookApi } from '@/api/php-modules'
+import { optionLetter as letter } from '@/utils/format'
 import {
   answerIsFilled,
   blankCount,
@@ -159,10 +160,6 @@ watch(
       retrying.value = false
   },
 )
-
-function letter(index) {
-  return String.fromCharCode(65 + index)
-}
 
 function update(value) {
   answer.value = value

@@ -321,6 +321,7 @@ import DailyQuote from '@/components/common/DailyQuote.vue'
 import { useAppStore, useSessionStore } from '@/store'
 import { buildDistributionPieOption, MATERIAL_PIE_COLORS, QUESTION_PIE_COLORS } from '@/utils/chartOptions'
 import { createThemeColorReader } from '@/utils/cssVar'
+import { formatFileSize as formatSize } from '@/utils/format'
 
 use([CanvasRenderer, LineChart, PieChart, BarChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent])
 
@@ -996,18 +997,6 @@ function downloadLogs() {
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
   $message.success('日志文件已下载')
-}
-
-function formatSize(bytes) {
-  if (!bytes)
-    return '0 B'
-  if (bytes < 1024)
-    return `${bytes} B`
-  if (bytes < 1024 * 1024)
-    return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1024 * 1024 * 1024)
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
 }
 
 // 管理员才加载安全数据

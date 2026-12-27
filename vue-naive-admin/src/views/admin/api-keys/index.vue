@@ -140,6 +140,7 @@
 import { NButton, NSpace, NTag } from 'naive-ui'
 import { computed, h, onMounted, ref } from 'vue'
 import { phpQuestionApiKeyApi } from '@/api/php-modules'
+import { copyToClipboard } from '@/utils/clipboard'
 
 const defaultApiEndpoint = new URL('/question-api.php', window.location.origin).href
 const defaultDocsUrl = defaultApiEndpoint
@@ -354,18 +355,11 @@ function toggleKey(row) {
 async function copyText(text, label) {
   if (!text)
     return
-  try {
-    await navigator.clipboard.writeText(text)
-  }
-  catch {
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    document.body.appendChild(textarea)
-    textarea.select()
-    document.execCommand('copy')
-    document.body.removeChild(textarea)
-  }
-  $message.success(`${label}已复制`)
+  const ok = await copyToClipboard(text)
+  if (ok)
+    $message.success(`${label}已复制`)
+  else
+    $message.error('复制失败，请手动复制')
 }
 
 function clearCreatedKey() {

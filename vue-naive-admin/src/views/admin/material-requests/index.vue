@@ -152,6 +152,7 @@
 import { NButton, NTag } from 'naive-ui'
 import { h, onMounted, reactive, ref } from 'vue'
 import { phpMaterialRequestApi } from '@/api/php-modules'
+import { materialRequestTagType as tagType } from '@/utils/format'
 
 const message = window.$message
 const items = ref([])
@@ -237,16 +238,6 @@ function levelLabel(v) {
 function statusLabel(v) {
   return statusOptions.find(o => o.value === v)?.label || v || '待处理'
 }
-function tagType(v) {
-  if (v === 'fulfilled')
-    return 'success'
-  if (v === 'processing')
-    return 'warning'
-  if (v === 'rejected')
-    return 'error'
-  return 'info'
-}
-
 function openDetail(row) {
   selected.value = row
   Object.assign(editForm, { id: row.id, admin_note: row.admin_note || '' })
