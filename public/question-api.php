@@ -14,12 +14,46 @@ require_once __DIR__ . '/php/core/06_db_utils.php';
 require_once __DIR__ . '/php/core/10_json_and_sanitize.php';
 require_once __DIR__ . '/php/modules/23_question_api.php';
 
-function questionApiResponse(int $status, bool $success, string $message, $data = null): void {
+function questionApiResponse(int $status, bool $success, string $message, $data = null, int $cacheSeconds = 0): void {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
+    header($cacheSeconds > 0 ? "Cache-Control: public, max-age={$cacheSeconds}" : 'Cache-Control: no-store');
     echo json_encode(['success' => $success, 'message' => $message, 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+function questionApiPublicStats(SQLite3 $db, int $ttl = 60): array {
+    $path = studyscape_root() . '/runtime/cache/public_stats.json';
+    $mtime = @filemtime($path);
+    if ($mtime !== false && $mtime >= time() - $ttl) {
+        $cached = json_decode((string)@file_get_contents($path), true);
+        if (is_array($cached)) return $cached;
+    }
+
+    $data = [
+        'online_users' => (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM users WHERE last_seen_at IS NOT NULL AND last_seen_at >= datetime('now','-10 minutes')")['c'] ?? 0),
+        'questions' => [
+            'total' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM questions')['c'] ?? 0),
+            'subjects' => (int)(dbFetchOne($db, "SELECT COUNT(DISTINCT subject) AS c FROM questions WHERE subject IS NOT NULL AND subject <> ''")['c'] ?? 0),
+        ],
+        'materials' => [
+            'total' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM materials')['c'] ?? 0),
+            'downloads' => (int)(dbFetchOne($db, 'SELECT COALESCE(SUM(downloads), 0) AS c FROM materials')['c'] ?? 0),
+        ],
+        'practice' => [
+            'questions_answered' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM exam_answers')['c'] ?? 0),
+            'attempts' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM exam_attempts')['c'] ?? 0),
+        ],
+        'online_window_minutes' => 10,
+        'cached_seconds' => $ttl,
+    ];
+
+    $dir = dirname($path);
+    if ((is_dir($dir) || @mkdir($dir, 0750, true)) && ($json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) !== false) {
+        $tmp = @tempnam($dir, 'public_stats.');
+        if ($tmp !== false && (@file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $path))) @unlink($tmp);
+    }
+    return $data;
 }
 
 function questionApiMarkdown(): string {
@@ -27,6 +61,33 @@ function questionApiMarkdown(): string {
 # StudyScape 题库 API
 
 题库业务接口支持以下两种 Bearer 鉴权方式；凭据无效或缺失时返回 HTTP `401`，凭据有效但缺少接口权限时返回 HTTP `403`。
+
+## 公开站点统计（无需鉴权）
+
+- 地址：`GET https://x9b1.cc/question-api.php?action=stats`
+- 普通用户、软件和脚本均可直接调用，无需登录 Token 或 API Key
+- 数据最多缓存 60 秒
+- 仅返回可公开的聚合数据：最近 10 分钟在线用户数、题目总数和科目数、资料总数和累计下载数、刷题量和练习次数
+- 不返回用户总数、待处理反馈、今日/近 7 日浏览量或访客数，也不返回用户、IP 等明细
+
+```bash
+curl "https://x9b1.cc/question-api.php?action=stats"
+```
+
+```json
+{
+  "success": true,
+  "message": "公开统计获取成功",
+  "data": {
+    "online_users": 0,
+    "questions": { "total": 136000, "subjects": 9 },
+    "materials": { "total": 5162, "downloads": 110 },
+    "practice": { "questions_answered": 184, "attempts": 26 },
+    "online_window_minutes": 10,
+    "cached_seconds": 60
+  }
+}
+```
 
 ## 方式 A：root 账号登录 Token
 
@@ -232,6 +293,14 @@ MD;
 }
 
 $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'stats') {
+    try {
+        questionApiResponse(200, true, '公开统计获取成功', questionApiPublicStats($db), 60);
+    } catch (Throwable $e) {
+        error_log('public stats query failed: ' . $e->getMessage());
+        questionApiResponse(500, false, '公开统计获取失败，请稍后重试');
+    }
+}
 if ($method === 'GET' && (string)($_GET['action'] ?? '') === 'questions') {
     $apiKey = questionApiAuthenticate($db);
     if (!$apiKey) {
