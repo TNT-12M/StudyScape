@@ -19,7 +19,12 @@
 
     <div class="guide-body">
       <div class="step-dots">
-        <span v-for="(_, i) in steps" :key="i" class="dot" :class="{ active: i === index }" />
+        <span
+          v-for="(_, i) in steps"
+          :key="i"
+          class="dot"
+          :class="{ active: i === index }"
+        />
       </div>
       <div class="step-card">
         <span class="step-no">第 {{ index + 1 }} 步 / 共 {{ steps.length }} 步</span>
@@ -38,7 +43,7 @@
             上一步
           </NButton>
           <NButton type="primary" @click="next">
-            {{ isLast ? '开始使用' : '下一步' }}
+            {{ isLast ? "开始使用" : "下一步" }}
           </NButton>
         </NSpace>
       </div>
@@ -59,9 +64,13 @@ const videoUrl = ref('')
 const platform = usePlatformStore()
 const INTRO_SEEN_KEY = 'ss_intro_seen_v1'
 
-const currentStep = computed(() => steps.value[index.value] || { title: '', content: '' })
+const currentStep = computed(
+  () => steps.value[index.value] || { title: '', content: '' },
+)
 const isLast = computed(() => index.value >= steps.value.length - 1)
-const isVideoFile = computed(() => /\.(?:mp4|webm|ogg)(?:\?|$)/i.test(videoUrl.value))
+const isVideoFile = computed(() =>
+  /\.(?:mp4|webm|ogg)(?:\?|$)/i.test(videoUrl.value),
+)
 
 async function loadState() {
   try {
@@ -73,25 +82,57 @@ async function loadState() {
     const data = result.data || {}
     if (data.seen)
       return
-    const configured = Array.isArray(data.steps) ? data.steps.filter(s => s && (s.title || s.content)) : []
+    const configured = Array.isArray(data.steps)
+      ? data.steps.filter(s => s && (s.title || s.content))
+      : []
     steps.value = configured.length ? configured : defaultIntroSteps()
     videoUrl.value = String(data.video_url || '')
     index.value = 0
     // 后台开启引导时按 guide 状态展示；未开启时每个浏览器只弹一次新用户介绍
-    const locallySeen = (() => { try { return localStorage.getItem(INTRO_SEEN_KEY) === '1' } catch { return false } })()
+    const locallySeen = (() => {
+      try {
+        return localStorage.getItem(INTRO_SEEN_KEY) === '1'
+      }
+      catch {
+        return false
+      }
+    })()
     if (steps.value.length && (data.enabled || !locallySeen))
       show.value = true
   }
-  catch { /* 引导失败不阻断用户端 */ }
+  catch {
+    /* 引导失败不阻断用户端 */
+  }
 }
 
 function defaultIntroSteps() {
   return [
-    { title: '欢迎来到学境', content: platform.introText || '题库刷题、知识点学习、在线考试与资料中心都已开放。' },
-    { title: '学科与内容', content: '覆盖语文、数学、英语、物理、化学、生物、政治、历史、地理等学科，按初中/高中分学段。题库支持难度、标签与教材单元筛选。' },
-    { title: '学习路径', content: '刷题 → 看解析 → 加入错题本；知识点学习支持资料、题目与真人讲解；资料中心可下载讲义与试卷。' },
-    { title: '积分与 VIP', content: '签到、上传、有效反馈都能获得积分；积分可在 VIP 中心兑换权益。普通用户每天也有免费额度，VIP 可享更多次数与专区资料。' },
-    { title: '遇到问题', content: '右下角的「开发者反馈」可以直接联系管理员；个人资料页可以查看免责声明、身份标识与壁纸设置。' },
+    {
+      title: '欢迎来到学境',
+      content:
+        platform.introText
+        || '题库刷题、知识点学习、在线考试与资料中心都已开放。',
+    },
+    {
+      title: '学科与内容',
+      content:
+        '覆盖语文、数学、英语、物理、化学、生物、政治、历史、地理等学科，按初中/高中分学段。题库支持难度、标签与教材单元筛选。',
+    },
+    {
+      title: '学习路径',
+      content:
+        '刷题 → 看解析 → 加入错题本；知识点学习支持资料、题目与真人讲解；资料中心可下载讲义与试卷。',
+    },
+    {
+      title: '积分与 VIP',
+      content:
+        '签到、上传、有效反馈都能获得积分；积分可在 VIP 中心兑换权益。普通用户每天也有免费额度，VIP 可享更多次数与专区资料。',
+    },
+    {
+      title: '遇到问题',
+      content:
+        '右下角的「开发者反馈」可以直接联系管理员；个人资料页可以查看免责声明、身份标识与壁纸设置。',
+    },
   ]
 }
 
@@ -103,11 +144,18 @@ function next() {
 
 async function finish() {
   show.value = false
-  try { localStorage.setItem(INTRO_SEEN_KEY, '1') } catch { /* 忽略隐私模式 */ }
+  try {
+    localStorage.setItem(INTRO_SEEN_KEY, '1')
+  }
+  catch {
+    /* 忽略隐私模式 */
+  }
   try {
     await phpSettingsApi.guideDone()
   }
-  catch { /* 记录失败不阻断 */ }
+  catch {
+    /* 记录失败不阻断 */
+  }
 }
 
 onMounted(loadState)

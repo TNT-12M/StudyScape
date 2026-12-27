@@ -47,26 +47,42 @@
         <n-grid :cols="4" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
           <n-gi span="2 m:1">
             <div class="month-stat">
-              <div class="month-value">{{ platformStats.totals?.online ?? 0 }}</div>
-              <div class="month-label">当前在线</div>
+              <div class="month-value">
+                {{ platformStats.totals?.online ?? 0 }}
+              </div>
+              <div class="month-label">
+                当前在线
+              </div>
             </div>
           </n-gi>
           <n-gi span="2 m:1">
             <div class="month-stat">
-              <div class="month-value">{{ platformStats.totals?.today_uv ?? 0 }} / {{ platformStats.totals?.today_pv ?? 0 }}</div>
-              <div class="month-label">今日访客 / 浏览</div>
+              <div class="month-value">
+                {{ platformStats.totals?.today_uv ?? 0 }} / {{ platformStats.totals?.today_pv ?? 0 }}
+              </div>
+              <div class="month-label">
+                今日访客 / 浏览
+              </div>
             </div>
           </n-gi>
           <n-gi span="2 m:1">
             <div class="month-stat">
-              <div class="month-value">{{ platformStats.totals?.vip_users ?? 0 }}</div>
-              <div class="month-label">VIP 用户</div>
+              <div class="month-value">
+                {{ platformStats.totals?.vip_users ?? 0 }}
+              </div>
+              <div class="month-label">
+                VIP 用户
+              </div>
             </div>
           </n-gi>
           <n-gi span="2 m:1">
             <div class="month-stat">
-              <div class="month-value">{{ pendingAudit }}</div>
-              <div class="month-label">待审核内容</div>
+              <div class="month-value">
+                {{ pendingAudit }}
+              </div>
+              <div class="month-label">
+                待审核内容
+              </div>
             </div>
           </n-gi>
         </n-grid>
@@ -303,8 +319,8 @@ import { phpAdminApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import DailyQuote from '@/components/common/DailyQuote.vue'
 import { useAppStore, useSessionStore } from '@/store'
-import { createThemeColorReader } from '@/utils/cssVar'
 import { buildDistributionPieOption, MATERIAL_PIE_COLORS, QUESTION_PIE_COLORS } from '@/utils/chartOptions'
+import { createThemeColorReader } from '@/utils/cssVar'
 
 use([CanvasRenderer, LineChart, PieChart, BarChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent])
 
@@ -404,13 +420,13 @@ const trendOption = computed(() => {
       data: dates,
       boundaryGap: false,
       axisLine: { lineStyle: { color: 'rgba(23, 23, 23, 0.12)' } },
-        axisLabel: { color: chartColor('--app-text-3', '#767c82'), fontSize: 12 },
+      axisLabel: { color: chartColor('--app-text-3', '#767c82'), fontSize: 12 },
       axisTick: { show: false },
     },
     yAxis: {
       type: 'value',
       splitLine: { lineStyle: { color: 'rgba(23, 23, 23, 0.06)', type: 'dashed' } },
-        axisLabel: { color: chartColor('--app-text-3', '#767c82'), fontSize: 12 },
+      axisLabel: { color: chartColor('--app-text-3', '#767c82'), fontSize: 12 },
       axisLine: { show: false },
       axisTick: { show: false },
     },

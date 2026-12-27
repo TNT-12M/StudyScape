@@ -7,7 +7,7 @@
  --------------------------------->
 
 <template>
-  <main class="cus-scroll h-full flex-col flex-1 app-page" :class="{ 'app-page--wallpaper': hasWallpaper }">
+  <main class="cus-scroll app-page h-full flex-col flex-1" :class="{ 'app-page--wallpaper': hasWallpaper }">
     <main :class="{ 'flex-1': full }" class="app-page-body m-2 md:m-12">
       <slot />
     </main>

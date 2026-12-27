@@ -9,11 +9,15 @@
             </n-alert>
             <n-space align="center">
               <n-select v-model:value="importStatus" :options="statusOptions" style="width: 160px" />
-              <n-button size="small" secondary @click="fillSample">填入 JSON 示例</n-button>
+              <n-button size="small" secondary @click="fillSample">
+                填入 JSON 示例
+              </n-button>
               <span class="muted">单次最多 200 条</span>
             </n-space>
             <n-input v-model:value="importPayload" type="textarea" :rows="12" placeholder="粘贴 CSV 或 JSON..." />
-            <n-button type="primary" :loading="importing" @click="doImport">开始导入</n-button>
+            <n-button type="primary" :loading="importing" @click="doImport">
+              开始导入
+            </n-button>
             <n-alert v-if="importResult" :type="importResult.failed ? 'warning' : 'success'" :bordered="false">
               {{ importResult.message }}
               <div v-if="importResult.errors?.length" class="muted">
@@ -38,7 +42,9 @@
               max-tag-count="responsive"
             />
             <n-space align="center">
-              <n-button secondary :loading="draftsLoading" @click="loadDrafts">刷新草稿</n-button>
+              <n-button secondary :loading="draftsLoading" @click="loadDrafts">
+                刷新草稿
+              </n-button>
               <n-button type="primary" :loading="publishing" :disabled="!publishIds.length" @click="doPublish">
                 批量发布
               </n-button>
@@ -53,7 +59,9 @@
             </n-alert>
             <n-input v-model:value="linkKnowledgeIds" type="textarea" :rows="4" placeholder="知识点 ID，例如：1, 2, 3" />
             <n-input v-model:value="linkQuestionIds" type="textarea" :rows="4" placeholder="题目 ID，例如：101, 102, 103" />
-            <n-button type="primary" :loading="linking" @click="doLink">批量关联</n-button>
+            <n-button type="primary" :loading="linking" @click="doLink">
+              批量关联
+            </n-button>
             <n-alert v-if="linkResult" type="success" :bordered="false">
               {{ linkResult.message }}
             </n-alert>
@@ -63,7 +71,9 @@
         <n-tab-pane name="coverage" tab="覆盖度">
           <n-space vertical :size="12">
             <n-space align="center">
-              <n-button secondary :loading="coverageLoading" @click="loadCoverage">刷新覆盖度</n-button>
+              <n-button secondary :loading="coverageLoading" @click="loadCoverage">
+                刷新覆盖度
+              </n-button>
               <span class="muted">按学科 / 学段 / 状态统计</span>
             </n-space>
             <n-data-table

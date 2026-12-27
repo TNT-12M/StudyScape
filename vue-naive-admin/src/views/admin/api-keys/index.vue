@@ -46,7 +46,9 @@
               <NSpace vertical>
                 <n-checkbox v-for="permission in permissionDefinitions" :key="permission.code" :value="permission.code">
                   <span :style="permission.danger ? { color: '#d03050' } : undefined">{{ permission.label }}</span>
-                  <n-text depth="3">（{{ permission.description }}）</n-text>
+                  <n-text depth="3">
+                    （{{ permission.description }}）
+                  </n-text>
                 </n-checkbox>
               </NSpace>
             </n-checkbox-group>
@@ -84,7 +86,9 @@
         <NSpace vertical>
           <n-checkbox v-for="permission in permissionDefinitions" :key="permission.code" :value="permission.code">
             <span :style="permission.danger ? { color: '#d03050' } : undefined">{{ permission.label }}</span>
-            <n-text depth="3">（{{ permission.description }}）</n-text>
+            <n-text depth="3">
+              （{{ permission.description }}）
+            </n-text>
           </n-checkbox>
         </NSpace>
       </n-checkbox-group>

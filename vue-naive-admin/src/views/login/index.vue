@@ -110,7 +110,6 @@
                   安全验证：
                 </div>
                 <SlideCaptcha
-                  ref="resetSubmitCaptchaRef"
                   :bg-image="resetSubmitCaptchaData.bg_image"
                   :tile-image="resetSubmitCaptchaData.tile_image"
                   :bg-width="resetSubmitCaptchaData.bg_width"

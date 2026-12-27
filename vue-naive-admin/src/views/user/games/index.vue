@@ -95,9 +95,7 @@ onMounted(async () => {
 
 <style scoped>
 .hub-hero {
-  background:
-    linear-gradient(135deg, rgba(var(--primary-color, 49, 108, 114), 0.22), transparent 65%),
-    var(--glass-bg);
+  background: linear-gradient(135deg, rgba(var(--primary-color, 49, 108, 114), 0.22), transparent 65%), var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow), var(--glass-highlight);
   color: var(--n-text-color);

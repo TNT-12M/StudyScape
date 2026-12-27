@@ -27,7 +27,7 @@ export function readCssVar(name, fallback = '') {
  * 主题切换时图表配置才会重新计算并拿到新的颜色。
  *
  * @param {() => boolean} isDark 返回当前是否暗色的响应式取值
- * @returns {(name: string, fallback?: string) => string}
+ * @returns {(name: string, fallback?: string) => string} 随主题重算的取色函数
  */
 export function createThemeColorReader(isDark) {
   return (name, fallback = '') => {

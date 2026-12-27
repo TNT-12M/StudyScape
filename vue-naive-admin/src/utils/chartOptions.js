@@ -7,15 +7,29 @@
  */
 
 export const QUESTION_PIE_COLORS = [
-  '#3C2ECA', '#FF7A45', '#27D2BF', '#F6A623',
-  '#6C5CE7', '#E8463A', '#1DC981', '#9B59B6',
-  '#3498DB', '#E67E22',
+  '#3C2ECA',
+  '#FF7A45',
+  '#27D2BF',
+  '#F6A623',
+  '#6C5CE7',
+  '#E8463A',
+  '#1DC981',
+  '#9B59B6',
+  '#3498DB',
+  '#E67E22',
 ]
 
 export const MATERIAL_PIE_COLORS = [
-  '#27D2BF', '#FF7A45', '#3C2ECA', '#F6A623',
-  '#6C5CE7', '#E8463A', '#1DC981', '#9B59B6',
-  '#3498DB', '#E67E22',
+  '#27D2BF',
+  '#FF7A45',
+  '#3C2ECA',
+  '#F6A623',
+  '#6C5CE7',
+  '#E8463A',
+  '#1DC981',
+  '#9B59B6',
+  '#3498DB',
+  '#E67E22',
 ]
 
 export function buildDistributionPieOption({
