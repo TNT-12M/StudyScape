@@ -332,113 +332,10 @@
       </n-tabs>
     </NSpace>
 
-    <!-- ==================== 积分调整弹窗 ==================== -->
-    <n-modal v-model:show="pointsModal.show" preset="card" title="调整积分" style="width: min(520px, 94vw)" :mask-closable="false">
-      <n-alert v-if="pointsModal.user" type="default" :show-icon="false" style="margin-bottom: 12px">
-        {{ pointsModal.user.nickname || pointsModal.user.username }}（#{{ pointsModal.user.id }}）当前积分 {{ pointsModal.user.points }}
-      </n-alert>
-      <n-form label-placement="left" label-width="90">
-        <n-form-item label="变更值">
-          <n-input-number v-model:value="pointsModal.delta" style="width: 100%" placeholder="正数增加，负数扣减" />
-        </n-form-item>
-        <n-form-item label="原因">
-          <n-input v-model:value="pointsModal.reason" maxlength="100" show-count placeholder="会写入积分流水并通知用户" />
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <NSpace justify="end">
-          <NButton @click="pointsModal.show = false">
-            取消
-          </NButton>
-          <NButton type="primary" :loading="pointsModal.saving" @click="submitPoints">
-            确定调整
-          </NButton>
-        </NSpace>
-      </template>
-    </n-modal>
-
-    <!-- ==================== VIP 发放弹窗 ==================== -->
-    <n-modal v-model:show="vipModal.show" preset="card" title="VIP 发放 / 收回" style="width: min(520px, 94vw)" :mask-closable="false">
-      <n-alert v-if="vipModal.user" :type="vipModal.user.vip?.active ? 'success' : 'default'" :show-icon="false" style="margin-bottom: 12px">
-        {{ vipModal.user.nickname || vipModal.user.username }}（#{{ vipModal.user.id }}）
-        {{ vipModal.user.vip?.active ? `VIP 生效中，到期 ${vipModal.user.vip.expires_at || '-'}（剩 ${vipModal.user.vip.days_left ?? 0} 天）` : '当前不是 VIP' }}
-      </n-alert>
-      <n-form label-placement="left" label-width="90">
-        <n-form-item label="发放天数">
-          <n-input-number v-model:value="vipModal.days" :min="1" :max="3650" style="width: 100%" />
-        </n-form-item>
-        <n-form-item label="备注">
-          <n-input v-model:value="vipModal.note" maxlength="200" placeholder="可选，写入 VIP 流水" />
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <NSpace justify="space-between" style="width: 100%">
-          <div>
-            <n-popconfirm v-if="vipModal.user?.vip?.active" @positive-click="submitVipRevoke">
-              <template #trigger>
-                <NButton type="error" ghost :loading="vipModal.revoking">
-                  收回 VIP
-                </NButton>
-              </template>
-              确定收回该用户的 VIP 权益？备注会一起写入流水。
-            </n-popconfirm>
-          </div>
-          <NSpace>
-            <NButton @click="vipModal.show = false">
-              取消
-            </NButton>
-            <NButton type="primary" :loading="vipModal.saving" @click="submitVipGrant">
-              发放
-            </NButton>
-          </NSpace>
-        </NSpace>
-      </template>
-    </n-modal>
-
-    <!-- ==================== 质量问题反馈奖励 ==================== -->
-    <n-modal v-model:show="qualityModal.show" preset="card" title="质量问题反馈奖励" style="width: min(520px, 94vw)" :mask-closable="false">
-      <n-alert v-if="qualityModal.user" type="success" :show-icon="false" style="margin-bottom: 12px">
-        {{ qualityModal.user.nickname || qualityModal.user.username }}（#{{ qualityModal.user.id }}）
-        将按后台配置发放反馈奖励积分，并写入贡献流水。
-      </n-alert>
-      <n-form label-placement="left" label-width="90">
-        <n-form-item label="反馈说明">
-          <n-input v-model:value="qualityModal.note" maxlength="200" show-count placeholder="例如：指出题目答案错误并给出依据" />
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <NSpace justify="end">
-          <NButton @click="qualityModal.show = false">
-            取消
-          </NButton>
-          <NButton type="primary" :loading="qualityModal.saving" @click="submitQualityReward">
-            发放奖励
-          </NButton>
-        </NSpace>
-      </template>
-    </n-modal>
-
-    <!-- ==================== 壁纸审核弹窗 ==================== -->
-    <n-modal v-model:show="reviewModal.show" preset="card" :title="reviewModal.status === 'approved' ? '通过壁纸投稿' : '驳回壁纸投稿'" style="width: min(520px, 94vw)" :mask-closable="false">
-      <n-alert v-if="reviewModal.row" :type="reviewModal.status === 'approved' ? 'success' : 'error'" :show-icon="false" style="margin-bottom: 12px">
-        #{{ reviewModal.row.id }} · {{ reviewModal.row.display_name || reviewModal.row.filename }} · 投稿人 {{ reviewModal.row.username || reviewModal.row.user_id }}
-      </n-alert>
-      <n-form label-placement="left" label-width="80">
-        <n-form-item :label="reviewModal.status === 'approved' ? '备注' : '驳回原因'">
-          <n-input v-model:value="reviewModal.note" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" maxlength="200" show-count :placeholder="reviewModal.status === 'approved' ? '可选，会通知投稿人' : '请填写原因，会通知投稿人'" />
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <NSpace justify="end">
-          <NButton @click="reviewModal.show = false">
-            取消
-          </NButton>
-          <NButton :type="reviewModal.status === 'approved' ? 'success' : 'error'" :loading="reviewModal.saving" @click="submitReview">
-            {{ reviewModal.status === 'approved' ? '确认通过' : '确认驳回' }}
-          </NButton>
-        </NSpace>
-      </template>
-    </n-modal>
+    <PointsAdjustModal ref="pointsModalRef" v-model:show="pointsModalShow" @done="onPointsDone" />
+    <VipGrantModal ref="vipModalRef" v-model:show="vipModalShow" @done="onVipDone" />
+    <QualityRewardModal ref="qualityModalRef" v-model:show="qualityModalShow" @done="onQualityDone" />
+    <WallpaperReviewModal ref="reviewModalRef" v-model:show="reviewModalShow" @done="loadWallpapers" />
   </AppPage>
 </template>
 
@@ -446,6 +343,10 @@
 import { NButton, NProgress, NSpace, NTag } from 'naive-ui'
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { platformApi } from '@/api/platform'
+import PointsAdjustModal from './components/PointsAdjustModal.vue'
+import QualityRewardModal from './components/QualityRewardModal.vue'
+import VipGrantModal from './components/VipGrantModal.vue'
+import WallpaperReviewModal from './components/WallpaperReviewModal.vue'
 
 // ---------------- 通用工具 ----------------
 const pad = n => String(n).padStart(2, '0')
@@ -740,94 +641,31 @@ function loadUsersTab() {
 }
 
 // ---- 积分调整 ----
-const pointsModal = reactive({ show: false, user: null, delta: 10, reason: '', saving: false })
+const pointsModalRef = ref(null)
+const pointsModalShow = ref(false)
+const vipModalRef = ref(null)
+const vipModalShow = ref(false)
+const qualityModalRef = ref(null)
+const qualityModalShow = ref(false)
 
 function openPointsModal(row) {
-  Object.assign(pointsModal, { show: true, user: row, delta: 10, reason: '' })
+  pointsModalRef.value?.open(row)
 }
-
-async function submitPoints() {
-  if (!pointsModal.user)
-    return
-  const delta = Number(pointsModal.delta)
-  if (!Number.isFinite(delta) || delta === 0) {
-    $message.warning('积分变更不能为 0')
-    return
-  }
-  if (!pointsModal.reason.trim()) {
-    $message.warning('请填写调整原因')
-    return
-  }
-  pointsModal.saving = true
-  try {
-    await platformApi.adminPointsAdjust({ user_id: pointsModal.user.id, delta, reason: pointsModal.reason.trim() })
-    $message.success('积分已调整')
-    pointsModal.show = false
-    await Promise.all([loadUsers(), loadPointsLogs()])
-  }
-  catch (e) { $message.error(e.message || '请求失败') }
-  finally { pointsModal.saving = false }
-}
-
-// ---- VIP 发放 / 收回 ----
-const vipModal = reactive({ show: false, user: null, days: 30, note: '', saving: false, revoking: false })
-
-// ---- 质量问题反馈奖励 ----
-const qualityModal = reactive({ show: false, user: null, note: '', saving: false })
-
-function openQualityModal(row) {
-  Object.assign(qualityModal, { show: true, user: row, note: '' })
-}
-
-async function submitQualityReward() {
-  if (!qualityModal.user)
-    return
-  qualityModal.saving = true
-  try {
-    const res = await platformApi.adminQualityReward({ user_id: qualityModal.user.id, note: qualityModal.note.trim() })
-    $message.success(res.message || '奖励已发放')
-    qualityModal.show = false
-    await Promise.all([loadUsers(), loadPointsLogs()])
-  }
-  catch (e) { $message.error(e.message || '请求失败') }
-  finally { qualityModal.saving = false }
-}
-
 function openVipModal(row) {
-  Object.assign(vipModal, { show: true, user: row, days: 30, note: '', saving: false, revoking: false })
+  vipModalRef.value?.open(row)
+}
+function openQualityModal(row) {
+  qualityModalRef.value?.open(row)
 }
 
-async function submitVipGrant() {
-  if (!vipModal.user)
-    return
-  const days = Number(vipModal.days)
-  if (!Number.isFinite(days) || days < 1) {
-    $message.warning('发放天数至少为 1 天')
-    return
-  }
-  vipModal.saving = true
-  try {
-    await platformApi.adminVipGrant({ user_id: vipModal.user.id, days, note: vipModal.note.trim() })
-    $message.success(`已发放 ${days} 天 VIP`)
-    vipModal.show = false
-    await Promise.all([loadUsers(), loadVipLogs()])
-  }
-  catch (e) { $message.error(e.message || '请求失败') }
-  finally { vipModal.saving = false }
+function onPointsDone() {
+  Promise.all([loadUsers(), loadPointsLogs()])
 }
-
-async function submitVipRevoke() {
-  if (!vipModal.user)
-    return
-  vipModal.revoking = true
-  try {
-    await platformApi.adminVipRevoke({ user_id: vipModal.user.id, note: vipModal.note.trim() })
-    $message.success('VIP 已收回')
-    vipModal.show = false
-    await Promise.all([loadUsers(), loadVipLogs()])
-  }
-  catch (e) { $message.error(e.message || '请求失败') }
-  finally { vipModal.revoking = false }
+function onVipDone() {
+  Promise.all([loadUsers(), loadVipLogs()])
+}
+function onQualityDone() {
+  Promise.all([loadUsers(), loadPointsLogs()])
 }
 
 // ---- 积分流水 ----
@@ -1073,38 +911,11 @@ async function loadWallpapers(status) {
   finally { wallpaperLoading.value = false }
 }
 
-const reviewModal = reactive({ show: false, row: null, status: 'approved', note: '', saving: false })
+const reviewModalRef = ref(null)
+const reviewModalShow = ref(false)
 
 function openReview(row, status) {
-  Object.assign(reviewModal, {
-    show: true,
-    row,
-    status,
-    note: status === 'rejected' ? (row.review_note || '') : '',
-    saving: false,
-  })
-}
-
-async function submitReview() {
-  if (!reviewModal.row)
-    return
-  if (reviewModal.status === 'rejected' && !reviewModal.note.trim()) {
-    $message.warning('驳回请填写原因')
-    return
-  }
-  reviewModal.saving = true
-  try {
-    await platformApi.adminWallpaperReview({
-      id: reviewModal.row.id,
-      status: reviewModal.status,
-      note: reviewModal.note.trim(),
-    })
-    $message.success(reviewModal.status === 'approved' ? '壁纸已通过' : '壁纸已驳回')
-    reviewModal.show = false
-    await loadWallpapers()
-  }
-  catch (e) { $message.error(e.message || '请求失败') }
-  finally { reviewModal.saving = false }
+  reviewModalRef.value?.open(row, status)
 }
 
 // ==================== 4. 一周岁活动 ====================
