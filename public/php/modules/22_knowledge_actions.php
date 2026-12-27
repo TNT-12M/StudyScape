@@ -2322,3 +2322,57 @@ function knowledgeActionMediaStream($db): void {
     fclose($fh);
     exit;
 }
+
+// ===================== 域分派入口（由 20_action_router.php 调用） =====================
+
+function knowledgeActionHandles(string $action): bool {
+    return str_starts_with($action, 'knowledge_')
+        || str_starts_with($action, 'wrong_book_')
+        || str_starts_with($action, 'admin_knowledge_');
+}
+
+function knowledgeAction($db, string $action): void {
+    switch ($action) {
+            case 'knowledge_filter_options': knowledgeActionFilterOptions($db); break;
+            case 'knowledge_list':           knowledgeActionList($db); break;
+            case 'knowledge_detail':         knowledgeActionDetail($db); break;
+            case 'knowledge_submit_answer':  knowledgeActionSubmitAnswer($db); break;
+            case 'knowledge_wrong_questions': knowledgeActionWrongQuestions($db); break;
+            case 'wrong_book_add':      wrongBookAdd($db); break;
+            case 'wrong_book_add_all':  wrongBookAddAll($db); break;
+            case 'wrong_book_list':     wrongBookList($db); break;
+            case 'wrong_book_remove':   wrongBookRemove($db); break;
+            case 'knowledge_explanation_list':   knowledgeActionExplanationList($db); break;
+            case 'knowledge_explanation_submit': knowledgeActionExplanationSubmit($db); break;
+            case 'knowledge_my_explanations':    knowledgeActionMyExplanations($db); break;
+            case 'knowledge_upload_media':       knowledgeActionUploadMedia($db); break;
+            case 'knowledge_media':              knowledgeActionMediaStream($db); break;
+            case 'knowledge_media_ticket':       knowledgeActionMediaTicket($db); break;
+            case 'knowledge_transcode_status':   knowledgeActionTranscodeStatus($db); break;
+            case 'knowledge_learning_overview':  knowledgeActionLearningOverview($db); break;
+            case 'knowledge_review_list':        knowledgeActionReviewList($db); break;
+            case 'knowledge_mark_studied':       knowledgeActionMarkStudied($db); break;
+            case 'knowledge_review_complete':    knowledgeActionReviewComplete($db); break;
+            case 'knowledge_bookmark_toggle':    knowledgeActionBookmarkToggle($db); break;
+            case 'knowledge_bookmark_list':      knowledgeActionBookmarkList($db); break;
+            case 'knowledge_note_list':          knowledgeActionNoteList($db); break;
+            case 'knowledge_note_save':          knowledgeActionNoteSave($db); break;
+            case 'knowledge_note_delete':        knowledgeActionNoteDelete($db); break;
+            case 'knowledge_export_notes':       knowledgeActionExportNotes($db); break;
+            case 'knowledge_export_point':       knowledgeActionExportPoint($db); break;
+
+            // ==================== 知识点学习（内容管理员） ====================
+            case 'admin_knowledge_list':   adminKnowledgeActionList($db); break;
+            case 'admin_knowledge_get':    adminKnowledgeActionGet($db); break;
+            case 'admin_knowledge_save':   adminKnowledgeActionSave($db); break;
+            case 'admin_knowledge_publish': adminKnowledgeActionPublish($db); break;
+            case 'admin_knowledge_explanation_list':   adminKnowledgeActionExplanationList($db); break;
+            case 'admin_knowledge_explanation_review': adminKnowledgeActionExplanationReview($db); break;
+            case 'admin_knowledge_batch_import':   adminKnowledgeActionBatchImport($db); break;
+            case 'admin_knowledge_batch_publish':  adminKnowledgeActionBatchPublish($db); break;
+            case 'admin_knowledge_batch_link':     adminKnowledgeActionBatchLink($db); break;
+            case 'admin_knowledge_coverage':       adminKnowledgeActionCoverage($db); break;
+        default:
+            jsonOut(false, '未知操作');
+    }
+}
