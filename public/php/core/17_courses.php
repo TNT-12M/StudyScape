@@ -12,7 +12,7 @@
  * 因此课程视频同样走 /api.php?action=knowledge_media 的签名票据与 Range 流式输出。
  */
 
-_runOnce($db, 23, '课程系统：课程 / 课时 / 学习进度 / 课后练习 / 知识点关联', function () use ($db) {
+_runOnce($db, 42, '课程系统：课程 / 课时 / 学习进度 / 课后练习 / 知识点关联', function () use ($db) {
     $db->exec("CREATE TABLE IF NOT EXISTS courses (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL DEFAULT '',

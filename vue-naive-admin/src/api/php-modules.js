@@ -1,11 +1,10 @@
-import phpAction, { getCaptchaUrl, phpStreamPost } from './php'
+import phpAction, { phpStreamPost } from './php'
 
 export const phpAuthApi = {
   login: data => phpAction('login', data, { bypassCsrf: true }),
   register: data => phpAction('register', data, { bypassCsrf: true }),
   logout: () => phpAction('logout'),
   checkSession: () => phpAction('check_session', {}, { bypassCsrf: true }),
-  captchaUrl: () => getCaptchaUrl(),
   // 滑动验证码（auth 通用，purpose 区分 session：register / forgot_email / reset）
   authCaptcha: purpose => phpAction('auth_captcha', { purpose }, { bypassCsrf: true }),
   captchaVerify: data => phpAction('captcha_verify', data),
@@ -78,8 +77,6 @@ export const phpQuestionsApi = {
   importOcr: data => phpAction('import_questions_json', data),
   qualityScanAll: () => phpAction('quality_scan_all', {}, { timeout: 180000 }),
   qualityTrash: data => phpAction('quality_trash', data),
-  qualityRestore: data => phpAction('quality_restore', data),
-  qualityTrashList: data => phpAction('quality_trash_list', data, { bypassCsrf: true }),
 }
 
 export const phpPapersApi = {
@@ -125,7 +122,6 @@ export const phpKnowledgeApi = {
   list: data => phpAction('knowledge_list', data, { bypassCsrf: true }),
   detail: id => phpAction('knowledge_detail', { id }, { bypassCsrf: true }),
   submitAnswer: data => phpAction('knowledge_submit_answer', data),
-  wrongQuestions: data => phpAction('knowledge_wrong_questions', data, { bypassCsrf: true }),
   explanations: (knowledge_id, data = {}) => phpAction('knowledge_explanation_list', { knowledge_id, ...data }, { bypassCsrf: true }),
   submitExplanation: data => phpAction('knowledge_explanation_submit', data),
   myExplanations: data => phpAction('knowledge_my_explanations', data, { bypassCsrf: true }),
@@ -278,12 +274,7 @@ export const phpAdminApi = {
   securityIpBan: ip => phpAction('security_ip_ban', { ip }),
   securityIpUnban: ip => phpAction('security_ip_unban', { ip }),
   securityIpLogs: (ip, limit = 500) => phpAction('security_ip_logs', { ip, limit }, { bypassCsrf: true }),
-  feedbackList: data => phpAction('admin_feedback_list', data),
-  feedbackUpdate: data => phpAction('admin_feedback_update', data),
-  createAdmin: data => phpAction('create_root', data),
   createUser: data => phpAction('admin_create_user', data),
-  guideGet: () => phpAction('admin_guide_get', {}, { bypassCsrf: true }),
-  guideSave: data => phpAction('admin_guide_save', data),
   uploadQr: data => phpAction('admin_qr_upload', data),
   uploadSiteIcon: data => phpAction('admin_site_icon_upload', data),
   toggleUser: user_id => phpAction('toggle_user', { user_id }),

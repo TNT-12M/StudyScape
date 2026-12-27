@@ -21,10 +21,6 @@ function memberKey(): string {
     return $key;
 }
 
-function memberBase64UrlEncode(string $data): string {
-    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
-}
-
 function memberBase64UrlDecode(string $data): ?string {
     $pad = strlen($data) % 4;
     if ($pad) $data .= str_repeat('=', 4 - $pad);
@@ -58,20 +54,6 @@ function memberFormatCode(string $code): string {
 }
 
 // 加密生成激活码密文
-function memberEncryptCode(array $payload): string {
-    $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if ($json === false) {
-        throw new RuntimeException('会员码明文序列化失败');
-    }
-    $key = memberKey();
-    $iv = random_bytes(16);
-    $cipher = openssl_encrypt($json, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
-    if ($cipher === false) {
-        throw new RuntimeException('会员码加密失败');
-    }
-    $sig = hash_hmac('sha256', $iv . $cipher, $key, true);
-    return memberBase64UrlEncode($iv . $sig . $cipher);
-}
 
 // 解密校验激活码，失败返回 null
 function memberDecryptCode(string $code): ?array {
@@ -98,11 +80,6 @@ function memberNowUtc(): string {
 }
 
 // UTC 时间加天数
-function memberAddDaysUtc(string $utc, int $days): string {
-    $ts = strtotime($utc . ' UTC');
-    if ($ts === false) $ts = time();
-    return gmdate('Y-m-d H:i:s', $ts + $days * 86400);
-}
 
 // 判断用户是否为有效会员（DB 存 UTC）
 function memberIsActive($user): bool {

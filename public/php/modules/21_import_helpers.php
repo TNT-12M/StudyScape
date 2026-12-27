@@ -243,11 +243,6 @@ function specialQuestionDownloadImages(array $urls, string $targetDir, int $conc
     return ['results' => $results, 'errors' => $errors];
 }
 
-function specialQuestionDownloadImage(string $url, string $targetDir): array {
-    $batch = specialQuestionDownloadImages([$url], $targetDir, 1);
-    if (isset($batch['results'][$url])) return $batch['results'][$url];
-    throw new RuntimeException($batch['errors'][$url] ?? '图片下载失败');
-}
 
 function specialQuestionType(array $question): string {
     $options = $question['options'] ?? [];

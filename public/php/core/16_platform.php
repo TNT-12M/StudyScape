@@ -51,7 +51,7 @@ const PLATFORM_SETTING_DEFAULTS = [
 ];
 
 // ===================== 数据结构迁移（v22，只跑一次） =====================
-_runOnce($db, 22, '平台运营底座：积分/VIP/限额/统计/审核/壁纸/头像框/活动/标签', function () use ($db) {
+_runOnce($db, 41, '平台运营底座：积分/VIP/限额/统计/审核/壁纸/头像框/活动/标签', function () use ($db) {
     // 幂等加列：表可能因 ATTACH 失败而不存在（全新安装），此时跳过，后续启动再补
     $ensureColumn = static function (string $table, string $column, string $definition) use ($db): void {
         $schema = _findTableSchema($db, $table);
@@ -689,20 +689,6 @@ function platformAuditCreate(string $entityType, int $entityId, int $submitterId
     return $id;
 }
 
-function platformAuditReview(int $id, string $status, string $note, int $reviewerId): ?array {
-    global $db;
-    if (!in_array($status, ['approved', 'rejected', 'pending'], true)) return null;
-    $item = dbFetchOne($db, "SELECT * FROM audit_items WHERE id=?", [$id]);
-    if (!$item) return null;
-    dbQuery($db, "UPDATE audit_items SET status=?, review_note=?, reviewer_id=?, reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",
-        [$status, $note, $reviewerId, $id]);
-    // 并发审核：只有一个请求能改成功
-    if ($db->changes() === 0) return null;
-    platformStatsBump($status === 'approved' ? 'audit_approved' : ($status === 'rejected' ? 'audit_rejected' : 'audit_reopened'));
-    $item['status'] = $status;
-    $item['review_note'] = $note;
-    return $item;
-}
 
 // ===================== 身份 / 头像框 =====================
 function platformIdentityOptions(): array {

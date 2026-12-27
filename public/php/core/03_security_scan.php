@@ -654,25 +654,6 @@ function phpSecurityScan(string $logPath, int $scanId): array {
 /**
  * 插入安全预警站内通知（PHP版用，复用通知逻辑）
  */
-function _insertPhpSecurityNotification($db, $ipData, $location, $scenarioNames = []) {
-    // 找 root 用户
-    $root = dbFetchOne($db, "SELECT id FROM users WHERE is_initial_root=1 OR username='lian' LIMIT 1");
-    if (!$root) return;
-
-    $riskLabel = $ipData['risk_level'] === 'high' ? '高度可疑' : '异常';
-    $locStr = $location ? "，地理位置：$location" : '';
-    $scenarioStr = $scenarioNames ? '，触发场景：' . implode('、', $scenarioNames) : '';
-    $body = "【安全预警】检测到异常 IP {$ipData['ip']}，24 小时内总请求 {$ipData['total_count']} 次（API {$ipData['api_count']} 次），{$riskLabel}（扫描特征 {$ipData['scan_count']} 次，404 {$ipData['status_404']} 次）{$scenarioStr}{$locStr}。最近活跃：{$ipData['last_seen']}";
-
-    dbQuery($db, "INSERT INTO notifications(user_id, title, body, type, audience, created_at) VALUES(?,?,?,?,?,?)", [
-        $root['id'],
-        "安全预警：异常 IP {$ipData['ip']}",
-        $body,
-        'security',
-        'admin',
-        date('Y-m-d H:i:s')
-    ]);
-}
 
 /**
  * 批量汇总安全通知（每次扫描最多发 1 条）
