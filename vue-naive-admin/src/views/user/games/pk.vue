@@ -55,7 +55,7 @@
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
       <div class="muted">
         题目在 <code>vue-naive-admin/public/games/pk-arena.html</code> 的 <code>QUESTIONS</code> 数组里填写；也可以由父页面调用 <code>window.SS_PK.setQuestions([...])</code> 注入。
-        点「复制挑战链接」会把当前题目打包进链接，好友打开后与你同题 PK。
+        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK。
       </div>
     </n-card>
   </AppPage>
@@ -187,8 +187,18 @@ async function copyChallenge() {
     window.$message.warning('当前没有可用题目，请先取题或使用示例题')
     return
   }
-  // 生产环境是 Hash 路由，必须让 vue-router 生成完整 href（含 #/app/games/pk）
-  const resolved = router.resolve({ name: 'AppGamePk', query: { challenge: encodePayload(payload) } })
+  // 挑战内容存服务端，链接只带 24 位短 token；生产环境为 Hash 路由，需用 vue-router 生成完整 href
+  let resolved
+  try {
+    const res = await gameApi.pkChallengeCreate(payload)
+    const token = res.data?.token
+    if (!token) throw new Error('未获取到挑战编号')
+    resolved = router.resolve({ name: 'AppGamePk', query: { c: token } })
+  }
+  catch (e) {
+    window.$message.error(e.message || '生成挑战链接失败')
+    return
+  }
   const link = new URL(resolved.href, window.location.href).href
   const ok = await copyText(link)
   if (!ok) {
@@ -252,10 +262,26 @@ onMounted(async () => {
   if (session.defaultEducationLevel)
     filters.education_level = session.defaultEducationLevel
   await loadSubjects()
-  const raw = Array.isArray(route.query.challenge) ? route.query.challenge[0] : route.query.challenge
-  if (raw) {
+  const shortToken = Array.isArray(route.query.c) ? route.query.c[0] : route.query.c
+  const legacy = Array.isArray(route.query.challenge) ? route.query.challenge[0] : route.query.challenge
+  if (shortToken) {
     try {
-      const data = decodePayload(raw)
+      const res = await gameApi.pkChallengeGet(shortToken)
+      const data = res.data?.challenge
+      if (!Array.isArray(data?.questions) || !data.questions.length)
+        throw new Error('empty')
+      pendingChallenge.value = data
+      mode.value = 'challenge'
+      challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
+    }
+    catch (e) {
+      window.$message.error(e.message || '挑战链接无效或已过期')
+    }
+  }
+  else if (legacy) {
+    // 兼容此前已发出的内嵌题目长链接
+    try {
+      const data = decodePayload(legacy)
       if (!Array.isArray(data?.questions) || !data.questions.length)
         throw new Error('empty')
       pendingChallenge.value = data
