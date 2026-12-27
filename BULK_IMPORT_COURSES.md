@@ -43,7 +43,7 @@ StudyScape 没有单独的“课程表”，当前知识模块的课程内容按
 
 ## 前置条件
 
-1. 已部署新版 StudyScape，数据库已到 **v38**（应用首次访问会自动迁移）。正式导入必须通过 API 登录，账号角色须为 `root` 或 `content_admin`，并具有 `knowledge_manage` 权限。
+1. 已部署新版 StudyScape，数据库已到 **v21**（应用首次访问会自动迁移；也可先启动应用一次）。
 2. 服务器有可执行文件：
 
 ```text
@@ -69,11 +69,8 @@ cd /path/to/StudyScape-full-no-encryption-2026-12-05
 # 先校验清单，不联网、不写库
 python3 bulk_import_courses.py examples/courses.sample.json --dry-run
 
-# 正式导入：交互输入 API 用户名和密码
+# 正式导入
 python3 bulk_import_courses.py courses.json
-
-# 指定用户名和 API 地址，密码仍由安全提示读取
-python3 bulk_import_courses.py courses.json --username content_manager --api-url http://127.0.0.1/api.php
 
 # 重新运行会跳过已导入的 external_id
 python3 bulk_import_courses.py courses.json
@@ -85,7 +82,11 @@ python3 bulk_import_courses.py courses.json --update
 python3 bulk_import_courses.py courses.json --draft
 ```
 
-API 登录成功后，登录用户名会作为入库创建人/修改人；脚本会核对服务端返回的用户名及权限。登录 token 仅保存在当前进程内。
+默认管理员：第一个 `is_admin=1` 或 `role IN ('admin','root')` 的用户；也可以指定：
+
+```bash
+python3 bulk_import_courses.py courses.json --admin-username lian
+```
 
 日志默认写到：
 
@@ -218,10 +219,6 @@ external_id,course_title,title,subject,education_level,grade,textbook_versions,c
 可选参数：
 
 ```text
---api-url URL            API 地址（默认 http://127.0.0.1/api.php）
---username USER          API 用户名；不填则交互输入
---password VALUE         API 密码；仅供自动化，不填则安全提示输入
---no-effects             禁用彩色效果和动画延时
 --ffmpeg PATH            指定 ffmpeg（默认 bin/ffmpeg）
 --db PATH                指定 exam.db（默认应用根目录）
 --hls-dir PATH           本地 HLS 根目录
@@ -234,14 +231,13 @@ external_id,course_title,title,subject,education_level,grade,textbook_versions,c
 --update                 更新已导入课程
 --dry-run                只校验/打印计划
 --draft                  全部强制草稿
+--admin-username USER    指定入库创建人
 --stop-on-error          遇到失败立即停止
 --user-agent / --referer / --cookie / --authorization  默认请求头（清单覆盖）
 ```
 
 ## 重要说明
 
-- 正式导入必须先登录 API；`--dry-run` 不要求登录。密码默认使用隐藏输入，避免写入命令历史；`--password` 仅供受控自动化环境。
-- API token 只保存在进程内，不写入磁盘或日志。
 - 导入脚本会直接使用服务器网络访问远程 M3U8；远程地址、令牌、Cookie 需要由提供课程的一方授权。
 - 带 DRM（Widevine/FairPlay/PlayReady）或无法被 ffmpeg 读取的受保护地址，脚本无法绕过，会失败并记录日志。
 - 远程签名 URL 过期前必须先导入；脚本不会刷新第三方链接的签名。
