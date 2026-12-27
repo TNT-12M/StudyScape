@@ -57,6 +57,7 @@ export const phpQuestionApiKeyApi = {
   create: data => phpAction('api_key_create', data),
   updatePermissions: data => phpAction('api_key_permissions_update', data),
   toggle: data => phpAction('api_key_toggle', data),
+  deleteLogs: data => phpAction('question_api_delete_logs', data),
 }
 
 export const phpQuestionsApi = {
@@ -289,6 +290,7 @@ export const phpMemberApi = {
   userOptions: () => phpAction('member_user_options'),
   generate: data => phpAction('member_generate', data),
   list: data => phpAction('member_list', data),
+  reveal: code_id => phpAction('member_code_reveal', { code_id }),
   revoke: code_id => phpAction('member_revoke', { code_id }),
   request: data => phpAction('member_request', data),
   preview: token => phpAction('member_confirm_preview', { token }, { bypassCsrf: true }),

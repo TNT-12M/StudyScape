@@ -30,6 +30,11 @@ if ($action) {
             gameAction($db, (string)$action);
             exit;
         }
+        // 今日学习台（study_*）只读聚合，独立分发器处理
+        if (studyActionHandles((string)$action)) {
+            studyAction($db, (string)$action);
+            exit;
+        }
         if (knowledgeActionHandles((string)$action)) {
             knowledgeAction($db, (string)$action);
             exit;

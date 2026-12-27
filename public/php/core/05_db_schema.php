@@ -2,21 +2,23 @@
 
 // ===================== SQLite 初始化 =====================
 $dbFile = __DIR__ . '/../../../exam.db';
+$db = null;
 try {
-    $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE);
+    $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE | SQLITE3_OPEN_CREATE);
     $db->enableExceptions(true);
 } catch (Exception $e) {
     // 锁被占时最多等 30s, 每次 sleep 0.1s
     for ($tries = 0; $tries < 300; $tries++) {
         usleep(100000);
         try {
-            $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE);
+            $db = new SQLite3($dbFile, SQLITE3_OPEN_READWRITE | SQLITE3_OPEN_CREATE);
             $db->enableExceptions(true);
             break;
         } catch (\Throwable $_) {}
     }
     if (!$db) {
-        die(json_encode(['success' => false, 'message' => '数据库连接失败: ' . $e->getMessage()]));
+        die(json_encode(['success' => false, 'message' => '数据库连接失败: ' . $e->getMessage()
+            . '（请检查 ' . $dbFile . ' 所在目录对 PHP 进程可写）'], JSON_UNESCAPED_UNICODE));
     }
 }
 
@@ -48,6 +50,14 @@ if (!function_exists('_resolveQuestionsDbPath')) {
 }
 
 $questionsDbFile = _resolveQuestionsDbPath();
+
+// 全新安装时 data/ 目录可能还不存在：ATTACH 需要目录可写，文件由 SQLite 自动创建。
+// 缺这一步会让 ATTACH 失败、qdb 不存在，后续迁移直接 die。
+$_qdir = dirname($questionsDbFile);
+if (!is_dir($_qdir)) {
+    @mkdir($_qdir, 0775, true);
+}
+unset($_qdir);
 
 // ===== ATTACH 题库 DB =====
 $safeQPath = str_replace("'", "''", $questionsDbFile);
@@ -618,8 +628,12 @@ $createApiKeysTable = static function() use ($db): void {
     $db->exec("CREATE INDEX IF NOT EXISTS main.idx_api_keys_status ON api_keys(status)");
 };
 
-_runOnce($db, 22, '题库外部 API 密钥 api_keys', $createApiKeysTable);
-_runOnce($db, 23, '修复缺失的题库外部 API 密钥表', $createApiKeysTable);
+// 迁移号必须全局唯一：v22 已被 16_platform.php（平台底座）、v23 已被 17_courses.php（课程五表）占用。
+// api.php 的加载顺序是 05 → 16 → 17，_runOnce 按 version 精确查 schema_migrations，
+// 因此原先写在 22/23 的这两次建表在任何「已建过平台/课程表」的库上都会被判定为「已应用」而跳过，
+// 导致 api_keys 表永远不存在（第二行「修复缺失」的补救同样被跳过）。
+// 建表语句本身是 CREATE TABLE IF NOT EXISTS，换到新号后：缺表的库会补建，已有表的库执行无副作用。
+_runOnce($db, 44, '题库外部 API 密钥 api_keys（换到未占用号，修复建表被平台/迁移抢占的问题）', $createApiKeysTable);
 
 _runOnce($db, 36, '题库 API 删除请求审计日志', function() use ($db) {
     $db->exec("CREATE TABLE IF NOT EXISTS main.question_api_delete_logs (
@@ -708,6 +722,18 @@ _runOnce($db, 39, '题库 API 密钥权限', function() use ($db) {
         $stmt = $db->prepare("INSERT OR IGNORE INTO main.api_key_permissions(api_key_id, permission_code, updated_by)
             SELECT id, ?, created_by FROM main.api_keys");
         $stmt->bindValue(1, $permission, SQLITE3_TEXT);
+        $stmt->execute();
+    }
+});
+
+_runOnce($db, 45, 'issue #5：初始 root 身份收敛到 is_initial_root 字段（只补标，不按用户名强刷）', function() use ($db) {
+    // 历史库里 lian 可能因早先启动逻辑没拿到 is_initial_root=1；这里一次性补标，
+    // 仅当它当前确实是 root/is_admin 时才补——绝不反向提权，也绝不降级任何人。
+    $res = $db->query("SELECT id FROM users WHERE username='lian' AND (role='root' OR is_admin=1) LIMIT 1");
+    $row = $res ? $res->fetchArray(SQLITE3_ASSOC) : false;
+    if ($row) {
+        $stmt = $db->prepare("UPDATE users SET is_initial_root=1 WHERE id=?");
+        $stmt->bindValue(1, (int)$row['id'], SQLITE3_INTEGER);
         $stmt->execute();
     }
 });

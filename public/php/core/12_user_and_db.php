@@ -19,14 +19,21 @@ function currentMonthUtcBounds(): array {
 
 function createAuthorizationNotification(int $targetUid, string $type, string $label): void {
     global $db;
-    $lian = dbFetchOne($db, "SELECT id FROM users WHERE username='lian' LIMIT 1");
+    // issue #5：通知目标不再按用户名 'lian' 查（初始 root 身份已收敛到 is_initial_root 字段，
+    // 按名字查会在账号缺失/异常时静默丢失通知）。改为通知所有在职 root，初始 root 排前。
     $target = dbFetchOne($db, "SELECT username FROM users WHERE id=?", [$targetUid]);
-    if (!$lian || !$target) return;
+    if (!$target) return;
+    $roots = dbFetchAll($db, "SELECT id FROM users WHERE (is_initial_root=1 OR role='root') AND is_active=1 ORDER BY is_initial_root DESC");
+    if (!$roots) return;
     $operator = (string)($_SESSION['username'] ?? '管理员');
     $title = '授权动态';
     $body = sprintf('%s 将用户 %s %s。', $operator, (string)$target['username'], $label);
     try {
-        dbQuery($db, "INSERT INTO notifications(user_id,type,title,body,related_id,audience) VALUES(?,?,?,?,?,?)", [(int)$lian['id'], $type, $title, $body, $targetUid, 'admin']);
+        foreach ($roots as $rootRow) {
+            $rootId = (int)$rootRow['id'];
+            if ($rootId === $targetUid) continue; // 不给被操作对象自己发
+            dbQuery($db, "INSERT INTO notifications(user_id,type,title,body,related_id,audience) VALUES(?,?,?,?,?,?)", [$rootId, $type, $title, $body, $targetUid, 'admin']);
+        }
     } catch (Throwable $e) {
         error_log('authorization notification failed: ' . $e->getMessage());
     }
@@ -293,7 +300,7 @@ function issueApiLoginToken(SQLite3 $db, string $username, string $password): ar
         dbQuery($db, 'UPDATE users SET password=? WHERE id=?', [encryptPassword($password), (int)$user['id']]);
     }
     clearLoginFail();
-    $role = $user['username'] === 'lian' ? 'root' : (string)($user['role'] ?? 'user');
+    $role = (string)($user['role'] ?? '') !== '' ? (string)$user['role'] : ((int)($user['is_admin'] ?? 0) ? 'root' : 'user');
     do {
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
     } while (str_starts_with($token, 'ssq_'));
@@ -318,7 +325,7 @@ function issueApiLoginToken(SQLite3 $db, string $username, string $password): ar
             'username' => (string)$user['username'],
             'role' => $role,
             'is_admin' => in_array($role, ['root', 'content_admin'], true),
-            'is_initial_root' => $user['username'] === 'lian' || (bool)($user['is_initial_root'] ?? false),
+            'is_initial_root' => (bool)($user['is_initial_root'] ?? false),
             'permissions' => contentPermissions($role),
         ],
     ]];

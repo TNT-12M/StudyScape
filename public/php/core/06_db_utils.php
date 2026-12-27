@@ -40,22 +40,30 @@ try {
     if (!tableHasColumn($db, 'users', 'is_initial_root')) {
         $db->exec("ALTER TABLE users ADD COLUMN is_initial_root INTEGER NOT NULL DEFAULT 0");
     }
-    if (!tableHasColumn($db, 'questions', 'education_level')) {
-        $db->exec("ALTER TABLE qdb.questions ADD COLUMN education_level TEXT NOT NULL DEFAULT 'junior'");
-    }
-    if (!tableHasColumn($db, 'questions', 'category')) {
-        $db->exec("ALTER TABLE qdb.questions ADD COLUMN category TEXT NOT NULL DEFAULT 'single'");
-    }
-    if (!tableHasColumn($db, 'questions', 'is_html')) {
-        // 富 HTML 题干（含 base64 图片/表格等 PaperCutter-VL 输出）：1=是，0=否
-        $db->exec("ALTER TABLE qdb.questions ADD COLUMN is_html INTEGER NOT NULL DEFAULT 0");
-    }
-    // OCR 流水线对接：匹配码 + 原始题号（用于题目-答案精准匹配）
-    if (!tableHasColumn($db, 'questions', 'match_key')) {
-        $db->exec("ALTER TABLE qdb.questions ADD COLUMN match_key TEXT NOT NULL DEFAULT ''");
-    }
-    if (!tableHasColumn($db, 'questions', 'source_qid')) {
-        $db->exec("ALTER TABLE qdb.questions ADD COLUMN source_qid TEXT NOT NULL DEFAULT ''");
+    // 题库表可能在 qdb，也可能因 ATTACH 失败回落 main —— 按实际所在 schema 定位。
+    // 表还不存在时（全新安装）跳过补列：建表流程会带上新列，这里 die 会让站点彻底起不来。
+    $qSchema = _findTableSchema($db, 'questions');
+    if ($qSchema !== null) {
+        $qTable = $qSchema . '.questions';
+        if (!tableHasColumn($db, 'questions', 'education_level')) {
+            $db->exec("ALTER TABLE {$qTable} ADD COLUMN education_level TEXT NOT NULL DEFAULT 'junior'");
+        }
+        if (!tableHasColumn($db, 'questions', 'category')) {
+            $db->exec("ALTER TABLE {$qTable} ADD COLUMN category TEXT NOT NULL DEFAULT 'single'");
+        }
+        if (!tableHasColumn($db, 'questions', 'is_html')) {
+            // 富 HTML 题干（含 base64 图片/表格等 PaperCutter-VL 输出）：1=是，0=否
+            $db->exec("ALTER TABLE {$qTable} ADD COLUMN is_html INTEGER NOT NULL DEFAULT 0");
+        }
+        // OCR 流水线对接：匹配码 + 原始题号（用于题目-答案精准匹配）
+        if (!tableHasColumn($db, 'questions', 'match_key')) {
+            $db->exec("ALTER TABLE {$qTable} ADD COLUMN match_key TEXT NOT NULL DEFAULT ''");
+        }
+        if (!tableHasColumn($db, 'questions', 'source_qid')) {
+            $db->exec("ALTER TABLE {$qTable} ADD COLUMN source_qid TEXT NOT NULL DEFAULT ''");
+        }
+    } else {
+        error_log('StudyScape: 尚未找到 questions 表，跳过题库列补齐迁移（将在建表后完成）');
     }
     if (!tableHasColumn($db, 'materials', 'education_level')) {
         $db->exec("ALTER TABLE materials ADD COLUMN education_level TEXT NOT NULL DEFAULT 'junior'");
@@ -65,7 +73,8 @@ try {
         $db->exec("ALTER TABLE materials ADD COLUMN updated_at DATETIME");
     }
     $migration = dbFetchOne($db, "SELECT version FROM schema_migrations WHERE version='education_level_category_v1'");
-    if (!$migration) {
+    // 下面这些回填都以 questions 存在为前提；全新安装时表还没建，跳过即可（建表语句自带新列）
+    if (!$migration && $qSchema !== null) {
         $db->exec('BEGIN IMMEDIATE');
         $db->exec("UPDATE questions SET education_level='junior'");
         $db->exec("UPDATE questions SET category=question_type WHERE question_type IN ('single','multiple','judge','fill','multi_fill','short')");
@@ -75,21 +84,24 @@ try {
     }
     // 历史数据规范化只需执行一次：十万级题目全表 UPDATE 放到每次请求会导致所有接口卡顿 1s+
     $normMigration = dbFetchOne($db, "SELECT version FROM schema_migrations WHERE version='questions_level_category_normalize_v1'");
-    if (!$normMigration) {
+    if (!$normMigration && $qSchema !== null) {
         $db->exec("UPDATE questions SET education_level='junior' WHERE education_level IS NULL OR education_level='' OR education_level NOT IN ('junior','senior')");
         $db->exec("UPDATE questions SET category=question_type WHERE category IS NULL OR category='' OR category NOT IN ('single','multiple','judge','fill','multi_fill','short')");
         $db->exec("INSERT OR IGNORE INTO schema_migrations(version) VALUES('questions_level_category_normalize_v1')");
     }
     $db->exec("UPDATE materials SET education_level='junior' WHERE education_level IS NULL OR education_level='' OR education_level NOT IN ('junior','senior')");
-    $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_education_level ON questions(education_level)");
-    $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_level_subject ON questions(education_level, subject)");
-    $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_match_key ON questions(match_key)");
-    $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_source_qid ON questions(source_qid)");
-    // 题库导入查重是 WHERE content=? AND subject=? AND education_level=?，而 content 无索引：
-    // 同科目同学段的上万行要逐条比对全文，实测 11 万行时导入降到约 1 题/秒且随库增长继续变慢。
-    // 这里建 length(content) 表达式索引，配合查询侧补一个 length(content)=length(?) 条件即可走索引查找。
-    // 纯增量对象，删掉索引或回退代码都不影响正确性（见 PR 的回滚说明）。
-    $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_questions_dedup ON questions(subject, education_level, length(content))");
+    if ($qSchema !== null) {
+        // 索引要建在 questions 实际所在的 schema 上，写死 qdb. 会在 ATTACH 失败时抛错
+        $db->exec("CREATE INDEX IF NOT EXISTS {$qSchema}.idx_questions_education_level ON questions(education_level)");
+        $db->exec("CREATE INDEX IF NOT EXISTS {$qSchema}.idx_questions_level_subject ON questions(education_level, subject)");
+        $db->exec("CREATE INDEX IF NOT EXISTS {$qSchema}.idx_questions_match_key ON questions(match_key)");
+        $db->exec("CREATE INDEX IF NOT EXISTS {$qSchema}.idx_questions_source_qid ON questions(source_qid)");
+        // 题库导入查重是 WHERE content=? AND subject=? AND education_level=?，而 content 无索引：
+        // 同科目同学段的上万行要逐条比对全文，实测 11 万行时导入降到约 1 题/秒且随库增长继续变慢。
+        // 这里建 length(content) 表达式索引，配合查询侧补一个 length(content)=length(?) 条件即可走索引查找。
+        // 纯增量对象，删掉索引或回退代码都不影响正确性（见 PR 的回滚说明）。
+        $db->exec("CREATE INDEX IF NOT EXISTS {$qSchema}.idx_questions_dedup ON questions(subject, education_level, length(content))");
+    }
     $db->exec("CREATE INDEX IF NOT EXISTS idx_materials_education_level ON materials(education_level)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_materials_level_subject ON materials(education_level, subject)");
 
@@ -308,8 +320,12 @@ try {
         $db->exec("INSERT INTO schema_migrations(version) VALUES('roles_password_feedback_v1')");
         $db->exec('COMMIT');
     }
-    $db->exec("UPDATE users SET role='root', is_admin=1, is_initial_root=1 WHERE username='lian'");
-    $db->exec("UPDATE users SET role='root' WHERE is_admin=1 AND role='user'");
+    // issue #5：不再每次请求把 username='lian' 的账号无条件刷回 root。
+    // 初始 root 身份以 is_initial_root 字段为准（上面的一次性迁移已为现存 lian 置 1；
+    // 历史库的补标见 05_db_schema.php 迁移 v45）。管理员撤销/降级后必须保持住。
+    if (!$migration) {
+        $db->exec("UPDATE users SET role='root' WHERE is_admin=1 AND role='user'");
+    }
     // 历史数据库中的裸密码只在启动迁移时读取一次，之后统一改写为密文。
     // 已经是单向哈希（$2y$/$argon2...）的口令绝不能再次哈希，否则用户将无法登录。
     $legacyUsers = dbFetchAll($db, "SELECT id, password FROM users

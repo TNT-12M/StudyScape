@@ -284,7 +284,7 @@ function authAction($db, string $action): void {
 
                 $_SESSION['user_id'] = $u['id'];
                 $_SESSION['username'] = $u['username'];
-                $_SESSION['role'] = $u['username'] === 'lian' ? 'root' : ($u['role'] ?? ((int)$u['is_admin'] ? 'root' : 'user'));
+                $_SESSION['role'] = ($u['role'] ?? '') !== '' ? $u['role'] : ((int)$u['is_admin'] ? 'root' : 'user');
                 $_SESSION['is_admin'] = in_array($_SESSION['role'], ['root', 'content_admin'], true);
                 $_SESSION['is_approved'] = (bool)$u['is_approved'];
 
@@ -465,8 +465,8 @@ function authAction($db, string $action): void {
                 if (isLoggedIn()) {
                     $u = dbFetchOne($db, "SELECT id, username, email, nickname, avatar, gender, grade, role, is_initial_root, is_admin, is_approved, is_active, is_member, member_until, points, vip_source, identity_type, avatar_frame, created_at, last_login FROM users WHERE id=?", [getUid()]);
                     if ($u && (int)$u['is_active']) {
-                        $u['role'] = $u['username'] === 'lian' ? 'root' : ($u['role'] ?? ((int)$u['is_admin'] ? 'root' : 'user'));
-                        $u['is_initial_root'] = $u['username'] === 'lian' ? 1 : (int)($u['is_initial_root'] ?? 0);
+                        $u['role'] = ($u['role'] ?? '') !== '' ? $u['role'] : ((int)$u['is_admin'] ? 'root' : 'user');
+                        $u['is_initial_root'] = (int)($u['is_initial_root'] ?? 0);
                         $u['is_admin'] = in_array($u['role'], ['root', 'content_admin'], true) ? 1 : 0;
                         $_SESSION['username'] = $u['username'];
                         $_SESSION['role'] = $u['role'];

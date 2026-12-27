@@ -34,8 +34,10 @@
 - 刷题增强：服务端自动保存与恢复草稿、完成页「再练一组」、root 刷题分析页（次数/题目数/用时）。
 - 签到连续 30 天奖励 VIP（天数与周期可配置）；所有积分增减统一走流水。
 
+- 外部题库 API 新增**资料通道**（`question-api.php?action=materials` / `material_meta`，Bearer 密钥鉴权，新模块 `modules/40_material_api.php`）：支持批量上传资料（multipart，单批 ≤10 个、单文件 ≤50MB，PDF 自动平台水印，源/成品双 SHA256 校验、失败自动回滚删除，按内容 SHA256 幂等可断点续传，`source_note` 记录来源密钥）、分页查询（科目/学段/可见性/分类/关键词/SHA256 反查，供脚本核验落库）、批量更新资料元数据（≤100 条/次，不触碰文件本体）。为此把家里云 bridge 客户端（`_bridge_storage` 等 4 个函数）并入 `core/21_router_helpers.php`（补回 `_bridge_storage_download`），`api.php` 与 `question-api.php` 共用同一实现，保留 `function_exists` 守卫防重复声明；压缩包仍只走站内「解压→确认」人工流程。API 自文档页同步补充三个端点说明。
 - 协作规范 `CONTRIBUTING.md`、发布流程 `docs/RELEASE.md`、PR 模板；本更新日志。
 - 部署脚本 `deploy/deploy-release.sh`（按 tag 部署：快照数据库 → 切 tag → 构建 → reload → 健康检查，失败自动回滚）与 `deploy/rollback.sh`（回滚，可选连数据库快照一起恢复）。
+- 今日学习台（新模块 `modules/39_study_actions.php`，只读接口 `study_today` / `study_report`）：把散落在知识点复习队列、错题本、自由刷题、组卷考试、课程进度、小岛打卡与积分流水里的学习数据，聚合成「今日该做什么」（到期复习数、待消灭错题、今日正确率、下一个课时、未练完草稿、行动建议 Top3）与「过去 7/30/90 天学得怎么样」（每日趋势、整体正确率、薄弱知识点 Top5、分学科分布、课程完成数、打卡天数、积分净增）。**零新表、零迁移**，复习与掌握度口径与 `knowledge_learning_overview` 完全一致，错题「已攻克」按作答时间晚于加入错题本判定。前端页面待接（接口已可直接调用）。
 
 ### 安全
 
@@ -46,6 +48,7 @@
 - 积分、VIP、限额计数改为事务/条件更新，修复并发丢失更新与超额；审核处理加并发保护。
 - 壁纸投稿增加尺寸预检、频率限制与文件名白名单；课程视频只允许 `purpose=course` 的媒体；资料存储名改用 CSPRNG。
 - 媒体票据密钥并发创建与 Windows 可写判断问题修复，并补注册 `knowledge_media_ticket` 动作。
+- 会员激活码不再批量明文下发（issue #6）：`member_list` 改为仅返回掩码 `code_masked`（前 4 后 2，中段星号）并移除 `code` 字段；新增 `member_code_reveal`（仅 root + POST/CSRF + 频率限制 + `log_admin_action` 审计）按需查看单条全文；后台会员管理页改为「查看并复制」逐条揭示，生成结果弹窗仍可一次性复制新码。
 - 详细审查记录见 `docs/SECURITY-REVIEW.md`。
 
 ### 修复
@@ -58,6 +61,10 @@
 - 全站 CSS 变量审计：清理 13 个 naive-ui 从不输出（或仅在特定组件内）的 `--n-*` 变量引用约 190 处——`--n-primary-color(-suppl)`、`--n-color-primary(-embedded)`、`--n-error/success/warning/info`、`--n-text-color-2/3`、`--n-color-fill-soft`、`--n-color-hover` 等，统一改为真实的应用 token（新增 `--app-text-2/3`、`--app-success/warning/error/info`、`--app-fill-soft`、`--app-hover`，亮/暗两套）与 `rgb(var(--primary-color))`；并在 `glass.css` 为组件外使用的 `--n-color/--n-text-color/--n-border-color/...` 提供全局兜底。修复结果：次要文字恢复灰色层级、签到卡数字/选中态/危险与成功提示恢复配色、悬停高亮恢复生效、OCR 错误/审核状态颜色恢复。
 - ECharts 图表颜色不解析 `var()`：仪表盘的图例/坐标轴文字与饼图描边改为通过 `utils/cssVar.js` 的 `readCssVar()` 取计算后的真实颜色，并以 `isDark` 作为 computed 依赖，主题切换时图表配色随之重算（Canvas/zrender 只接受具体色值）。
 - PK 好友挑战分享链接过长：不再把整包题目 base64 塞进 URL，改为服务端保存挑战内容并只带 24 位随机 token（`game_pk_challenge_create` / `game_pk_challenge_get`，24 小时有效、带频率限制），旧长链接继续兼容。
+- 全新安装无法引导（#7）：`exam.db` 打开补 `SQLITE3_OPEN_CREATE` 并初始化 `$db=null`；`ATTACH` 前自动创建题库文件所在目录；`06_db_utils.php` 的 questions 补列/回填/索引按实际 schema 定位，表不存在时跳过，不再把首次安装 die 在学段迁移上。
+- **修复迁移号撞车导致 `api_keys` 表从未被创建**：`05_db_schema.php` 用 `_runOnce($db, 22, ...)` 与 `_runOnce($db, 23, ...)`（后者注释即「修复缺失的题库外部 API 密钥表」）建 `api_keys`，但 `16_platform.php:54` 已占用 v22、`17_courses.php:15` 已占用 v23；`api.php` 的加载顺序是 `core/05 → core/16 → core/17`，而 `_runOnce` 按 `schema_migrations.version` 精确判重，于是在任何已建过平台底座/课程表的库上，这两次建表都被当作「已应用」跳过，补救的那一行同样失效。现把建表迁到未被占用的 **v44**（本仓库 main 上 v40 已被 PK 擂台赛挑战表占用）：建表语句本身是 `CREATE TABLE IF NOT EXISTS`，缺表的库会补建，已有表的库执行无副作用，索引 `idx_api_keys_status` 同样随迁移建立。影响面：此前外部题库 API（`question-api.php`）无法签发与校验密钥，题目查询/批量导入/元数据更新/删除（含本次新增的 `quality`、`delete` 与审计表）整条通道不可用；修复后恢复。本地实测（迁移记录含 22/23 而 `api_keys` 缺失的库）：改前 `api_keys exists: false` → 改后日志 `✅ Migration v44`、表 10 列齐全、`idx_api_keys_status` 已建，二次请求不再重复执行（幂等）。
+- 题库 API 管理界面补齐删除审计：后台新增只读接口 `question_api_delete_logs`（root 权限、分页、状态过滤、ID 数组解码），API 密钥页新增「删除审计日志」卡片展示每次外部删除请求的密钥、来源 IP、数量、删除 ID、状态与错误信息。
+- **修复初始 root 身份被用户名硬编码绑死（issue #5）**：`currentUser()`/`isInitialRoot()` 以及用户管理各接口原先都以 `username === 'lian'` 判定初始 root，管理员改名或降级后会被每次请求的启动迁移刷回 root。现收敛到 `users.is_initial_root` 字段：一次性迁移为现存 lian 补标（v45），撤销/删除/禁用/授权/建 root 等校验统一按字段判断，授权动态通知改为广播给全体在职 root（初始 root 优先）。
 
 ### 变更
 

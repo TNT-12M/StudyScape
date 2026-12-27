@@ -32,7 +32,7 @@ function questionApiReplacePermissions(SQLite3 $db, int $apiKeyId, array $permis
 }
 
 function questionApiActionHandles(string $action): bool {
-    return in_array($action, ['api_key_list', 'api_key_create', 'api_key_toggle', 'api_key_permissions_update'], true);
+    return in_array($action, ['api_key_list', 'api_key_create', 'api_key_toggle', 'api_key_permissions_update', 'question_api_delete_logs'], true);
 }
 
 function questionApiAdminAction(SQLite3 $db, string $action): void {
@@ -58,6 +58,50 @@ function questionApiAdminAction(SQLite3 $db, string $action): void {
                 'api_url' => $baseUrl !== '' ? $baseUrl . '/question-api.php' : '',
                 'docs_url' => $baseUrl !== '' ? $baseUrl . '/question-api.php' : '',
                 'docs_download_url' => $baseUrl !== '' ? $baseUrl . '/question-api.php?download=1' : '',
+            ],
+        ]);
+    }
+
+    // 后台查看题库 API 删除审计日志（只读，GET/POST 均可；root 权限已在入口校验）
+    if ($action === 'question_api_delete_logs') {
+        $statusFilter = trim((string)($_POST['status'] ?? $_GET['status'] ?? ''));
+        $allowed = ['started', 'completed', 'failed'];
+        if ($statusFilter !== '' && !in_array($statusFilter, $allowed, true)) {
+            jsonOut(false, 'status 参数无效');
+        }
+        $page = max(1, (int)($_POST['page'] ?? $_GET['page'] ?? 1));
+        $pageSize = (int)($_POST['page_size'] ?? $_GET['page_size'] ?? 20);
+        $pageSize = max(1, min(100, $pageSize));
+
+        $where = '';
+        $params = [];
+        if ($statusFilter !== '') { $where = ' WHERE status=?'; $params[] = $statusFilter; }
+        $total = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM main.question_api_delete_logs' . $where, $params)['c'] ?? 0);
+        $offset = ($page - 1) * $pageSize;
+        $rows = dbFetchAll(
+            $db,
+            'SELECT id, api_key_id, api_key_name, api_key_prefix, client_ip, requested_ids, requested_count, deleted_ids, deleted_count, not_found_ids, not_found_count, status, error_message, created_at, completed_at FROM main.question_api_delete_logs' . $where . ' ORDER BY id DESC LIMIT ? OFFSET ?',
+            array_merge($params, [$pageSize, $offset])
+        );
+        foreach ($rows as &$row) {
+            $row['id'] = (int)$row['id'];
+            $row['api_key_id'] = (int)$row['api_key_id'];
+            $row['requested_count'] = (int)$row['requested_count'];
+            $row['deleted_count'] = (int)$row['deleted_count'];
+            $row['not_found_count'] = (int)$row['not_found_count'];
+            foreach (['requested_ids', 'deleted_ids', 'not_found_ids'] as $field) {
+                $decoded = json_decode((string)($row[$field] ?? '[]'), true);
+                $row[$field] = is_array($decoded) ? array_map('intval', $decoded) : [];
+            }
+        }
+        unset($row);
+        jsonOut(true, '', [
+            'list' => $rows,
+            'pagination' => [
+                'page' => $page,
+                'page_size' => $pageSize,
+                'total' => $total,
+                'total_pages' => (int)ceil($total / $pageSize),
             ],
         ]);
     }
@@ -156,7 +200,7 @@ function questionApiAuthenticate(SQLite3 $db): ?array {
         WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>CURRENT_TIMESTAMP AND u.is_active=1", [$hash]);
     if (!$row) return null;
     dbQuery($db, 'UPDATE main.api_login_tokens SET last_used_at=CURRENT_TIMESTAMP WHERE id=?', [(int)$row['token_id']]);
-    $role = $row['username'] === 'lian' ? 'root' : (string)$row['role'];
+    $role = (string)($row['role'] ?? '') !== '' ? (string)$row['role'] : ((int)$row['is_admin'] ? 'root' : 'user');
     $permissions = array_values(array_filter(
         contentPermissions($role),
         static fn(string $permission): bool => str_starts_with($permission, 'question.')
@@ -166,7 +210,7 @@ function questionApiAuthenticate(SQLite3 $db): ?array {
         'username' => (string)$row['username'],
         'role' => $role,
         'is_admin' => in_array($role, ['root', 'content_admin'], true),
-        'is_initial_root' => $row['username'] === 'lian' || (bool)$row['is_initial_root'],
+        'is_initial_root' => (bool)$row['is_initial_root'],
     ];
     return [
         'auth_type' => 'user_token',
