@@ -223,6 +223,7 @@ import { NButton, NInputNumber, NSpace, NTag } from 'naive-ui'
 import { phpMaterialsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import { useSessionStore } from '@/store'
+import { formatFileSize as formatSize } from '@/utils/format'
 import { formatDate } from '@/views/user/components/question-utils'
 
 const session = useSessionStore()
@@ -650,17 +651,6 @@ async function loadCategories() {
     })
   }
   catch (error) { message.error(error.message) }
-}
-
-function formatSize(value) {
-  let size = Number(value) || 0
-  const units = ['B', 'KB', 'MB', 'GB']
-  let index = 0
-  while (size >= 1024 && index < units.length - 1) {
-    size /= 1024
-    index++
-  }
-  return `${size.toFixed(index ? 1 : 0)} ${units[index]}`
 }
 
 function guessType(filename) {

@@ -135,11 +135,7 @@
 <script setup>
 import { reactive, ref, watch } from 'vue'
 import { phpKnowledgeApi } from '@/api/php-modules'
-import {
-  KNOWLEDGE_EXPLANATION_TYPES,
-  knowledgeExplanationStatusLabel,
-  knowledgeExplanationTypeLabel,
-} from '@/utils/knowledge'
+import { isInternalMediaUrl, KNOWLEDGE_EXPLANATION_TYPES, knowledgeExplanationStatusLabel, knowledgeExplanationTypeLabel } from '@/utils/knowledge'
 import { formatDate, renderRichText } from '@/views/user/components/question-utils'
 import HybridVideoPlayer from './HybridVideoPlayer.vue'
 
@@ -163,10 +159,6 @@ watch(() => form.media_type, () => {
 
 function statusType(status) {
   return { pending: 'warning', approved: 'success', rejected: 'error' }[status] || 'default'
-}
-
-function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
 }
 
 function isHlsMediaUrl(value) {

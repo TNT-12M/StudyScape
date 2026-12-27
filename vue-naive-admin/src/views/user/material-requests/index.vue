@@ -146,6 +146,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { phpMaterialRequestApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store/modules/session'
+import { materialRequestTagType as tagType } from '@/utils/format'
 
 const session = useSessionStore()
 const message = window.$message
@@ -181,16 +182,6 @@ function levelLabel(v) {
 function statusLabel(v) {
   return statusOptions.find(o => o.value === v)?.label || v || '待处理'
 }
-function tagType(v) {
-  if (v === 'fulfilled')
-    return 'success'
-  if (v === 'processing')
-    return 'warning'
-  if (v === 'rejected')
-    return 'error'
-  return 'info'
-}
-
 async function loadList() {
   loading.value = true
   error.value = ''

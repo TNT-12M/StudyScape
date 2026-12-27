@@ -502,6 +502,7 @@
 <script setup>
 import { h, nextTick, onMounted, onUnmounted } from 'vue'
 import { phpOcrApi, phpQuestionsApi } from '@/api/php-modules'
+import { optionLetter as letter } from '@/utils/format'
 import {
   renderMathInHtml,
   renderOption,
@@ -745,9 +746,6 @@ const batchColumns = [
       ),
   },
 ]
-function letter(index) {
-  return String.fromCharCode(65 + (index || 0))
-}
 function safeHtml(value) {
   return renderMathInHtml(sanitizeHtml(value || ''))
 }

@@ -180,6 +180,7 @@
 import { NButton, NSpace, NTag } from 'naive-ui'
 import { onBeforeUnmount } from 'vue'
 import { phpPapersApi, phpQuestionsApi } from '@/api/php-modules'
+import { optionLetter as letter } from '@/utils/format'
 
 const message = window.$message
 const dialog = window.$dialog
@@ -239,9 +240,6 @@ function shortText(value) {
 }
 function isTruncated(value) {
   return String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length > 80
-}
-function letter(i) {
-  return String.fromCharCode(65 + i)
 }
 function levelLabel(v) {
   return v === 'junior' ? '初中' : v === 'senior' ? '高中' : v || ''

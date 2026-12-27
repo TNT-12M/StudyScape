@@ -82,3 +82,8 @@ export function knowledgeStatusLabel(status) {
 export function knowledgeExplanationStatusLabel(status) {
   return { pending: '待审核', approved: '已通过', rejected: '已退回' }[status] || status || '未知'
 }
+
+/** 是否为站内知识媒体地址（/api.php?action=knowledge_media&token=...） */
+export function isInternalMediaUrl(value) {
+  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
+}

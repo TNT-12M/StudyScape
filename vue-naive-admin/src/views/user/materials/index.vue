@@ -106,6 +106,7 @@ import { useRouter } from 'vue-router'
 import { phpMaterialsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import { useSessionStore } from '@/store/modules/session'
+import { formatFileSize as formatSize } from '@/utils/format'
 import { formatDate } from '@/views/user/components/question-utils'
 
 const session = useSessionStore()
@@ -247,16 +248,6 @@ function levelLabel(level) {
 }
 function extension(filename) {
   return String(filename || '文件').split('.').pop()?.toUpperCase().slice(0, 5) || '文件'
-}
-function formatSize(size) {
-  let value = Number(size) || 0
-  const units = ['B', 'KB', 'MB', 'GB']
-  let index = 0
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024
-    index += 1
-  }
-  return `${value.toFixed(index ? 1 : 0)} ${units[index]}`
 }
 </script>
 

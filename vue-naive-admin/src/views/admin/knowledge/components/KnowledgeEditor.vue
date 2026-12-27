@@ -184,12 +184,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { phpAdminKnowledgeApi, phpQuestionsApi } from '@/api/php-modules'
-import {
-  KNOWLEDGE_LEVELS,
-  KNOWLEDGE_MATERIAL_TYPES,
-  KNOWLEDGE_SUBJECT_OPTIONS,
-  knowledgeGradesForLevel,
-} from '@/utils/knowledge'
+import { isInternalMediaUrl, KNOWLEDGE_LEVELS, KNOWLEDGE_MATERIAL_TYPES, KNOWLEDGE_SUBJECT_OPTIONS, knowledgeGradesForLevel } from '@/utils/knowledge'
 import { plainTextSummary, questionTypeLabel, renderRichText } from '@/views/user/components/question-utils'
 
 const props = defineProps({
@@ -385,10 +380,6 @@ function showMaterialVideoUpload(material) {
 
 function showMaterialAudioUpload(material) {
   return material.material_type === 'audio'
-}
-
-function isInternalMediaUrl(value) {
-  return /^\/api\.php\?action=knowledge_media&token=[a-f0-9]{32}(?:&format=hls)?$/.test(String(value || '').trim())
 }
 
 async function waitTranscode(jobId) {

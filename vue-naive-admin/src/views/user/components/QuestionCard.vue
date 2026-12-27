@@ -152,6 +152,7 @@
 
 <script setup>
 import { computed, reactive, watch } from 'vue'
+import { optionLetter as letter } from '@/utils/format'
 import {
   answerIsFilled,
   blankCount,
@@ -204,9 +205,6 @@ watch(
   },
 )
 
-function letter(index) {
-  return String.fromCharCode(65 + index)
-}
 function update(value) {
   emit('update:answer', value)
 }
