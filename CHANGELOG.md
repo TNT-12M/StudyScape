@@ -65,7 +65,8 @@
 - 性能专项（#17）：按 `EXPLAIN QUERY PLAN` 增加难度抽题、在线用户、课程进度、课程视频、通知、积分月度等索引；配置读取加请求内缓存；排行榜去掉 VIP 的 N+1 查询；课程视频鉴权提前放行非 VIP 课程；用户投稿壁纸超宽图缩放到 1920px 并降低编码质量。详见 `docs/PERFORMANCE.md`。
 - 代码结构优化与死代码清理：删除 14 个无调用 PHP 辅助函数、4 个脚手架孤儿 Vue 页面与 10 个未使用前端 API 包装方法，移除未使用的 `zxf/captcha` 第三方库（约 2.1MB）及其自动加载器；将重复占用的迁移 v22/v23 重编号为 v41/v42（消除同号迁移被跳过的问题）；静态审计现在是 0 死函数 / 0 孤儿组件 / 0 前后端 action 缺口。
 - 路由层结构拆分：将 `20_action_router.php` 顶部 294 行顶级辅助函数（存储桥、压缩包解压、滑动验证码、目录检查）抽离到 `core/21_router_helpers.php`，路由文件回归纯分派职责；将知识模块 7 处重复分页响应抽为 `knowledgePaginatedOut()`；删除未使用的 `pnpm-lock.yaml`（244KB），统一使用 `package-lock.json` 与 `npm ci`。
-- 路由按业务域继续分派：将认证/公开会话（11 个 action）、会员激活与签到（10 个 action）、知识点与错题本（37 个 action）分别抽到 `modules/30_auth_actions.php`、`31_member_actions.php` 与 `22_knowledge_actions.php`，与既有的平台/课程/社区/游戏/AI 域分派保持同一模式，`20_action_router.php` 缩减约 810 行至 4459 行。
+- 路由按业务域继续分派：将认证/公开会话（11 个 action）、会员激活与签到（10 个 action）、知识点与错题本（37 个 action）分别抽到 `modules/30_auth_actions.php`、`31_member_actions.php` 与 `22_knowledge_actions.php`，与既有的平台/课程/社区/游戏/AI 域分派保持同一模式。
+- 路由彻底薄化：继续拆出用户资料/反馈/通知/设置（20 个 action → `32_user_actions.php`）、站点管理/作文素材/安全监控（25 个 → `33_site_actions.php`）、题库质检与 OCR 批次（13 个 → `34_ocr_actions.php`）、管理员与角色（16 个 → `35_admin_actions.php`）、题库管理与导入（15 个 → `36_question_actions.php`）、组卷考试与刷题（17 个 → `37_practice_actions.php`）、资料中心与下载（16 个 → `38_material_actions.php`），并清除知识模块 37 个重复残留 case；`20_action_router.php` 从 5564 行缩减到 81 行，成为纯分派入口，所有业务 action 由 `api.php` 按域加载。
 - 修复知识模块 16 个已实现但未在路由接线的 action（笔记、收藏、复习、批量导入/发布/关联、覆盖度、转码状态等），前端调用不再返回「未知操作」。
 
 ## [0.1.0] - 2026-12-19

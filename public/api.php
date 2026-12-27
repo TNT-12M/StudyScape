@@ -53,6 +53,13 @@ require_once __DIR__ . '/php/modules/28_community_actions.php';      // 问答�
 require_once __DIR__ . '/php/modules/29_game_actions.php';           // 站内小游戏 · 化学星球
 require_once __DIR__ . '/php/modules/30_auth_actions.php';          // 认证与公开会话接口
 require_once __DIR__ . '/php/modules/31_member_actions.php';         // 会员激活码与签到接口
+require_once __DIR__ . '/php/modules/32_user_actions.php';           // 用户资料/反馈/通知/设置接口
+require_once __DIR__ . '/php/modules/33_site_actions.php';           // 站点管理/作文素材/安全监控接口
+require_once __DIR__ . '/php/modules/34_ocr_actions.php';           // 题库质检与 OCR 批次接口
+require_once __DIR__ . '/php/modules/35_admin_actions.php';          // 管理员用户与角色管理接口
+require_once __DIR__ . '/php/modules/36_question_actions.php';       // 题库管理与导入接口
+require_once __DIR__ . '/php/modules/37_practice_actions.php';       // 组卷、考试与自由刷题接口
+require_once __DIR__ . '/php/modules/38_material_actions.php';       // 资料中心、下载与需求接口
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();
