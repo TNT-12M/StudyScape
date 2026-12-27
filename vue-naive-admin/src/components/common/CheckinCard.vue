@@ -95,8 +95,6 @@ const modal = reactive({
   data: null,
   captchaRef: null,
 })
-const refreshTimer = null
-
 const checkedInToday = computed(() => !!status.value?.checked_in_today)
 
 const availableAtLabel = computed(() => {

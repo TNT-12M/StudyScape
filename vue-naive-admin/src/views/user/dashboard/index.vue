@@ -148,6 +148,7 @@ import { phpPublicApi } from '@/api/php-modules'
 import DailyQuote from '@/components/common/DailyQuote.vue'
 import { useAppStore, usePlatformStore, useSessionStore } from '@/store'
 import { createThemeColorReader } from '@/utils/cssVar'
+import { buildDistributionPieOption, MATERIAL_PIE_COLORS, QUESTION_PIE_COLORS } from '@/utils/chartOptions'
 
 use([CanvasRenderer, PieChart, TitleComponent, TooltipComponent, LegendComponent])
 
@@ -189,84 +190,18 @@ const materialData = computed(() => {
   return []
 })
 
-const materialOption = computed(() => ({
-  tooltip: {
-    trigger: 'item',
-    backgroundColor: 'rgba(23, 23, 23, 0.92)',
-    borderWidth: 0,
-    textStyle: { color: '#fff', fontSize: 12 },
-    padding: [10, 14],
-    formatter: '{b}: {c} 份 ({d}%)',
-  },
-  legend: {
-    type: 'scroll',
-    orient: 'vertical',
-    right: 10,
-    top: 'center',
-    textStyle: { color: chartColor('--app-text-2', '#333639'), fontSize: 12 },
-    itemWidth: 10,
-    itemHeight: 10,
-    itemGap: 10,
-  },
-  color: ['#27D2BF', '#FF7A45', '#3C2ECA', '#F6A623', '#6C5CE7', '#E8463A', '#1DC981', '#9B59B6', '#3498DB', '#E67E22'],
-  series: [{
-    type: 'pie',
-    radius: ['55%', '78%'],
-    center: ['35%', '50%'],
-    avoidLabelOverlap: true,
-    itemStyle: {
-      borderRadius: 4,
-      borderColor: chartColor('--n-color', '#ffffff'),
-      borderWidth: 2,
-    },
-    label: { show: false },
-    emphasis: {
-      label: { show: true, fontSize: 14, fontWeight: 600 },
-      itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.2)' },
-    },
-    labelLine: { show: false },
-    data: materialData.value,
-  }],
+const materialOption = computed(() => buildDistributionPieOption({
+  data: materialData.value,
+  unit: '份',
+  colors: MATERIAL_PIE_COLORS,
+  colorReader: chartColor,
 }))
 
-const subjectOption = computed(() => ({
-  tooltip: {
-    trigger: 'item',
-    backgroundColor: 'rgba(23, 23, 23, 0.92)',
-    borderWidth: 0,
-    textStyle: { color: '#fff', fontSize: 12 },
-    padding: [10, 14],
-    formatter: '{b}: {c} 题 ({d}%)',
-  },
-  legend: {
-    type: 'scroll',
-    orient: 'vertical',
-    right: 10,
-    top: 'center',
-    textStyle: { color: chartColor('--app-text-2', '#333639'), fontSize: 12 },
-    itemWidth: 10,
-    itemHeight: 10,
-    itemGap: 10,
-  },
-  color: ['#3C2ECA', '#FF7A45', '#27D2BF', '#F6A623', '#6C5CE7', '#E8463A', '#1DC981', '#9B59B6', '#3498DB', '#E67E22'],
-  series: [{
-    type: 'pie',
-    radius: ['55%', '78%'],
-    center: ['35%', '50%'],
-    avoidLabelOverlap: true,
-    itemStyle: {
-      borderRadius: 4,
-      borderColor: chartColor('--n-color', '#ffffff'),
-      borderWidth: 2,
-    },
-    label: { show: false },
-    emphasis: {
-      label: { show: true, fontSize: 14, fontWeight: 600 },
-      itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.2)' },
-    },
-    labelLine: { show: false },
-    data: subjectData.value,
-  }],
+const subjectOption = computed(() => buildDistributionPieOption({
+  data: subjectData.value,
+  unit: '题',
+  colors: QUESTION_PIE_COLORS,
+  colorReader: chartColor,
 }))
 
 onMounted(async () => {

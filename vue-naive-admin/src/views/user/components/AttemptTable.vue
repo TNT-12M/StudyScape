@@ -7,7 +7,7 @@ import { h } from 'vue'
 import { NButton, NSpace, NTag } from 'naive-ui'
 import { formatDate } from './question-utils'
 
-const props = defineProps({ attempts: { type: Array, default: () => [] } })
+defineProps({ attempts: { type: Array, default: () => [] } })
 const emit = defineEmits(['resume', 'result'])
 const columns = [
   { title: '科目 / 试卷', key: 'name', minWidth: 170, render: row => row.paper_name || row.subject || '综合' },

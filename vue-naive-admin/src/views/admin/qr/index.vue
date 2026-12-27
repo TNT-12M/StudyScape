@@ -6,7 +6,7 @@
       </n-alert>
       <div class="icon-row">
         <div class="icon-frame">
-          <img v-if="!iconFailed" :src="siteIconSrc" alt="网站图标" @error="iconFailed = true">
+          <img v-if="!iconFailed" loading="lazy" :src="siteIconSrc" alt="网站图标" @error="iconFailed = true">
           <span v-else class="icon-placeholder">未上传</span>
         </div>
         <div class="icon-meta">
@@ -40,7 +40,7 @@
         <div v-for="item in qrItems" :key="item.key" class="qr-item">
           <h3>{{ item.title }}</h3>
           <div class="qr-frame">
-            <img v-if="!failed[item.key]" :src="qrSrc(item.key)" :alt="item.title" @error="onImgError(item.key)">
+            <img v-if="!failed[item.key]" loading="lazy" :src="qrSrc(item.key)" :alt="item.title" @error="onImgError(item.key)">
             <div v-else class="placeholder">
               <span>未上传</span>
               <small>{{ item.key }}</small>
