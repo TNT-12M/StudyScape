@@ -178,245 +178,10 @@
     </n-card>
 
     <!-- ==================== 内容审核弹窗 ==================== -->
-    <n-modal
-      v-model:show="showReview"
-      preset="card"
-      :title="reviewTitle"
-      style="width: min(760px, 94vw)"
-      :mask-closable="false"
-    >
-      <template v-if="detailRow">
-        <div class="detail-head">
-          <NTag :type="statusTagType(detailRow.status)" size="small">
-            {{ statusLabel(detailRow.status) }}
-          </NTag>
-          <NTag size="small" :bordered="false">
-            {{ detailType === 'posts' ? '帖子' : '回复' }}
-          </NTag>
-          <NTag
-            v-if="detailType === 'posts' && (detailRow.board_name || detailRow.board)"
-            size="small"
-            :bordered="false"
-          >
-            板块：{{ detailRow.board_name || detailRow.board }}
-          </NTag>
-          <span class="detail-meta">作者：{{ authorName(detailRow) }}（ID {{ detailRow.user_id }}）</span>
-          <span class="detail-meta">{{ detailRow.created_at || '' }}</span>
-        </div>
-        <div v-if="detailType === 'posts' && detailRow.title" class="detail-title">
-          {{ detailRow.title }}
-        </div>
-
-        <div class="detail-body">
-          <div v-if="detailType === 'comments'" class="field-row">
-            <span class="field-label">所属帖子</span>
-            <div class="field-text">
-              {{ detailRow.post_title || (detailRow.post_id ? `#${detailRow.post_id}` : '-') }}
-            </div>
-          </div>
-          <div class="field-row">
-            <span class="field-label">完整内容</span>
-            <div class="field-text">
-              {{ detailRow.content || '（无内容）' }}
-            </div>
-          </div>
-          <div v-if="detailTags.length" class="field-row">
-            <span class="field-label">标签</span>
-            <div class="field-text">
-              <n-space :size="6">
-                <NTag v-for="tag in detailTags" :key="tag" size="small" :bordered="false">
-                  {{ tag }}
-                </NTag>
-              </n-space>
-            </div>
-          </div>
-          <div v-if="detailImages.length" class="field-row">
-            <span class="field-label">图片</span>
-            <div class="field-text image-grid">
-              <n-image
-                v-for="t in detailImages"
-                :key="t"
-                :src="communityApi.imageUrl(t)"
-                width="120"
-                object-fit="cover"
-                class="detail-image"
-              />
-            </div>
-          </div>
-          <div class="field-row">
-            <span class="field-label">互动数据</span>
-            <div class="field-text">
-              点赞 {{ detailRow.like_count || 0 }}
-              <template v-if="detailType === 'posts'">
-                · 回复 {{ detailRow.comment_count || 0 }} · 浏览 {{ detailRow.view_count || 0 }}
-              </template>
-            </div>
-          </div>
-          <div v-if="detailRow.review_note" class="field-row">
-            <span class="field-label">上次备注</span>
-            <div class="field-text">
-              {{ detailRow.review_note }}
-            </div>
-          </div>
-          <div v-if="canManagePostFlags" class="field-row">
-            <span class="field-label">运营</span>
-            <div class="field-text flag-row">
-              <span class="flag-item">
-                置顶
-                <n-switch
-                  :value="!!detailRow.is_pinned"
-                  :loading="flagSaving"
-                  @update:value="value => togglePostFlag('is_pinned', value)"
-                />
-              </span>
-              <span class="flag-item">
-                精选
-                <n-switch
-                  :value="!!detailRow.is_featured"
-                  :loading="flagSaving"
-                  @update:value="value => togglePostFlag('is_featured', value)"
-                />
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div class="review-block">
-          <div class="field-label">
-            审核备注
-          </div>
-          <n-input
-            v-model:value="reviewNote"
-            type="textarea"
-            :rows="3"
-            maxlength="200"
-            show-count
-            placeholder="通过可留空；驳回必须填写原因"
-          />
-        </div>
-      </template>
-      <template #footer>
-        <n-space justify="end">
-          <NButton @click="showReview = false">
-            关闭
-          </NButton>
-          <template v-if="detailRow">
-            <NButton v-if="detailRow.status !== 'hidden'" :loading="reviewing" @click="reviewContent('hidden')">
-              隐藏
-            </NButton>
-            <NButton v-if="detailRow.status !== 'rejected'" type="error" :loading="reviewing" @click="reviewContent('rejected')">
-              驳回
-            </NButton>
-            <NButton v-if="detailRow.status !== 'approved'" type="primary" :loading="reviewing" @click="reviewContent('approved')">
-              通过
-            </NButton>
-          </template>
-        </n-space>
-      </template>
-    </n-modal>
+    <ContentReviewModal ref="reviewModalRef" v-model:show="reviewModalShow" @done="onReviewed" />
 
     <!-- ==================== 举报处理弹窗 ==================== -->
-    <n-modal
-      v-model:show="showHandle"
-      preset="card"
-      :title="handleRow ? `处理举报 #${handleRow.id}` : '处理举报'"
-      style="width: min(620px, 94vw)"
-      :mask-closable="false"
-    >
-      <div v-if="handleRow">
-        <n-descriptions bordered :column="1" size="small" label-placement="left">
-          <n-descriptions-item label="举报人">
-            {{ handleRow.reporter_name || `用户 ${handleRow.reporter_id}` }}
-          </n-descriptions-item>
-          <n-descriptions-item label="举报目标">
-            {{ targetTypeLabel(handleRow.target_type) }} #{{ handleRow.target_id }}
-          </n-descriptions-item>
-          <n-descriptions-item label="举报原因">
-            {{ reasonLabel(handleRow.reason) }}
-          </n-descriptions-item>
-          <n-descriptions-item label="补充说明">
-            {{ handleRow.detail || '-' }}
-          </n-descriptions-item>
-          <n-descriptions-item label="目标摘要">
-            <template v-if="handleRow.target">
-              <NTag
-                size="small"
-                :type="statusTagType(handleRow.target.status)"
-                :bordered="false"
-                style="margin-right: 6px"
-              >
-                {{ statusLabel(handleRow.target.status) }}
-              </NTag>
-              <span>{{ handleRow.target.excerpt || '（无摘要）' }}</span>
-            </template>
-            <span v-else class="detail-meta">目标不存在或已删除</span>
-          </n-descriptions-item>
-          <n-descriptions-item label="举报时间">
-            {{ handleRow.created_at }}
-          </n-descriptions-item>
-          <n-descriptions-item v-if="handleRow.handled_at" label="处理时间">
-            {{ handleRow.handled_at }}
-          </n-descriptions-item>
-          <n-descriptions-item v-if="handleRow.resolution_note" label="处理备注">
-            {{ handleRow.resolution_note }}
-          </n-descriptions-item>
-        </n-descriptions>
-
-        <template v-if="handleRow.status === 'open'">
-          <n-form label-placement="top" style="margin-top: 16px">
-            <n-form-item label="处理方式" required>
-              <n-radio-group v-model:value="handleForm.decision">
-                <n-space vertical :size="6">
-                  <n-radio value="dismiss">
-                    驳回举报（目标内容保持不变）
-                  </n-radio>
-                  <n-radio value="resolve">
-                    已处理（仅标记举报为已处理）
-                  </n-radio>
-                  <n-radio value="hide_target">
-                    隐藏目标内容
-                  </n-radio>
-                  <n-radio value="delete_target">
-                    删除目标内容
-                  </n-radio>
-                </n-space>
-              </n-radio-group>
-            </n-form-item>
-            <n-form-item label="处理备注">
-              <n-input
-                v-model:value="handleForm.note"
-                type="textarea"
-                :rows="3"
-                maxlength="200"
-                show-count
-                placeholder="可选：说明处理依据，会记录在举报记录中"
-              />
-            </n-form-item>
-          </n-form>
-          <n-alert v-if="handleForm.decision === 'delete_target'" type="warning" :show-icon="false">
-            删除后目标内容不可恢复，请确认后再提交。
-          </n-alert>
-        </template>
-        <n-alert v-else type="info" :show-icon="false" style="margin-top: 16px">
-          该举报已处理，仅可查看记录。
-        </n-alert>
-      </div>
-      <template #footer>
-        <n-space justify="end">
-          <NButton @click="showHandle = false">
-            关闭
-          </NButton>
-          <NButton
-            v-if="handleRow && handleRow.status === 'open'"
-            type="primary"
-            :loading="handling"
-            @click="submitHandle"
-          >
-            提交处理
-          </NButton>
-        </n-space>
-      </template>
-    </n-modal>
+    <ReportHandleModal ref="handleModalRef" v-model:show="handleModalShow" @done="onHandled" />
   </AppPage>
 </template>
 
@@ -424,70 +189,9 @@
 import { NButton, NProgress, NTag } from 'naive-ui'
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { communityApi } from '@/api/community'
-
-// ==================== 通用映射 ====================
-const CONTENT_STATUS_META = {
-  pending: { label: '待审核', type: 'warning' },
-  approved: { label: '已通过', type: 'success' },
-  rejected: { label: '未通过', type: 'error' },
-  hidden: { label: '已隐藏', type: 'default' },
-}
-
-const REPORT_STATUS_META = {
-  open: { label: '待处理', type: 'warning' },
-  resolved: { label: '已处理', type: 'success' },
-  dismissed: { label: '已驳回', type: 'default' },
-}
-
-const REPORT_REASON_META = {
-  spam: '垃圾广告',
-  abuse: '辱骂攻击',
-  harassment: '骚扰他人',
-  porn: '色情低俗',
-  pornographic: '色情低俗',
-  illegal: '违法违规',
-  politics: '政治敏感',
-  privacy: '侵犯隐私',
-  copyright: '侵权抄袭',
-  misinformation: '虚假信息',
-  other: '其他',
-}
-
-const TARGET_TYPE_META = {
-  post: '帖子',
-  comment: '回复',
-  community_post: '帖子',
-  community_comment: '回复',
-  user: '用户',
-}
-
-function statusLabel(status) {
-  return CONTENT_STATUS_META[status]?.label || status || '-'
-}
-
-function statusTagType(status) {
-  return CONTENT_STATUS_META[status]?.type || 'default'
-}
-
-function reportStatusLabel(status) {
-  return REPORT_STATUS_META[status]?.label || status || '-'
-}
-
-function reportStatusTagType(status) {
-  return REPORT_STATUS_META[status]?.type || 'default'
-}
-
-function reasonLabel(reason) {
-  return REPORT_REASON_META[reason] || reason || '-'
-}
-
-function targetTypeLabel(type) {
-  return TARGET_TYPE_META[type] || type || '-'
-}
-
-function authorName(row) {
-  return row?.nickname || row?.username || (row?.user_id ? `用户 ${row.user_id}` : '-')
-}
+import ContentReviewModal from './components/ContentReviewModal.vue'
+import ReportHandleModal from './components/ReportHandleModal.vue'
+import { authorName, reasonLabel, reportStatusLabel, reportStatusTagType, statusLabel, statusTagType, targetTypeLabel } from './meta'
 
 // 后端计数可能是平铺数字，也可能是 { count } 之类的对象，统一取数
 function countOf(source, key) {
@@ -688,94 +392,16 @@ function setStatusFilter(status) {
 }
 
 // ==================== 审核详情 ====================
-const showReview = ref(false)
-const detailRow = ref(null)
-const detailType = ref('posts')
-const reviewNote = ref('')
-const reviewing = ref(false)
-const flagSaving = ref(false)
-
-const reviewTitle = computed(() => {
-  const row = detailRow.value
-  if (!row)
-    return '审核详情'
-  return `${detailType.value === 'posts' ? '帖子' : '回复'}审核 #${row.id}`
-})
-
-const detailTags = computed(() => {
-  const tags = detailRow.value?.tags
-  if (!Array.isArray(tags))
-    return []
-  return tags
-    .map(tag => (tag && typeof tag === 'object' ? (tag.name || tag.label || String(tag.id ?? '')) : String(tag)))
-    .filter(Boolean)
-})
-
-const detailImages = computed(() => {
-  const images = detailRow.value?.images
-  return Array.isArray(images) ? images.filter(Boolean) : []
-})
-
-const canManagePostFlags = computed(() => detailType.value === 'posts' && detailRow.value?.status === 'approved')
+const reviewModalRef = ref(null)
+const reviewModalShow = ref(false)
 
 function openReview(row) {
-  detailRow.value = row
-  detailType.value = contentType.value
-  reviewNote.value = ''
-  showReview.value = true
+  reviewModalRef.value?.open(row, contentType.value)
 }
 
-async function reviewContent(status) {
-  const row = detailRow.value
-  if (!row)
-    return
-  if (status === 'rejected' && !reviewNote.value.trim()) {
-    $message.warning('驳回时必须填写审核备注')
-    return
-  }
-  reviewing.value = true
-  try {
-    await communityApi.adminReview({
-      type: detailType.value === 'posts' ? 'post' : 'comment',
-      id: row.id,
-      status,
-      note: reviewNote.value.trim(),
-    })
-    $message.success({ approved: '已通过审核', rejected: '已驳回', hidden: '已隐藏' }[status] || '已处理')
-    showReview.value = false
-    await loadContent()
-    loadStats()
-  }
-  catch (e) {
-    $message.error(e.message || '请求失败')
-  }
-  finally {
-    reviewing.value = false
-  }
-}
-
-async function togglePostFlag(field, value) {
-  const row = detailRow.value
-  if (!row)
-    return
-  const payload = {
-    id: row.id,
-    is_pinned: field === 'is_pinned' ? !!value : !!row.is_pinned,
-    is_featured: field === 'is_featured' ? !!value : !!row.is_featured,
-  }
-  flagSaving.value = true
-  try {
-    await communityApi.adminPostSet(payload)
-    row.is_pinned = payload.is_pinned
-    row.is_featured = payload.is_featured
-    $message.success('置顶 / 精选状态已更新')
-  }
-  catch (e) {
-    $message.error(e.message || '请求失败')
-  }
-  finally {
-    flagSaving.value = false
-  }
+function onReviewed() {
+  loadContent()
+  loadStats()
 }
 
 // ==================== 举报处理 ====================
@@ -899,42 +525,18 @@ function onReportFilterChange() {
 }
 
 // ==================== 举报处理弹窗 ====================
-const showHandle = ref(false)
-const handleRow = ref(null)
-const handling = ref(false)
-const handleForm = reactive({ decision: 'resolve', note: '' })
+const handleModalRef = ref(null)
+const handleModalShow = ref(false)
 
 function openHandle(row) {
-  handleRow.value = row
-  handleForm.decision = 'resolve'
-  handleForm.note = ''
-  showHandle.value = true
+  handleModalRef.value?.open(row)
 }
 
-async function submitHandle() {
-  const row = handleRow.value
-  if (!row)
-    return
-  handling.value = true
-  try {
-    await communityApi.adminReportHandle({
-      id: row.id,
-      decision: handleForm.decision,
-      note: handleForm.note.trim(),
-    })
-    $message.success('举报已处理')
-    showHandle.value = false
-    await loadReports()
-    loadStats()
-    if (handleForm.decision === 'hide_target' || handleForm.decision === 'delete_target')
-      loadContent()
-  }
-  catch (e) {
-    $message.error(e.message || '请求失败')
-  }
-  finally {
-    handling.value = false
-  }
+function onHandled(decision) {
+  loadReports()
+  loadStats()
+  if (decision === 'hide_target' || decision === 'delete_target')
+    loadContent()
 }
 
 // ==================== 社区数据 ====================
@@ -1059,86 +661,6 @@ onMounted(() => {
 
 .count-tag {
   cursor: pointer;
-}
-
-.detail-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.detail-meta {
-  font-size: 12px;
-  color: var(--app-text-3);
-}
-
-.detail-title {
-  margin: 10px 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-  word-break: break-word;
-}
-
-.detail-body {
-  margin-top: 12px;
-  border-top: 1px solid var(--n-divider-color);
-  padding-top: 12px;
-}
-
-.field-row {
-  display: flex;
-  gap: 12px;
-  padding: 6px 0;
-  border-bottom: 1px dashed var(--n-divider-color);
-}
-
-.field-row:last-child {
-  border-bottom: none;
-}
-
-.field-label {
-  flex: none;
-  width: 64px;
-  font-size: 13px;
-  color: var(--app-text-3);
-}
-
-.field-text {
-  flex: 1;
-  min-width: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  line-height: 1.65;
-}
-
-.image-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.detail-image {
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.flag-row {
-  display: flex;
-  gap: 24px;
-}
-
-.flag-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.review-block {
-  margin-top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .stat-grid {
