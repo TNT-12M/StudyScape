@@ -30,14 +30,14 @@ function questionApiMarkdown(): string {
 
 | 接口 | 所需权限 |
 |---|---|
-| `GET ?action=questions` | `question.read` |
-| `POST` | `question.create` |
-| `POST ?action=update` | `question.update` |
-| `POST ?action=delete` | `question.delete` |
+| `GET https://x9b1.cc/question-api.php?action=questions` | `question.read` |
+| `POST https://x9b1.cc/question-api.php` | `question.create` |
+| `POST https://x9b1.cc/question-api.php?action=update` | `question.update` |
+| `POST https://x9b1.cc/question-api.php?action=delete` | `question.delete` |
 
 ## 分页查询与搜索题目
 
-- 地址：`GET /question-api.php?action=questions`
+- 地址：`GET https://x9b1.cc/question-api.php?action=questions`
 - 默认第 1 页，每页 100 题
 - `page_size` 最小 1、最大 1000
 
@@ -60,21 +60,21 @@ function questionApiMarkdown(): string {
 
 ```bash
 curl -H "Authorization: Bearer ssq_..." \
-  "https://你的域名/question-api.php?action=questions&page=2&page_size=50&subject=数学&keyword=函数"
+  "https://x9b1.cc/question-api.php?action=questions&page=2&page_size=50&subject=数学&keyword=函数"
 ```
 
 查看单道题：
 
 ```bash
 curl -H "Authorization: Bearer ssq_..." \
-  "https://你的域名/question-api.php?action=questions&id=123"
+  "https://x9b1.cc/question-api.php?action=questions&id=123"
 ```
 
 分页响应包含 `questions` 和 `pagination`，其中 `pagination` 提供 `page`、`page_size`、`total` 和 `total_pages`。题目数据包含 `quality`、`quality_flags`、`quality_scanned_at`、`tags`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter` 等元数据。
 
 ## 批量更新题目属性
 
-- 地址：`POST /question-api.php?action=update`
+- 地址：`POST https://x9b1.cc/question-api.php?action=update`
 - Content-Type：`application/json`
 - `updates` 每项必须包含正整数 `id`，并至少包含一个可更新字段
 - 可更新字段：`subject`、`question_type`、`category`、`education_level`、`difficulty`、`points`、`quality`、`quality_flags`、`remark`、`frequency`、`textbook_version`、`textbook_unit`、`textbook_chapter`、`tags`
@@ -102,7 +102,7 @@ curl -H "Authorization: Bearer ssq_..." \
 
 ## 批量删除题目
 
-- 地址：`POST /question-api.php?action=delete`
+- 地址：`POST https://x9b1.cc/question-api.php?action=delete`
 - Content-Type：`application/json`
 - `question_ids` 必须是正整数数组
 - 单次最多提交 100 个题目 ID，重复 ID 会自动去重
@@ -119,7 +119,7 @@ curl -H "Authorization: Bearer ssq_..." \
 
 ## 批量上传题目
 
-- 地址：`POST /question-api.php`
+- 地址：`POST https://x9b1.cc/question-api.php`
 - Content-Type：`application/json`
 - 单次请求上限：52 MB
 
