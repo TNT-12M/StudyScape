@@ -3,8 +3,8 @@
 </template>
 
 <script setup>
-import { h } from 'vue'
 import { NButton, NSpace, NTag } from 'naive-ui'
+import { h } from 'vue'
 import { formatDate } from './question-utils'
 
 defineProps({ attempts: { type: Array, default: () => [] } })

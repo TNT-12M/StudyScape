@@ -10,8 +10,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { useColorMode } from '@vueuse/core'
+import { computed } from 'vue'
 
 // 与 useDark() 共享同一个 localStorage 键，切换后全局主题立即生效
 const mode = useColorMode()

@@ -1,94 +1,94 @@
 <template>
   <NSpace vertical size="large">
-      <n-card title="反馈筛选" segmented>
-        <n-form inline label-placement="left">
-          <n-form-item label="处理状态">
-            <n-select v-model:value="filters.status" clearable :options="statusOptions" style="width: 150px" @update:value="loadFeedback" />
-          </n-form-item>
-          <n-form-item label="关键词">
-            <n-input v-model:value="filters.keyword" clearable placeholder="内容、联系方式或用户" @keyup.enter="loadFeedback" />
-          </n-form-item>
-          <n-form-item>
-            <NButton type="primary" :loading="loading" @click="loadFeedback">
-              查询
-            </NButton>
-          </n-form-item>
-        </n-form>
-      </n-card>
-      <n-card title="用户反馈" segmented>
-        <n-data-table :columns="columns" :data="feedback" :loading="loading" :pagination="pagination" />
-        <n-empty v-if="!loading && !feedback.length" description="暂无反馈" />
-      </n-card>
-    </NSpace>
-    <n-modal v-model:show="showDetail" preset="card" title="反馈详情" class="feedback-modal">
-      <n-descriptions v-if="selected" bordered :column="1" label-placement="top">
-        <n-descriptions-item label="用户">
-          {{ selected.username || selected.email || selected.user_id || '-' }}
-        </n-descriptions-item>
-        <n-descriptions-item label="联系方式">
-          {{ selected.contact || '未提供' }}
-        </n-descriptions-item>
-        <n-descriptions-item label="提交时间">
-          {{ selected.created_at || selected.createdAt || '-' }}
-        </n-descriptions-item>
-        <n-descriptions-item label="反馈内容">
-          <div class="content">
-            {{ selected.content || selected.message || '-' }}
-          </div>
-        </n-descriptions-item>
-        <n-descriptions-item label="处理状态">
-          <n-select v-model:value="editForm.status" :options="statusOptions" />
-        </n-descriptions-item>
-        <n-descriptions-item label="内部备注">
-          <n-input v-model:value="editForm.admin_note" type="textarea" :rows="3" placeholder="内部备注，用户不可见" />
-        </n-descriptions-item>
-      </n-descriptions>
+    <n-card title="反馈筛选" segmented>
+      <n-form inline label-placement="left">
+        <n-form-item label="处理状态">
+          <n-select v-model:value="filters.status" clearable :options="statusOptions" style="width: 150px" @update:value="loadFeedback" />
+        </n-form-item>
+        <n-form-item label="关键词">
+          <n-input v-model:value="filters.keyword" clearable placeholder="内容、联系方式或用户" @keyup.enter="loadFeedback" />
+        </n-form-item>
+        <n-form-item>
+          <NButton type="primary" :loading="loading" @click="loadFeedback">
+            查询
+          </NButton>
+        </n-form-item>
+      </n-form>
+    </n-card>
+    <n-card title="用户反馈" segmented>
+      <n-data-table :columns="columns" :data="feedback" :loading="loading" :pagination="pagination" />
+      <n-empty v-if="!loading && !feedback.length" description="暂无反馈" />
+    </n-card>
+  </NSpace>
+  <n-modal v-model:show="showDetail" preset="card" title="反馈详情" class="feedback-modal">
+    <n-descriptions v-if="selected" bordered :column="1" label-placement="top">
+      <n-descriptions-item label="用户">
+        {{ selected.username || selected.email || selected.user_id || '-' }}
+      </n-descriptions-item>
+      <n-descriptions-item label="联系方式">
+        {{ selected.contact || '未提供' }}
+      </n-descriptions-item>
+      <n-descriptions-item label="提交时间">
+        {{ selected.created_at || selected.createdAt || '-' }}
+      </n-descriptions-item>
+      <n-descriptions-item label="反馈内容">
+        <div class="content">
+          {{ selected.content || selected.message || '-' }}
+        </div>
+      </n-descriptions-item>
+      <n-descriptions-item label="处理状态">
+        <n-select v-model:value="editForm.status" :options="statusOptions" />
+      </n-descriptions-item>
+      <n-descriptions-item label="内部备注">
+        <n-input v-model:value="editForm.admin_note" type="textarea" :rows="3" placeholder="内部备注，用户不可见" />
+      </n-descriptions-item>
+    </n-descriptions>
 
-      <n-divider title-placement="left">
-        对话记录
-      </n-divider>
-      <div v-if="replies.length" class="thread">
-        <div v-for="reply in replies" :key="reply.id" class="bubble" :class="reply.author_role === 'admin' ? 'from-admin' : 'from-user'">
-          <div class="bubble-meta">
-            {{ reply.author_role === 'admin' ? '开发者' : (selected?.username || '用户') }} · {{ reply.created_at }}
-          </div>
-          <div class="bubble-body">
-            {{ reply.content }}
-          </div>
+    <n-divider title-placement="left">
+      对话记录
+    </n-divider>
+    <div v-if="replies.length" class="thread">
+      <div v-for="reply in replies" :key="reply.id" class="bubble" :class="reply.author_role === 'admin' ? 'from-admin' : 'from-user'">
+        <div class="bubble-meta">
+          {{ reply.author_role === 'admin' ? '开发者' : (selected?.username || '用户') }} · {{ reply.created_at }}
+        </div>
+        <div class="bubble-body">
+          {{ reply.content }}
         </div>
       </div>
-      <n-empty v-else size="small" description="暂无对话记录" />
+    </div>
+    <n-empty v-else size="small" description="暂无对话记录" />
 
-      <div class="reply-box">
-        <n-input v-model:value="editForm.reply_content" type="textarea" :rows="3" maxlength="500" show-count placeholder="自定义回复内容（最多 500 字，可留空使用默认采纳文案）" />
-        <n-text depth="3" style="font-size:12px">
-          回复会通过站内通知提醒用户；用户每 10 分钟最多回复 1 次，双方各最多 5 轮。
-        </n-text>
+    <div class="reply-box">
+      <n-input v-model:value="editForm.reply_content" type="textarea" :rows="3" maxlength="500" show-count placeholder="自定义回复内容（最多 500 字，可留空使用默认采纳文案）" />
+      <n-text depth="3" style="font-size:12px">
+        回复会通过站内通知提醒用户；用户每 10 分钟最多回复 1 次，双方各最多 5 轮。
+      </n-text>
+    </div>
+
+    <template #footer>
+      <div class="modal-actions">
+        <NButton @click="showDetail = false">
+          取消
+        </NButton>
+        <NButton v-if="selected?.status !== 'closed'" type="warning" :loading="saving" @click="quickAction('ignore')">
+          忽略
+        </NButton>
+        <NButton v-if="selected?.status === 'closed' || selected?.status === 'resolved'" :loading="saving" @click="quickAction('reopen')">
+          重新处理
+        </NButton>
+        <NButton v-if="selected?.status !== 'resolved'" type="success" :loading="saving" @click="adoptFeedback">
+          采纳并回复
+        </NButton>
+        <NButton type="primary" :loading="saving" :disabled="!editForm.reply_content.trim()" @click="sendReply">
+          发送回复
+        </NButton>
+        <NButton :loading="saving" @click="saveFeedback">
+          仅保存状态
+        </NButton>
       </div>
-
-      <template #footer>
-        <div class="modal-actions">
-          <NButton @click="showDetail = false">
-            取消
-          </NButton>
-          <NButton v-if="selected?.status !== 'closed'" type="warning" :loading="saving" @click="quickAction('ignore')">
-            忽略
-          </NButton>
-          <NButton v-if="selected?.status === 'closed' || selected?.status === 'resolved'" :loading="saving" @click="quickAction('reopen')">
-            重新处理
-          </NButton>
-          <NButton v-if="selected?.status !== 'resolved'" type="success" :loading="saving" @click="adoptFeedback">
-            采纳并回复
-          </NButton>
-          <NButton type="primary" :loading="saving" :disabled="!editForm.reply_content.trim()" @click="sendReply">
-            发送回复
-          </NButton>
-          <NButton :loading="saving" @click="saveFeedback">
-            仅保存状态
-          </NButton>
-        </div>
-      </template>
-    </n-modal>
+    </template>
+  </n-modal>
 </template>
 
 <script setup>

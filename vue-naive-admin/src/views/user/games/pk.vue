@@ -185,7 +185,8 @@ async function copyChallenge() {
   try {
     const res = await gameApi.pkChallengeCreate(payload)
     const token = res.data?.token
-    if (!token) throw new Error('未获取到挑战编号')
+    if (!token)
+      throw new Error('未获取到挑战编号')
     resolved = router.resolve({ name: 'AppGamePk', query: { c: token } })
   }
   catch (e) {

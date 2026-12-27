@@ -334,7 +334,11 @@ onBeforeUnmount(stopGeneration)
   min-height: calc(100vh - 150px);
 }
 .status-card {
-  background: linear-gradient(135deg, color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 12%, var(--n-color)), var(--n-color));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 12%, var(--n-color)),
+    var(--n-color)
+  );
 }
 .page-title {
   margin: 0;

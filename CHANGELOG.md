@@ -68,6 +68,7 @@
 - 路由按业务域继续分派：将认证/公开会话（11 个 action）、会员激活与签到（10 个 action）、知识点与错题本（37 个 action）分别抽到 `modules/30_auth_actions.php`、`31_member_actions.php` 与 `22_knowledge_actions.php`，与既有的平台/课程/社区/游戏/AI 域分派保持同一模式。
 - 路由彻底薄化：继续拆出用户资料/反馈/通知/设置（20 个 action → `32_user_actions.php`）、站点管理/作文素材/安全监控（25 个 → `33_site_actions.php`）、题库质检与 OCR 批次（13 个 → `34_ocr_actions.php`）、管理员与角色（16 个 → `35_admin_actions.php`）、题库管理与导入（15 个 → `36_question_actions.php`）、组卷考试与刷题（17 个 → `37_practice_actions.php`）、资料中心与下载（16 个 → `38_material_actions.php`），并清除知识模块 37 个重复残留 case；`20_action_router.php` 从 5564 行缩减到 81 行，成为纯分派入口，所有业务 action 由 `api.php` 按域加载。
 - 前端质量与性能：抽出 `utils/chartOptions.js` 统一管理员/用户看板 4 处重复的 ECharts 分布饼图配置（减少约 130 行，保留暗色主题响应式依赖）；清理 ESLint 检出的 5 处死变量/死函数（含 PK 短链改造后遗留的 `encodePayload`）；二维码管理页图片加 `loading="lazy"`。
+- 前端静态检查清零：按项目 ESLint 规则统一 39 个文件的格式，修复登录页未使用 ref、两处 `computed` 声明顺序、OCR 正则全角字符范围与潜在回溯风险、JSDoc 返回值描述；`npx eslint src --ext .js,.vue` 现为 0 error / 0 warning。
 - 修复知识模块 16 个已实现但未在路由接线的 action（笔记、收藏、复习、批量导入/发布/关联、覆盖度、转码状态等），前端调用不再返回「未知操作」。
 
 ## [0.1.0] - 2026-12-19

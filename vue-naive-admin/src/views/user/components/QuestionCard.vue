@@ -3,8 +3,13 @@
     <template #header>
       <div class="question-header">
         <span class="qnum-label">第 {{ index + 1 }} 题</span>
-        <span v-if="question.display_id || question.id" class="qid-label" :title="'点击复制反馈编号，方便举报问题题目'" @click="copyDisplayId(question)">
-          {{ question.display_id || ('Q' + question.id) }}
+        <span
+          v-if="question.display_id || question.id"
+          class="qid-label"
+          title="点击复制反馈编号，方便举报问题题目"
+          @click="copyDisplayId(question)"
+        >
+          {{ question.display_id || `Q${question.id}` }}
         </span>
         <n-space size="small">
           <n-tag size="small" type="info">
@@ -18,23 +23,43 @@
     </template>
     <div class="question-content" v-html="renderQuestionContent(question)" />
     <div v-if="mode === 'answer'" class="answer-area">
-      <n-radio-group v-if="question.question_type === 'single'" :value="answer" @update:value="value => update(value)">
+      <n-radio-group
+        v-if="question.question_type === 'single'"
+        :value="answer"
+        @update:value="(value) => update(value)"
+      >
         <n-space vertical>
-          <n-radio v-for="(option, optionIndex) in question.options || []" :key="optionIndex" :value="letter(optionIndex)">
+          <n-radio
+            v-for="(option, optionIndex) in question.options || []"
+            :key="optionIndex"
+            :value="letter(optionIndex)"
+          >
             <span class="option-letter">{{ letter(optionIndex) }}.</span>
             <span v-html="renderOption(option)" />
           </n-radio>
         </n-space>
       </n-radio-group>
-      <n-checkbox-group v-else-if="isMultipleQuestion(question)" :value="Array.isArray(answer) ? answer : []" @update:value="value => update([...value].sort())">
+      <n-checkbox-group
+        v-else-if="isMultipleQuestion(question)"
+        :value="Array.isArray(answer) ? answer : []"
+        @update:value="(value) => update([...value].sort())"
+      >
         <n-space vertical>
-          <n-checkbox v-for="(option, optionIndex) in question.options || []" :key="optionIndex" :value="letter(optionIndex)">
+          <n-checkbox
+            v-for="(option, optionIndex) in question.options || []"
+            :key="optionIndex"
+            :value="letter(optionIndex)"
+          >
             <span class="option-letter">{{ letter(optionIndex) }}.</span>
             <span v-html="renderOption(option)" />
           </n-checkbox>
         </n-space>
       </n-checkbox-group>
-      <n-radio-group v-else-if="question.question_type === 'judge'" :value="answer" @update:value="value => update(value)">
+      <n-radio-group
+        v-else-if="question.question_type === 'judge'"
+        :value="answer"
+        @update:value="(value) => update(value)"
+      >
         <n-space>
           <n-radio value="T">
             对（T）
@@ -45,28 +70,57 @@
         </n-space>
       </n-radio-group>
       <n-space v-else-if="question.question_type === 'multi_fill'" vertical>
-        <n-input v-for="(_, blankIndex) in blankCount(question)" :key="blankIndex" :value="Array.isArray(answer) ? answer[blankIndex] : ''" :placeholder="`第 ${blankIndex + 1} 空`" @update:value="value => updateBlank(blankIndex, value)" />
+        <n-input
+          v-for="(_, blankIndex) in blankCount(question)"
+          :key="blankIndex"
+          :value="Array.isArray(answer) ? answer[blankIndex] : ''"
+          :placeholder="`第 ${blankIndex + 1} 空`"
+          @update:value="(value) => updateBlank(blankIndex, value)"
+        />
       </n-space>
-      <n-input v-else-if="question.question_type === 'fill'" :value="typeof answer === 'string' ? answer : ''" placeholder="请输入答案" @update:value="update" />
-      <n-input v-else type="textarea" :value="typeof answer === 'string' ? answer : ''" :rows="4" placeholder="请输入答案" @update:value="update" />
+      <n-input
+        v-else-if="question.question_type === 'fill'"
+        :value="typeof answer === 'string' ? answer : ''"
+        placeholder="请输入答案"
+        @update:value="update"
+      />
+      <n-input
+        v-else
+        type="textarea"
+        :value="typeof answer === 'string' ? answer : ''"
+        :rows="4"
+        placeholder="请输入答案"
+        @update:value="update"
+      />
     </div>
     <template v-else>
       <!-- 自动判题徽章（如果有 auto_correct） -->
       <n-alert
-        v-if="question.auto_correct !== null && question.auto_correct !== undefined"
+        v-if="
+          question.auto_correct !== null && question.auto_correct !== undefined
+        "
         :type="question.auto_correct === 1 ? 'success' : 'error'"
         :show-icon="true"
         class="auto-grade-badge"
       >
         <template #header>
           <n-space align="center" size="small">
-            <span>{{ question.auto_correct === 1 ? '✅ 自动判正确' : '❌ 自动判错误' }}</span>
-            <span class="muted" v-if="question.auto_score !== null">（得 {{ question.auto_score }} / {{ maxPoints }} 分）</span>
+            <span>{{
+              question.auto_correct === 1 ? "✅ 自动判正确" : "❌ 自动判错误"
+            }}</span>
+            <span v-if="question.auto_score !== null" class="muted">（得 {{ question.auto_score }} / {{ maxPoints }} 分）</span>
           </n-space>
         </template>
       </n-alert>
 
-      <n-alert v-if="!answerIsFilled(question, { [question.id]: question.student_answer })" type="warning" :show-icon="false" class="review-row">
+      <n-alert
+        v-if="
+          !answerIsFilled(question, { [question.id]: question.student_answer })
+        "
+        type="warning"
+        :show-icon="false"
+        class="review-row"
+      >
         未作答
       </n-alert>
       <div v-else class="review-row">
@@ -77,8 +131,19 @@
       </div>
       <n-space align="center" class="grade-row">
         <span>自评：</span>
-        <n-select v-model:value="grade.correct" clearable placeholder="未评" :options="gradeOptions" />
-        <n-input-number v-model:value="grade.score" :min="0" :max="maxPoints" :step="0.5" placeholder="得分" />
+        <n-select
+          v-model:value="grade.correct"
+          clearable
+          placeholder="未评"
+          :options="gradeOptions"
+        />
+        <n-input-number
+          v-model:value="grade.score"
+          :min="0"
+          :max="maxPoints"
+          :step="0.5"
+          placeholder="得分"
+        />
         <span class="muted">/ {{ maxPoints }} 分</span>
       </n-space>
     </template>
@@ -87,7 +152,16 @@
 
 <script setup>
 import { computed, reactive, watch } from 'vue'
-import { answerIsFilled, blankCount, isMultipleQuestion, normalizeAnswer, questionTypeLabel, renderAnswer, renderOption, renderQuestionContent } from './question-utils'
+import {
+  answerIsFilled,
+  blankCount,
+  isMultipleQuestion,
+  normalizeAnswer,
+  questionTypeLabel,
+  renderAnswer,
+  renderOption,
+  renderQuestionContent,
+} from './question-utils'
 
 const props = defineProps({
   question: { type: Object, required: true },
@@ -98,15 +172,37 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:answer', 'update:grade'])
 
-const grade = reactive({ correct: props.question.self_correct, score: props.question.self_score })
-const gradeOptions = [{ label: '正确', value: 1 }, { label: '错误', value: 0 }]
-const maxPoints = computed(() => Number(props.question.max_points || props.points || props.question.points || 1))
-
-watch(() => [grade.correct, grade.score], () => emit('update:grade', { question_id: props.question.id, self_correct: grade.correct ?? null, self_score: grade.score ?? null }), { deep: true })
-watch(() => [props.question.self_correct, props.question.self_score], ([correct, score]) => {
-  grade.correct = correct
-  grade.score = score
+const grade = reactive({
+  correct: props.question.self_correct,
+  score: props.question.self_score,
 })
+const gradeOptions = [
+  { label: '正确', value: 1 },
+  { label: '错误', value: 0 },
+]
+const maxPoints = computed(() =>
+  Number(
+    props.question.max_points || props.points || props.question.points || 1,
+  ),
+)
+
+watch(
+  () => [grade.correct, grade.score],
+  () =>
+    emit('update:grade', {
+      question_id: props.question.id,
+      self_correct: grade.correct ?? null,
+      self_score: grade.score ?? null,
+    }),
+  { deep: true },
+)
+watch(
+  () => [props.question.self_correct, props.question.self_score],
+  ([correct, score]) => {
+    grade.correct = correct
+    grade.score = score
+  },
+)
 
 function letter(index) {
   return String.fromCharCode(65 + index)
@@ -115,18 +211,39 @@ function update(value) {
   emit('update:answer', value)
 }
 function copyDisplayId(q) {
-  const id = q.display_id || ('Q' + q.id)
-  navigator.clipboard.writeText(id).then(() => {
-    const el = document.createElement('div')
-    el.textContent = `编号 ${id} 已复制`
-    Object.assign(el.style, { position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,0.75)', color: '#fff', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', zIndex: '9999', pointerEvents: 'none' })
-    document.body.appendChild(el)
-    setTimeout(() => el.remove(), 1500)
-  }).catch(() => {
-    const ta = document.createElement('textarea'); ta.value = id; document.body.appendChild(ta); ta.select()
-    try { document.execCommand('copy') } catch {}
-    document.body.removeChild(ta)
-  })
+  const id = q.display_id || `Q${q.id}`
+  navigator.clipboard
+    .writeText(id)
+    .then(() => {
+      const el = document.createElement('div')
+      el.textContent = `编号 ${id} 已复制`
+      Object.assign(el.style, {
+        position: 'fixed',
+        top: '20px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        background: 'rgba(0,0,0,0.75)',
+        color: '#fff',
+        padding: '8px 16px',
+        borderRadius: '6px',
+        fontSize: '13px',
+        zIndex: '9999',
+        pointerEvents: 'none',
+      })
+      document.body.appendChild(el)
+      setTimeout(() => el.remove(), 1500)
+    })
+    .catch(() => {
+      const ta = document.createElement('textarea')
+      ta.value = id
+      document.body.appendChild(ta)
+      ta.select()
+      try {
+        document.execCommand('copy')
+      }
+      catch {}
+      document.body.removeChild(ta)
+    })
 }
 function updateBlank(index, value) {
   const values = normalizeAnswer(props.question, props.answer)

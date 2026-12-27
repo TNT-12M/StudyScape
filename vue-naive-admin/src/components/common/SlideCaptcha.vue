@@ -1,10 +1,21 @@
 <template>
-  <div class="slide-captcha" :class="{ 'is-success': success, 'is-fail': fail, 'is-disabled': verifying || disabled }">
+  <div
+    class="slide-captcha"
+    :class="{
+      'is-success': success,
+      'is-fail': fail,
+      'is-disabled': verifying || disabled,
+    }"
+  >
     <!-- 图片区：背景 + 拼图块 + 成功/失败叠层 -->
     <div
       ref="trackRef"
       class="slide-track"
-      :style="{ width: `${bgWidth}px`, height: `${bgHeight}px`, backgroundImage: `url(${bgImage})` }"
+      :style="{
+        width: `${bgWidth}px`,
+        height: `${bgHeight}px`,
+        backgroundImage: `url(${bgImage})`,
+      }"
     >
       <div
         class="slide-piece"
@@ -18,23 +29,55 @@
       >
         <div v-if="!tileImage" class="piece-inner" />
       </div>
-      <button class="slide-refresh" title="换一张" type="button" :disabled="verifying" @click.stop="onRefresh">
+      <button
+        class="slide-refresh"
+        title="换一张"
+        type="button"
+        :disabled="verifying"
+        @click.stop="onRefresh"
+      >
         ↻
       </button>
 
       <!-- 成功/失败叠层：后端接口返回后显示 -->
       <div v-if="success || fail" class="slide-result">
-        <div class="result-icon" :class="[success ? 'result-ok' : 'result-bad']">
-          <svg v-if="success" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <div
+          class="result-icon"
+          :class="[success ? 'result-ok' : 'result-bad']"
+        >
+          <svg
+            v-if="success"
+            viewBox="0 0 24 24"
+            width="48"
+            height="48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <polyline points="4 12 10 18 20 6" />
           </svg>
-          <svg v-else viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            v-else
+            viewBox="0 0 24 24"
+            width="48"
+            height="48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="6" y1="6" x2="18" y2="18" />
             <line x1="6" y1="18" x2="18" y2="6" />
           </svg>
         </div>
-        <div class="result-text" :class="[success ? 'result-ok' : 'result-bad']">
-          {{ success ? '验证通过' : '验证失败' }}
+        <div
+          class="result-text"
+          :class="[success ? 'result-ok' : 'result-bad']"
+        >
+          {{ success ? "验证通过" : "验证失败" }}
         </div>
       </div>
     </div>
@@ -42,8 +85,15 @@
     <!-- 底部滑轨 -->
     <div class="slide-bar" :style="{ width: `${bgWidth}px` }">
       <div class="slide-bar-track">
-        <div class="slide-bar-fill" :class="{ 'is-ok': success, 'is-bad': fail }" :style="{ width: `${Math.min(handleX + handleWidth, bgWidth)}px` }" />
-        <span class="slide-bar-hint" :class="{ 'slide-bar-hint--hidden': handleX > 0 || success || fail }">
+        <div
+          class="slide-bar-fill"
+          :class="{ 'is-ok': success, 'is-bad': fail }"
+          :style="{ width: `${Math.min(handleX + handleWidth, bgWidth)}px` }"
+        />
+        <span
+          class="slide-bar-hint"
+          :class="{ 'slide-bar-hint--hidden': handleX > 0 || success || fail }"
+        >
           ← 按住滑块拖到缺口处 →
         </span>
         <span v-if="verifying" class="slide-bar-hint slide-bar-hint--center">
@@ -56,7 +106,17 @@
           @mousedown.prevent.stop="startHandleDrag"
           @touchstart.prevent.stop="startHandleDragTouch"
         >
-          <svg class="handle-icon" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            class="handle-icon"
+            viewBox="0 0 20 20"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M8 4l4 6-4 6" />
             <path d="M12 4l4 6-4 6" />
           </svg>
@@ -106,7 +166,8 @@ function clamp(v, min, max) {
 
 function pieceFromHandle(hx) {
   const maxPiece = props.bgWidth - props.markWidth
-  const ratio = props.bgWidth > handleWidth ? hx / (props.bgWidth - handleWidth) : 0
+  const ratio
+    = props.bgWidth > handleWidth ? hx / (props.bgWidth - handleWidth) : 0
   return Math.round(ratio * maxPiece)
 }
 
@@ -139,7 +200,8 @@ function startHandleDrag(e) {
 function startHandleDragTouch(e) {
   if (success.value || fail.value || verifying.value || props.disabled)
     return
-  const t = e.touches[0]; if (!t)
+  const t = e.touches[0]
+  if (!t)
     return
   dragging.value = true
   startClientX = t.clientX - handleX.value
@@ -153,10 +215,17 @@ function onHandleDrag(e) {
   if (!dragging.value)
     return
   e.preventDefault()
-  handleX.value = clamp(e.clientX - startClientX, 0, props.bgWidth - handleWidth)
+  handleX.value = clamp(
+    e.clientX - startClientX,
+    0,
+    props.bgWidth - handleWidth,
+  )
   pieceX.value = pieceFromHandle(handleX.value)
   const now = performance.now()
-  if (trackPoints.length === 0 || now - (trackPoints[trackPoints.length - 1].t_ref ?? 0) > 15) {
+  if (
+    trackPoints.length === 0
+    || now - (trackPoints[trackPoints.length - 1].t_ref ?? 0) > 15
+  ) {
     trackPoints.push({
       x: pieceX.value + props.markWidth / 2,
       y: props.trackY + props.markHeight / 2,
@@ -170,12 +239,20 @@ function onHandleDragTouch(e) {
   if (!dragging.value)
     return
   e.preventDefault()
-  const t = e.touches[0]; if (!t)
+  const t = e.touches[0]
+  if (!t)
     return
-  handleX.value = clamp(t.clientX - startClientX, 0, props.bgWidth - handleWidth)
+  handleX.value = clamp(
+    t.clientX - startClientX,
+    0,
+    props.bgWidth - handleWidth,
+  )
   pieceX.value = pieceFromHandle(handleX.value)
   const now = performance.now()
-  if (trackPoints.length === 0 || now - (trackPoints[trackPoints.length - 1].t_ref ?? 0) > 15) {
+  if (
+    trackPoints.length === 0
+    || now - (trackPoints[trackPoints.length - 1].t_ref ?? 0) > 15
+  ) {
     trackPoints.push({
       x: pieceX.value + props.markWidth / 2,
       y: props.trackY + props.markHeight / 2,
@@ -211,10 +288,13 @@ function onHandleEnd() {
 }
 
 // 监听 bgImage 变化自动 reset（父组件 load 新图时）
-watch(() => props.bgImage, (newVal, oldVal) => {
-  if (newVal && newVal !== oldVal)
-    reset()
-})
+watch(
+  () => props.bgImage,
+  (newVal, oldVal) => {
+    if (newVal && newVal !== oldVal)
+      reset()
+  },
+)
 
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', onHandleDrag)

@@ -7,7 +7,7 @@
  --------------------------------->
 
 <template>
-  <SideLogo border-b="1px solid light_border dark:dark_border" />
+  <SideLogo border-b="1px light_border solid dark:dark_border" />
   <SideMenu class="cus-scroll-y mt-4 h-0 flex-1" />
 </template>
 

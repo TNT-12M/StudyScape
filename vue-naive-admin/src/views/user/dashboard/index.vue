@@ -81,7 +81,7 @@
       </n-gi>
     </n-grid>
 
-    <n-card class="mt-16 game-strip" size="small" :bordered="false">
+    <n-card class="game-strip mt-16" size="small" :bordered="false">
       <div class="strip-inner">
         <div class="strip-text">
           <b>🎮 学习小游戏</b>
@@ -147,8 +147,8 @@ import { useRouter } from 'vue-router'
 import { phpPublicApi } from '@/api/php-modules'
 import DailyQuote from '@/components/common/DailyQuote.vue'
 import { useAppStore, usePlatformStore, useSessionStore } from '@/store'
-import { createThemeColorReader } from '@/utils/cssVar'
 import { buildDistributionPieOption, MATERIAL_PIE_COLORS, QUESTION_PIE_COLORS } from '@/utils/chartOptions'
+import { createThemeColorReader } from '@/utils/cssVar'
 
 use([CanvasRenderer, PieChart, TitleComponent, TooltipComponent, LegendComponent])
 
@@ -223,17 +223,13 @@ onMounted(async () => {
   margin-bottom: 20px;
   border-radius: 20px;
   border: 1px solid var(--glass-border);
-  background:
-    linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.14), transparent 62%),
-    var(--glass-bg);
+  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.14), transparent 62%), var(--glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
   box-shadow: var(--glass-shadow), var(--glass-highlight);
 }
 :global(html.dark) .hero {
-  background:
-    linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.24), transparent 62%),
-    var(--glass-bg);
+  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.24), transparent 62%), var(--glass-bg);
   border: 1px solid var(--glass-border);
 }
 :global(html.dark) .eyebrow {
@@ -276,9 +272,7 @@ onMounted(async () => {
   }
 }
 .game-strip {
-  background:
-    linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.1), transparent 60%),
-    var(--glass-bg);
+  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.1), transparent 60%), var(--glass-bg);
   border: 1px solid var(--glass-border);
 }
 .strip-inner {
