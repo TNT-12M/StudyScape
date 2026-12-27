@@ -316,81 +316,8 @@
       </template>
     </n-modal>
 
-    <!-- ==================== 标签弹窗 ==================== -->
-    <n-modal
-      v-model:show="showTagModal"
-      preset="card"
-      :title="tagForm.id ? '编辑标签' : '新建标签'"
-      style="width: min(480px, 94vw)"
-      :mask-closable="false"
-    >
-      <n-form label-placement="top">
-        <n-form-item label="标签名称" required>
-          <n-input v-model:value="tagForm.name" maxlength="30" show-count placeholder="如：二次函数" />
-        </n-form-item>
-        <n-form-item label="科目">
-          <n-select v-model:value="tagForm.subject" :options="subjectOptions" filterable tag placeholder="选择或输入科目" />
-        </n-form-item>
-        <n-form-item label="类型">
-          <n-select v-model:value="tagForm.kind" :options="tagKindOptions" />
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <NSpace justify="end">
-          <NButton @click="showTagModal = false">
-            取消
-          </NButton>
-          <NButton type="primary" :loading="tagSaving" @click="saveTag">
-            保存
-          </NButton>
-        </NSpace>
-      </template>
-    </n-modal>
-
-    <!-- ==================== 教材单元弹窗 ==================== -->
-    <n-modal
-      v-model:show="showUnitModal"
-      preset="card"
-      :title="unitForm.id ? '编辑教材单元' : '新建教材单元'"
-      style="width: min(620px, 94vw)"
-      :mask-closable="false"
-    >
-      <n-form label-placement="top">
-        <n-grid :cols="2" :x-gap="16">
-          <n-form-item-gi label="科目" required>
-            <n-select v-model:value="unitForm.subject" :options="subjectOptions" filterable tag placeholder="选择或输入科目" />
-          </n-form-item-gi>
-          <n-form-item-gi label="学段" required>
-            <n-select v-model:value="unitForm.education_level" :options="levelOptions" />
-          </n-form-item-gi>
-          <n-form-item-gi label="教材版本" required>
-            <n-input v-model:value="unitForm.textbook_version" placeholder="如：人教版" />
-          </n-form-item-gi>
-          <n-form-item-gi label="册">
-            <n-input v-model:value="unitForm.volume" placeholder="如：上册" />
-          </n-form-item-gi>
-          <n-form-item-gi label="单元">
-            <n-input v-model:value="unitForm.unit" placeholder="如：第一单元" />
-          </n-form-item-gi>
-          <n-form-item-gi label="章节">
-            <n-input v-model:value="unitForm.chapter" placeholder="如：有理数" />
-          </n-form-item-gi>
-          <n-form-item-gi label="排序">
-            <n-input-number v-model:value="unitForm.sort_order" :min="0" :max="100000" style="width: 100%" />
-          </n-form-item-gi>
-        </n-grid>
-      </n-form>
-      <template #footer>
-        <NSpace justify="end">
-          <NButton @click="showUnitModal = false">
-            取消
-          </NButton>
-          <NButton type="primary" :loading="unitSaving" @click="saveUnit">
-            保存
-          </NButton>
-        </NSpace>
-      </template>
-    </n-modal>
+    <TagEditModal ref="tagModalRef" v-model:show="showTagModal" :subject-options="subjectOptions" @done="loadTags" />
+    <UnitEditModal ref="unitModalRef" v-model:show="showUnitModal" :subject-options="subjectOptions" :level-options="levelOptions" @done="loadUnits" />
   </AppPage>
 </template>
 
@@ -398,6 +325,8 @@
 import { NButton, NSpace, NTag } from 'naive-ui'
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { platformApi } from '@/api/platform'
+import TagEditModal from './components/TagEditModal.vue'
+import UnitEditModal from './components/UnitEditModal.vue'
 
 // ==================== 通用映射 ====================
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
@@ -719,14 +648,8 @@ async function saveMeta() {
 
 // ==================== 标签管理 ====================
 const tagsLoading = ref(false)
+const tagModalRef = ref(null)
 const showTagModal = ref(false)
-const tagSaving = ref(false)
-const tagForm = reactive({ id: null, name: '', subject: '', kind: 'knowledge' })
-const tagKindOptions = [
-  { label: '知识点', value: 'knowledge' },
-  { label: '题型', value: 'type' },
-  { label: '考试', value: 'exam' },
-]
 
 const tagColumns = [
   { title: 'ID', key: 'id', width: 70 },
@@ -767,36 +690,11 @@ async function loadTags() {
 }
 
 function openTagCreate() {
-  Object.assign(tagForm, { id: null, name: '', subject: '', kind: 'knowledge' })
-  showTagModal.value = true
+  tagModalRef.value?.open(null)
 }
 
 function openTagEdit(row) {
-  Object.assign(tagForm, { id: row.id, name: row.name || '', subject: row.subject || '', kind: row.kind || 'knowledge' })
-  showTagModal.value = true
-}
-
-async function saveTag() {
-  if (!tagForm.name.trim()) {
-    $message.warning('请填写标签名')
-    return
-  }
-  tagSaving.value = true
-  try {
-    const payload = { name: tagForm.name.trim(), subject: (tagForm.subject || '').trim(), kind: tagForm.kind }
-    if (tagForm.id)
-      payload.id = tagForm.id
-    await platformApi.adminTagSave(payload)
-    $message.success('标签已保存')
-    showTagModal.value = false
-    await loadTags()
-  }
-  catch (e) {
-    $message.error(e.message || '请求失败')
-  }
-  finally {
-    tagSaving.value = false
-  }
+  tagModalRef.value?.open(row)
 }
 
 async function deleteTag(row) {
@@ -817,18 +715,8 @@ async function deleteTag(row) {
 const unitsLoading = ref(false)
 const units = ref([])
 const unitFilters = reactive({ subject: null, educationLevel: null, textbookVersion: '' })
+const unitModalRef = ref(null)
 const showUnitModal = ref(false)
-const unitSaving = ref(false)
-const unitForm = reactive({
-  id: null,
-  subject: '',
-  education_level: 'junior',
-  textbook_version: '',
-  volume: '',
-  unit: '',
-  chapter: '',
-  sort_order: 0,
-})
 
 const unitColumns = [
   { title: 'ID', key: 'id', width: 70 },
@@ -871,64 +759,15 @@ async function loadUnits() {
 }
 
 function openUnitCreate() {
-  Object.assign(unitForm, {
-    id: null,
+  unitModalRef.value?.open(null, {
     subject: unitFilters.subject || '',
     education_level: unitFilters.educationLevel || 'junior',
     textbook_version: unitFilters.textbookVersion || '',
-    volume: '',
-    unit: '',
-    chapter: '',
-    sort_order: 0,
   })
-  showUnitModal.value = true
 }
 
 function openUnitEdit(row) {
-  Object.assign(unitForm, {
-    id: row.id,
-    subject: row.subject || '',
-    education_level: row.education_level || 'junior',
-    textbook_version: row.textbook_version || '',
-    volume: row.volume || '',
-    unit: row.unit || '',
-    chapter: row.chapter || '',
-    sort_order: Number(row.sort_order) || 0,
-  })
-  showUnitModal.value = true
-}
-
-async function saveUnit() {
-  const subject = (unitForm.subject || '').trim()
-  const version = (unitForm.textbook_version || '').trim()
-  if (!subject || !version) {
-    $message.warning('科目和教材版本不能为空')
-    return
-  }
-  unitSaving.value = true
-  try {
-    const payload = {
-      subject,
-      education_level: unitForm.education_level,
-      textbook_version: version,
-      volume: unitForm.volume,
-      unit: unitForm.unit,
-      chapter: unitForm.chapter,
-      sort_order: Number(unitForm.sort_order) || 0,
-    }
-    if (unitForm.id)
-      payload.id = unitForm.id
-    await platformApi.adminTextbookUnitSave(payload)
-    $message.success('教材单元已保存')
-    showUnitModal.value = false
-    await loadUnits()
-  }
-  catch (e) {
-    $message.error(e.message || '请求失败')
-  }
-  finally {
-    unitSaving.value = false
-  }
+  unitModalRef.value?.open(row)
 }
 
 async function deleteUnit(row) {
