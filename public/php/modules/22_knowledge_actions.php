@@ -12,6 +12,18 @@
 
 // ===================== 基础常量 / 校验 =====================
 
+// ===================== 统一分页响应 =====================
+
+function knowledgePaginatedOut(array $items, int $total, int $page, int $pageSize): void {
+    jsonOut(true, '', [
+        'items' => $items,
+        'total' => $total,
+        'page' => $page,
+        'page_size' => $pageSize,
+        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
+    ]);
+}
+
 function knowledgeSubjectOptions(): array {
     return ['数学' => '数学', '化学' => '化学', '物理' => '物理', '生物' => '生物'];
 }
@@ -516,13 +528,7 @@ function knowledgeActionList($db): void {
     $items = [];
     foreach ($rows as $row) $items[] = knowledgeDecodeRow($row);
 
-    jsonOut(true, '', [
-        'items' => $items,
-        'total' => $total,
-        'page' => $page,
-        'page_size' => $pageSize,
-        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
-    ]);
+    knowledgePaginatedOut($items, $total, $page, $pageSize);
 }
 
 function knowledgeActionDetail($db): void {
@@ -700,13 +706,7 @@ function knowledgeActionWrongQuestions($db): void {
         $items[] = $row;
     }
 
-    jsonOut(true, '', [
-        'items' => $items,
-        'total' => $total,
-        'page' => $page,
-        'page_size' => $pageSize,
-        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
-    ]);
+    knowledgePaginatedOut($items, $total, $page, $pageSize);
 }
 
 /** 全站错题本：用户主动收藏，互相独立 */
@@ -810,10 +810,7 @@ function wrongBookList($db): void {
         $row['level_label'] = knowledgeLevelLabel((string)($row['education_level'] ?? 'junior'));
         $items[] = $row;
     }
-    jsonOut(true, '', [
-        'items' => $items, 'total' => $total, 'page' => $page, 'page_size' => $pageSize,
-        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
-    ]);
+    knowledgePaginatedOut($items, $total, $page, $pageSize);
 }
 
 function wrongBookRemove($db): void {
@@ -1239,13 +1236,7 @@ function knowledgeActionExplanationList($db): void {
         $items[] = $row;
     }
 
-    jsonOut(true, '', [
-        'items' => $items,
-        'total' => $total,
-        'page' => $page,
-        'page_size' => $pageSize,
-        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
-    ]);
+    knowledgePaginatedOut($items, $total, $page, $pageSize);
 }
 
 function knowledgeActionExplanationSubmit($db): void {
@@ -1323,13 +1314,7 @@ function knowledgeActionMyExplanations($db): void {
         $items[] = $row;
     }
 
-    jsonOut(true, '', [
-        'items' => $items,
-        'total' => $total,
-        'page' => $page,
-        'page_size' => $pageSize,
-        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
-    ]);
+    knowledgePaginatedOut($items, $total, $page, $pageSize);
 }
 
 // ===================== 管理端 action =====================
@@ -1381,13 +1366,7 @@ function adminKnowledgeActionList($db): void {
     $items = [];
     foreach ($rows as $row) $items[] = knowledgeDecodeRow($row);
 
-    jsonOut(true, '', [
-        'items' => $items,
-        'total' => $total,
-        'page' => $page,
-        'page_size' => $pageSize,
-        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
-    ]);
+    knowledgePaginatedOut($items, $total, $page, $pageSize);
 }
 
 function adminKnowledgeActionGet($db): void {
@@ -1841,13 +1820,7 @@ function adminKnowledgeActionExplanationList($db): void {
         $items[] = $row;
     }
 
-    jsonOut(true, '', [
-        'items' => $items,
-        'total' => $total,
-        'page' => $page,
-        'page_size' => $pageSize,
-        'total_pages' => $pageSize > 0 ? (int)ceil($total / $pageSize) : 0,
-    ]);
+    knowledgePaginatedOut($items, $total, $page, $pageSize);
 }
 
 function adminKnowledgeActionExplanationReview($db): void {
