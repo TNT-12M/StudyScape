@@ -60,6 +60,7 @@ require_once __DIR__ . '/php/modules/35_admin_actions.php';          // 管理�
 require_once __DIR__ . '/php/modules/36_question_actions.php';       // 题库管理与导入接口
 require_once __DIR__ . '/php/modules/37_practice_actions.php';       // 组卷、考试与自由刷题接口
 require_once __DIR__ . '/php/modules/38_material_actions.php';       // 资料中心、下载与需求接口
+require_once __DIR__ . '/php/modules/39_study_actions.php';          // 今日学习台 · study_*（只读聚合）
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();
