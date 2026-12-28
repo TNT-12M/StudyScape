@@ -19,6 +19,9 @@
         <RouterLink to="/app" exact-active-class="is-active">
           <span class="nav-icon">🏠</span><span class="nav-text">学习首页</span>
         </RouterLink>
+        <RouterLink to="/app/study-today" active-class="is-active">
+          <span class="nav-icon">🧭</span><span class="nav-text">今日学习台</span>
+        </RouterLink>
         <RouterLink to="/app/practice" active-class="is-active">
           <span class="nav-icon">✏️</span><span class="nav-text">在线刷题</span>
         </RouterLink>
@@ -195,6 +198,9 @@
           </div>
           <RouterLink to="/app" exact-active-class="is-active" @click="mobileDrawerShow = false">
             <span>🏠</span> 学习首页
+          </RouterLink>
+          <RouterLink to="/app/study-today" active-class="is-active" @click="mobileDrawerShow = false">
+            <span>🧭</span> 今日学习台
           </RouterLink>
           <RouterLink to="/app/practice" active-class="is-active" @click="mobileDrawerShow = false">
             <span>✏️</span> 在线刷题

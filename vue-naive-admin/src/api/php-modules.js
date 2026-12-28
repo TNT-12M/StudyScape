@@ -296,3 +296,8 @@ export const phpMemberApi = {
   preview: token => phpAction('member_confirm_preview', { token }, { bypassCsrf: true }),
   confirm: token => phpAction('member_confirm', { token }, { bypassCsrf: true }),
 }
+
+export const phpStudyApi = {
+  today: () => phpAction('study_today', {}, { method: 'GET' }),
+  report: days => phpAction('study_report', { days }, { method: 'GET' }),
+}
