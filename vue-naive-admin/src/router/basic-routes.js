@@ -24,6 +24,7 @@ export const basicRoutes = [
     meta: { title: '学习中心', requiresAuth: true, layout: 'empty' },
     children: [
       { name: 'AppDashboard', path: '', component: () => import('@/views/user/dashboard/index.vue'), meta: { title: '学习首页' } },
+      { name: 'AppStudyToday', path: 'study-today', component: () => import('@/views/user/study-today/index.vue'), meta: { title: '今日学习台' } },
       { name: 'AppPractice', path: 'practice', component: () => import('@/views/user/practice/index.vue'), meta: { title: '在线刷题' } },
       { name: 'AppKnowledge', path: 'knowledge', component: () => import('@/views/user/knowledge/index.vue'), meta: { title: '知识点学习' } },
       { name: 'AppCourses', path: 'courses', component: () => import('@/views/user/courses/index.vue'), meta: { title: '课程中心' } },

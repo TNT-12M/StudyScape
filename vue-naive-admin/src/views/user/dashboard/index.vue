@@ -21,7 +21,10 @@
         </p>
       </div>
       <n-space>
-        <n-button type="primary" size="large" @click="router.push('/app/practice')">
+        <n-button type="primary" size="large" @click="router.push('/app/study-today')">
+          今日学习台
+        </n-button>
+        <n-button size="large" @click="router.push('/app/practice')">
           开始刷题
         </n-button>
         <n-button size="large" @click="router.push('/app/knowledge')">

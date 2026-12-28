@@ -37,7 +37,7 @@
 - 外部题库 API 新增**资料通道**（`question-api.php?action=materials` / `material_meta`，Bearer 密钥鉴权，新模块 `modules/40_material_api.php`）：支持批量上传资料（multipart，单批 ≤10 个、单文件 ≤50MB，PDF 自动平台水印，源/成品双 SHA256 校验、失败自动回滚删除，按内容 SHA256 幂等可断点续传，`source_note` 记录来源密钥）、分页查询（科目/学段/可见性/分类/关键词/SHA256 反查，供脚本核验落库）、批量更新资料元数据（≤100 条/次，不触碰文件本体）。为此把家里云 bridge 客户端（`_bridge_storage` 等 4 个函数）并入 `core/21_router_helpers.php`（补回 `_bridge_storage_download`），`api.php` 与 `question-api.php` 共用同一实现，保留 `function_exists` 守卫防重复声明；压缩包仍只走站内「解压→确认」人工流程。API 自文档页同步补充三个端点说明。
 - 协作规范 `CONTRIBUTING.md`、发布流程 `docs/RELEASE.md`、PR 模板；本更新日志。
 - 部署脚本 `deploy/deploy-release.sh`（按 tag 部署：快照数据库 → 切 tag → 构建 → reload → 健康检查，失败自动回滚）与 `deploy/rollback.sh`（回滚，可选连数据库快照一起恢复）。
-- 今日学习台（新模块 `modules/39_study_actions.php`，只读接口 `study_today` / `study_report`）：把散落在知识点复习队列、错题本、自由刷题、组卷考试、课程进度、小岛打卡与积分流水里的学习数据，聚合成「今日该做什么」（到期复习数、待消灭错题、今日正确率、下一个课时、未练完草稿、行动建议 Top3）与「过去 7/30/90 天学得怎么样」（每日趋势、整体正确率、薄弱知识点 Top5、分学科分布、课程完成数、打卡天数、积分净增）。**零新表、零迁移**，复习与掌握度口径与 `knowledge_learning_overview` 完全一致，错题「已攻克」按作答时间晚于加入错题本判定。前端页面待接（接口已可直接调用）。
+- 今日学习台（新模块 `modules/39_study_actions.php`，只读接口 `study_today` / `study_report`）：把散落在知识点复习队列、错题本、自由刷题、组卷考试、课程进度、小岛打卡与积分流水里的学习数据，聚合成「今日该做什么」（到期复习数、待消灭错题、今日正确率、下一个课时、未练完草稿、行动建议 Top3）与「过去 7/30/90 天学得怎么样」（每日趋势、整体正确率、薄弱知识点 Top5、分学科分布、课程完成数、打卡天数、积分净增）。**零新表、零迁移**，复习与掌握度口径与 `knowledge_learning_overview` 完全一致，错题「已攻克」按作答时间晚于加入错题本判定。用户端「今日学习台」页面已接入：行动建议 Top3、待复习/错题/下一课时预览、7/30/90 天学习报告与每日趋势图。
 
 ### 安全
 
