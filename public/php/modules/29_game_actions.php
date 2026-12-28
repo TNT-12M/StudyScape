@@ -10,7 +10,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -82,6 +82,51 @@ function gameAction($db, string $action): void {
                     'streak' => gameIslandDailyStreak($db, $uid),
                 ],
             ]);
+            break;
+        }
+
+        case 'game_island_questions': {
+            // 小岛关卡从题库取题（服务端判题，不下发答案）。node 关键词按站点主题过滤。
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_island_questions_' . $uid, 20, 60)) jsonOut(false, '取题过于频繁，请稍后再试');
+            $nodeKey = trim((string)platformReq('node', ''));
+            $level = max(1, min(3, platformReqInt('level', 1)));
+            $count = max(3, min(10, platformReqInt('count', 6)));
+            if (!gameIslandNodeByKey($nodeKey)) jsonOut(false, '站点不存在');
+            // 关卡越难取题难度越高：level1→难度≤2，level2→难度≥2，level3→难度≥3（题量不足时自动放宽）
+            $keyword = gameIslandNodeKeyword($nodeKey);
+            $pick = gameIslandPickQuestions($db, $keyword, $level, $count);
+            if (!$pick['items']) jsonOut(false, '题库暂时没有匹配的题目，稍后再试或使用本地题目');
+
+            $token = bin2hex(random_bytes(24));
+            dbQuery($db, 'DELETE FROM game_pk_sessions WHERE expires_at<CURRENT_TIMESTAMP AND user_id=?', [$uid]);
+            dbQuery($db, "INSERT INTO game_pk_sessions(token,user_id,questions,expires_at) VALUES(?,?,?,datetime('now','+2 hours'))",
+                [$token, $uid, json_encode($pick['answers'], JSON_UNESCAPED_UNICODE)]);
+            jsonOut(true, '', ['session' => $token, 'items' => $pick['items'], 'count' => count($pick['items']), 'source' => $pick['source']]);
+            break;
+        }
+
+        case 'game_island_answer': {
+            // 小岛服务端判题：复用 PK 会话表，单次作答判定（小岛无补答，attempt 固定 0）
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_island_answer_' . $uid, 120, 60)) jsonOut(false, '作答过于频繁');
+            $token = platformReq('session');
+            $questionId = platformReqInt('question_id', -1);
+            $picked = platformReqInt('answer', -1);
+            $session = dbFetchOne($db, 'SELECT questions,answered FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$token, $uid]);
+            if (!$session) jsonOut(false, '本局已过期，请重新开始');
+            $questions = json_decode((string)$session['questions'], true) ?: [];
+            $key = (string)$questionId;
+            if (!isset($questions[$key])) jsonOut(false, '题目不存在');
+            $answered = json_decode((string)$session['answered'], true) ?: [];
+            $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
+            if (array_key_exists('0', $attempts)) jsonOut(false, '本题已判过分');
+            $attempts['0'] = $picked;
+            $answered[$key] = $attempts;
+            dbQuery($db, 'UPDATE game_pk_sessions SET answered=? WHERE token=? AND user_id=?', [json_encode($answered), $token, $uid]);
+            jsonOut(true, '', ['correct' => $picked === (int)$questions[$key]['answer']]);
             break;
         }
 
@@ -512,8 +557,102 @@ function gameAction($db, string $action): void {
 }
 
 // 把题库的 correct_answer 映射成选项下标；无法判断时返回 -1
-function gamePkAnswerIndex(array $options, string $answer): int {
-    $answer = trim($answer);
+/** 小岛站点 → 题库关键词（按站点主题过滤化学题） */
+function gameIslandNodeKeyword(string $nodeKey): string {
+    $map = [
+        'element_forest' => '元素',
+        'periodic_lighthouse' => '原子',
+        'reaction_canyon' => '化学变化',
+        'lab_dock' => '实验',
+        'mole_beach' => '物质的量',
+        'atom_peak' => '原子',
+    ];
+    return $map[$nodeKey] ?? '';
+}
+
+/**
+ * 小岛取题：按关键词过滤 + 难度分层随机抽取。
+ * level1 → 难度≤2（入门），level2 → 难度 2-3，level3 → 难度 3；
+ * 候选不足时逐步放宽关键词与难度（关键词 → 无关键词 → 返回任何可用题）。
+ * 返回 ['items' => 不含答案的题目列表, 'answers' => 会话判题用, 'source' => 来源说明]。
+ */
+function gameIslandPickQuestions($db, string $keyword, int $level, int $count): array {
+    $levelsByStage = [1 => [1, 2], 2 => [2, 3], 3 => [3]];
+    $stage = $levelsByStage[$level] ?? [2, 3];
+    // 三轮放宽：关键词+难度 → 无关键词 → 任意难度
+    $attempts = [];
+    $attempts[] = [$keyword, $stage];
+    $attempts[] = ['', $stage];
+    $attempts[] = ['', [1, 2, 3]];
+    foreach ($attempts as [$kw, $diffs]) {
+        $where = ["question_type='single'", "options IS NOT NULL", "options<>''", "is_html=0", "subject LIKE '%化学%'"];
+        $args = [];
+        if ($kw !== '') {
+            $where[] = '(content LIKE ? OR explanation LIKE ?)';
+            $args[] = "%{$kw}%";
+            $args[] = "%{$kw}%";
+        }
+        $diffWhere = [];
+        foreach ($diffs as $d) { $diffWhere[] = 'difficulty=?'; $args[] = $d; }
+        $where[] = '(' . implode(' OR ', $diffWhere) . ')';
+        $whereSql = implode(' AND ', $where);
+        $total = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM questions WHERE {$whereSql}", $args)['c'] ?? 0);
+        if ($total < 1) continue;
+
+        $selectSql = "SELECT id, subject, content, options, correct_answer, explanation, difficulty FROM questions WHERE {$whereSql}";
+        $range = dbFetchOne($db, "SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM questions WHERE {$whereSql}", $args);
+        $minId = (int)($range['min_id'] ?? 0);
+        $maxId = (int)($range['max_id'] ?? 0);
+        $batchSize = min($total, max($count * 6, 30));
+        $rows = [];
+        if ($minId > 0 && $maxId >= $minId) {
+            $startId = random_int($minId, $maxId);
+            $rows = dbFetchAll($db, $selectSql . ' AND id>=? ORDER BY id LIMIT ?', array_merge($args, [$startId, $batchSize]));
+            shuffle($rows);
+            if (count($rows) < $count) {
+                $extra = dbFetchAll($db, $selectSql . ' ORDER BY id LIMIT ?', array_merge($args, [$batchSize]));
+                $rows = array_merge($rows, $extra);
+                shuffle($rows);
+            }
+        }
+        else {
+            $offsets = [];
+            $target = min($total, max($count * 3, $count));
+            while (count($offsets) < $target) $offsets[random_int(0, $total - 1)] = true;
+            foreach (array_keys($offsets) as $offset) {
+                $row = dbFetchOne($db, $selectSql . ' ORDER BY id LIMIT 1 OFFSET ?', array_merge($args, [(int)$offset]));
+                if ($row) $rows[] = $row;
+            }
+        }
+
+        $items = [];
+        $answers = [];
+        foreach ($rows as $row) {
+            $options = json_decode((string)$row['options'], true);
+            if (!is_array($options) || count($options) < 2) continue;
+            $options = array_values(array_map(static fn($o) => (string)$o, array_slice($options, 0, 6)));
+            $answer = gamePkAnswerIndex($options, (string)$row['correct_answer']);
+            if ($answer < 0) continue;
+            $index = count($items);
+            $items[] = [
+                'question_id' => $index,
+                'subject' => (string)$row['subject'],
+                'difficulty' => (int)$row['difficulty'],
+                'content' => (string)$row['content'],
+                'options' => $options,
+            ];
+            $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? '')];
+            if (count($items) >= $count) break;
+        }
+        if ($items) {
+            $source = $kw !== '' ? "StudyScape 题库 · {$kw}主题" : 'StudyScape 题库';
+            return ['items' => $items, 'answers' => $answers, 'source' => $source];
+        }
+    }
+    return ['items' => [], 'answers' => [], 'source' => ''];
+}
+
+function gamePkAnswerIndex(array $options, string $answer): int {    $answer = trim($answer);
     if ($answer === '') return -1;
     $count = count($options);
     if (preg_match('/^([A-Fa-f])$/', $answer, $m)) {

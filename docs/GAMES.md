@@ -22,6 +22,7 @@
 - 好友挑战回执：打开短链挑战时 `game_pk_challenge_get` 额外返回 `stats`（已挑战人数、全场最高分、我的最佳、我的名次）；挑战结束后 `pk.vue` 调 `game_pk_challenge_submit` 写入 `game_pk_challenge_results`（迁移 v48），页面顶部展示「已有 X 人挑战 · 最高 Y 分」「我的最佳 X 分 · 第 N 名」以及本次是否超过发起人。人数按去重用户计数，名次按每位挑战者的历史最佳分排名；过期挑战的旧回执在下次生成挑战链接时顺带清理。
 - 周榜切换：「PK 排行榜」与「我的 PK 战绩」支持「总榜 / 本周」切换（`game_pk_stats?range=week`），本周榜只统计近 7 天（`created_at` 在 7×24 小时内）的对局。
 - 待填：更多题型（多选/填空）。
+- 内置题库：`QUESTIONS` 数组已预置 127 道多学科题，合并另一分支新增的 49 道后共 176 道（化学/物理/数学/生物/语文/历史/英语，难度 1-3），站内题库模式仍是首选。
 
 ## 2. 化学小岛（Vue + 后端进度）
 
@@ -36,9 +37,9 @@
   - `game_pk_results(user_id, mode, score, opponent_score, rounds, seconds, result, grade)`（迁移 v47），记录每局 PK 结果，支撑个人战绩与全站 PK 榜
   - `game_pk_challenge_results(challenge_token, user_id, score, created_at)`（迁移 v48），记录好友挑战的每次回执成绩，支撑挑战人数/最高分/我的名次统计
 - 六个节点（元素森林、周期表灯塔、反应峡谷、实验码头、摩尔海滩、原子山峰），每站 3 关；上一站至少通关 1 关才解锁下一站。
-- 题目配置：`chemistry-island.vue` 里的 `NODE_QUESTIONS`，key 为 `节点key:关卡`；已补齐六站 × 三关共 18 关、90 道题（每关 5 题，按基础关 / 进阶关 / 挑战关递进，均附解析），额外增补题目即可扩展。
+- 题目配置：双通道。优先从 StudyScape 题库后端取题（`game_island_questions` 按站点主题关键词过滤 + 难度分层随机抽取，答案不下发、服务端 `game_island_answer` 判题，防作弊）；题库不可用时降级本地 `NODE_QUESTIONS` 题池（两支分支去重合并后 18 关共 184 题，每关随机抽 6 题）。
 - 玩法扩展：
-  - **每日岛主试炼**：按北京时间日期种子从 90 题中确定性抽取 5 道跨站题，全天题目固定；达标 60 分奖励 `platform.island_daily_points`（默认 10）积分，每日只发一次，并统计连续达标天数。`game_island_bootstrap` 返回当日 `daily` 摘要，`game_island_daily_leaderboard` 提供试炼榜（连续达标天数 → 累计达标天数 → 最好成绩），前端每日试炼卡内可打开「🏆 试炼榜」。
+  - **每日岛主试炼**：按北京时间日期种子从本地题池中确定性抽取 5 道跨站题，全天题目固定；达标 60 分奖励 `platform.island_daily_points`（默认 10）积分，每日只发一次，并统计连续达标天数。`game_island_bootstrap` 返回当日 `daily` 摘要，`game_island_daily_leaderboard` 提供试炼榜（连续达标天数 → 累计达标天数 → 最好成绩），前端每日试炼卡内可打开「🏆 试炼榜」。
   - **闯关道具**：每关「🔍 排除两项 ×2」「🛡️ 护心盾 ×1（抵消一次答错扣心）」「⏭️ 换一题 ×1（从本站未用题中替换）」；每日试炼为排除两项 ×1 / 护心盾 ×1 / 换一题 ×1。
   - **站点知识速览**：`NODE_TIPS` 为六站各配一段考点提示，闯关前展示。
   - **本地错题重练**：关卡、每日试炼中答错的题自动收进浏览器 `localStorage` 错题本（键 `ss-island-wrong-v1`，按题干去重，记录来源站点与关卡）；首页「📕 错题重练 · 本地错题本」卡片可开始重练（一次最多 20 题，可用排除两项 ×2 / 护心盾 ×1，不可换题），重练答对即自动移出，也支持一键清空；错题本纯本地存储，不上传服务端。
@@ -49,7 +50,7 @@
 - 成就：登岛第一步、三星旅人、半岛之主、满星岛主、连续打卡 3/7 天、高分探索者，全部由现有进度实时计算，不额外存状态。
 - 打卡日历：近 14 天逐日标记，今日高亮。
 - 今日推荐：自动定位第一个未通关的已解锁关卡，一键跳转。
-- 接口：`game_island_bootstrap`、`game_island_leaderboard`（支持 `range=all|week`）、`game_island_daily_bootstrap`、`game_island_daily_leaderboard`、`game_pk_questions`、`game_pk_stats`（支持 `range=all|week`）、`game_pk_challenge_get`（GET），`game_island_save_progress`、`game_island_checkin`、`game_island_daily_submit`、`game_pk_result_submit`、`game_pk_answer`、`game_pk_finish`、`game_pk_challenge_create`、`game_pk_challenge_submit`（POST）。
+- 接口：`game_island_bootstrap`、`game_island_leaderboard`（支持 `range=all|week`）、`game_island_daily_bootstrap`、`game_island_daily_leaderboard`、`game_island_questions`、`game_pk_questions`、`game_pk_stats`（支持 `range=all|week`）、`game_pk_challenge_get`（GET），`game_island_save_progress`、`game_island_checkin`、`game_island_daily_submit`、`game_island_answer`、`game_pk_result_submit`、`game_pk_answer`、`game_pk_finish`、`game_pk_challenge_create`、`game_pk_challenge_submit`（POST）。
 
 ## 3. 验证
 
@@ -60,7 +61,7 @@
 ## 4. 已知边界
 
 - 目前都是单机/本地玩法，没有实时对战房间、匹配或 WebSocket；题库 PK 由服务端会话判题，但本地示例题仍在浏览器端判定。
-- 化学小岛题目是前端配置；后续可迁到后端题库并按知识点自动取题。
+- 化学小岛题目默认前端配置，已支持后端题库取题与服务端判题；题库不可用时自动降级本地题池，取题关键词匹配仍是站点的主题近似。
 - PK 擂台赛结果由客户端上报（`game_pk_result_submit` 仅做范围校验与胜平负推导），服务端不重放对局，榜单适合娱乐激励而非严格竞赛；题库模式判题仍由服务端会话完成，答案不会随取题响应下发。
 - 好友挑战回执（`game_pk_challenge_submit`）同样由客户端上报分数，仅做范围与限流校验，不能防止刷分；`attempts` 为去重挑战人数，回执次数不设上限（每用户 30 次/分钟）。
 - 周榜窗口：PK 周榜按 `created_at` 最近 7×24 小时计算（UTC 截止时间）；小岛周榜按北京时间最近 7 天（含今日）的通关更新时间与打卡日期计算，两者口径略有差异。
