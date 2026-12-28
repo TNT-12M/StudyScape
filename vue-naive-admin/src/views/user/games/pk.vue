@@ -34,6 +34,15 @@
         <n-tag v-if="challengeInfo" size="small" type="success">
           {{ challengeInfo }}
         </n-tag>
+        <n-tag v-if="challengeStats.attempts" size="small" type="info">
+          已有 {{ challengeStats.attempts }} 人挑战 · 最高 {{ challengeStats.best_score }} 分
+        </n-tag>
+        <n-tag v-if="challengeStats.my_best !== null" size="small" type="warning">
+          我的最佳 {{ challengeStats.my_best }} 分 · 第 {{ challengeStats.my_rank }} 名
+        </n-tag>
+        <n-tag v-if="challengeResult" size="small" type="success">
+          {{ challengeResult }}
+        </n-tag>
       </n-space>
 
       <n-space wrap align="center" style="margin-bottom:12px">
@@ -54,10 +63,95 @@
 
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
       <div class="muted">
-        题目在 <code>vue-naive-admin/public/games/pk-arena.html</code> 的 <code>QUESTIONS</code> 数组里填写；也可以由父页面调用 <code>window.SS_PK.setQuestions([...])</code> 注入。
-        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK。
+        内置 127 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
+        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK；也支持 <code>window.SS_PK.setQuestions([...])</code> 注入自定义题目。
       </div>
     </n-card>
+
+    <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
+      <n-gi>
+        <n-card title="我的 PK 战绩" :bordered="false">
+          <template #header-extra>
+            <n-space align="center" size="small">
+              <n-tag v-if="pkRank" size="small" type="warning">
+                {{ pkRange === 'week' ? '本周' : '全站' }}第 {{ pkRank }} 名
+              </n-tag>
+              <n-button size="tiny" :loading="statsLoading" @click="loadStats">
+                刷新
+              </n-button>
+            </n-space>
+          </template>
+          <template v-if="stats.games">
+            <n-grid :cols="4" :x-gap="8" :y-gap="8">
+              <n-gi>
+                <div class="stat-box">
+                  <b>{{ stats.games }}</b><span>总场次</span>
+                </div>
+              </n-gi>
+              <n-gi>
+                <div class="stat-box">
+                  <b>{{ stats.wins }}</b><span>胜场</span>
+                </div>
+              </n-gi>
+              <n-gi>
+                <div class="stat-box">
+                  <b>{{ stats.best_score }}</b><span>最高分</span>
+                </div>
+              </n-gi>
+              <n-gi>
+                <div class="stat-box">
+                  <b>{{ stats.sprint_best }}</b><span>冲刺最佳</span>
+                </div>
+              </n-gi>
+            </n-grid>
+            <n-list v-if="stats.recent.length" size="small" style="margin-top:10px">
+              <n-list-item v-for="(row, i) in stats.recent" :key="i">
+                <n-space align="center" size="small" justify="space-between" style="width:100%">
+                  <span>
+                    <n-tag size="tiny" :type="row.result === 'win' ? 'success' : row.result === 'lose' ? 'error' : 'default'">
+                      {{ resultLabel(row.result) }}
+                    </n-tag>
+                    {{ modeName(row.mode) }}
+                  </span>
+                  <span class="muted-inline">
+                    {{ row.score }} : {{ row.opponent_score }}
+                    <template v-if="row.grade"> · {{ row.grade }} 级</template>
+                  </span>
+                </n-space>
+              </n-list-item>
+            </n-list>
+          </template>
+          <n-empty v-else description="还没有战绩，打完一局会自动记录" size="small" />
+        </n-card>
+      </n-gi>
+      <n-gi>
+        <n-card title="PK 排行榜" :bordered="false">
+          <template #header-extra>
+            <n-radio-group v-model:value="pkRange" size="small" @update:value="loadStats">
+              <n-radio-button value="all">
+                总榜
+              </n-radio-button>
+              <n-radio-button value="week">
+                本周
+              </n-radio-button>
+            </n-radio-group>
+          </template>
+          <n-list v-if="pkBoard.length" size="small">
+            <n-list-item v-for="(row, i) in pkBoard" :key="row.user_id">
+              <n-space align="center" size="small" style="width:100%">
+                <span class="rank" :class="{ top: i < 3 }">{{ i + 1 }}</span>
+                <span class="board-name">{{ row.name }}</span>
+                <span class="board-meta">最高 {{ row.best_score }} 分 · {{ row.wins }} 胜 / {{ row.games }} 场</span>
+              </n-space>
+            </n-list-item>
+          </n-list>
+          <n-empty v-else description="还没有人上榜，打一局就能抢第一" size="small" />
+          <div class="muted" style="margin-top:8px">
+            排名先按单局最高分，再按胜场与总场次。
+          </div>
+        </n-card>
+      </n-gi>
+    </n-grid>
   </AppPage>
 </template>
 
@@ -66,8 +160,11 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { phpQuestionsApi } from '@/api/php-modules'
+import { useIsMobile } from '@/composables/useIsMobile'
 import { useSessionStore } from '@/store'
 import { copyToClipboard as copyText } from '@/utils/clipboard'
+
+const { isMobile } = useIsMobile()
 
 const route = useRoute()
 const router = useRouter()
@@ -86,6 +183,19 @@ const aiLevel = ref('normal')
 const challengeInfo = ref('')
 const lastEnd = ref(null)
 const pendingChallenge = ref(null)
+const statsLoading = ref(false)
+const pkRank = ref(0)
+const pkBoard = ref([])
+const pkRange = ref('all')
+const challengeToken = ref('')
+const challengeResult = ref('')
+const challengeStats = reactive({ attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
+const stats = reactive({ games: 0, wins: 0, draws: 0, losses: 0, best_score: 0, avg_score: 0, sprint_best: 0, recent: [] })
+
+const modeNames = { local: '双人同屏', ai: '人机对战', challenge: '好友挑战', sprint: '限时冲刺' }
+const resultNames = { win: '胜', lose: '负', draw: '平', done: '完成' }
+const modeName = value => modeNames[value] || '对局'
+const resultLabel = value => resultNames[value] || '完成'
 
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
 const difficultyOptions = [{ label: '基础', value: 1 }, { label: '中等', value: 2 }, { label: '困难', value: 3 }]
@@ -186,6 +296,53 @@ async function copyChallenge() {
   window.$message.success('挑战链接已复制，发给好友即可同题 PK')
 }
 
+async function loadStats() {
+  statsLoading.value = true
+  try {
+    const res = await gameApi.pkStats({ range: pkRange.value })
+    Object.assign(stats, res.data?.stats || {})
+    pkBoard.value = res.data?.leaderboard || []
+    pkRank.value = Number(res.data?.my_rank || 0)
+  }
+  catch { /* 未登录或接口失败时保持默认 */ }
+  finally { statsLoading.value = false }
+}
+
+async function submitChallengeResult(score) {
+  if (!challengeToken.value)
+    return
+  try {
+    const res = await gameApi.pkChallengeSubmit({ token: challengeToken.value, score })
+    Object.assign(challengeStats, res.data?.stats || {})
+    challengeResult.value = res.data?.beat_creator
+      ? `🎉 超过了发起人（最佳 ${challengeStats.my_best} 分）`
+      : `本次第 ${challengeStats.my_rank} 名（最佳 ${challengeStats.my_best} 分）`
+  }
+  catch { /* 挑战回执失败不打断结算 */ }
+}
+
+async function submitPkResult(data) {
+  const scores = Array.isArray(data.scores) ? data.scores : [0, 0]
+  const myScore = Number(scores[0] || 0)
+  const opponentScore = data.mode === 'challenge' ? Number(data.shadowScore || 0) : Number(scores[1] || 0)
+  try {
+    const res = await gameApi.pkResultSubmit({
+      mode: data.mode,
+      score: myScore,
+      opponent_score: opponentScore,
+      rounds: Number(data.rounds) || 10,
+      seconds: Number(data.seconds) || 25,
+      grade: data.grade || '',
+    })
+    Object.assign(stats, res.data?.stats || {})
+    pkBoard.value = res.data?.leaderboard || pkBoard.value
+    pkRank.value = Number(res.data?.my_rank || 0)
+  }
+  catch { /* 战绩上报失败不打断游戏体验 */ }
+  if (data.mode === 'challenge')
+    await submitChallengeResult(myScore)
+}
+
 async function onMessage(event) {
   const data = event.data
   if (!data)
@@ -211,8 +368,12 @@ async function onMessage(event) {
     }
     return
   }
-  if (data.type === 'ss-pk-end')
+  if (data.type === 'ss-pk-end') {
     lastEnd.value = data
+    if (modeNames[data.mode])
+      mode.value = data.mode
+    submitPkResult(data)
+  }
 }
 
 function onIframeLoad() {
@@ -238,7 +399,7 @@ onMounted(async () => {
   window.addEventListener('message', onMessage)
   if (session.defaultEducationLevel)
     filters.education_level = session.defaultEducationLevel
-  await loadSubjects()
+  await Promise.all([loadSubjects(), loadStats()])
   const shortToken = Array.isArray(route.query.c) ? route.query.c[0] : route.query.c
   const legacy = Array.isArray(route.query.challenge) ? route.query.challenge[0] : route.query.challenge
   if (shortToken) {
@@ -249,6 +410,9 @@ onMounted(async () => {
         throw new Error('empty')
       pendingChallenge.value = data
       mode.value = 'challenge'
+      challengeToken.value = shortToken
+      Object.assign(challengeStats, res.data?.stats || { attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
+      challengeResult.value = ''
       challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
     }
     catch (e) {
@@ -285,6 +449,54 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
 }
 .muted {
   margin-top: 10px;
+  color: var(--app-text-3);
+  font-size: 12px;
+}
+.stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: var(--app-fill-soft);
+}
+.stat-box b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--primary-color));
+}
+.stat-box span {
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+.muted-inline {
+  color: var(--app-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rank {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--app-fill-soft);
+  color: var(--app-text-2);
+  flex: 0 0 22px;
+}
+.rank.top {
+  background: rgba(245, 197, 66, 0.22);
+  color: #b8860b;
+}
+.board-name {
+  font-weight: 600;
+  min-width: 60px;
+}
+.board-meta {
+  margin-left: auto;
   color: var(--app-text-3);
   font-size: 12px;
 }
