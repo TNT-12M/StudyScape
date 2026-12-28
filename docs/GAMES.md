@@ -12,7 +12,7 @@
   ```js
   { subject: '化学', difficulty: 1, content: '题干', options: ['A', 'B', 'C', 'D'], answer: 0, explanation: '解析' }
   ```
-  留空时使用内置示例题。父页面也可 `iframe.contentWindow.SS_PK.setQuestions([...])` 注入。
+  已内置 127 道覆盖九大学科、三级难度（1 基础 / 2 中等 / 3 困难）且附解析的精选题；留空时回退到 3 道示例题。父页面也可 `iframe.contentWindow.SS_PK.setQuestions([...])` 注入。
 - 框架已含：抢答锁、倒计时、按键（Q/P、1-4、A-D）、计分、连胜展示、音效（WebAudio 合成）、结算页、移动端布局。
 - 趣味机制：连对额外加分（最高 +10）、答错后对手 3 秒补答（+5）、最后 3 秒倒计时提示音、得分弹跳动画、赛后逐题回顾。
 - 本地偏好：昵称、回合数、每题时间、音效开关会记在浏览器里，下次打开自动恢复。
@@ -29,7 +29,7 @@
   - `game_progress(user_id, game_key, node_key, level, status, score, best_score, attempts, cleared_at)`，唯一键 `(user_id, game_key, node_key, level)`
   - `game_checkins(user_id, game_key, checkin_date, points_awarded)`，唯一键保证一天一次
 - 六个节点（元素森林、周期表灯塔、反应峡谷、实验码头、摩尔海滩、原子山峰），每站 3 关；上一站至少通关 1 关才解锁下一站。
-- 题目配置：`chemistry-island.vue` 里的 `NODE_QUESTIONS`，key 为 `节点key:关卡`，已内置六个站点基础关的示例题（每站至少 2 题），填入更多题目即可扩展。
+- 题目配置：`chemistry-island.vue` 里的 `NODE_QUESTIONS`，key 为 `节点key:关卡`；已补齐六站 × 三关共 18 关、90 道题（每关 5 题，按基础关 / 进阶关 / 挑战关递进，均附解析），额外增补题目即可扩展。
 - 玩法细节：每局 3 颗爱心，答错扣 1 颗；连对显示 combo；关卡按成绩给星（60/80/100 → 1/2/3 星），结算页有最高连对与逐题回顾。
 - 实时进度：每答一题就调用 `game_island_save_progress`（状态 `playing`），结算时按得分 ≥60 记为 `cleared`；`best_score` 只升不降。
 - 打卡：每天一次，奖励积分来自 `platform.island_checkin_points`（默认 5），写入 `point_logs`。

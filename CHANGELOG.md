@@ -10,6 +10,11 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 站内小游戏内容补齐：PK 擂台赛内置题库从 3 道示例扩充为 127 道覆盖九大学科、三级难度且附解析的精选题（`pk-arena.html` 的 `QUESTIONS`）；化学小岛 `NODE_QUESTIONS` 补齐六站 × 三关共 18 关、90 道递进题（每关 5 题，含解析），原先空白的进阶关与挑战关全部可玩。
+- 问答社区冷启动内容包：`data/seed/community-content.json`（四板块 28 篇主题帖、52 条楼中楼回复、点赞、8 条关注、3 组私信）与幂等导入脚本 `tools/seed_community_content.py`（自建 `community_seed_items` 标记表、支持 `--dry-run` 与 `--status pending`、复用现有用户并创建不可登录的锁定作者账号），详见 `docs/COMMUNITY.md` 第 7 节。
+
 ### 变更
 
 - 用户端导航统一为单一数据源（`layouts/user/nav.js`）：桌面侧栏、移动抽屉与顶栏标题共用同一份分组与标题映射，避免新增页面时漏入口/漏标题；补回桌面侧栏缺失的「我的作答」入口，移动端底部 tab 新增「学习台」直达今日学习台，桌面顶栏标题改为随路由动态显示。
