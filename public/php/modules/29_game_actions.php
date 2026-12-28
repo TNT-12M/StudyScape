@@ -10,7 +10,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_pk_questions', 'game_pk_challenge_get'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_pk_questions', 'game_pk_challenge_get'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -162,6 +162,65 @@ function gameAction($db, string $action): void {
                 'points_awarded' => $points,
                 'points' => $balance,
                 'streak' => gameIslandStreak($db, $uid),
+                'aggregate' => gameIslandAggregate($db, $uid),
+            ]);
+            break;
+        }
+
+        case 'game_island_daily_bootstrap': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $row = dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, platformChinaDate()]);
+            $history = dbFetchAll($db, 'SELECT challenge_date, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND best_score>=60 ORDER BY challenge_date DESC LIMIT 14', [$uid]);
+            jsonOut(true, '', [
+                'today' => platformChinaDate(),
+                'record' => $row,
+                'history' => $history,
+                'streak' => gameIslandDailyStreak($db, $uid),
+                'points_per_clear' => max(0, platformSettingInt('platform.island_daily_points', 10)),
+            ]);
+            break;
+        }
+
+        case 'game_island_daily_submit': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_daily_submit_' . $uid, 30, 60)) jsonOut(false, '提交过于频繁');
+            $score = max(0, min(100, platformReqInt('score', 0)));
+            $correct = max(0, min(5, platformReqInt('correct_count', 0)));
+            $today = platformChinaDate();
+            $existing = dbFetchOne($db, 'SELECT * FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]);
+            $points = max(0, platformSettingInt('platform.island_daily_points', 10));
+            $award = ($score >= 60 && (!$existing || (int)$existing['points_awarded'] <= 0)) ? $points : 0;
+            $balance = (int)(platformUser($uid)['points'] ?? 0);
+
+            dbQuery($db, "INSERT INTO game_island_daily(user_id, challenge_date, score, best_score, attempts, points_awarded)
+                VALUES(?, ?, ?, ?, 1, 0)
+                ON CONFLICT(user_id, challenge_date) DO UPDATE SET
+                    score=excluded.score,
+                    best_score=MAX(game_island_daily.best_score, excluded.best_score),
+                    attempts=game_island_daily.attempts + 1,
+                    updated_at=CURRENT_TIMESTAMP",
+                [$uid, $today, $score, $score]);
+
+            if ($award > 0) {
+                try {
+                    $change = platformPointChange($uid, $award, '化学小岛每日试炼达标', 'game_daily_trial', 'game_island_daily', 0, $uid);
+                    $balance = $change['balance'];
+                    dbQuery($db, 'UPDATE game_island_daily SET points_awarded=? WHERE user_id=? AND challenge_date=?', [$award, $uid, $today]);
+                    platformStatsBump('game_island_daily_clear');
+                } catch (Throwable $e) {
+                    error_log('island daily points failed: ' . $e->getMessage());
+                    $award = 0;
+                }
+            }
+            $record = dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]);
+            jsonOut(true, $award > 0 ? "试炼达标，获得 {$award} 积分" : '成绩已记录', [
+                'record' => $record,
+                'correct_count' => $correct,
+                'points_awarded' => $award,
+                'points' => $balance,
+                'streak' => gameIslandDailyStreak($db, $uid),
                 'aggregate' => gameIslandAggregate($db, $uid),
             ]);
             break;

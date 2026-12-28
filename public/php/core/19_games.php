@@ -63,6 +63,22 @@ _runOnce($db, 40, 'PK 擂台赛：好友挑战短链接', function () use ($db) 
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_challenges_expires ON game_pk_challenges(expires_at)');
 });
 
+_runOnce($db, 46, '化学小岛：每日岛主试炼成绩与积分', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_daily (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        challenge_date TEXT NOT NULL,
+        score INTEGER NOT NULL DEFAULT 0,
+        best_score INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        points_awarded INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, challenge_date)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_daily_user ON game_island_daily(user_id, challenge_date DESC)');
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
@@ -89,6 +105,25 @@ function gameIslandStreak($db, int $uid): int {
     $rows = dbFetchAll($db, "SELECT checkin_date FROM game_checkins WHERE user_id=? AND game_key='island' ORDER BY checkin_date DESC LIMIT 400", [$uid]);
     if (!$rows) return 0;
     $dates = array_map(static fn($r) => (string)$r['checkin_date'], $rows);
+    $tz = new DateTimeZone('Asia/Shanghai');
+    $cursor = new DateTimeImmutable('today', $tz);
+    if ($dates[0] !== $cursor->format('Y-m-d')) {
+        $cursor = $cursor->modify('-1 day');
+    }
+    $streak = 0;
+    foreach ($dates as $date) {
+        if ($date !== $cursor->format('Y-m-d')) break;
+        $streak++;
+        $cursor = $cursor->modify('-1 day');
+    }
+    return $streak;
+}
+
+// 每日岛主试炼连续达标天数（含今天；今天未达标则从昨天往前算）
+function gameIslandDailyStreak($db, int $uid): int {
+    $rows = dbFetchAll($db, "SELECT challenge_date FROM game_island_daily WHERE user_id=? AND best_score>=60 ORDER BY challenge_date DESC LIMIT 400", [$uid]);
+    if (!$rows) return 0;
+    $dates = array_map(static fn($r) => (string)$r['challenge_date'], $rows);
     $tz = new DateTimeZone('Asia/Shanghai');
     $cursor = new DateTimeImmutable('today', $tz);
     if ($dates[0] !== $cursor->format('Y-m-d')) {

@@ -22,7 +22,7 @@
             </div>
             <h3>做题 PK 擂台赛</h3>
             <p class="muted">
-              双人同屏抢答：Q/P 抢答、5 秒作答、答对加分。框架已搭好，题目可随时填入。
+              127 道九大学科精选题，支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
             </p>
             <n-space align="center" justify="space-between">
               <n-tag size="small" type="info">
@@ -38,11 +38,11 @@
           <n-card :bordered="false" class="game-card">
             <div class="game-cover island-cover">
               <span class="cover-emoji">🪐</span>
-              <span class="cover-title">化学星球</span>
+              <span class="cover-title">化学小岛</span>
             </div>
-            <h3>化学星球</h3>
+            <h3>化学小岛</h3>
             <p class="muted">
-              六座化学关卡串成一颗星球：通关保存进度、每天打卡、参与星球榜单。
+              六站 18 关共 90 道递进题，另有每日岛主试炼、闯关道具、知识速览、打卡日历与全站榜单。
             </p>
             <n-space align="center" justify="space-between">
               <n-tag size="small" type="success">
@@ -63,8 +63,8 @@
 
       <n-card title="接下来" :bordered="false">
         <n-list>
-          <n-list-item><n-thing title="更多学科星球" description="物理星球、生物星球、数学星球会复用同一套进度/打卡/榜单底座。" /></n-list-item>
-          <n-list-item><n-thing title="题库联动" description="PK 擂台赛的题目可从 StudyScape 题库按学科/难度自动取题。" /></n-list-item>
+          <n-list-item><n-thing title="每日岛主试炼" description="每天一套固定跨站 5 题，达标 60 分可领积分并累计连胜天数。" /></n-list-item>
+          <n-list-item><n-thing title="题库联动" description="PK 擂台赛可从 StudyScape 题库按学科/学段/难度自动取题并生成好友挑战短链。" /></n-list-item>
           <n-list-item><n-thing title="班级对战" description="后续可加入房间码、班级榜单与赛季。" /></n-list-item>
         </n-list>
       </n-card>

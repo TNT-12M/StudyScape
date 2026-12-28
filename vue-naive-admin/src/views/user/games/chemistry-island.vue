@@ -24,6 +24,9 @@
             <n-tag v-if="checkin.streak" size="small" type="warning">
               🔥 连续 {{ checkin.streak }} 天
             </n-tag>
+            <n-tag v-if="daily.streak" size="small" type="info">
+              ⚡ 试炼连胜 {{ daily.streak }} 天
+            </n-tag>
             <n-button
               type="primary" size="small"
               :disabled="checkin.checked_today" :loading="checkingIn"
@@ -61,6 +64,32 @@
         </div>
       </n-card>
 
+      <n-card :bordered="false" class="daily-card">
+        <n-space align="center" justify="space-between" wrap>
+          <div>
+            <div class="selected-name">
+              ⚡ 每日岛主试炼 · 跨站 5 题
+            </div>
+            <div class="muted">
+              <template v-if="daily.record">
+                今日最佳 {{ daily.record.best_score }} 分 · 已挑战 {{ daily.record.attempts }} 次 · 连续达标 {{ daily.streak }} 天
+              </template>
+              <template v-else>
+                每天一套固定跨站混编题，达标 60 分可得 +{{ daily.points_per_clear }} 积分
+              </template>
+            </div>
+          </div>
+          <n-space align="center" size="small">
+            <n-tag v-if="daily.record && daily.record.points_awarded" size="small" type="success">
+              ✅ 今日已达标
+            </n-tag>
+            <n-button type="warning" size="small" :loading="dailyLoading" @click="startDaily">
+              {{ daily.record ? '再冲一次' : '开始试炼' }}
+            </n-button>
+          </n-space>
+        </n-space>
+      </n-card>
+
       <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
         <n-gi>
           <n-card title="关卡挑战" :bordered="false">
@@ -81,6 +110,9 @@
                   </div>
                 </div>
               </n-space>
+              <n-alert v-if="NODE_TIPS[selected.key]" type="info" :show-icon="false" style="margin-bottom:12px">
+                📖 {{ NODE_TIPS[selected.key] }}
+              </n-alert>
               <n-alert v-if="!selected.unlocked" type="warning" :show-icon="false" style="margin-bottom:12px">
                 先完成上一站至少一个关卡，才能登上这一站。
               </n-alert>
@@ -188,16 +220,30 @@
             <n-tag v-if="quiz.combo >= 2" size="small" type="warning">
               连对 x{{ quiz.combo }}
             </n-tag>
+            <n-tag v-if="quiz.shield > 0" size="small" type="info">
+              🛡️ 护心盾 {{ quiz.shield }}
+            </n-tag>
             <span class="muted">答对 {{ quiz.correctCount }} 题</span>
           </n-space>
         </n-space>
         <div class="quiz-content">
           {{ currentQuestion?.content }}
         </div>
+        <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap>
+          <n-button size="tiny" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0" @click="useIslandPower('eliminate')">
+            🔍 排除两项 ×{{ quiz.eliminate }}
+          </n-button>
+          <n-button size="tiny" :disabled="quiz.shield <= 0" @click="useIslandPower('shield')">
+            🛡️ 护心盾 ×{{ quiz.shield }}
+          </n-button>
+          <n-button size="tiny" :disabled="quiz.swaps <= 0" @click="useIslandPower('swap')">
+            ⏭️ 换一题 ×{{ quiz.swaps }}
+          </n-button>
+        </n-space>
         <n-space vertical style="margin-top:14px">
           <n-button
             v-for="(opt, i) in currentQuestion?.options || []" :key="i"
-            block :disabled="quiz.answered" :type="optionType(i)" :ghost="!quiz.answered"
+            block :disabled="quiz.answered || quiz.eliminated.includes(i)" :type="optionType(i)" :ghost="!quiz.answered"
             @click="choose(i)"
           >
             {{ letter(i) }}. {{ opt }}
@@ -224,11 +270,14 @@
             {{ '★'.repeat(starsForScore(quiz.score)) }}{{ '☆'.repeat(3 - starsForScore(quiz.score)) }}
           </div>
           <n-tag :type="quiz.cleared ? 'success' : 'warning'" size="large">
-            {{ quiz.cleared ? '关卡通过！' : '再试一次就能通过' }}
+            {{ quiz.kind === 'daily' ? (quiz.cleared ? '试炼达标！' : '差一点，再来一次') : (quiz.cleared ? '关卡通过！' : '再试一次就能通过') }}
           </n-tag>
           <p class="muted">
             答对 {{ quiz.correctCount }} / {{ quiz.questions.length }} 题 · 最高连对 {{ quiz.maxCombo }} · 通过线 60 分
           </p>
+          <n-alert v-if="quiz.kind === 'daily' && quiz.award > 0" type="success" :show-icon="false">
+            ⚡ 每日试炼达标，获得 +{{ quiz.award }} 积分！
+          </n-alert>
           <n-collapse v-if="quiz.review.length" style="width:100%;text-align:left">
             <n-collapse-item title="查看本局题目回顾" name="review">
               <div v-for="(row, i) in quiz.review" :key="i" class="review-row">
@@ -247,7 +296,7 @@
             <n-button @click="quiz.show = false">
               返回小岛
             </n-button>
-            <n-button type="primary" @click="startLevel(quiz.level)">
+            <n-button type="primary" @click="quiz.kind === 'daily' ? startDaily() : startLevel(quiz.level)">
               再挑战一次
             </n-button>
           </n-space>
@@ -397,6 +446,16 @@ const NODE_QUESTIONS = {
   ],
 }
 
+/* 六站知识速览：给闯关补一段可复用的考点提示 */
+const NODE_TIPS = {
+  element_forest: '元素符号首大写、次小写；纯净物只看一种物质，氧化物必须只含两种元素且其中一种是氧。',
+  periodic_lighthouse: '原子序数 = 质子数 = 核外电子数；周期数看电子层数，主族序数看最外层电子数。',
+  reaction_canyon: '化学变化的本质是有新物质生成；配平依据质量守恒，氧化反应是得氧或失电子的过程。',
+  lab_dock: '稀释浓硫酸「酸入水、沿器壁、不断搅」；过滤牢记「一贴二低三靠」，量筒读数看凹液面最低处。',
+  mole_beach: 'n = m / M，标准状况气体 Vm ≈ 22.4 L/mol；溶液浓度 c = n / V，注意 V 是溶液体积。',
+  atom_peak: '原子核由质子和中子构成，质子数决定元素种类；同位素质子数相同、中子数不同。',
+}
+
 const { isMobile } = useIsMobile()
 const loading = ref(false)
 const nodes = ref([])
@@ -410,16 +469,24 @@ const checkingIn = ref(false)
 const achievements = reactive({ items: [], earned: 0, total: 0 })
 const checkinDays = ref([])
 const recommendation = ref(null)
+const dailyLoading = ref(false)
+const daily = reactive({ today: '', record: null, points_per_clear: 10, streak: 0 })
 
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
 const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
 
 const quiz = reactive({
   show: false,
+  kind: 'level', // level | daily
   title: '',
   nodeKey: '',
   level: 1,
   questions: [],
+  eliminate: 2,
+  shield: 1,
+  swaps: 1,
+  eliminated: [],
+  award: 0,
   index: 0,
   picked: -1,
   answered: false,
@@ -473,6 +540,114 @@ async function load() {
   finally { loading.value = false }
 }
 
+function chinaDateKey() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const get = type => parts.find(p => p.type === type)?.value || ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+function seededShuffle(list, seedText) {
+  let h = 2166136261
+  for (const ch of seedText) {
+    h ^= ch.charCodeAt(0)
+    h = Math.imul(h, 16777619)
+  }
+  const arr = list.slice()
+  for (let i = arr.length - 1; i > 0; i--) {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+    const j = h % (i + 1)
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+function dailyQuestions() {
+  const all = Object.values(NODE_QUESTIONS).flatMap(list => list.map(q => ({ ...q })))
+  return seededShuffle(all, `island-daily-${daily.today || chinaDateKey()}`).slice(0, 5)
+}
+
+async function loadDaily() {
+  try {
+    const res = await gameApi.islandDailyBootstrap()
+    Object.assign(daily, res.data || {})
+  }
+  catch { /* 试炼成绩读取失败时不阻塞小岛主流程 */ }
+}
+
+function startDaily() {
+  const questions = dailyQuestions()
+  Object.assign(quiz, {
+    show: true,
+    kind: 'daily',
+    title: `每日岛主试炼 · ${daily.today || chinaDateKey()}`,
+    nodeKey: '',
+    level: 0,
+    questions,
+    index: 0,
+    picked: -1,
+    answered: false,
+    lastCorrect: false,
+    correctCount: 0,
+    score: 0,
+    cleared: false,
+    done: false,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    review: [],
+    eliminate: 1,
+    shield: 1,
+    swaps: 1,
+    eliminated: [],
+    award: 0,
+  })
+}
+
+function useIslandPower(kind) {
+  if (quiz.answered || !currentQuestion.value)
+    return
+  if (kind === 'eliminate') {
+    if (quiz.eliminate <= 0 || quiz.eliminated.length)
+      return
+    const wrong = currentQuestion.value.options.map((_, i) => i).filter(i => i !== currentQuestion.value.answer)
+    quiz.eliminated = wrong.slice(0, Math.min(2, Math.max(0, wrong.length - 1)))
+    quiz.eliminate -= 1
+    playTone(660, 0.08, 'sine', 0.03)
+  }
+  else if (kind === 'shield') {
+    if (quiz.shield <= 0)
+      return
+    quiz.shield -= 1
+    $message.info('护心盾已生效：下一次答错不扣爱心')
+  }
+  else if (kind === 'swap') {
+    if (quiz.swaps <= 0)
+      return
+    const used = new Set([...quiz.questions.map(q => q.content), ...quiz.review.map(r => r.content)])
+    const pool = quiz.kind === 'daily'
+      ? Object.values(NODE_QUESTIONS).flat()
+      : Object.entries(NODE_QUESTIONS)
+          .filter(([k]) => k.startsWith(`${selected.value?.key}:`))
+          .flatMap(([, list]) => list)
+    const alt = pool.find(q => !used.has(q.content))
+    if (!alt) {
+      $message.info('没有更多可替换的题目了')
+      return
+    }
+    const next = quiz.questions.slice()
+    next[quiz.index] = { ...alt }
+    quiz.questions = next
+    quiz.swaps -= 1
+    quiz.eliminated = []
+    $message.info('已换一题')
+  }
+}
+
 function selectNode(node) {
   selectedKey.value = node.key
   if (!node.unlocked)
@@ -513,6 +688,7 @@ function startLevel(level) {
   }
   Object.assign(quiz, {
     show: true,
+    kind: 'level',
     title: `${selected.value.name} · ${levelName(level)}`,
     nodeKey: selected.value.key,
     level,
@@ -529,6 +705,11 @@ function startLevel(level) {
     combo: 0,
     maxCombo: 0,
     review: [],
+    eliminate: 2,
+    shield: 1,
+    swaps: 1,
+    eliminated: [],
+    award: 0,
   })
 }
 
@@ -575,9 +756,15 @@ async function choose(i) {
     playTone(1046, 0.1, 'triangle', 0.04)
   }
   else {
-    quiz.hearts = Math.max(0, quiz.hearts - 1)
+    if (quiz.shield > 0) {
+      quiz.shield -= 1
+      playTone(420, 0.12, 'sine', 0.04)
+    }
+    else {
+      quiz.hearts = Math.max(0, quiz.hearts - 1)
+      playTone(180, 0.15, 'sawtooth', 0.04)
+    }
     quiz.combo = 0
-    playTone(180, 0.15, 'sawtooth', 0.04)
   }
   quiz.review.push({
     content: currentQuestion.value?.content || '',
@@ -587,14 +774,16 @@ async function choose(i) {
     correct: quiz.lastCorrect,
     explanation: currentQuestion.value?.explanation || '',
   })
-  // 实时保存进度：每答一题就写一次（状态仍是进行中）
-  const percent = Math.round(quiz.correctCount * 100 / quiz.questions.length)
-  gameApi.islandSaveProgress({
-    node_key: quiz.nodeKey,
-    level: quiz.level,
-    status: 'playing',
-    score: percent,
-  }).catch(() => {})
+  if (quiz.kind === 'level') {
+    // 实时保存进度：每答一题就写一次（状态仍是进行中）
+    const percent = Math.round(quiz.correctCount * 100 / quiz.questions.length)
+    gameApi.islandSaveProgress({
+      node_key: quiz.nodeKey,
+      level: quiz.level,
+      status: 'playing',
+      score: percent,
+    }).catch(() => {})
+  }
 }
 
 async function nextQuestion() {
@@ -606,6 +795,7 @@ async function nextQuestion() {
   quiz.picked = -1
   quiz.answered = false
   quiz.lastCorrect = false
+  quiz.eliminated = []
 }
 
 async function finishQuiz() {
@@ -616,25 +806,43 @@ async function finishQuiz() {
   if (quiz.cleared)
     setTimeout(playTone, 140, 1046, 0.2, 'triangle', 0.05)
   try {
-    await gameApi.islandSaveProgress({
-      node_key: quiz.nodeKey,
-      level: quiz.level,
-      status: quiz.cleared ? 'cleared' : 'playing',
-      score: quiz.score,
-    })
-    $message.success(quiz.cleared ? '关卡通过，进度已保存' : '成绩已保存')
-    await load()
+    if (quiz.kind === 'daily') {
+      const res = await gameApi.islandDailySubmit({ score: quiz.score, correct_count: quiz.correctCount })
+      quiz.award = Number(res.data?.points_awarded || 0)
+      Object.assign(daily, {
+        record: res.data?.record || daily.record,
+        streak: Number(res.data?.streak ?? daily.streak),
+      })
+      $message.success(res.message || '试炼成绩已记录')
+    }
+    else {
+      await gameApi.islandSaveProgress({
+        node_key: quiz.nodeKey,
+        level: quiz.level,
+        status: quiz.cleared ? 'cleared' : 'playing',
+        score: quiz.score,
+      })
+      $message.success(quiz.cleared ? '关卡通过，进度已保存' : '成绩已保存')
+      await load()
+    }
   }
   catch (e) { $message.error(e.message || '保存失败') }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadDaily()
+})
 </script>
 
 <style scoped>
 .island-title {
   font-size: 20px;
   font-weight: 800;
+}
+.daily-card {
+  border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.35);
+  background: linear-gradient(120deg, rgba(245, 197, 66, 0.1), transparent 70%), var(--glass-bg);
 }
 .island-map {
   position: relative;

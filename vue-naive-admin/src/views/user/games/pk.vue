@@ -54,8 +54,8 @@
 
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
       <div class="muted">
-        题目在 <code>vue-naive-admin/public/games/pk-arena.html</code> 的 <code>QUESTIONS</code> 数组里填写；也可以由父页面调用 <code>window.SS_PK.setQuestions([...])</code> 注入。
-        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK。
+        内置 127 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
+        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK；也支持 <code>window.SS_PK.setQuestions([...])</code> 注入自定义题目。
       </div>
     </n-card>
   </AppPage>

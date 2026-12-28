@@ -12,6 +12,7 @@
 
 ### 新增
 
+- 小游戏可玩性升级：PK 擂台赛新增 60 秒「限时冲刺」（单人连击加分 / 答错扣 3 秒 / 本地最佳与 S/A/B/C 评级）、内置题库按学科与难度筛选、每 5 回合「双倍回合」、排除两项与冻结对手道具；化学小岛新增「每日岛主试炼」（迁移 v46 `game_island_daily`，按日期种子跨站抽 5 题，达标 60 分每日发一次积分并统计连胜，新接口 `game_island_daily_bootstrap` / `game_island_daily_submit`）、闯关道具（排除两项 / 护心盾 / 换一题）与六站知识速览卡。详见 `docs/GAMES.md`。
 - 站内小游戏内容补齐：PK 擂台赛内置题库从 3 道示例扩充为 127 道覆盖九大学科、三级难度且附解析的精选题（`pk-arena.html` 的 `QUESTIONS`）；化学小岛 `NODE_QUESTIONS` 补齐六站 × 三关共 18 关、90 道递进题（每关 5 题，含解析），原先空白的进阶关与挑战关全部可玩。
 - 问答社区冷启动内容包：`data/seed/community-content.json`（四板块 28 篇主题帖、52 条楼中楼回复、点赞、8 条关注、3 组私信）与幂等导入脚本 `tools/seed_community_content.py`（自建 `community_seed_items` 标记表、支持 `--dry-run` 与 `--status pending`、复用现有用户并创建不可登录的锁定作者账号），详见 `docs/COMMUNITY.md` 第 7 节。
 
