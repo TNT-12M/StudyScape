@@ -24,6 +24,9 @@
             <n-tag v-if="checkin.streak" size="small" type="warning">
               🔥 连续 {{ checkin.streak }} 天
             </n-tag>
+            <n-tag v-if="daily.streak" size="small" type="info">
+              ⚡ 试炼连胜 {{ daily.streak }} 天
+            </n-tag>
             <n-button
               type="primary" size="small"
               :disabled="checkin.checked_today" :loading="checkingIn"
@@ -61,6 +64,61 @@
         </div>
       </n-card>
 
+      <n-card :bordered="false" class="daily-card">
+        <n-space align="center" justify="space-between" wrap>
+          <div>
+            <div class="selected-name">
+              ⚡ 每日岛主试炼 · 跨站 5 题
+            </div>
+            <div class="muted">
+              <template v-if="daily.record">
+                今日最佳 {{ daily.record.best_score }} 分 · 已挑战 {{ daily.record.attempts }} 次 · 连续达标 {{ daily.streak }} 天
+              </template>
+              <template v-else>
+                每天一套固定跨站混编题，达标 60 分可得 +{{ daily.points_per_clear }} 积分
+              </template>
+            </div>
+          </div>
+          <n-space align="center" size="small">
+            <n-tag v-if="daily.record && daily.record.points_awarded" size="small" type="success">
+              ✅ 今日已达标
+            </n-tag>
+            <n-button size="small" @click="openDailyBoard">
+              🏆 试炼榜
+            </n-button>
+            <n-button type="warning" size="small" :loading="dailyLoading" @click="startDaily">
+              {{ daily.record ? '再冲一次' : '开始试炼' }}
+            </n-button>
+          </n-space>
+        </n-space>
+      </n-card>
+
+      <n-card :bordered="false" class="wrong-card">
+        <n-space align="center" justify="space-between" wrap>
+          <div>
+            <div class="selected-name">
+              📕 错题重练 · 本地错题本
+            </div>
+            <div class="muted">
+              <template v-if="wrongList.length">
+                答错的题会自动收进这里，重练答对后自动移出 · 待复习 {{ wrongList.length }} 题
+              </template>
+              <template v-else>
+                答错的题会自动收进这里，重练答对后自动移出；当前没有待复习错题
+              </template>
+            </div>
+          </div>
+          <n-space align="center" size="small">
+            <n-button v-if="wrongList.length" size="tiny" quaternary @click="clearWrongList">
+              清空
+            </n-button>
+            <n-button type="info" size="small" :disabled="!wrongList.length" @click="startReview">
+              开始重练
+            </n-button>
+          </n-space>
+        </n-space>
+      </n-card>
+
       <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
         <n-gi>
           <n-card title="关卡挑战" :bordered="false">
@@ -81,6 +139,9 @@
                   </div>
                 </div>
               </n-space>
+              <n-alert v-if="NODE_TIPS[selected.key]" type="info" :show-icon="false" style="margin-bottom:12px">
+                📖 {{ NODE_TIPS[selected.key] }}
+              </n-alert>
               <n-alert v-if="!selected.unlocked" type="warning" :show-icon="false" style="margin-bottom:12px">
                 先完成上一站至少一个关卡，才能登上这一站。
               </n-alert>
@@ -119,25 +180,42 @@
         <n-gi>
           <n-card title="小岛榜单" :bordered="false">
             <template #header-extra>
-              <n-button size="small" :loading="loading" @click="load">
-                刷新
-              </n-button>
+              <n-space align="center" size="small">
+                <n-radio-group v-model:value="boardRange" size="small" @update:value="loadBoard">
+                  <n-radio-button value="all">
+                    总榜
+                  </n-radio-button>
+                  <n-radio-button value="week">
+                    本周
+                  </n-radio-button>
+                </n-radio-group>
+                <n-button size="small" :loading="loading" @click="load">
+                  刷新
+                </n-button>
+              </n-space>
             </template>
-            <n-list v-if="leaderboard.length" size="small">
-              <n-list-item v-for="(row, i) in leaderboard" :key="row.user_id">
-                <n-space align="center" style="width:100%">
-                  <span class="rank" :class="`rank-${i + 1}`">{{ i + 1 }}</span>
-                  <n-avatar round :size="26" :src="row.avatar">
-                    {{ (row.name || 'U').slice(0, 1) }}
-                  </n-avatar>
-                  <span class="board-name">{{ row.name }}</span>
-                  <span class="board-meta">通关 {{ row.cleared }} · {{ row.score }} 分 · 打卡 {{ row.checkins }}</span>
-                </n-space>
-              </n-list-item>
-            </n-list>
-            <n-empty v-else description="还没有人上榜，来当第一个岛主" />
+            <n-spin :show="boardLoading">
+              <n-list v-if="leaderboard.length" size="small">
+                <n-list-item v-for="(row, i) in leaderboard" :key="row.user_id">
+                  <n-space align="center" style="width:100%">
+                    <span class="rank" :class="`rank-${i + 1}`">{{ i + 1 }}</span>
+                    <n-avatar round :size="26" :src="row.avatar">
+                      {{ (row.name || 'U').slice(0, 1) }}
+                    </n-avatar>
+                    <span class="board-name">{{ row.name }}</span>
+                    <span class="board-meta">通关 {{ row.cleared }} · {{ row.score }} 分 · 打卡 {{ row.checkins }}</span>
+                  </n-space>
+                </n-list-item>
+              </n-list>
+              <n-empty v-else :description="boardRange === 'week' ? '本周还没有人上榜，来当第一个岛主' : '还没有人上榜，来当第一个岛主'" />
+            </n-spin>
             <div class="muted" style="margin-top:10px">
-              排名先按通关关卡数，再按最好成绩，最后按打卡次数。
+              <template v-if="boardRange === 'week'">
+                本周榜只统计近 7 天内的通关与打卡：{{ boardRank ? `我的本周排名第 ${boardRank} 名` : '我本周还未上榜' }}。
+              </template>
+              <template v-else>
+                排名先按通关关卡数，再按最好成绩，最后按打卡次数：{{ myRank ? `我的总榜排名第 ${myRank} 名` : '我暂未上榜' }}。
+              </template>
             </div>
           </n-card>
         </n-gi>
@@ -188,16 +266,30 @@
             <n-tag v-if="quiz.combo >= 2" size="small" type="warning">
               连对 x{{ quiz.combo }}
             </n-tag>
+            <n-tag v-if="quiz.shield > 0" size="small" type="info">
+              🛡️ 护心盾 {{ quiz.shield }}
+            </n-tag>
             <span class="muted">答对 {{ quiz.correctCount }} 题</span>
           </n-space>
         </n-space>
-        <div class="quiz-content">
+        <div class="quiz-content" :class="{ 'is-wrong-shake': wrongShake }">
           {{ currentQuestion?.content }}
         </div>
+        <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap>
+          <n-button size="tiny" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0" @click="useIslandPower('eliminate')">
+            🔍 排除两项 ×{{ quiz.eliminate }}
+          </n-button>
+          <n-button size="tiny" :disabled="quiz.shield <= 0" @click="useIslandPower('shield')">
+            🛡️ 护心盾 ×{{ quiz.shield }}
+          </n-button>
+          <n-button size="tiny" :disabled="quiz.swaps <= 0" @click="useIslandPower('swap')">
+            ⏭️ 换一题 ×{{ quiz.swaps }}
+          </n-button>
+        </n-space>
         <n-space vertical style="margin-top:14px">
           <n-button
             v-for="(opt, i) in currentQuestion?.options || []" :key="i"
-            block :disabled="quiz.answered" :type="optionType(i)" :ghost="!quiz.answered"
+            block :disabled="quiz.answered || quiz.eliminated.includes(i)" :type="optionType(i)" :ghost="!quiz.answered"
             @click="choose(i)"
           >
             {{ letter(i) }}. {{ opt }}
@@ -217,18 +309,32 @@
       </template>
       <template v-else>
         <div class="quiz-result">
-          <div class="result-score">
+          <div class="result-score" :class="{ 'is-pop': scorePop }">
             {{ quiz.score }} 分
           </div>
-          <div class="result-stars">
+          <div class="result-stars" :class="{ 'is-burst': starBurst }">
             {{ '★'.repeat(starsForScore(quiz.score)) }}{{ '☆'.repeat(3 - starsForScore(quiz.score)) }}
           </div>
+          <div v-if="quiz.cleared && starBurst" class="star-confetti" aria-hidden="true">
+            <span v-for="n in 10" :key="n" class="confetti-dot" :style="confettiStyle(n)" />
+          </div>
           <n-tag :type="quiz.cleared ? 'success' : 'warning'" size="large">
-            {{ quiz.cleared ? '关卡通过！' : '再试一次就能通过' }}
+            {{ resultTitle }}
           </n-tag>
           <p class="muted">
-            答对 {{ quiz.correctCount }} / {{ quiz.questions.length }} 题 · 最高连对 {{ quiz.maxCombo }} · 通过线 60 分
+            答对 {{ quiz.correctCount }} / {{ quiz.questions.length }} 题 · 最高连对 {{ quiz.maxCombo }}<template v-if="quiz.kind !== 'review'">
+              · 通过线 60 分
+            </template>
           </p>
+          <n-alert v-if="quiz.kind === 'daily' && quiz.award > 0" type="success" :show-icon="false">
+            ⚡ 每日试炼达标，获得 +{{ quiz.award }} 积分！
+          </n-alert>
+          <n-alert v-if="quiz.kind === 'review' && !wrongList.length" type="success" :show-icon="false">
+            🎉 错题本已清空，所有错题都已掌握！
+          </n-alert>
+          <n-alert v-else-if="quiz.kind === 'review'" type="info" :show-icon="false">
+            📕 错题本还剩 {{ wrongList.length }} 题，答对的题已自动移出。
+          </n-alert>
           <n-collapse v-if="quiz.review.length" style="width:100%;text-align:left">
             <n-collapse-item title="查看本局题目回顾" name="review">
               <div v-for="(row, i) in quiz.review" :key="i" class="review-row">
@@ -247,12 +353,36 @@
             <n-button @click="quiz.show = false">
               返回小岛
             </n-button>
-            <n-button type="primary" @click="startLevel(quiz.level)">
-              再挑战一次
+            <n-button type="primary" :disabled="quiz.kind === 'review' && !wrongList.length" @click="retryQuiz">
+              {{ quiz.kind === 'review' ? '继续重练' : '再挑战一次' }}
             </n-button>
           </n-space>
         </div>
       </template>
+    </n-modal>
+
+    <n-modal v-model:show="dailyBoard.show" preset="card" title="🏆 每日岛主试炼榜" style="width:min(520px,94vw)">
+      <div class="muted" style="margin-bottom:10px">
+        按连续达标天数、累计达标天数、最好成绩依次排名；达标线 60 分。
+      </div>
+      <n-spin :show="dailyBoard.loading">
+        <n-list v-if="dailyBoard.items.length" size="small">
+          <n-list-item v-for="(row, i) in dailyBoard.items" :key="row.user_id">
+            <n-space align="center" style="width:100%">
+              <span class="rank" :class="`rank-${i + 1}`">{{ i + 1 }}</span>
+              <n-avatar round :size="24" :src="row.avatar">
+                {{ (row.name || 'U').slice(0, 1) }}
+              </n-avatar>
+              <span class="board-name">{{ row.name }}</span>
+              <span class="board-meta">🔥 连续 {{ row.streak }} 天 · 累计 {{ row.cleared_days }} 天 · 最好 {{ row.best_score }} 分</span>
+            </n-space>
+          </n-list-item>
+        </n-list>
+        <n-empty v-else description="还没有人达标，今天就是你的机会" />
+      </n-spin>
+      <div v-if="dailyBoard.myRank" class="muted" style="margin-top:10px">
+        我的排名：第 {{ dailyBoard.myRank }} 名（连续达标 {{ dailyBoard.myStreak }} 天）
+      </div>
     </n-modal>
   </AppPage>
 </template>
@@ -263,41 +393,240 @@ import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
 
 /* ============================================================
- * 题目配置（框架阶段）
+ * 题目配置：六站 × 三关，共 90 道化学题
  * key = `${nodeKey}:${level}`，level 为 1/2/3
  * 每题：{ content, options: [...], answer: 0, explanation }
- * 目前只演示了「元素森林」第一关，其余关卡填空即可自动启用。
+ * 每关 5 题，按基础关 / 进阶关 / 挑战关递进，均附解析；可继续增补题目扩展。
  * ============================================================ */
 const NODE_QUESTIONS = {
   'element_forest:1': [
     { content: '下列元素符号表示铁的是？', options: ['Fe', 'Cu', 'Ag', 'Au'], answer: 0, explanation: 'Fe 是铁，Cu 是铜，Ag 是银，Au 是金。' },
-    { content: '空气中体积分数最大的气体是？', options: ['氧气', '氮气', '二氧化碳', '稀有气体'], answer: 1, explanation: '氮气约占空气体积的 78%。' },
-    { content: '下列物质中属于纯净物的是？', options: ['空气', '蒸馏水', '食盐水', '生铁'], answer: 1, explanation: '蒸馏水只由水一种物质组成。' },
+    { content: '空气中体积分数最大的气体是？', options: ['氧气', '氮气', '二氧化碳', '稀有气体'], answer: 1, explanation: '氮气约占空气体积的 78%，氧气约 21%。' },
+    { content: '下列物质中属于纯净物的是？', options: ['空气', '蒸馏水', '食盐水', '生铁'], answer: 1, explanation: '蒸馏水只由水一种物质组成，其余都是混合物。' },
+    { content: '下列元素符号书写正确的是？', options: ['CU（铜）', 'mg（镁）', 'Na（钠）', 'AL（铝）'], answer: 2, explanation: '元素符号第一个字母大写、第二个小写：Cu、Mg、Na、Al。' },
+    { content: '地壳中含量最多的元素是？', options: ['硅', '铝', '氧', '铁'], answer: 2, explanation: '地壳中元素含量前四位为氧、硅、铝、铁。' },
+    { content: '氯离子的符号是？', options: ['Cl-', 'Cl+', 'Cl2', 'Cl'], answer: 0, explanation: '氯原子得一个电子形成 Cl-。' },
+    { content: '铜的元素符号是？', options: ['Cu', 'Ca', 'Co', 'Cr'], answer: 0, explanation: 'Cu 是铜，Ca 是钙，Co 是钴，Cr 是铬。' },
+    { content: '汞在常温下呈什么状态？', options: ['液态', '固态', '气态', '等离子态'], answer: 0, explanation: '汞（水银）是常温下唯一呈液态的金属。' },
   ],
   'element_forest:2': [
-    { content: '下列元素中属于金属元素的是？', options: ['钠', '氧', '氯', '硫'], answer: 0, explanation: '钠是金属元素，其余是非金属。' },
-    { content: '化合物中氧元素通常显的化合价是？', options: ['-2', '+2', '-1', '0'], answer: 0, explanation: '氧在化合物中通常为 -2 价。' },
+    { content: '下列元素中属于金属元素的是？', options: ['钠', '氧', '氯', '硫'], answer: 0, explanation: '钠是金属元素，氧、氯、硫均为非金属元素。' },
+    { content: '化合物中氧元素通常显的化合价是？', options: ['-2', '+2', '-1', '0'], answer: 0, explanation: '氧在大多数化合物中显 -2 价，过氧化物中为 -1 价。' },
+    { content: '下列物质属于单质的是？', options: ['水', '氧气', '二氧化碳', '氯化钠'], answer: 1, explanation: '氧气由氧元素一种元素组成，属于单质。' },
+    { content: '氯化钠的化学式是？', options: ['NaCl', 'NaOH', 'HCl', 'Na₂CO₃'], answer: 0, explanation: '钠显 +1 价、氯显 -1 价，按 1:1 组成 NaCl。' },
+    { content: '二氧化碳中碳元素的化合价为？', options: ['+2', '+4', '-4', '0'], answer: 1, explanation: '氧为 -2 价，化合物化合价代数和为 0，故碳为 +4 价。' },
+    { content: '下列元素中非金属性最强的是？', options: ['氟', '氯', '溴', '碘'], answer: 0, explanation: '同主族从上到下非金属性减弱，氟最强。' },
+    { content: '单质氧的化学式是？', options: ['O2', 'O', 'O3', 'O4'], answer: 0, explanation: '氧气由 O2 分子构成；O3 是臭氧。' },
+    { content: '表示 2 个氢原子的是？', options: ['2H', 'H2', '2H2', 'H2O'], answer: 0, explanation: '元素符号前加数字表示原子个数；H2 表示一个氢分子。' },
+    { content: '下列属于同一种元素的是？', options: ['H2O 与 H2', 'CO 与 CO2', 'O2 与 O3', 'Fe2O3 与 Fe3O4'], answer: 0, explanation: '元素是质子数相同的一类原子的总称，H2O 与 H2 都含氢元素；其余各组互为不同化合物或同素异形体，不算同种元素。' },
+    { content: '钾的元素符号是？', options: ['K', 'P', 'Ka', 'Pt'], answer: 0, explanation: 'K 来自拉丁文 Kalium，是钾。' },
+  ],
+  'element_forest:3': [
+    { content: '下列物质中，属于氧化物的是？', options: ['O₂', 'H₂O', 'KMnO₄', 'NaCl'], answer: 1, explanation: '氧化物是由两种元素组成且其中一种为氧的化合物；O₂ 是单质，KMnO₄ 含三种元素。' },
+    { content: '已知镁元素显 +2 价，则氧化镁的化学式为？', options: ['MgO', 'Mg₂O', 'MgO₂', 'Mg₂O₂'], answer: 0, explanation: 'Mg²⁺ 与 O²⁻ 按 1:1 结合，化学式为 MgO。' },
+    { content: '下列物质中氮元素化合价最高的是？', options: ['NH₃', 'N₂', 'HNO₃', 'NO'], answer: 2, explanation: 'NH₃ 中 N 为 -3，N₂ 中为 0，NO 中为 +2，HNO₃ 中为 +5，最高。' },
+    { content: '「2H₂O」中数字「2」表示的含义正确的是？', options: ['2 个氢原子', '2 个水分子', '2 个氢分子', '水中含 2 个氢元素'], answer: 1, explanation: '化学式前的系数表示分子个数，2H₂O 表示 2 个水分子。' },
+    { content: '生铁和钢性能不同的主要原因是？', options: ['含碳量不同', '含铁量不同', '颜色不同', '产地不同'], answer: 0, explanation: '生铁含碳量约 2%～4.3%，钢约 0.03%～2%，含碳量差异决定性能。' },
+    { content: '铝的化合价通常为？', options: ['+3', '+1', '+2', '-3'], answer: 0, explanation: '铝最外层 3 个电子，常见 +3 价。' },
+    { content: '元素周期表中原子序数等于？', options: ['质子数', '中子数', '电子层数', '最外层电子数'], answer: 0, explanation: '原子序数 = 核电荷数 = 质子数 = 核外电子数。' },
+    { content: '下列符号中表示 2 个水分子的是？', options: ['2H2O', 'H2O2', '(H2O)2', '2H2O2'], answer: 0, explanation: '化学式前加系数表示分子个数。' },
+    { content: '离子化合物 NaCl 中钠元素的化合价为？', options: ['+1', '+2', '-1', '0'], answer: 0, explanation: '钠失去 1 个电子成 Na+，化合价 +1。' },
+    { content: '相对原子质量以为基准的是？', options: ['碳-12 原子质量的 1/12', '氢原子质量', '氧原子质量', '氮原子质量'], answer: 0, explanation: '相对原子质量以碳-12 原子质量的 1/12 为标准。' },
+    { content: '下列各组元素中都属于非金属的是？', options: ['C、S、P', 'Na、Mg、Al', 'Fe、Cu、Zn', 'K、Ca、Ba'], answer: 0, explanation: '碳、硫、磷都是非金属，其余组均为金属。' },
   ],
   'periodic_lighthouse:1': [
-    { content: '氧元素的元素符号是？', options: ['O', 'H', 'C', 'N'], answer: 0, explanation: 'O 表示氧。' },
+    { content: '氧元素的元素符号是？', options: ['O', 'H', 'C', 'N'], answer: 0, explanation: 'O 表示氧，H 氢、C 碳、N 氮。' },
     { content: '原子中带正电的粒子是？', options: ['质子', '电子', '中子', '分子'], answer: 0, explanation: '质子带正电，电子带负电，中子不带电。' },
+    { content: '地壳中含量居第一位的金属元素是？', options: ['铁', '铝', '钙', '钠'], answer: 1, explanation: '地壳中含量前四位是氧、硅、铝、铁，铝是含量最高的金属元素。' },
+    { content: '氢元素的元素符号是？', options: ['He', 'H', 'Hg', 'Ho'], answer: 1, explanation: 'H 表示氢；He 是氦，Hg 是汞。' },
+    { content: '一个水分子中含有的氢原子个数是？', options: ['1', '2', '3', '4'], answer: 1, explanation: 'H₂O 的下标 2 表示一个水分子含 2 个氢原子。' },
+    { content: '氢原子的核电荷数是？', options: ['1', '2', '0', '8'], answer: 0, explanation: '氢原子质子数为 1，核电荷数即 1。' },
+    { content: '元素周期表有多少个周期（目前）？', options: ['7', '8', '6', '9'], answer: 0, explanation: '目前元素周期表共有 7 个周期。' },
+    { content: '第一周期的元素有？', options: ['氢和氦', '氢、氦、锂', '锂和铍', '只有氢'], answer: 0, explanation: '第一周期只有氢和氦两种元素。' },
+    { content: '氦的元素符号是？', options: ['He', 'H', 'Hg', 'Ha'], answer: 0, explanation: 'He 是氦，稀有气体。' },
+  ],
+  'periodic_lighthouse:2': [
+    { content: '在原子中，原子序数一定等于？', options: ['中子数', '质子数', '相对原子质量', '电子层数'], answer: 1, explanation: '原子序数 = 核电荷数 = 质子数 = 核外电子数（中性原子）。' },
+    { content: '某元素原子序数为 12，其核外电子数为？', options: ['10', '12', '14', '24'], answer: 1, explanation: '中性原子中核外电子数等于原子序数，即 12。' },
+    { content: '元素周期表中，周期数等于原子的？', options: ['最外层电子数', '电子层数', '质子数', '中子数'], answer: 1, explanation: '周期数 = 核外电子层数；主族序数 = 最外层电子数。' },
+    { content: '钠原子的核外电子排布为 2、8、1，它位于第几周期？', options: ['第一周期', '第二周期', '第三周期', '第四周期'], answer: 2, explanation: '有 3 个电子层，所以位于第三周期。' },
+    { content: '最外层电子数为 8（氦为 2）的原子，其化学性质通常？', options: ['非常活泼', '比较稳定', '易失电子', '易得电子'], answer: 1, explanation: '达到相对稳定结构，稀有气体元素的化学性质很稳定。' },
+    { content: '同周期的元素原子具有相同的？', options: ['电子层数', '质子数', '最外层电子数', '相对原子质量'], answer: 0, explanation: '同一周期电子层数相同，从左到右最外层电子数递增。' },
+    { content: '稀有气体原子最外层电子数（He 除外）为？', options: ['8', '2', '1', '7'], answer: 0, explanation: '稀有气体（He 除外）最外层 8 电子稳定结构。' },
+    { content: '钠原子最容易失去的电子在？', options: ['最外层', '最内层', '次外层', '原子核内'], answer: 0, explanation: '金属原子化学反应中最外层电子容易失去。' },
+    { content: '氯原子最外层有 7 个电子，容易？', options: ['得 1 个电子', '失 7 个电子', '得 7 个电子', '不失不得'], answer: 0, explanation: '最外层 7 电子倾向得 1 个电子形成 8 电子稳定结构。' },
+    { content: '镁原子的核外电子排布是？', options: ['2、8、2', '2、2、8', '8、2、2', '2、10'], answer: 0, explanation: '镁 12 个电子，分三层排布 2、8、2。' },
+    { content: '门捷列夫编制元素周期表的主要依据是？', options: ['相对原子质量与性质规律', '元素的颜色', '元素的产地', '发现时间'], answer: 0, explanation: '门捷列夫按相对原子质量递增排列，并留空预言未知元素。' },
+  ],
+  'periodic_lighthouse:3': [
+    { content: '元素周期表中同一主族元素性质相似，主要原因是？', options: ['电子层数相同', '最外层电子数相同', '质子数相同', '中子数相同'], answer: 1, explanation: '最外层电子数决定元素的主要化学性质。' },
+    { content: '同一周期从左到右，原子半径的总体变化趋势是？', options: ['逐渐增大', '逐渐减小', '保持不变', '先增大后减小'], answer: 1, explanation: '电子层数相同而核电荷数增大，原子核对电子吸引增强，半径逐渐减小。' },
+    { content: '钠原子（2、8、1）在化学反应中容易？', options: ['失去 1 个电子', '得到 1 个电子', '得到 7 个电子', '不发生变化'], answer: 0, explanation: '最外层只有 1 个电子，易失去形成带 1 个单位正电荷的钠离子 Na⁺。' },
+    { content: '氯原子（2、8、7）在化学反应中容易？', options: ['失去 7 个电子', '得到 1 个电子', '失去 1 个电子', '得到 8 个电子'], answer: 1, explanation: '最外层 7 个电子，易得到 1 个电子达到 8 电子稳定结构，形成 Cl⁻。' },
+    { content: '下列关于元素周期表的说法，正确的是？', options: ['目前共有 7 个周期', '所有元素都是金属', '原子序数越大半径一定越大', '同一周期最外层电子数都相同'], answer: 0, explanation: '现行元素周期表有 7 个周期、18 个族（16 个族列）；同周期最外层电子数递增。' },
+    { content: '第三周期最右边的元素是？', options: ['氩', '氯', '硫', '钾'], answer: 0, explanation: '第三周期以稀有气体氩结尾；钾是第四周期开头。' },
+    { content: '周期表中金属元素与非金属元素的分界线附近元素常具有？', options: ['半导体性质', '强金属性', '强非金属性', '放射性'], answer: 0, explanation: '分界线附近的元素（如硅、锗）常用作半导体材料。' },
+    { content: '碘元素位于周期表中第几周期？', options: ['第五', '第四', '第三', '第六'], answer: 0, explanation: '碘（I，53 号）位于第五周期卤族。' },
+    { content: '同主族元素从上到下，原子半径变化趋势是？', options: ['逐渐增大', '逐渐减小', '不变', '先增后减'], answer: 0, explanation: '电子层数增多，原子半径逐渐增大。' },
+    { content: '下列元素位于同一族的是？', options: ['F 与 Cl', 'Na 与 Mg', 'Fe 与 Cu', 'H 与 He'], answer: 0, explanation: '氟和氯同属卤族（第 ⅦA 族）。' },
+    { content: '硫原子的最外层电子数是？', options: ['6', '2', '8', '4'], answer: 0, explanation: '硫 16 号元素，排布 2、8、6。' },
   ],
   'reaction_canyon:1': [
-    { content: '下列属于化学变化的是？', options: ['铁生锈', '冰融化', '水蒸发', '玻璃破碎'], answer: 0, explanation: '铁生锈有新物质生成，是化学变化。' },
-    { content: '蜡烛燃烧的主要产物是？', options: ['水和二氧化碳', '只有水', '只有二氧化碳', '氧气'], answer: 0, explanation: '蜡烛燃烧生成水和二氧化碳。' },
+    { content: '下列属于化学变化的是？', options: ['铁生锈', '冰融化', '水蒸发', '玻璃破碎'], answer: 0, explanation: '铁生锈有新物质铁锈生成，是化学变化；其余只改变状态或形状。' },
+    { content: '蜡烛燃烧的主要产物是？', options: ['水和二氧化碳', '只有水', '只有二氧化碳', '氧气'], answer: 0, explanation: '石蜡燃烧生成水和二氧化碳，属于化学变化。' },
+    { content: '化学反应前后一定不变的是？', options: ['分子种类', '原子种类与数目', '物质种类', '分子数目'], answer: 1, explanation: '质量守恒定律的微观实质：原子种类、数目、质量都不变。' },
+    { content: '下列现象属于物理变化的是？', options: ['纸张燃烧', '食物腐败', '酒精挥发', '钢铁锈蚀'], answer: 2, explanation: '酒精挥发只是状态改变，没有新物质生成。' },
+    { content: '镁条燃烧时最明显的现象是？', options: ['发出耀眼白光，生成白色固体', '产生大量白雾', '生成黑色固体', '发出蓝紫色火焰'], answer: 0, explanation: '镁在氧气中燃烧发出耀眼白光，放热，生成白色氧化镁固体。' },
+    { content: '木炭在氧气中燃烧的现象是？', options: ['发出白光', '淡蓝色火焰', '黄色火星', '紫色蒸气'], answer: 0, explanation: '木炭在氧气中剧烈燃烧、发出白光，生成使澄清石灰水变浑浊的气体。' },
+    { content: '硫在空气中燃烧发出？', options: ['淡蓝色火焰', '白光', '红热', '蓝紫色火焰'], answer: 0, explanation: '硫在空气中淡蓝色火焰，在氧气中是明亮的蓝紫色火焰。' },
+    { content: '下列现象属于缓慢氧化的是？', options: ['食物腐烂', '铁水铸造成铁锅', '灯泡发光', '水结冰'], answer: 0, explanation: '缓慢氧化进行得很慢、不易察觉，如食物腐烂、呼吸作用。' },
+  ],
+  'reaction_canyon:2': [
+    { content: '反应 2H₂ + O₂ = 2H₂O 中，还原剂是？', options: ['H₂', 'O₂', 'H₂O', '没有还原剂'], answer: 0, explanation: '氢气得氧被氧化，作还原剂；氧气提供氧，作氧化剂。' },
+    { content: '「一变多」的化学反应属于哪种基本反应类型？', options: ['化合反应', '分解反应', '置换反应', '复分解反应'], answer: 1, explanation: '分解反应是由一种反应物生成两种或两种以上生成物的反应。' },
+    { content: '配平化学方程式时应依据？', options: ['质量守恒定律', '能量守恒定律', '分子大小不变', '反应快慢'], answer: 0, explanation: '配平使反应前后各元素原子数目相等，依据是质量守恒定律。' },
+    { content: '下列反应属于置换反应的是？', options: ['C + O₂ = CO₂', '2KClO₃ = 2KCl + 3O₂↑', 'Fe + CuSO₄ = FeSO₄ + Cu', 'HCl + NaOH = NaCl + H₂O'], answer: 2, explanation: '置换反应是单质与化合物反应生成另一种单质和另一种化合物。' },
+    { content: '铁与稀硫酸反应生成的气体是？', options: ['氧气', '氢气', '二氧化碳', '二氧化硫'], answer: 1, explanation: 'Fe + H₂SO₄ = FeSO₄ + H₂↑，活泼金属与稀酸反应放出氢气。' },
+    { content: '铁丝在氧气中燃烧的产物是？', options: ['四氧化三铁', '三氧化二铁', '氧化亚铁', '碳酸铁'], answer: 0, explanation: '铁在氧气中剧烈燃烧，火星四射，生成黑色固体四氧化三铁。' },
+    { content: '实验室分解过氧化氢制氧气时，加入二氧化锰的作用是？', options: ['加快分解速率', '增加产氧量', '降低氧气密度', '中和杂质'], answer: 0, explanation: '二氧化锰是该反应的催化剂，加快过氧化氢分解速率，但不改变产氧总量。' },
+    { content: '催化剂在化学反应中的作用是？', options: ['改变化学反应速率', '增加生成物质量', '提供热量', '改变产物种类'], answer: 0, explanation: '催化剂只改变反应速率，不改变生成物质量与种类。' },
+    { content: '下列反应属于化合反应的是？', options: ['C + O2 点燃 CO2', 'H2CO3 分解', '甲烷燃烧', '碳酸钙与盐酸'], answer: 0, explanation: '化合反应是多变一：碳与氧气生成二氧化碳符合。' },
+    { content: '燃烧的三个条件不包括？', options: ['氮气', '可燃物', '氧气（或空气）', '温度达到着火点'], answer: 0, explanation: '燃烧需要可燃物、助燃物（氧气）和温度达到着火点；氮气不支持燃烧。' },
+    { content: '灭火的原理不包括？', options: ['降低可燃物着火点', '隔绝氧气', '清除可燃物', '降温到着火点以下'], answer: 0, explanation: '着火点是物质固有属性，不能被降低；只能降温或隔氧。' },
+  ],
+  'reaction_canyon:3': [
+    { content: '将铁钉放入硫酸铜溶液，充分反应后溶液质量会？', options: ['增大', '减小', '不变', '无法判断'], answer: 1, explanation: '每 56 份铁进入溶液，置换出 64 份铜析出，溶液质量减少。' },
+    { content: '下列反应能发生且产物正确的是？', options: ['Cu + 2HCl = CuCl₂ + H₂↑', 'Fe + 2AgNO₃ = Fe(NO₃)₂ + 2Ag', 'Ag + CuSO₄ = Ag₂SO₄ + Cu', 'Zn + 2NaOH = Zn(OH)₂ + H₂↑'], answer: 1, explanation: '铁的活动性强于银，可置换出银；铜、银在氢之后不能与稀盐酸反应置换氢。' },
+    { content: '中和反应一定生成？', options: ['盐和水', '气体和沉淀', '单质和化合物', '只有盐'], answer: 0, explanation: '酸与碱作用生成盐和水的反应叫中和反应。' },
+    { content: '在反应 A + 2B = 2C 中，若 8 g A 与足量 B 恰好反应生成 20 g C，则参加反应的 B 质量为？', options: ['4 g', '8 g', '12 g', '28 g'], answer: 2, explanation: '由质量守恒：m(B) = 20 - 8 = 12 g。' },
+    { content: '下列过程中，物质被氧化的是？', options: ['CuO → Cu（失去氧）', 'Fe → Fe₂O₃（得到氧）', 'CO₂ → CO（失去氧）', 'H₂O → H₂（失去氧）'], answer: 1, explanation: '物质得到氧或失去电子的过程是氧化；铁得到氧变成氧化铁被氧化。' },
+    { content: '质量守恒定律的微观解释是？', options: ['原子种类、数目、质量都不变', '分子不可再分', '原子可以湮灭', '电子发生转移'], answer: 0, explanation: '化学变化中原子重组但种类、数目、质量均不变，故总质量守恒。' },
+    { content: '置换反应的通式是？', options: ['A + BC → AC + B', 'A + B → AB', 'AB → A + B', 'AB + CD → AD + CB'], answer: 0, explanation: '置换反应是单质与化合物反应生成另一种单质与另一种化合物。' },
+    { content: 'CO 还原氧化铁的化学方程式中，氧化剂是？', options: ['Fe2O3', 'CO', 'Fe', 'CO2'], answer: 0, explanation: 'Fe2O3 提供氧被还原，作氧化剂；CO 作还原剂。' },
+    { content: '下列关于燃烧与缓慢氧化的说法正确的是？', options: ['都是氧化反应', '燃烧不需要氧气', '缓慢氧化一定发光', '燃烧一定是化合反应'], answer: 0, explanation: '燃烧和缓慢氧化都是与氧的反应，本质相同、剧烈程度不同。' },
+    { content: '金属活动性顺序中，最不活泼的是？', options: ['金', '钾', '锌', '铜'], answer: 0, explanation: '活动性顺序：钾 > 锌 > 铜 > 金，金最不活泼。' },
+    { content: '酸碱中和反应的实质是？', options: ['H+ 与 OH- 结合生成水', '生成盐沉淀', '电子转移', '分子分解'], answer: 0, explanation: '中和反应的实质是酸中的氢离子与碱中的氢氧根离子结合成水。' },
   ],
   'lab_dock:1': [
-    { content: '取用粉末状药品应使用？', options: ['药匙', '镊子', '坩埚钳', '滴管'], answer: 0, explanation: '粉末状固体用药匙或纸槽。' },
+    { content: '取用粉末状药品应使用？', options: ['药匙', '镊子', '坩埚钳', '滴管'], answer: 0, explanation: '粉末状固体用药匙或纸槽，块状固体用镊子。' },
+    { content: '给试管中的液体加热时，液体体积不应超过试管容积的？', options: ['1/3', '1/2', '2/3', '全部'], answer: 0, explanation: '防止沸腾溅出，液体体积一般不超过试管容积的 1/3。' },
+    { content: '使用酒精灯时，应用哪部分火焰加热？', options: ['焰心', '内焰', '外焰', '任意部分'], answer: 2, explanation: '外焰与空气接触充分、温度最高，加热效率最好。' },
+    { content: '用量筒量取液体读数时，视线应与？', options: ['液面上缘相平', '凹液面最低处相平', '液面下缘相平', '任意角度'], answer: 1, explanation: '读数时视线与量筒内液体凹液面的最低处保持水平。' },
+    { content: '洗过的玻璃仪器洗净的标准是？', options: ['内壁无水珠', '内壁附着的水既不聚成水滴也不成股流下', '内壁完全干燥', '摸起来光滑'], answer: 1, explanation: '水膜均匀、既不聚滴也不成股流下，表明内壁已洗净。' },
     { content: '给试管加热时，液体体积不应超过试管容积的？', options: ['1/3', '1/2', '2/3', '全部'], answer: 0, explanation: '防止液体沸腾溅出，通常不超过 1/3。' },
+    { content: '酒精灯的火焰温度最高的部分是？', options: ['外焰', '内焰', '焰心', '都一样'], answer: 0, explanation: '外焰与氧气接触充分，温度最高，加热应用外焰。' },
+    { content: '熄灭酒精灯的正确方法是？', options: ['用灯帽盖灭', '用嘴吹灭', '用水浇灭', '扔在地上踩灭'], answer: 0, explanation: '用嘴吹灭可能引燃灯内酒精，必须用灯帽盖灭。' },
+    { content: '量取 10 mL 液体应选用的量筒规格是？', options: ['10 mL', '100 mL', '50 mL', '500 mL'], answer: 0, explanation: '量筒量程越接近所量体积误差越小，选 10 mL。' },
+    { content: '天平称量时，药品应放在？', options: ['左盘，右盘放砝码', '右盘，左盘放砝码', '任意盘', '纸上直接放'], answer: 0, explanation: '托盘天平遵循「左物右码」。' },
+  ],
+  'lab_dock:2': [
+    { content: '稀释浓硫酸的正确操作是？', options: ['把水沿器壁缓缓倒入浓硫酸中', '把浓硫酸沿器壁缓缓倒入水中并不断搅拌', '两者同时快速混合', '先加热再混合'], answer: 1, explanation: '浓硫酸密度大且溶解放热，必须「酸入水、沿器壁、慢慢倒、不断搅」。' },
+    { content: '过滤操作中的「三靠」不包括？', options: ['烧杯口紧靠玻璃棒', '玻璃棒下端轻靠三层滤纸一侧', '漏斗下端管口紧靠烧杯内壁', '滤纸边缘紧靠漏斗口'], answer: 3, explanation: '三靠指烧杯口靠玻璃棒、玻璃棒靠三层滤纸、漏斗下端靠烧杯内壁；滤纸边缘应低于漏斗边缘。' },
+    { content: '检查装置气密性的常用方法是？', options: ['直接加热', '把导管一端浸入水中，用手紧握容器外壁看是否有气泡', '倒入大量水', '用嘴吹气'], answer: 1, explanation: '手握使容器内气体受热膨胀，导管口冒气泡说明装置气密性良好。' },
+    { content: '用托盘天平称量物体时，应遵循？', options: ['左码右物', '左物右码', '任意放置', '先加砝码再放物体'], answer: 1, explanation: '托盘天平使用规则为「左物右码」，加砝码先大后小。' },
+    { content: '给试管里的固体加热时，试管口应？', options: ['略向上倾斜', '略向下倾斜', '竖直向上', '水平放置'], answer: 1, explanation: '略向下倾斜可防止冷凝水倒流回热的试管底部导致炸裂。' },
+    { content: '过滤操作中玻璃棒的作用是？', options: ['引流', '搅拌加速溶解', '转移固体', '测定 pH'], answer: 0, explanation: '过滤时玻璃棒靠在三层滤纸处起引流作用。' },
+    { content: '蒸发结晶时当出现较多固体时应？', options: ['停止加热用余热蒸干', '继续加热至完全干', '加水稀释', '立即倒出'], answer: 0, explanation: '出现大量固体时停止加热，利用余热蒸干，防止固体飞溅。' },
+    { content: '检验氧气的方法是？', options: ['带火星的木条复燃', '澄清石灰水变浑浊', '紫色石蕊变红', '燃着的木条熄灭'], answer: 0, explanation: '氧气能使带火星的木条复燃。' },
+    { content: '检验二氧化碳的方法是？', options: ['通入澄清石灰水变浑浊', '带火星木条复燃', '湿润石蕊纸花变蓝', '闻气味'], answer: 0, explanation: 'CO2 使澄清石灰水变浑浊是其特征检验法。' },
+    { content: '浓硫酸稀释的正确操作是？', options: ['酸沿器壁慢慢注入水中并搅拌', '水注入酸中', '直接混合', '加热混合'], answer: 0, explanation: '浓硫酸密度大、溶解放热，必须酸入水并不断搅拌；水入酸会暴沸溅出。' },
+    { content: 'pH 试纸的正确使用方法是？', options: ['用玻璃棒蘸待测液点在试纸上', '试纸伸入溶液', '先用水润湿试纸', '用手指蘸取'], answer: 0, explanation: '试纸不能伸入溶液，也不能先润湿（会稀释待测液）。' },
+  ],
+  'lab_dock:3': [
+    { content: '除去二氧化碳中混有的少量氯化氢气体，宜通过？', options: ['氢氧化钠溶液', '饱和碳酸氢钠溶液', '浓硫酸', '澄清石灰水'], answer: 1, explanation: '饱和 NaHCO₃ 溶液可吸收 HCl 且几乎不吸收 CO₂；NaOH、石灰水会吸收 CO₂。' },
+    { content: '鉴别硬水与软水最常用的试剂是？', options: ['肥皂水', '食盐水', '紫色石蕊试液', '澄清石灰水'], answer: 0, explanation: '加入肥皂水振荡：泡沫多、浮渣少的是软水，反之是硬水。' },
+    { content: '如果不慎将少量浓硫酸沾到皮肤上，应立即？', options: ['先用大量水冲洗，再涂上 3%～5% 碳酸氢钠溶液', '直接涂氢氧化钠溶液', '用布擦干后不管', '用酒精擦拭'], answer: 0, explanation: '立即用大量水冲洗以稀释并带走热量，再用弱碱性碳酸氢钠溶液中和。' },
+    { content: '用排水法收集气体时，若导管口刚有气泡就立刻收集，会导致？', options: ['气体更纯', '收集的气体混有装置内空气', '气体体积变大', '气体全部逸出'], answer: 1, explanation: '应先排尽装置内空气，待气泡连续均匀冒出时再开始收集。' },
+    { content: '过滤后滤液仍然浑浊，可能的原因是？', options: ['滤纸破损或液面高于滤纸边缘', '漏斗下端靠烧杯壁', '玻璃棒下端靠三层滤纸', '滤纸边缘低于漏斗边缘'], answer: 0, explanation: '滤纸破损或液面超过滤纸边缘会使固体颗粒直接进入滤液。' },
+    { content: '气体制取中检查气密性的原理是？', options: ['利用压强差', '利用重力', '利用浮力', '利用磁性'], answer: 0, explanation: '通过改变体系压强观察液面变化或气泡，判断装置是否漏气。' },
+    { content: '加热高锰酸钾制氧气，试管口应？', options: ['略向下倾斜', '向上倾斜', '水平放置', '塞紧橡皮塞不排气'], answer: 0, explanation: '试管口略向下倾斜防止冷凝水回流炸裂试管。' },
+    { content: '排水法收集氧气的依据是？', options: ['氧气不易溶于水', '氧气密度比空气大', '氧气有颜色', '氧气有毒'], answer: 0, explanation: '不易溶于水的气体可用排水法收集，纯度较高。' },
+    { content: '向上排空气法适用于收集？', options: ['密度比空气大的气体', '密度比空气小的气体', '难溶气体', '所有气体'], answer: 0, explanation: '密度比空气大的气体（如 CO2、O2）用向上排空气法。' },
+    { content: '实验室用大理石与稀盐酸制 CO2，不宜用稀硫酸的原因是？', options: ['生成微溶的硫酸钙覆盖表面使反应停止', '反应太快', '产生有毒气体', '不产生气体'], answer: 0, explanation: '稀硫酸与碳酸钙生成的硫酸钙微溶，覆盖在大理石表面使反应逐渐停止。' },
+    { content: '洗气瓶中盛放浓硫酸干燥气体，气体应从？', options: ['长管进短管出', '短管进长管出', '任意方向', '不能干燥'], answer: 0, explanation: '洗气遵循「长进短出」，气体必须与干燥剂充分接触。' },
   ],
   'mole_beach:1': [
-    { content: '1 mol 任何物质含有的粒子数约为？', options: ['6.02×10^23', '3.14×10^23', '1.6×10^19', '9.8×10^23'], answer: 0, explanation: '阿伏加德罗常数约为 6.02×10^23 /mol。' },
-    { content: '水的摩尔质量约为？', options: ['18 g/mol', '2 g/mol', '32 g/mol', '44 g/mol'], answer: 0, explanation: 'H2O 的相对分子质量为 18。' },
+    { content: '1 mol 任何物质含有的粒子数约为？', options: ['6.02×10²³', '3.14×10²³', '1.6×10¹⁹', '9.8×10²³'], answer: 0, explanation: '阿伏加德罗常数 NA ≈ 6.02×10²³ mol⁻¹。' },
+    { content: '水的摩尔质量约为？', options: ['18 g/mol', '2 g/mol', '32 g/mol', '44 g/mol'], answer: 0, explanation: 'H₂O 的相对分子质量为 18，摩尔质量数值相同，单位为 g/mol。' },
+    { content: '物质的量的符号和基本单位分别是？', options: ['m 和 g', 'n 和 mol', 'V 和 L', 'c 和 mol/L'], answer: 1, explanation: '物质的量用 n 表示，单位是摩尔（mol），是国际单位制七个基本量之一。' },
+    { content: '1 mol 氧气（O₂）的质量是？', options: ['16 g', '32 g', '64 g', '2 g'], answer: 1, explanation: 'O₂ 相对分子质量为 32，1 mol 质量为 32 g。' },
+    { content: '0.5 mol 水中约含有的水分子数为？', options: ['3.01×10²³', '6.02×10²³', '1.204×10²⁴', '0.5×10²³'], answer: 0, explanation: 'N = n × NA = 0.5 × 6.02×10²³ ≈ 3.01×10²³。' },
+    { content: '摩尔质量的单位是？', options: ['g/mol', 'g', 'mol/L', 'kg'], answer: 0, explanation: '摩尔质量单位是克每摩尔。' },
+    { content: '1 个水分子的质量约是？', options: ['3×10^-26 kg', '18 g', '6.02×10^23 g', '1 g'], answer: 0, explanation: '一个水分子质量 ≈ 18/(6.02×10^23) g ≈ 3×10^-26 kg。' },
+    { content: '氧气的相对分子质量是？', options: ['32', '16', '8', '64'], answer: 0, explanation: 'O2 相对分子质量 = 16 × 2 = 32。' },
+    { content: '物质的量符号是？', options: ['n', 'm', 'M', 'N'], answer: 0, explanation: '物质的量用 n 表示，质量 m，摩尔质量 M，粒子数 N。' },
+  ],
+  'mole_beach:2': [
+    { content: '36 g 水的物质的量是？', options: ['1 mol', '2 mol', '3 mol', '18 mol'], answer: 1, explanation: 'n = m/M = 36/18 = 2 mol。' },
+    { content: '标准状况下，1 mol 任何气体的体积约为？', options: ['1 L', '11.2 L', '22.4 L', '44.8 L'], answer: 2, explanation: '标准状况（0℃、101 kPa）下气体摩尔体积 Vm ≈ 22.4 L/mol。' },
+    { content: '标准状况下 11.2 L 二氧化碳的物质的量是？', options: ['0.25 mol', '0.5 mol', '1 mol', '2 mol'], answer: 1, explanation: 'n = V/Vm = 11.2/22.4 = 0.5 mol。' },
+    { content: '2 mol 硫酸（H₂SO₄）中含氢原子的物质的量为？', options: ['2 mol', '4 mol', '6 mol', '8 mol'], answer: 1, explanation: '每个 H₂SO₄ 含 2 个 H 原子，2 mol × 2 = 4 mol 氢原子。' },
+    { content: '相同质量的氧气和氢气，所含分子数之比（O₂:H₂）为？', options: ['1:1', '1:8', '1:16', '16:1'], answer: 2, explanation: '设质量均为 m，n(O₂):n(H₂) = (m/32):(m/2) = 1:16，分子数之比等于物质的量之比。' },
+    { content: '9 g 水的物质的量约为？', options: ['0.5 mol', '1 mol', '9 mol', '18 mol'], answer: 0, explanation: 'n = m/M = 9/18 = 0.5 mol。' },
+    { content: '2 mol O2 含有的氧原子数为？', options: ['约 2.408×10^24', '约 6.02×10^23', '约 3.01×10^23', '约 1.204×10^24'], answer: 0, explanation: '2 mol O2 含 4 mol O 原子 = 4 × 6.02×10^23 ≈ 2.408×10^24。' },
+    { content: '44 g CO2 的物质的量是？', options: ['1 mol', '44 mol', '2 mol', '0.44 mol'], answer: 0, explanation: 'n = 44/44 = 1 mol。' },
+    { content: '化学方程式计算中，物质质量比等于？', options: ['相对分子质量 × 化学计量数之比', '化学计量数之比', '摩尔质量之比', '任意比'], answer: 0, explanation: '按方程式各物质（计量数 × 相对分子/原子质量）成比例。' },
+    { content: '标准状况下，1 mol 气体的体积约为？', options: ['22.4 L', '18 L', '1 L', '100 L'], answer: 0, explanation: '标准状况（0 ℃、101 kPa）气体摩尔体积约 22.4 L/mol。' },
+    { content: '3.01×10^23 个水分子的物质的量约为？', options: ['0.5 mol', '1 mol', '3 mol', '6 mol'], answer: 0, explanation: 'n = N/NA = 3.01×10^23 ÷ 6.02×10^23 = 0.5 mol。' },
+  ],
+  'mole_beach:3': [
+    { content: '某溶液溶质物质的量浓度为 2 mol/L，取 50 mL 其中含溶质的物质的量为？', options: ['0.01 mol', '0.05 mol', '0.1 mol', '1 mol'], answer: 2, explanation: 'n = cV = 2×0.050 = 0.1 mol。' },
+    { content: '将 1 mol 溶质配成 500 mL 溶液，其物质的量浓度为？', options: ['0.5 mol/L', '1 mol/L', '2 mol/L', '5 mol/L'], answer: 2, explanation: 'c = n/V = 1/0.5 = 2 mol/L；注意体积指溶液体积而非溶剂体积。' },
+    { content: '从 1 L 2 mol/L 的 NaCl 溶液中取出 100 mL，取出部分的浓度是？', options: ['0.2 mol/L', '0.5 mol/L', '2 mol/L', '20 mol/L'], answer: 2, explanation: '溶液均一稳定，取出任意体积浓度不变，仍为 2 mol/L。' },
+    { content: '等物质的量的 CO 和 CO₂ 中，氧原子个数之比为？', options: ['1:1', '1:2', '2:1', '3:2'], answer: 1, explanation: '设各 1 mol，CO 含 1 mol O 原子，CO₂ 含 2 mol O 原子，比为 1:2。' },
+    { content: '标准状况下 22.4 L 氮气所含分子数约为？', options: ['3.01×10²³', '6.02×10²³', '1.204×10²⁴', '2.24×10²³'], answer: 1, explanation: '22.4 L 为 1 mol，分子数约 6.02×10²³。' },
+    { content: '电解水 2H2O → 2H2↑ + O2↑，36 g 水完全电解生成氢气？', options: ['4 g', '32 g', '36 g', '2 g'], answer: 0, explanation: '36 g 水 = 2 mol，生成 2 mol H2 = 4 g。' },
+    { content: '0.5 mol H2SO4 中含氢原子？', options: ['1 mol', '0.5 mol', '2 mol', '0.25 mol'], answer: 0, explanation: '每个 H2SO4 含 2 个 H，0.5 mol × 2 = 1 mol H。' },
+    { content: '相同质量的镁和铝与足量酸反应，产生氢气更多的是？', options: ['铝', '镁', '一样多', '无法判断'], answer: 0, explanation: '每 g 铝产氢量高于镁（Al: 1/9 mol/g，Mg: 1/12 mol/g），铝更多。' },
+    { content: '设 NA 为阿伏加德罗常数，下列正确的是？', options: ['1 mol CO2 含 NA 个碳原子', '1 mol 氢含 NA 个氢原子', 'NA 个氧分子质量为 16 g', '1 mol 水含 NA 个原子'], answer: 0, explanation: '1 mol CO2 含 1 mol C 即 NA 个碳原子；其余表述混淆分子/原子概念。' },
+    { content: '配制 500 mL 1 mol/L NaCl 溶液需 NaCl？', options: ['29.25 g', '58.5 g', '5.85 g', '292.5 g'], answer: 0, explanation: 'n = 0.5 L × 1 mol/L = 0.5 mol，m = 0.5 × 58.5 = 29.25 g。' },
+    { content: '同温同压下，相同体积的任何气体含有相同的？', options: ['分子数', '原子数', '质量', '密度'], answer: 0, explanation: '阿伏加德罗定律：同温同压下相同体积气体含相同分子数。' },
   ],
   'atom_peak:1': [
-    { content: '原子核由什么组成？', options: ['质子和中子', '质子和电子', '中子和电子', '只有质子'], answer: 0, explanation: '原子核由质子和中子组成。' },
+    { content: '原子核由什么组成？', options: ['质子和中子', '质子和电子', '中子和电子', '只有质子'], answer: 0, explanation: '原子核由质子和中子构成（普通氢原子只有质子、无中子），电子在核外运动。' },
     { content: '决定元素种类的是？', options: ['质子数', '中子数', '电子数', '相对原子质量'], answer: 0, explanation: '质子数（核电荷数）决定元素种类。' },
+    { content: '原子中质量几乎全部集中在？', options: ['电子', '原子核', '核外空间', '质子与电子各半'], answer: 1, explanation: '电子质量约为质子的 1/1836，原子质量主要集中在原子核。' },
+    { content: '氢原子（氕）的原子核中含有？', options: ['1 个质子、1 个中子', '1 个质子、0 个中子', '0 个质子、1 个中子', '1 个质子、1 个电子'], answer: 1, explanation: '普通氢原子（氕）核内只有 1 个质子，没有中子，电子在核外。' },
+    { content: '关于原子和分子的说法，正确的是？', options: ['分子一定比原子大', '原子在化学变化中不可再分', '分子一定由不同种原子构成', '原子不带电说明没有电子'], answer: 1, explanation: '化学变化中分子可分、原子不可再分；原子不带电是因为质子数与电子数相等。' },
+    { content: '原子中质量最小的是？', options: ['电子', '质子', '中子', '一样大'], answer: 0, explanation: '电子质量约为质子的 1/1836。' },
+    { content: '原子呈电中性的原因是？', options: ['质子数等于电子数', '没有电荷', '中子带电', '质子带负电'], answer: 0, explanation: '质子带正电、电子带负电，数目相等故整体电中性。' },
+    { content: '相对原子质量约等于？', options: ['质子数 + 中子数', '质子数 × 2', '电子数', '中子数'], answer: 0, explanation: '原子的质量集中在核上，相对原子质量 ≈ 质子数 + 中子数。' },
+    { content: '碳-14 与碳-12 属于？', options: ['同种元素的不同核素', '不同元素', '同一种物质', '化合物'], answer: 0, explanation: '质子数相同中子数不同，互为同位素（不同核素）。' },
   ],
+  'atom_peak:2': [
+    { content: '钠原子失去 1 个电子后形成的粒子是？', options: ['Na⁻', 'Na⁺', 'Ne', 'Na₂'], answer: 1, explanation: '失去 1 个带负电的电子，质子数比电子数多 1，形成阳离子 Na⁺。' },
+    { content: '氯原子得到 1 个电子后形成的离子符号是？', options: ['Cl⁺', 'Cl⁻', 'Cl₂', 'Cl'], answer: 1, explanation: '得到 1 个电子形成带 1 个单位负电荷的阴离子 Cl⁻。' },
+    { content: '质子数相同而中子数不同的同一元素的不同原子互称？', options: ['同素异形体', '同位素', '同分异构体', '同系物'], answer: 1, explanation: '如碳-12 与碳-14 质子数均为 6、中子数不同，互为同位素。' },
+    { content: '某元素原子核外电子排布为 2、8、8，其原子序数是？', options: ['8', '16', '18', '20'], answer: 2, explanation: '核外电子总数 = 2+8+8 = 18，中性原子原子序数 = 18（氩）。' },
+    { content: '镁离子 Mg²⁺ 的核外电子数是？', options: ['10', '12', '14', '2'], answer: 0, explanation: '镁原子序数 12，失去 2 个电子后剩 10 个电子，与氖原子电子排布相同。' },
+    { content: '离子是？', options: ['带电的原子或原子团', '不带电的分子', '原子核', '新的元素'], answer: 0, explanation: '原子得失电子后形成带电的离子。' },
+    { content: '钠原子失去一个电子后变成？', options: ['Na+', 'Na-', 'Ne', 'Mg+'], answer: 0, explanation: '钠失去最外层 1 个电子成为带正电的钠离子 Na+。' },
+    { content: '化学变化中一定改变的是？', options: ['分子的种类', '原子的数目', '元素的种类', '原子核'], answer: 0, explanation: '化学变化的本质是分子分解为原子、原子重组为新分子，分子种类必变。' },
+    { content: '分子与原子的本质区别是？', options: ['化学变化中分子可分而原子不可分', '分子大原子小', '分子运动原子不动', '分子能构成物质'], answer: 0, explanation: '在化学变化中分子可以再分，原子是化学变化的最小粒子。' },
+    { content: '决定原子质量的主要粒子是？', options: ['质子和中子', '电子', '质子和电子', '中子和电子'], answer: 0, explanation: '电子质量极小可忽略，原子质量主要由质子和中子贡献。' },
+    { content: '最外层电子数决定原子的？', options: ['化学性质', '原子序数', '元素类别', '质量数'], answer: 0, explanation: '最外层电子数决定原子在化学反应中的行为，即化学性质。' },
+  ],
+  'atom_peak:3': [
+    { content: '某原子的质子数为 11、中子数为 12，其相对原子质量约为？', options: ['11', '12', '23', '24'], answer: 2, explanation: '相对原子质量 ≈ 质子数 + 中子数 = 11 + 12 = 23（钠）。' },
+    { content: '某元素原子最外层电子数为 6，且有三个电子层，它在周期表中位于？', options: ['第二周期第ⅥA族', '第三周期第ⅥA族', '第三周期第ⅡA族', '第二周期第ⅦA族'], answer: 1, explanation: '三个电子层 → 第三周期；最外层 6 个电子 → 第ⅥA族（硫）。' },
+    { content: '下列关于 Na 和 Na⁺ 的说法，正确的是？', options: ['质子数不同', '电子数相同', '化学性质相同', '核电荷数相同'], answer: 3, explanation: '原子变成离子只改变核外电子数，质子数（核电荷数）不变；二者化学性质差异很大。' },
+    { content: '两种元素原子的质子数分别为 6 和 8，它们形成化合物的化学式可能是？', options: ['CO₂', 'NaCl', 'MgO', 'H₂O'], answer: 0, explanation: '6 号是碳、8 号是氧，可形成 CO 或 CO₂。' },
+    { content: '已知某离子 X²⁻ 核外有 10 个电子，则 X 的原子序数为？', options: ['8', '10', '12', '14'], answer: 0, explanation: 'X²⁻ 比中性原子多 2 个电子，故中性原子电子数 = 10 - 2 = 8，原子序数为 8（氧）。' },
+    { content: '原子的实际质量与相对原子质量的关系是？', options: ['相对原子质量是实际质量的比值', '完全相等', '无关', '成反比'], answer: 0, explanation: '相对原子质量 = 实际质量 ÷ (碳-12 原子质量 × 1/12) 的比值。' },
+    { content: '同位素原子的区别在于？', options: ['中子数不同', '质子数不同', '元素符号不同', '电子数不同'], answer: 0, explanation: '同位素质子数相同、中子数不同。' },
+    { content: '卢瑟福通过 α 粒子散射实验提出？', options: ['原子核式结构模型', '道尔顿实心球模型', '电子云模型', '葡萄干面包模型'], answer: 0, explanation: 'α 散射实验表明原子中心有一个很小的带正电的核。' },
+    { content: '下列关于原子的说法错误的是？', options: ['原子一定比分子小', '原子由核与电子构成', '原子可以构成分子', '原子不带电'], answer: 0, explanation: '不能笼统说原子比分子小，如铁原子质量远大于氢分子；其余说法正确。' },
+    { content: '核外电子分层排布的原因是？', options: ['能量不同', '质量不同', '电荷不同', '体积不同'], answer: 0, explanation: '电子能量不同，能量低的在离核近的层运动。' },
+    { content: '化学变化中，原子的变化实质是？', options: ['最外层电子的得失或共用', '原子核分裂', '质子转移', '中子重组'], answer: 0, explanation: '化学变化只涉及核外电子（尤其是最外层）的得失或共用，原子核不变。' },
+  ],
+}
+const NODE_TIPS = {
+  element_forest: '元素符号首大写、次小写；纯净物只看一种物质，氧化物必须只含两种元素且其中一种是氧。',
+  periodic_lighthouse: '原子序数 = 质子数 = 核外电子数；周期数看电子层数，主族序数看最外层电子数。',
+  reaction_canyon: '化学变化的本质是有新物质生成；配平依据质量守恒，氧化反应是得氧或失电子的过程。',
+  lab_dock: '稀释浓硫酸「酸入水、沿器壁、不断搅」；过滤牢记「一贴二低三靠」，量筒读数看凹液面最低处。',
+  mole_beach: 'n = m / M，标准状况气体 Vm ≈ 22.4 L/mol；溶液浓度 c = n / V，注意 V 是溶液体积。',
+  atom_peak: '原子核由质子和中子构成，质子数决定元素种类；同位素质子数相同、中子数不同。',
 }
 
 const { isMobile } = useIsMobile()
@@ -313,16 +642,67 @@ const checkingIn = ref(false)
 const achievements = reactive({ items: [], earned: 0, total: 0 })
 const checkinDays = ref([])
 const recommendation = ref(null)
+const dailyLoading = ref(false)
+const daily = reactive({ today: '', record: null, points_per_clear: 10, streak: 0 })
+const dailyBoard = reactive({ show: false, loading: false, items: [], myRank: 0, myStreak: 0 })
+
+/* 本地错题本：答错自动收录，重练答对自动移出，仅存本机 localStorage */
+const WRONG_KEY = 'ss-island-wrong-v1'
+const wrongList = ref([])
+
+/* 小岛榜单区间：all 总榜 | week 本周榜 */
+const boardRange = ref('all')
+const boardLoading = ref(false)
+const boardRank = ref(0)
+
+/* 动效状态：答错抖动 / 结算分数弹出 / 星星迸发 */
+const wrongShake = ref(false)
+const scorePop = ref(false)
+const starBurst = ref(false)
+
+function triggerWrongShake() {
+  wrongShake.value = false
+  requestAnimationFrame(() => {
+    wrongShake.value = true
+    setTimeout(() => (wrongShake.value = false), 450)
+  })
+}
+function triggerStarBurst() {
+  starBurst.value = false
+  scorePop.value = false
+  requestAnimationFrame(() => {
+    starBurst.value = true
+    scorePop.value = true
+  })
+}
+function confettiStyle(n) {
+  const angle = (n / 10) * Math.PI * 2
+  return {
+    '--dx': `${Math.cos(angle) * 90}px`,
+    '--dy': `${Math.sin(angle) * 70}px`,
+    '--delay': `${(n % 5) * 60}ms`,
+    '--hue': `${n * 36}`,
+  }
+}
+
 
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
 const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
 
 const quiz = reactive({
   show: false,
+  kind: 'level', // level | daily | review
   title: '',
   nodeKey: '',
   level: 1,
   questions: [],
+  eliminate: 2,
+  shield: 1,
+  swaps: 1,
+  eliminated: [],
+  award: 0,
+  session: '',
+
   index: 0,
   picked: -1,
   answered: false,
@@ -353,6 +733,14 @@ function starsForScore(score) {
   return 0
 }
 
+const resultTitle = computed(() => {
+  if (quiz.kind === 'daily')
+    return quiz.cleared ? '试炼达标！' : '差一点，再来一次'
+  if (quiz.kind === 'review')
+    return quiz.cleared ? '错题重练达标！' : '继续巩固，把错题拿下'
+  return quiz.cleared ? '关卡通过！' : '再试一次就能通过'
+})
+
 async function load() {
   loading.value = true
   try {
@@ -367,13 +755,287 @@ async function load() {
     Object.assign(achievements, data.achievements || { items: [], earned: 0, total: 0 })
     checkinDays.value = data.checkin_days || []
     recommendation.value = data.recommendation || null
+    if (data.daily) {
+      daily.today = data.daily.today || daily.today
+      daily.record = data.daily.record || null
+      daily.streak = Number(data.daily.streak ?? daily.streak)
+    }
     if (!selectedKey.value && nodes.value.length)
       selectedKey.value = nodes.value[0].key
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
       selectedKey.value = nodes.value[0].key
+    await loadBoard()
   }
   catch (e) { $message.error(e.message || '小岛加载失败') }
   finally { loading.value = false }
+}
+
+/* 榜单按当前区间（总榜 / 本周）单独刷新，避免被 bootstrap 的总榜覆盖 */
+async function loadBoard() {
+  boardLoading.value = true
+  try {
+    const res = await gameApi.islandLeaderboard({ range: boardRange.value })
+    leaderboard.value = res.data?.leaderboard || []
+    boardRank.value = Number(res.data?.my_rank || 0)
+  }
+  catch { /* 榜单刷新失败不打断小岛主流程 */ }
+  finally { boardLoading.value = false }
+}
+
+/* ---------------- 本地错题本 ---------------- */
+function wrongKeyOf(q) {
+  return String(q?.content || '')
+}
+
+function sanitizeWrong(list) {
+  if (!Array.isArray(list))
+    return []
+  const seen = new Set()
+  const out = []
+  for (const item of list) {
+    if (!item || typeof item.content !== 'string' || !Array.isArray(item.options) || item.options.length < 2)
+      continue
+    const answer = Number(item.answer)
+    if (!Number.isInteger(answer) || answer < 0 || answer >= item.options.length)
+      continue
+    const key = wrongKeyOf(item)
+    if (!key || seen.has(key))
+      continue
+    seen.add(key)
+    out.push({
+      content: item.content,
+      options: item.options.map(String),
+      answer,
+      explanation: typeof item.explanation === 'string' ? item.explanation : '',
+      node_key: typeof item.node_key === 'string' ? item.node_key : '',
+      level: Number(item.level) || 0,
+    })
+  }
+  return out
+}
+
+function loadWrong() {
+  try {
+    wrongList.value = sanitizeWrong(JSON.parse(localStorage.getItem(WRONG_KEY) || '[]'))
+  }
+  catch { wrongList.value = [] }
+}
+
+function saveWrong() {
+  try {
+    localStorage.setItem(WRONG_KEY, JSON.stringify(wrongList.value))
+  }
+  catch { /* 本地存储不可用时忽略，仅本次会话有效 */ }
+}
+
+function addWrong(q) {
+  if (!q || typeof q.content !== 'string')
+    return
+  if (wrongList.value.some(w => wrongKeyOf(w) === wrongKeyOf(q)))
+    return
+  const entry = sanitizeWrong([{
+    content: q.content,
+    options: q.options,
+    answer: q.answer,
+    explanation: q.explanation,
+    node_key: quiz.kind === 'level' ? quiz.nodeKey : '',
+    level: quiz.kind === 'level' ? quiz.level : 0,
+  }])
+  if (!entry.length)
+    return
+  wrongList.value = [...wrongList.value, entry[0]]
+  saveWrong()
+}
+
+function removeWrong(q) {
+  const key = wrongKeyOf(q)
+  if (!key)
+    return
+  const next = wrongList.value.filter(w => wrongKeyOf(w) !== key)
+  if (next.length === wrongList.value.length)
+    return
+  wrongList.value = next
+  saveWrong()
+}
+
+function clearWrongList() {
+  if (!wrongList.value.length)
+    return
+  wrongList.value = []
+  saveWrong()
+  $message.success('错题本已清空')
+}
+
+function startReview() {
+  const list = wrongList.value.slice(0, 20)
+  if (!list.length) {
+    $message.info('当前没有待复习的错题')
+    return
+  }
+  Object.assign(quiz, {
+    show: true,
+    kind: 'review',
+    title: `错题重练 · 本地错题本（${list.length} 题）`,
+    nodeKey: '',
+    level: 0,
+    questions: list.map(q => ({
+      content: q.content,
+      options: q.options.slice(),
+      answer: q.answer,
+      explanation: q.explanation,
+    })),
+    index: 0,
+    picked: -1,
+    answered: false,
+    lastCorrect: false,
+    correctCount: 0,
+    score: 0,
+    cleared: false,
+    done: false,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    review: [],
+    eliminate: 2,
+    shield: 1,
+    swaps: 0,
+    eliminated: [],
+    award: 0,
+  })
+}
+
+function retryQuiz() {
+  if (quiz.kind === 'daily')
+    startDaily()
+  else if (quiz.kind === 'review')
+    startReview()
+  else
+    startLevel(quiz.level)
+}
+
+function chinaDateKey() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const get = type => parts.find(p => p.type === type)?.value || ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+function seededShuffle(list, seedText) {
+  let h = 2166136261
+  for (const ch of seedText) {
+    h ^= ch.charCodeAt(0)
+    h = Math.imul(h, 16777619)
+  }
+  const arr = list.slice()
+  for (let i = arr.length - 1; i > 0; i--) {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+    const j = h % (i + 1)
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+function dailyQuestions() {
+  const all = Object.values(NODE_QUESTIONS).flatMap(list => list.map(q => ({ ...q })))
+  return seededShuffle(all, `island-daily-${daily.today || chinaDateKey()}`).slice(0, 5)
+}
+
+async function loadDaily() {
+  try {
+    const res = await gameApi.islandDailyBootstrap()
+    Object.assign(daily, res.data || {})
+  }
+  catch { /* 试炼成绩读取失败时不阻塞小岛主流程 */ }
+}
+
+async function openDailyBoard() {
+  dailyBoard.show = true
+  dailyBoard.loading = true
+  try {
+    const res = await gameApi.islandDailyLeaderboard()
+    dailyBoard.items = res.data?.leaderboard || []
+    dailyBoard.myRank = Number(res.data?.my_rank || 0)
+    dailyBoard.myStreak = Number(res.data?.streak || 0)
+  }
+  catch (e) { $message.error(e.message || '试炼榜加载失败') }
+  finally { dailyBoard.loading = false }
+}
+
+function startDaily() {
+  const questions = dailyQuestions()
+  Object.assign(quiz, {
+    show: true,
+    kind: 'daily',
+    title: `每日岛主试炼 · ${daily.today || chinaDateKey()}`,
+    nodeKey: '',
+    level: 0,
+    questions,
+    index: 0,
+    picked: -1,
+    answered: false,
+    lastCorrect: false,
+    correctCount: 0,
+    score: 0,
+    cleared: false,
+    done: false,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    review: [],
+    eliminate: 1,
+    shield: 1,
+    swaps: 1,
+    eliminated: [],
+    award: 0,
+  })
+}
+
+function useIslandPower(kind) {
+  if (quiz.answered || !currentQuestion.value)
+    return
+  if (kind === 'eliminate') {
+    if (quiz.eliminate <= 0 || quiz.eliminated.length)
+      return
+    const wrong = currentQuestion.value.options.map((_, i) => i).filter(i => i !== currentQuestion.value.answer)
+    quiz.eliminated = wrong.slice(0, Math.min(2, Math.max(0, wrong.length - 1)))
+    quiz.eliminate -= 1
+    playTone(660, 0.08, 'sine', 0.03)
+  }
+  else if (kind === 'shield') {
+    if (quiz.shield <= 0)
+      return
+    quiz.shield -= 1
+    $message.info('护心盾已生效：下一次答错不扣爱心')
+  }
+  else if (kind === 'swap') {
+    if (quiz.swaps <= 0)
+      return
+    if (quiz.kind === 'review') {
+      $message.info('错题重练不支持换题，认真把它拿下吧')
+      return
+    }
+    const used = new Set([...quiz.questions.map(q => q.content), ...quiz.review.map(r => r.content)])
+    const pool = quiz.kind === 'daily'
+      ? Object.values(NODE_QUESTIONS).flat()
+      : Object.entries(NODE_QUESTIONS)
+          .filter(([k]) => k.startsWith(`${selected.value?.key}:`))
+          .flatMap(([, list]) => list)
+    const alt = pool.find(q => !used.has(q.content))
+    if (!alt) {
+      $message.info('没有更多可替换的题目了')
+      return
+    }
+    const next = quiz.questions.slice()
+    next[quiz.index] = { ...alt }
+    quiz.questions = next
+    quiz.swaps -= 1
+    quiz.eliminated = []
+    $message.info('已换一题')
+  }
 }
 
 function selectNode(node) {
@@ -406,16 +1068,64 @@ async function doCheckin() {
   finally { checkingIn.value = false }
 }
 
-function startLevel(level) {
+/** 每关题量：从题池随机抽题，重玩不重复 */
+const LEVEL_QUESTION_COUNT = 6
+
+function shufflePool(list) {
+  const arr = list.slice()
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+async function startLevel(level) {
   if (!selected.value)
     return
-  const questions = NODE_QUESTIONS[`${selected.value.key}:${level}`] || []
-  if (!questions.length) {
+  quiz.show = true
+  quiz.done = false
+  quiz.index = 0
+  quiz.picked = -1
+  quiz.answered = false
+  quiz.correctCount = 0
+  quiz.score = 0
+  quiz.cleared = false
+  quiz.hearts = 3
+  quiz.combo = 0
+  quiz.maxCombo = 0
+  quiz.review = []
+  quiz.session = ''
+  quiz.questions = []
+  quiz.title = `${selected.value.name} · ${levelName(level)}`
+
+  // 优先从题库后端取题（服务端判题、防作弊），失败降级本地题池
+  try {
+    const res = await gameApi.islandQuestions({ node: selected.value.key, level, count: LEVEL_QUESTION_COUNT })
+    const items = Array.isArray(res?.data?.items) ? res.data.items : []
+    if (items.length) {
+      Object.assign(quiz, {
+        nodeKey: selected.value.key,
+        level,
+        questions: items.map(q => ({ ...q, answer: -1 })),
+        session: String(res.data.session || ''),
+      })
+      $message.success(`已从题库取到 ${items.length} 题（服务端判题）`)
+      return
+    }
+  }
+  catch { /* 题库不可用时降级本地题目 */ }
+
+  const pool = NODE_QUESTIONS[`${selected.value.key}:${level}`] || []
+  if (!pool.length) {
+    quiz.show = false
     $message.info('这一关的题目还在路上：在 NODE_QUESTIONS 里填入即可开始。')
     return
   }
+  const questions = shufflePool(pool).slice(0, Math.min(LEVEL_QUESTION_COUNT, pool.length))
   Object.assign(quiz, {
     show: true,
+    kind: 'level',
     title: `${selected.value.name} · ${levelName(level)}`,
     nodeKey: selected.value.key,
     level,
@@ -432,6 +1142,13 @@ function startLevel(level) {
     combo: 0,
     maxCombo: 0,
     review: [],
+    eliminate: 2,
+    shield: 1,
+    swaps: 1,
+    eliminated: [],
+    award: 0,
+    session: '',
+
   })
 }
 
@@ -470,17 +1187,44 @@ async function choose(i) {
     return
   quiz.picked = i
   quiz.answered = true
-  quiz.lastCorrect = i === currentQuestion.value?.answer
+  // 服务端判题（后端取题时）：答案不下发前端，防作弊
+  if (quiz.session && Number.isInteger(currentQuestion.value?.question_id)) {
+    try {
+      const res = await gameApi.islandAnswer({ session: quiz.session, question_id: currentQuestion.value.question_id, answer: i })
+      quiz.lastCorrect = Boolean(res?.data?.correct)
+    }
+    catch {
+      quiz.lastCorrect = false
+      $message.warning('判题服务暂不可用，本题按答错处理')
+    }
+  }
+  else {
+    quiz.lastCorrect = i === currentQuestion.value?.answer
+  }
   if (quiz.lastCorrect) {
     quiz.correctCount += 1
     quiz.combo += 1
     quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo)
-    playTone(1046, 0.1, 'triangle', 0.04)
+    // 连对音效随 combo 升调，最高到 1046×1.5，营造「越答越顺」的听感
+    const base = 880 * Math.min(1.5, 1 + quiz.combo * 0.08)
+    playTone(base, 0.09, 'triangle', 0.04)
+    setTimeout(playTone, 90, base * 1.25, 0.07, 'triangle', 0.03)
+    removeWrong(currentQuestion.value)
+
   }
   else {
-    quiz.hearts = Math.max(0, quiz.hearts - 1)
+    if (quiz.shield > 0) {
+      quiz.shield -= 1
+      playTone(420, 0.12, 'sine', 0.04)
+    }
+    else {
+      quiz.hearts = Math.max(0, quiz.hearts - 1)
+      playTone(180, 0.15, 'sawtooth', 0.04)
+    }
     quiz.combo = 0
-    playTone(180, 0.15, 'sawtooth', 0.04)
+    addWrong(currentQuestion.value)
+    triggerWrongShake()
+
   }
   quiz.review.push({
     content: currentQuestion.value?.content || '',
@@ -490,14 +1234,16 @@ async function choose(i) {
     correct: quiz.lastCorrect,
     explanation: currentQuestion.value?.explanation || '',
   })
-  // 实时保存进度：每答一题就写一次（状态仍是进行中）
-  const percent = Math.round(quiz.correctCount * 100 / quiz.questions.length)
-  gameApi.islandSaveProgress({
-    node_key: quiz.nodeKey,
-    level: quiz.level,
-    status: 'playing',
-    score: percent,
-  }).catch(() => {})
+  if (quiz.kind === 'level') {
+    // 实时保存进度：每答一题就写一次（状态仍是进行中）
+    const percent = Math.round(quiz.correctCount * 100 / quiz.questions.length)
+    gameApi.islandSaveProgress({
+      node_key: quiz.nodeKey,
+      level: quiz.level,
+      status: 'playing',
+      score: percent,
+    }).catch(() => {})
+  }
 }
 
 async function nextQuestion() {
@@ -509,35 +1255,69 @@ async function nextQuestion() {
   quiz.picked = -1
   quiz.answered = false
   quiz.lastCorrect = false
+  quiz.eliminated = []
 }
 
 async function finishQuiz() {
   quiz.score = Math.round(quiz.correctCount * 100 / quiz.questions.length)
   quiz.cleared = quiz.score >= 60
   quiz.done = true
-  playTone(quiz.cleared ? 784 : 330, 0.16, 'triangle', 0.05)
-  if (quiz.cleared)
-    setTimeout(playTone, 140, 1046, 0.2, 'triangle', 0.05)
+  // 通关：三连琶音；失败：下行双音
+  if (quiz.cleared) {
+    playTone(523, 0.12, 'triangle', 0.05)
+    setTimeout(playTone, 120, 659, 0.12, 'triangle', 0.05)
+    setTimeout(playTone, 240, 784, 0.16, 'triangle', 0.05)
+    setTimeout(playTone, 380, 1046, 0.22, 'triangle', 0.05)
+    triggerStarBurst()
+  }
+  else {
+    playTone(330, 0.16, 'sine', 0.04)
+    setTimeout(playTone, 180, 262, 0.22, 'sine', 0.04)
+  }
   try {
-    await gameApi.islandSaveProgress({
-      node_key: quiz.nodeKey,
-      level: quiz.level,
-      status: quiz.cleared ? 'cleared' : 'playing',
-      score: quiz.score,
-    })
-    $message.success(quiz.cleared ? '关卡通过，进度已保存' : '成绩已保存')
-    await load()
+    if (quiz.kind === 'daily') {
+      const res = await gameApi.islandDailySubmit({ score: quiz.score, correct_count: quiz.correctCount })
+      quiz.award = Number(res.data?.points_awarded || 0)
+      Object.assign(daily, {
+        record: res.data?.record || daily.record,
+        streak: Number(res.data?.streak ?? daily.streak),
+      })
+      $message.success(res.message || '试炼成绩已记录')
+    }
+    else if (quiz.kind === 'review') {
+      $message.success(wrongList.value.length
+        ? `错题重练完成，答对 ${quiz.correctCount} 题，错题本还剩 ${wrongList.value.length} 题`
+        : '错题重练完成，错题本已全部掌握')
+    }
+    else {
+      await gameApi.islandSaveProgress({
+        node_key: quiz.nodeKey,
+        level: quiz.level,
+        status: quiz.cleared ? 'cleared' : 'playing',
+        score: quiz.score,
+      })
+      $message.success(quiz.cleared ? '关卡通过，进度已保存' : '成绩已保存')
+      await load()
+    }
   }
   catch (e) { $message.error(e.message || '保存失败') }
 }
 
-onMounted(load)
+onMounted(() => {
+  loadWrong()
+  load()
+  loadDaily()
+})
 </script>
 
 <style scoped>
 .island-title {
   font-size: 20px;
   font-weight: 800;
+}
+.daily-card {
+  border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.35);
+  background: linear-gradient(120deg, rgba(245, 197, 66, 0.1), transparent 70%), var(--glass-bg);
 }
 .island-map {
   position: relative;
@@ -751,6 +1531,89 @@ onMounted(load)
   color: #f5c542;
   letter-spacing: 4px;
   margin-bottom: 6px;
+}
+/* ---- 打磨动效（纯 CSS，零外部资源）---- */
+.quiz-content.is-wrong-shake {
+  animation: quiz-shake 0.4s ease;
+}
+@keyframes quiz-shake {
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+.result-score.is-pop {
+  animation: score-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes score-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.result-stars.is-burst {
+  animation: star-burst 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes star-burst {
+  0% {
+    transform: scale(0.3) rotate(-30deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.25) rotate(6deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+.star-confetti {
+  position: relative;
+  height: 0;
+}
+.confetti-dot {
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: hsl(var(--hue, 40), 85%, 60%);
+  animation: confetti-fly 0.9s ease-out var(--delay, 0ms) forwards;
+  opacity: 0;
+}
+@keyframes confetti-fly {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx, 0), var(--dy, -60px)) rotate(280deg) scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-content.is-wrong-shake,
+  .result-score.is-pop,
+  .result-stars.is-burst,
+  .confetti-dot {
+    animation: none;
+  }
 }
 .hearts {
   letter-spacing: 1px;

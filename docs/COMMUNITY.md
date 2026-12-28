@@ -86,3 +86,18 @@
 - 后台社区管理（帖子/回复审核、举报处理、禁言、置顶/精选）仅 root 可用，内容管理员不再拥有这些权限。
 - 没有独立的黑名单管理页（在用户主页直接屏蔽/取消）。
 - 图片 token 未绑定时只对上传者/管理员可见；长期未使用的孤儿图片需要后续清理任务。
+
+## 7. 冷启动内容包
+
+新部署或演示库可能缺少社区初始内容。仓库提供纯文本种子包与幂等导入脚本：
+
+- 内容包：`data/seed/community-content.json`（4 板块 28 篇主题帖、52 条楼中楼回复、8 条关注、3 组私信及点赞明细，内容涵盖学科答疑、平台玩法攻略、资料互助与社区交流）。
+- 脚本：`tools/seed_community_content.py`，仅标准库依赖：
+
+```bash
+python tools/seed_community_content.py --db public/exam.db --dry-run   # 预览
+python tools/seed_community_content.py --db public/exam.db             # 导入（approved）
+python tools/seed_community_content.py --db public/exam.db --status pending  # 导入待审演示
+```
+
+导入脚本自建 `community_seed_items` 幂等标记表，不改动应用迁移与业务表结构；按 `username` 复用现有用户，缺失时创建不可登录的锁定作者账号，已存在用户仅补空昵称/简介；点赞明细与计数一致。重复执行自动跳过已导入项，目标行被删除时清理标记后重导。

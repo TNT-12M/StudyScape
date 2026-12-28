@@ -22,11 +22,16 @@
             </div>
             <h3>做题 PK 擂台赛</h3>
             <p class="muted">
-              双人同屏抢答：Q/P 抢答、5 秒作答、答对加分。框架已搭好，题目可随时填入。
+              127 道九大学科精选题，支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
             </p>
             <n-space align="center" justify="space-between">
               <n-tag size="small" type="info">
-                HTML 小游戏
+                <template v-if="pkStats.games">
+                  最高 {{ pkStats.best_score }} 分 · 全站第 {{ pkRank || '-' }} 名
+                </template>
+                <template v-else>
+                  127 道精选题 · 4 种玩法
+                </template>
               </n-tag>
               <n-button type="primary" size="small" @click="$router.push('/app/games/pk')">
                 进入擂台
@@ -38,11 +43,11 @@
           <n-card :bordered="false" class="game-card">
             <div class="game-cover island-cover">
               <span class="cover-emoji">🪐</span>
-              <span class="cover-title">化学星球</span>
+              <span class="cover-title">化学小岛</span>
             </div>
-            <h3>化学星球</h3>
+            <h3>化学小岛</h3>
             <p class="muted">
-              六座化学关卡串成一颗星球：通关保存进度、每天打卡、参与星球榜单。
+              六站 18 关共 90 道递进题，另有每日岛主试炼、闯关道具、知识速览、打卡日历与全站榜单。
             </p>
             <n-space align="center" justify="space-between">
               <n-tag size="small" type="success">
@@ -53,9 +58,14 @@
                   实时进度
                 </template>
               </n-tag>
-              <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
-                登上星球
-              </n-button>
+              <n-space align="center" size="small">
+                <n-tag v-if="island?.dailyStreak" size="small" type="warning">
+                  ⚡ 试炼连胜 {{ island.dailyStreak }} 天
+                </n-tag>
+                <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
+                  登岛闯关
+                </n-button>
+              </n-space>
             </n-space>
           </n-card>
         </n-gi>
@@ -63,8 +73,8 @@
 
       <n-card title="接下来" :bordered="false">
         <n-list>
-          <n-list-item><n-thing title="更多学科星球" description="物理星球、生物星球、数学星球会复用同一套进度/打卡/榜单底座。" /></n-list-item>
-          <n-list-item><n-thing title="题库联动" description="PK 擂台赛的题目可从 StudyScape 题库按学科/难度自动取题。" /></n-list-item>
+          <n-list-item><n-thing title="每日岛主试炼" description="每天一套固定跨站 5 题，达标 60 分可领积分并累计连胜天数。" /></n-list-item>
+          <n-list-item><n-thing title="题库联动" description="PK 擂台赛可从 StudyScape 题库按学科/学段/难度自动取题并生成好友挑战短链。" /></n-list-item>
           <n-list-item><n-thing title="班级对战" description="后续可加入房间码、班级榜单与赛季。" /></n-list-item>
         </n-list>
       </n-card>
@@ -73,12 +83,14 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
 
 const { isMobile } = useIsMobile()
 const island = ref(null)
+const pkStats = reactive({ games: 0, best_score: 0 })
+const pkRank = ref(0)
 
 onMounted(async () => {
   try {
@@ -87,7 +99,14 @@ onMounted(async () => {
       cleared: Number(res.data?.aggregate?.cleared || 0),
       rank: Number(res.data?.my_rank || 0),
       score: Number(res.data?.aggregate?.score || 0),
+      dailyStreak: Number(res.data?.daily?.streak || 0),
     }
+  }
+  catch { /* 未登录或接口失败时保持默认 */ }
+  try {
+    const res = await gameApi.pkStats()
+    Object.assign(pkStats, res.data?.stats || {})
+    pkRank.value = Number(res.data?.my_rank || 0)
   }
   catch { /* 未登录或接口失败时保持默认 */ }
 })

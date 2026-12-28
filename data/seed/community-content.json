@@ -1,0 +1,489 @@
+{
+  "version": "1.0",
+  "description": "学境问答社区演示与冷启动内容包；由 tools/seed_community_content.py 幂等导入 SQLite。所有内容均为纯文本，不含 HTML。",
+  "authors": [
+    {"key": "assistant", "username": "seed_scape_helper", "nickname": "学境小助手", "email": "seed-scape-helper@community.local", "bio": "官方社区账号，发布功能说明、玩法攻略与社区公告。"},
+    {"key": "chem", "username": "seed_chem_teacher", "nickname": "海盐老师", "email": "seed-chem-teacher@community.local", "bio": "化学备课组，擅长把抽象概念拆成三步记忆；化学小岛常驻出题人。"},
+    {"key": "senior", "username": "seed_qinghe", "nickname": "青禾学长", "email": "seed-qinghe@community.local", "bio": "高三理科生，错题本重度用户，分享复盘方法与实际提分记录。"},
+    {"key": "arts", "username": "seed_shiguang", "nickname": "拾光书生", "email": "seed-shiguang@community.local", "bio": "语文与历史爱好者，作文素材库整理志愿者。"},
+    {"key": "junior", "username": "seed_fenglin", "nickname": "枫林晚", "email": "seed-fenglin@community.local", "bio": "初二在读，英语语法和地理图表笔记整理中。"},
+    {"key": "helper", "username": "seed_mint", "nickname": "薄荷汽水", "email": "seed-mint@community.local", "bio": "资料互助志愿者，帮忙核对资料学科分类与水印权限。"}
+  ],
+  "posts": [
+    {
+      "seed_key": "share-001",
+      "author": "assistant",
+      "board": "share",
+      "title": "新手上路：用「今日学习台」安排每天 20 分钟，不再纠结先学什么",
+      "content": "很多同学打开学习软件第一反应是「题太多，从哪开始？」其实每天只需要看今日学习台的三块信息：\n\n1. 到期复习数：知识点复习队列按遗忘曲线排好，先清掉到期项，比刷新题更划算。\n2. 待消灭错题：错题本里还没「已攻克」的题优先重做；系统按作答时间判断你是否真正掌握。\n3. 行动建议 Top3：它把复习、错题、下一个未学完课时和未完成的刷题草稿合成三条待办。\n\n建议顺序：复习 → 错题 → 一个课时或一组 10 题。坚持一周后，再点开「过去 7 / 30 天学习报告」，看薄弱知识点 Top5 和每日趋势，就能发现真正卡住自己的章节，而不是凭感觉刷题。",
+      "tags": ["今日学习台", "新手指南", "学习方法"],
+      "is_pinned": 1,
+      "is_featured": 1,
+      "view_count": 1842,
+      "created_at": "2026-12-20 08:30:00",
+      "like_count": 46,
+      "comments": [
+        {"seed_key": "share-001-c1", "author": "junior", "content": "原来「已攻克」是按作答时间判定的，之前一直以为要手动点按钮，白找半天了。", "like_count": 7, "created_at": "2026-12-20 09:12:00", "replies": [
+          {"seed_key": "share-001-c1-r1", "author": "assistant", "reply_to": "junior", "content": "对，加入错题本之后再次答对对应题，系统就会自动标记为已攻克，不需要额外操作。", "like_count": 4, "created_at": "2026-12-20 09:25:00"}
+        ]},
+        {"seed_key": "share-001-c2", "author": "senior", "content": "补充一个习惯：早上先看学习台定三件事，晚自习再用「我的作答」核对正确率，闭环很舒服。", "like_count": 11, "created_at": "2026-12-20 11:40:00"}
+      ]
+    },
+    {
+      "seed_key": "qa-001",
+      "author": "junior",
+      "board": "qa",
+      "title": "化学小岛「摩尔海滩」第 2 关：36 g 水到底是多少 mol？",
+      "content": "卡在摩尔海滩进阶关这道题：36 g 水的物质的量是多少？我算出 2 但不确定要不要把氧原子也算进去，求讲清楚步骤。",
+      "tags": ["化学", "物质的量", "化学小岛"],
+      "is_featured": 1,
+      "view_count": 936,
+      "created_at": "2026-12-21 15:20:00",
+      "like_count": 19,
+      "comments": [
+        {"seed_key": "qa-001-c1", "author": "chem", "content": "先算摩尔质量：H₂O = 1×2 + 16 = 18 g/mol。再用公式 n = m / M = 36 g ÷ 18 g/mol = 2 mol。这里问的是「水这种物质」的物质的量，不是氢原子的，所以不用再乘下标。如果问「36 g 水中氢原子的物质的量」，才是 2 × 2 = 4 mol。", "like_count": 18, "created_at": "2026-12-21 15:48:00", "replies": [
+          {"seed_key": "qa-001-c1-r1", "author": "junior", "reply_to": "chem", "content": "明白了！把「物质的微粒」和「其中某元素的原子」分开算就不会乘错下标，谢谢老师。", "like_count": 5, "created_at": "2026-12-21 16:02:00"}
+        ]},
+        {"seed_key": "qa-001-c2", "author": "senior", "content": "顺带记一句：标准状况气体才用 22.4 L/mol，液体和固体千万别套这个数。", "like_count": 9, "created_at": "2026-12-21 17:10:00"}
+      ]
+    },
+    {
+      "seed_key": "share-002",
+      "author": "chem",
+      "board": "share",
+      "title": "化学小岛 18 关通关路线：六站怎么按顺序刷最省力",
+      "content": "化学小岛的解锁规则是「上一站至少通关 1 关」，但想拿「满星岛主」其实有更省力的路线：\n\n第一遍按地图顺序走：元素森林 → 周期表灯塔 → 反应峡谷 → 实验码头 → 摩尔海滩 → 原子山峰，每站先拿基础关的 1 星解锁下一站，快速逛完整张岛，建立知识地图。\n\n第二遍回头补进阶关与挑战关：每关 5 题、3 颗爱心，想拿 3 星必须全对，所以答错后先点「查看题目回顾」把解析读完再重开，别连续硬刷。\n\n每日打卡记得点一下，连续 3 天、7 天分别有成就，积分还能在 VIP 中心兑换权益；今天推荐按钮会自动定位第一个未通关的已解锁关卡，不知道做哪关时直接点它。",
+      "tags": ["化学小岛", "攻略", "成就"],
+      "is_featured": 1,
+      "view_count": 1284,
+      "created_at": "2026-12-21 19:05:00",
+      "like_count": 38,
+      "comments": [
+        {"seed_key": "share-002-c1", "author": "helper", "content": "亲测两遍法很有效，第一遍解锁后看到整张岛全亮起来特别有动力。", "like_count": 8, "created_at": "2026-12-21 19:32:00"},
+        {"seed_key": "share-002-c2", "author": "arts", "content": "问一下：中途退出会丢当前那一局吗？", "like_count": 2, "created_at": "2026-12-21 20:15:00", "replies": [
+          {"seed_key": "share-002-c2-r1", "author": "chem", "reply_to": "arts", "content": "进度是按题实时保存的，关卡成绩和星星不会丢；但当前弹窗里正在答的那一局不会续答，重开需要从第 1 题开始。", "like_count": 6, "created_at": "2026-12-21 20:29:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "qa-002",
+      "author": "arts",
+      "board": "qa",
+      "title": "「牺牲玉帛，弗敢加也」里的「牺牲」为什么不是献身？",
+      "content": "做《曹刿论战》的题时把「牺牲」按现代义理解了，结果选错。这类古今异义词有没有快速判断的办法？",
+      "tags": ["语文", "文言文", "古今异义"],
+      "view_count": 612,
+      "created_at": "2026-12-22 09:10:00",
+      "like_count": 14,
+      "comments": [
+        {"seed_key": "qa-002-c1", "author": "arts", "content": "自己补个答案：这里的「牺牲」指祭祀用的猪、羊、牛等祭品，「加」是虚报夸大，整句意思是「祭祀的祭品，不敢虚报数目」。判断古今异义最稳的方法是放回原文看搭配：前面有「玉帛」并列，就一定是器物类名词，不可能是动词「献身」。", "like_count": 16, "created_at": "2026-12-22 09:18:00", "replies": [
+          {"seed_key": "qa-002-c1-r1", "author": "senior", "reply_to": "arts", "content": "「看并列成分定词性」这招很好用，同类还有「陟罚臧否」的「臧否」也是靠上下文定褒贬。", "like_count": 7, "created_at": "2026-12-22 10:04:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "share-003",
+      "author": "senior",
+      "board": "share",
+      "title": "错题本不是抄题本：我是怎么把「一度错」变成「不再错」的",
+      "content": "高三一年我在错题本上踩过最大的坑，就是只抄题干和答案，结果二刷照样错。后来改成三步，正确率明显上来：\n\n第一步，写「错因标签」而不是抄解析：是概念混淆、审题漏条件、计算失误，还是方法不会？只写一句话。\n第二步，隔 2 天、7 天各重做一次，用学境的「知识点学习 → 错题回顾」筛选未攻克项，答对后系统会自动按作答时间判定已攻克。\n第三步，同题型的变式用「举一反三」找：按教材单元、难度和知识点标签匹配相似题，一次勾选 3～5 道当场练，避免背答案。\n\n一个直观感受：每周清掉 20 道旧错题，比新刷 100 道更容易涨分。",
+      "tags": ["错题本", "举一反三", "高三复盘"],
+      "is_pinned": 1,
+      "is_featured": 1,
+      "view_count": 2310,
+      "created_at": "2026-12-22 14:00:00",
+      "like_count": 72,
+      "comments": [
+        {"seed_key": "share-003-c1", "author": "chem", "content": "「写错因标签」是关键。很多同学把错题本做成第二本教材，复习成本太高就放弃了。", "like_count": 13, "created_at": "2026-12-22 14:35:00"},
+        {"seed_key": "share-003-c2", "author": "junior", "content": "请教：举一反三的相似题是按什么匹配的？会不会推来超纲题？", "like_count": 3, "created_at": "2026-12-22 16:20:00", "replies": [
+          {"seed_key": "share-003-c2-r1", "author": "assistant", "reply_to": "junior", "content": "按教材单元、难度和知识点标签匹配，并带学段筛选；勾选后可直接开始练习，不选超纲题目。", "like_count": 6, "created_at": "2026-12-22 16:45:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "qa-003",
+      "author": "junior",
+      "board": "qa",
+      "title": "英语定语从句，什么时候用 which、什么时候用 who？",
+      "content": "The book ___ I bought yesterday is very interesting 这题我选了 who，能讲一下判断顺序吗？",
+      "tags": ["英语", "定语从句", "语法"],
+      "view_count": 548,
+      "created_at": "2026-12-22 18:30:00",
+      "like_count": 12,
+      "comments": [
+        {"seed_key": "qa-003-c1", "author": "helper", "content": "两步走：先看先行词指人还是指物，再看关系词在从句中作什么成分。这里先行词是 book（物），排除 who / whom / whose；从句 I bought ___ yesterday 缺 bought 的宾语，所以用 which 或 that（口语中也常省略）。若先行词是人且作主语才用 who，作宾语用 whom/who。", "like_count": 15, "created_at": "2026-12-22 18:52:00", "replies": [
+          {"seed_key": "qa-003-c1-r1", "author": "junior", "reply_to": "helper", "content": "先定人/物、再定成分，这个顺序一下就清楚了，谢谢！", "like_count": 4, "created_at": "2026-12-22 19:00:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "materials-001",
+      "author": "helper",
+      "board": "materials",
+      "title": "资料中心下载前先看这三点：水印、免费份数与学科筛选",
+      "content": "最近在资料互助板块看到不少同学问「为什么下载不了」，统一整理一下规则，省得来回排查：\n\n1. 资料分免费与 VIP 两类，普通用户有每日免费下载份数，用完后再点 VIP 资料会提示开通；VIP 与管理员按后台配置享有豁免。\n2. 下载文件会自动加平台水印，用于溯源，请勿二次传播或去掉水印。\n3. 筛选时可以先选学科与学段，再按关键词搜；找不到时去「资料需求」提交想要的资料，管理员和志愿者会按需求补充。\n\n如果需要上传自己的资料，记得在「我的上传」查看审核状态，先审后发通过后才会出现在资料中心。",
+      "tags": ["资料中心", "下载规则", "水印"],
+      "is_pinned": 1,
+      "view_count": 1105,
+      "created_at": "2026-12-23 09:00:00",
+      "like_count": 29,
+      "comments": [
+        {"seed_key": "materials-001-c1", "author": "arts", "content": "补充：作文素材库可以分页浏览历史上发布过的全部素材，支持按语言筛选和关键词搜索，找论据比翻资料快很多。", "like_count": 10, "created_at": "2026-12-23 09:40:00"},
+        {"seed_key": "materials-001-c2", "author": "junior", "content": "资料需求提交时写清「学段 + 学科 + 版本 + 章节」，我上次这样写很快就补上了。", "like_count": 8, "created_at": "2026-12-23 10:22:00"}
+      ]
+    },
+    {
+      "seed_key": "share-004",
+      "author": "junior",
+      "board": "share",
+      "title": "PK 擂台赛实操心得：抢答键、补答与连击分怎么拿稳",
+      "content": "和同桌在站内玩了两周 PK 擂台赛，摸出几条实操经验：\n\n- 双人同屏时选手一按 Q、选手二按 P，抢答条和题目在同一屏，不用上下滚；答对 +10、答错 −5，没把握别乱抢。\n- 连对有额外加分（最高 +10），连击比单次抢快更重要；答错后对手有 3 秒补答机会，可以捡 +5。\n- 每题倒计时最后 3 秒有提示音，听声音再确认选项，比一直盯着秒表省心。\n- 可以从题库按学科 / 学段 / 难度取真实单选题注入，也能切回内置精选题；赛后逐题回顾会把答案和解析都列出来，正好当复盘用。\n\n建议先用 15 秒 / 10 回合练手，熟悉后再调成 25 秒打难题。",
+      "tags": ["PK擂台赛", "小游戏", "技巧"],
+      "is_featured": 1,
+      "view_count": 972,
+      "created_at": "2026-12-23 13:15:00",
+      "like_count": 24,
+      "comments": [
+        {"seed_key": "share-004-c1", "author": "senior", "content": "「没把握别乱抢」血泪教训，答错扣 5 分还送对手补答，一局能翻盘两次。", "like_count": 9, "created_at": "2026-12-23 13:50:00"},
+        {"seed_key": "share-004-c2", "author": "chem", "content": "内置题库现在覆盖九大学科、127 道精选题，适合跨学科热身，不用每次都去组卷。", "like_count": 11, "created_at": "2026-12-23 14:08:00"}
+      ]
+    },
+    {
+      "seed_key": "qa-004",
+      "author": "arts",
+      "board": "qa",
+      "title": "物理浮力题：物体浸没后继续下沉，浮力会变大吗？",
+      "content": "同一个铁块完全浸没在水中，从浅处继续往深处移（不触底），受到的浮力是变大还是不变？总觉得越深「压力越大」，浮力也该变大。",
+      "tags": ["物理", "浮力", "阿基米德原理"],
+      "view_count": 704,
+      "created_at": "2026-12-23 16:40:00",
+      "like_count": 17,
+      "comments": [
+        {"seed_key": "qa-004-c1", "author": "chem", "content": "不变。阿基米德原理 F浮 = ρ液 g V排，水的密度不变、铁块完全浸没后排开水的体积 V排 也不变，所以浮力不变。「深处压强大」指的是各个方向的压强都同步增大，上下表面的压力差仍然相同。只有还没完全浸没时继续下沉，V排 增大，浮力才会变大。", "like_count": 20, "created_at": "2026-12-23 17:02:00", "replies": [
+          {"seed_key": "qa-004-c1-r1", "author": "arts", "reply_to": "chem", "content": "原来是「压力差不变」，一直只记公式没想通上下表面同时增大这件事，这下通了。", "like_count": 6, "created_at": "2026-12-23 17:20:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "chat-001",
+      "author": "senior",
+      "board": "chat",
+      "title": "期末倒计时 30 天，来立个每天打卡的小旗子",
+      "content": "距离期末还有一个月，打算每天在化学小岛打卡 + 完成今日学习台 Top3，绝不熬夜赶作业。已经连续打卡 5 天了，来这里找点互相监督的氛围，明天也更新的同学楼下举个手～",
+      "tags": ["打卡", "期末", "互相监督"],
+      "view_count": 486,
+      "created_at": "2026-12-24 08:00:00",
+      "like_count": 22,
+      "comments": [
+        {"seed_key": "chat-001-c1", "author": "junior", "content": "举手！今天刚拿到「登岛第一步」，明天继续", "like_count": 5, "created_at": "2026-12-24 08:25:00"},
+        {"seed_key": "chat-001-c2", "author": "helper", "content": "打卡日历能看近 14 天，断一天就有点心疼，我也来续上。", "like_count": 6, "created_at": "2026-12-24 09:01:00", "replies": [
+          {"seed_key": "chat-001-c2-r1", "author": "senior", "reply_to": "helper", "content": "一起！连续 7 天还有「七日守岛人」成就，冲一下。", "like_count": 4, "created_at": "2026-12-24 09:15:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "qa-005",
+      "author": "junior",
+      "board": "qa",
+      "title": "课程视频看一半退出，下次能从上次的位置继续吗？",
+      "content": "用流量看课程时经常被迫中断，重新点进来总是从头播，有没有续播设置？",
+      "tags": ["课程中心", "功能咨询"],
+      "view_count": 421,
+      "created_at": "2026-12-24 11:30:00",
+      "like_count": 8,
+      "comments": [
+        {"seed_key": "qa-005-c1", "author": "assistant", "content": "支持续播：课程中心会保存每个课时的播放位置，重新打开同一课时自动从上次进度继续。课时页还能看到单元分组、图文摘要和关联资料；VIP 课程可先试看开放课时，再决定是否开通。", "like_count": 10, "created_at": "2026-12-24 11:45:00"}
+      ]
+    },
+    {
+      "seed_key": "materials-002",
+      "author": "arts",
+      "board": "materials",
+      "title": "求初中语文议论文论据素材：坚持与积累主题",
+      "content": "下周要写一篇《厚积薄发》的议论文，想找一组可直接引用的古今事例和名句。资料中心搜了一圈偏阅读理解，想问问大家有没有整理好的作文素材线索？",
+      "tags": ["求资料", "语文", "作文素材"],
+      "view_count": 389,
+      "created_at": "2026-12-24 14:20:00",
+      "like_count": 9,
+      "comments": [
+        {"seed_key": "materials-002-c1", "author": "helper", "content": "可以直接去「作文素材」板块按关键词搜「坚持」「积累」，素材库能分页浏览历史发布内容，支持语言筛选；找到后再按主题做卡片摘录，比整篇复制好用。", "like_count": 12, "created_at": "2026-12-24 14:48:00"},
+        {"seed_key": "materials-002-c2", "author": "arts", "content": "好嘞，顺手也在「资料需求」里登记了这份需求，谢谢！", "like_count": 3, "created_at": "2026-12-24 15:00:00"}
+      ]
+    },
+    {
+      "seed_key": "share-005",
+      "author": "helper",
+      "board": "share",
+      "title": "刷题中断不用慌：草稿自动保存与「再练一组」的正确用法",
+      "content": "在线刷题最怕做到一半有事离开。现在服务端会自动保存和恢复草稿：重新进入刷题页会回到未完成的题目和作答进度，不用从头再点。\n\n交卷后别急着关页面，完成页的「再练一组」可以按当前筛选条件直接续一组新题，适合碎片时间连刷；想看整体表现时再去「我的作答」，表格会自动分页并展示loading状态，不会误以为「暂无数据」。\n\n小提醒：切换学科或学段筛选后会开启新的一组，旧的草稿仍在后台保留，切回来还能继续。",
+      "tags": ["在线刷题", "草稿", "使用技巧"],
+      "view_count": 756,
+      "created_at": "2026-12-24 17:10:00",
+      "like_count": 21,
+      "comments": [
+        {"seed_key": "share-005-c1", "author": "senior", "content": "「我的作答」加载时有 loading 态这点很舒服，以前总以为记录被清空了。", "like_count": 7, "created_at": "2026-12-24 17:40:00"}
+      ]
+    },
+    {
+      "seed_key": "qa-006",
+      "author": "junior",
+      "board": "qa",
+      "title": "生物减数分裂：为什么染色体数目会减半两次？",
+      "content": "减数第一次分裂和第二次分裂都叫「分裂」，为什么最终染色体数是减半而不是四分之一？有点绕。",
+      "tags": ["生物", "减数分裂", "遗传"],
+      "view_count": 512,
+      "created_at": "2026-12-25 09:20:00",
+      "like_count": 15,
+      "comments": [
+        {"seed_key": "qa-006-c1", "author": "chem", "content": "关键在于「减数的那一次只发生在减Ⅰ」。减Ⅰ后期同源染色体分离，分别进入两个子细胞，染色体数从 2n 变为 n；减Ⅱ类似有丝分裂，分离的是姐妹染色单体，着丝粒分裂后每条单体成为独立染色体，但每个细胞的染色体数仍是 n。所以两次分裂后是 n，不是 n/2。DNA 含量则在减Ⅰ前复制一次、连续减两次，最终变为原来的 1/2（以配子相对体细胞计为 1/2 染色体、1/2 DNA）。", "like_count": 17, "created_at": "2026-12-25 09:55:00", "replies": [
+          {"seed_key": "qa-006-c1-r1", "author": "junior", "reply_to": "chem", "content": "「同源染色体分离只发生在减Ⅰ」是分水岭，记住这句就不混了。", "like_count": 5, "created_at": "2026-12-25 10:12:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "share-006",
+      "author": "arts",
+      "board": "share",
+      "title": "作文素材库检索小技巧：按语言筛选＋关键词定位，三分钟找齐论据",
+      "content": "写作文卡壳时别在资料中心里大海捞针，可以试试这个流程：\n\n1. 先想清楚要论证的分论点，把关键词拆成 2～3 个（如「坚持」「积累」「创新」）。\n2. 进「作文素材」页，用关键词搜索 + 语言筛选缩小范围，翻页浏览历史上发布过的全部素材。\n3. 看到合适素材，只摘「人物 + 事件 + 可用角度」三行进自己的笔记本，避免整段照搬。\n4. 同一分论点备两条不同领域的论据（一条科技、一条人文），文章层次会明显更稳。\n\n素材是引子，真正加分的是你把它和题目材料扣起来的那一句分析。",
+      "tags": ["作文素材", "语文", "写作方法"],
+      "view_count": 648,
+      "created_at": "2026-12-25 14:00:00",
+      "like_count": 19,
+      "comments": [
+        {"seed_key": "share-006-c1", "author": "senior", "content": "「只摘三行」很实用，我之前整篇收藏，结果考前根本没时间回看。", "like_count": 8, "created_at": "2026-12-25 14:32:00"}
+      ]
+    },
+    {
+      "seed_key": "materials-003",
+      "author": "senior",
+      "board": "materials",
+      "title": "整理了一份题库使用心得：按学科＋学段＋难度筛题比盲刷高效",
+      "content": "题库量很大，分享一个我常用的筛选组合，适合考前一周查漏补缺：\n\n- 先按学科与学段锁定范围，再用「教材单元 / 标签 / 考频」定位薄弱章节；\n- 基础不牢选难度 1 刷 10 题巩固概念，备考冲分选难度 2～3 组卷限时练；\n- 浏览题库时看备注与考频（部分字段仅 root 可见），把高频错题收进错题本；\n- 想练变式就用「举一反三」，按单元、难度和知识点标签挑相似题。\n\n这样一轮下来，比从第一页一直往下翻省太多时间。",
+      "tags": ["题库浏览", "筛选", "备考"],
+      "is_featured": 1,
+      "view_count": 893,
+      "created_at": "2026-12-25 16:30:00",
+      "like_count": 27,
+      "comments": [
+        {"seed_key": "materials-003-c1", "author": "helper", "content": "筛选无结果时页面会有「清除筛选」按钮，不用担心被旧条件卡住。", "like_count": 6, "created_at": "2026-12-25 16:55:00"}
+      ]
+    },
+    {
+      "seed_key": "qa-007",
+      "author": "arts",
+      "board": "qa",
+      "title": "历史：五四运动为什么被称为新民主主义革命的开端？",
+      "content": "背诵时记住了结论，但说不清「新」到底新在哪，考试简答总写不全，麻烦帮忙理一下得分点。",
+      "tags": ["历史", "五四运动", "简答题"],
+      "view_count": 470,
+      "created_at": "2026-12-25 19:00:00",
+      "like_count": 11,
+      "comments": [
+        {"seed_key": "qa-007-c1", "author": "arts", "content": "自己整理成四条得分点：① 直接导火索是 1919 年巴黎和会中国外交失败；② 工人阶级开始以独立政治力量登上历史舞台，运动主力由学生扩展到工人；③ 具有彻底反帝反封建的革命性；④ 促进了马克思主义传播及其与工人运动结合，为中国共产党成立作了思想和干部准备。核心得分点一般是「工人阶级登上政治舞台」和「马克思主义传播」。", "like_count": 15, "created_at": "2026-12-25 19:22:00", "replies": [
+          {"seed_key": "qa-007-c1-r1", "author": "senior", "reply_to": "arts", "content": "自问自答型笔记也很赞，考场上能按「导火索—主力—性质—思想」四段展开就不容易漏点。", "like_count": 5, "created_at": "2026-12-25 19:40:00"}
+        ]}
+      ]
+    },
+    {
+      "seed_key": "chat-002",
+      "author": "junior",
+      "board": "chat",
+      "title": "约一局 PK 擂台赛吧，输了请对方出一道错题讲解",
+      "content": "周末闲着，想找同学对一局 10 回合的 PK，科目限定化学或数学，难度选 2。规则很简单：输的人从自己错题本里挑一道题，给对方写三行讲解～评论区报个学科就行。",
+      "tags": ["PK约战", "学习搭子"],
+      "view_count": 358,
+      "created_at": "2026-12-26 10:00:00",
+      "like_count": 13,
+      "comments": [
+        {"seed_key": "chat-002-c1", "author": "chem", "content": "化学难度 2 报名，正好拿摩尔计算练手。", "like_count": 4, "created_at": "2026-12-26 10:20:00"},
+        {"seed_key": "chat-002-c2", "author": "senior", "content": "数学难度 2 也来一局，错题讲解这个惩罚比抄写有意思多了。", "like_count": 5, "created_at": "2026-12-26 11:05:00"}
+      ]
+    },
+    {
+      "seed_key": "qa-008",
+      "author": "junior",
+      "board": "qa",
+      "title": "道法：权利与义务「相统一」在简答题里怎么展开？",
+      "content": "选择题能选对，一到材料分析就只会写「既要行使权利又要履行义务」，感觉太单薄，想补完整答题角度。",
+      "tags": ["道德与法治", "权利义务", "答题模板"],
+      "view_count": 403,
+      "created_at": "2026-12-26 13:40:00",
+      "like_count": 10,
+      "comments": [
+        {"seed_key": "qa-008-c1", "author": "assistant", "content": "可以按「关系 + 要求 + 材料扣合」三层写：\n① 关系：公民的权利与义务相互依存、相互促进；权利的实现需要义务的履行，义务的履行促进权利的实现。公民既是合法权利的享有者，又是法定义务的承担者；某些事项（如劳动、受教育）既是权利也是义务。\n② 要求：坚持权利和义务相统一，任何公民不能只享受权利不履行义务，也不得只承担义务不享受权利；依法行使权利，不得损害国家、社会、集体和其他公民的合法权利；法律要求做的必须去做，法律禁止做的坚决不做。\n③ 扣材料：点出材料中的具体行为属于哪项权利或义务，再评价其是否一致。", "like_count": 16, "created_at": "2026-12-26 14:05:00"}
+      ]
+    },
+    {
+      "seed_key": "materials-004",
+      "author": "helper",
+      "board": "materials",
+      "title": "上传资料一直处于待审核，一般要检查哪些项？",
+      "content": "在「我的上传」看到状态是待审时，先别重复上传同一份，可以自查四点：\n\n1. 文件格式与大小是否符合要求，扫描件是否清晰、无缺页；\n2. 学科、学段、分类是否选对，错选会导致审核退回；\n3. 是否包含与题库重复的题目或已存在的同名资料；\n4. 来源备注是否写清，方便管理员追溯。\n\n审核通过后才会进入资料中心并对其他用户可见；如果被驳回，按审核意见修改后再提交即可。",
+      "tags": ["资料上传", "审核", "常见问题"],
+      "view_count": 512,
+      "created_at": "2026-12-26 15:30:00",
+      "like_count": 14,
+      "comments": [
+        {"seed_key": "materials-004-c1", "author": "junior", "content": "原来重复上传也会拖慢审核，下次先搜关键词确认一遍。", "like_count": 4, "created_at": "2026-12-26 16:02:00"}
+      ]
+    },
+    {
+      "seed_key": "share-007",
+      "author": "senior",
+      "board": "share",
+      "title": "30 天连续签到拿 VIP：积分、签到与额度规则的完整梳理",
+      "content": "把平台里和积分、VIP 相关的规则整理成一张清单，避免大家踩坑：\n\n- 每日签到会发积分，连续签到满 30 天可获赠 VIP（具体天数与周期以站内配置为准）；\n- 化学小岛每日打卡也有积分奖励，可在 VIP 中心用积分兑换权益；\n- 所有积分增减都会记入积分流水，后台与前台都能核对，不会出现「积分凭空少了」；\n- 刷题与下载有每日限额，VIP 和管理员可按配置豁免，后台也可给用户单独开豁免；\n- 会员激活码在后台默认只显示掩码，需要root逐条揭示并留有审计记录，别把整批码截图外发。\n\n建议把签到和小岛打卡绑成一个每日习惯，一个月下来权益基本就齐了。",
+      "tags": ["签到", "VIP", "积分", "规则"],
+      "is_featured": 1,
+      "view_count": 1046,
+      "created_at": "2026-12-26 18:00:00",
+      "like_count": 31,
+      "comments": [
+        {"seed_key": "share-007-c1", "author": "helper", "content": "「激活码默认脱敏」这条很重要，之前有人把整批码贴群里，结果被刷完了。", "like_count": 9, "created_at": "2026-12-26 18:25:00"},
+        {"seed_key": "share-007-c2", "author": "junior", "content": "积分流水能查到每一笔，这点比很多 App 都透明。", "like_count": 6, "created_at": "2026-12-26 19:10:00"}
+      ]
+    },
+    {
+      "seed_key": "qa-009",
+      "author": "arts",
+      "board": "qa",
+      "title": "语文病句：「基本上把作业全部完成了」错在哪里？",
+      "content": "总感觉读着别扭，但说不出属于哪种病句类型，是搭配不当还是语序不当？",
+      "tags": ["语文", "病句", "语言文字运用"],
+      "view_count": 336,
+      "created_at": "2026-12-26 20:00:00",
+      "like_count": 8,
+      "comments": [
+        {"seed_key": "qa-009-c1", "author": "arts", "content": "是「前后矛盾」：「基本上」表示大体完成、还留有余地，「全部」表示一点不剩，两个状语互相打架。改法二选一：「把作业全部完成了」或「基本上把作业完成了」。判断这类题可以先圈出范围副词（全部、都、基本上、大约、至少），再看是否互相冲突。", "like_count": 12, "created_at": "2026-12-26 20:15:00"}
+      ]
+    },
+    {
+      "seed_key": "chat-003",
+      "author": "helper",
+      "board": "chat",
+      "title": "给学境提个小建议：希望社区能按「只看关注」刷一刷",
+      "content": "社区信息流已经很顺手了，要是能默认或一键切到「只看关注」，就能把常一起打卡的小伙伴的帖子聚在一起。另外帖子详情里的楼中楼回复挺清楚，希望以后也能支持收藏帖子～大家还有哪些想要的小功能？",
+      "tags": ["产品建议", "社区"],
+      "view_count": 421,
+      "created_at": "2026-12-27 09:30:00",
+      "like_count": 18,
+      "comments": [
+        {"seed_key": "chat-003-c1", "author": "assistant", "content": "「只看关注」信息流与用户主页的关注/粉丝列表已经支持啦，在社区信息流切换关注范围即可；帖子收藏我们会记到需求清单，感谢建议！", "like_count": 14, "created_at": "2026-12-27 09:52:00", "replies": [
+          {"seed_key": "chat-003-c1-r1", "author": "helper", "reply_to": "assistant", "content": "哇，原来已经上线了，这就去试！", "like_count": 5, "created_at": "2026-12-27 10:00:00"}
+        ]},
+        {"seed_key": "chat-003-c2", "author": "senior", "content": "我还想要「错题回顾按错因标签分组」，整理复盘会更快。", "like_count": 7, "created_at": "2026-12-27 10:35:00"}
+      ]
+    },
+    {
+      "seed_key": "materials-005",
+      "author": "chem",
+      "board": "materials",
+      "title": "资料互助：初中化学实验操作类图解资料求补充",
+      "content": "经常有同学问过滤、稀释浓硫酸、气密性检查的规范步骤，文字讲解容易漏细节。想征集一套带示意图的实验操作资料，我自己可以帮忙核对化学表述与步骤顺序，有意向上传的同学评论区联系～",
+      "tags": ["求资料", "化学", "实验操作"],
+      "view_count": 298,
+      "created_at": "2026-12-27 11:20:00",
+      "like_count": 9,
+      "comments": [
+        {"seed_key": "materials-005-c1", "author": "helper", "content": "我手头有一版九年级实验基本操作清单，整理好图注后走「我的上传」提交，到时候麻烦老师帮忙复核。", "like_count": 6, "created_at": "2026-12-27 11:48:00"}
+      ]
+    },
+    {
+      "seed_key": "share-008",
+      "author": "chem",
+      "board": "share",
+      "title": "化学「实验码头」三关易错点清单：考前过一遍能少丢分",
+      "content": "改卷时发现实验题扣分最集中的不是不会，而是操作顺序和措辞不规范。把高频易错点列出来：\n\n1. 稀释浓硫酸：酸入水、沿器壁、慢慢倒、不断搅拌，绝不能把水倒进浓硫酸。\n2. 过滤「一贴二低三靠」：滤纸紧贴漏斗内壁；滤纸边缘低于漏斗边缘、液面低于滤纸边缘；烧杯口靠玻璃棒、玻璃棒轻靠三层滤纸一侧、漏斗下端管口紧靠烧杯内壁。\n3. 给试管加热：液体不超过 1/3，管口不朝向自己或他人；加热固体时管口略向下倾斜，防冷凝水倒流炸裂。\n4. 量筒读数：视线与凹液面最低处水平，仰视读数偏小、俯视读数偏大。\n5. 检查气密性：先把导管一端浸入水中，再用手紧握容器外壁，看是否有气泡；顺序反了容易漏判。\n\n在化学小岛「实验码头」三关通关后，再回来看这份清单，印象会特别牢。",
+      "tags": ["化学", "实验操作", "易错点"],
+      "is_featured": 1,
+      "view_count": 815,
+      "created_at": "2026-12-27 15:10:00",
+      "like_count": 26,
+      "comments": [
+        {"seed_key": "share-008-c1", "author": "junior", "content": "「仰小俯大」终于不混了，之前每次都要画个图现推。", "like_count": 8, "created_at": "2026-12-27 15:42:00"},
+        {"seed_key": "share-008-c2", "author": "arts", "content": "收藏了，明天挑战实验码头挑战关前先背一遍。", "like_count": 5, "created_at": "2026-12-27 16:00:00"}
+      ]
+    },
+    {
+      "seed_key": "chat-004",
+      "author": "arts",
+      "board": "chat",
+      "title": "期末复盘帖：这学期在学境上最有用的一件事",
+      "content": "回头看这学期，最有用的不是刷了多少题，而是每天花三分钟看「过去 7 天学习报告」。薄弱知识点 Top5 一直把「文言文实词」排在第一，逼着我专门整了一页古今异义词，这次模考这块终于没再丢分。\n\n给还在摸索的同学一句实话：数据不是用来焦虑的，是用来决定明天先做哪三件事的。祝大家期末顺利～",
+      "tags": ["期末复盘", "学习报告"],
+      "view_count": 392,
+      "created_at": "2026-12-27 20:00:00",
+      "like_count": 20,
+      "comments": [
+        {"seed_key": "chat-004-c1", "author": "senior", "content": "同感，学习报告里「每日趋势」比总分更能看出哪几天在假努力。", "like_count": 7, "created_at": "2026-12-27 20:22:00"},
+        {"seed_key": "chat-004-c2", "author": "chem", "content": "祝顺利！下学期继续在小岛见。", "like_count": 5, "created_at": "2026-12-27 20:40:00"}
+      ]
+    },
+    {
+      "seed_key": "qa-010",
+      "author": "senior",
+      "board": "qa",
+      "title": "在线考试组卷后，交卷时间和评分规则是怎样的？",
+      "content": "第一次用「在线考试」，想确认下：限时到了会自动交卷吗？主观题怎么计分？",
+      "tags": ["在线考试", "功能咨询"],
+      "view_count": 314,
+      "created_at": "2026-12-27 21:05:00",
+      "like_count": 6,
+      "comments": [
+        {"seed_key": "qa-010-c1", "author": "assistant", "content": "试卷会在设定的 duration_minutes 内计时，到时按已作答内容提交；客观题由系统按标准答案判分，简答/论述类题目按试卷配置进入自评或人工复核。交卷后可在「我的作答」查看记录与解析，草稿与作答明细都会留痕。", "like_count": 9, "created_at": "2026-12-27 21:18:00"}
+      ]
+    },
+    {
+      "seed_key": "materials-006",
+      "author": "junior",
+      "board": "materials",
+      "title": "资料需求怎么提才容易被补充？附一个好用的填写模板",
+      "content": "之前提过一条「求地理资料」，太笼统一直没被认领，后来按下面格式重写很快就补上了，分享给同样在求资料的同学：\n\n【学段】初中八年级\n【学科】地理\n【教材版本】人教版\n【具体章节】第八章 东半球其他的地区和国家 · 欧洲西部\n【用途】期末复习，需要含填图与气候资料判读\n【备注】优先可打印 PDF\n\n信息越具体，管理员和志愿者越容易定位对应资料；也可以在资料中心先按学科与学段筛选确认是不是已经上传过。",
+      "tags": ["资料需求", "模板", "使用技巧"],
+      "view_count": 467,
+      "created_at": "2026-12-28 08:40:00",
+      "like_count": 16,
+      "comments": [
+        {"seed_key": "materials-006-c1", "author": "helper", "content": "带「教材版本 + 章节」的需求处理速度明显快，感谢整理模板！", "like_count": 6, "created_at": "2026-12-28 09:05:00"}
+      ]
+    }
+  ],
+  "follows": [
+    {"seed_key": "follow-001", "follower": "junior", "following": "chem"},
+    {"seed_key": "follow-002", "follower": "junior", "following": "senior"},
+    {"seed_key": "follow-003", "follower": "arts", "following": "assistant"},
+    {"seed_key": "follow-004", "follower": "helper", "following": "senior"},
+    {"seed_key": "follow-005", "follower": "chem", "following": "helper"},
+    {"seed_key": "follow-006", "follower": "senior", "following": "arts"},
+    {"seed_key": "follow-007", "follower": "assistant", "following": "helper"},
+    {"seed_key": "follow-008", "follower": "helper", "following": "chem"}
+  ],
+  "pm_threads": [
+    {
+      "seed_key": "pm-001",
+      "between": ["junior", "chem"],
+      "messages": [
+        {"seed_key": "pm-001-m1", "sender": "junior", "content": "海盐老师好，摩尔海滩挑战关我卡在「等物质的量 CO 和 CO₂ 氧原子比」，能再提示一句吗？", "created_at": "2026-12-25 20:10:00"},
+        {"seed_key": "pm-001-m2", "sender": "chem", "content": "先设各 1 mol：CO 有 1 mol 氧原子，CO₂ 有 2 mol，所以是 1:2。别被「等物质的量」绕住，直接取 1 mol 代入最稳。", "created_at": "2026-12-25 20:18:00"},
+        {"seed_key": "pm-001-m3", "sender": "junior", "content": "懂啦！刚把挑战关三星过了，谢谢老师～", "created_at": "2026-12-25 20:26:00"}
+      ]
+    },
+    {
+      "seed_key": "pm-002",
+      "between": ["arts", "senior"],
+      "messages": [
+        {"seed_key": "pm-002-m1", "sender": "arts", "content": "看到你分享的错题三步法，想问下「举一反三」的相似题是自动加入错题本吗？", "created_at": "2026-12-26 21:05:00"},
+        {"seed_key": "pm-002-m2", "sender": "senior", "content": "不会自动加，需要自己把做错的题收进去；这样错题本才精炼，后期二刷不会被没错的题拖慢。", "created_at": "2026-12-26 21:14:00"}
+      ]
+    },
+    {
+      "seed_key": "pm-003",
+      "between": ["helper", "assistant"],
+      "messages": [
+        {"seed_key": "pm-003-m1", "sender": "helper", "content": "资料互助板块的几条常见问题我整理成帖子了，麻烦看下表述有没有和现行规则不一致的地方。", "created_at": "2026-12-27 17:30:00"},
+        {"seed_key": "pm-003-m2", "sender": "assistant", "content": "核对过了，水印、免费份数和先审后发三处都准确，已经置顶，感谢整理！", "created_at": "2026-12-27 17:52:00"}
+      ]
+    }
+  ]
+}

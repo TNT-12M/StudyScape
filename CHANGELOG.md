@@ -12,6 +12,22 @@
 
 （暂无）
 
+## [0.6.0] - 2026-12-28
+
+### 新增
+
+- 小游戏可玩性再升级：好友挑战新增回执成绩（迁移 v48 `game_pk_challenge_results`，新接口 `game_pk_challenge_submit`(POST)，`game_pk_challenge_get` 返回已挑战人数/最高分/我的最佳与名次，`pk.vue` 顶部展示挑战统计与「是否超过发起人」提示）；PK 排行榜/战绩与小岛榜单支持「总榜 / 本周」切换（`game_pk_stats` 与 `game_island_leaderboard` 新增 `range=week`，分别按近 7 天对局与近 7 天通关/打卡统计）；化学小岛新增本地错题本「📕 错题重练」（答错自动收录到 `localStorage`，重练答对自动移出，支持一键清空与最多 20 题重练局）。详见 `docs/GAMES.md`。
+- 小游戏战绩与榜单闭环：新增迁移 v47 `game_pk_results` 表与 `game_pk_result_submit`(POST) / `game_pk_stats`(GET) 接口，PK 每局结束自动上报模式、双方得分、回合、评级与胜平负，`pk.vue` 展示「我的 PK 战绩」与全站 PK 排行榜；新增 `game_island_daily_leaderboard`(GET) 每日岛主试炼榜（连续达标 → 累计达标 → 最好成绩）与前端「🏆 试炼榜」弹窗；`game_island_bootstrap` 返回当日试炼摘要，小游戏入口页展示 PK 最高分/排名与试炼连胜。详见 `docs/GAMES.md`。
+- 小游戏可玩性升级：PK 擂台赛新增 60 秒「限时冲刺」（单人连击加分 / 答错扣 3 秒 / 本地最佳与 S/A/B/C 评级）、内置题库按学科与难度筛选、每 5 回合「双倍回合」、排除两项与冻结对手道具；化学小岛新增「每日岛主试炼」（迁移 v46 `game_island_daily`，按日期种子跨站抽 5 题，达标 60 分每日发一次积分并统计连胜，新接口 `game_island_daily_bootstrap` / `game_island_daily_submit`）、闯关道具（排除两项 / 护心盾 / 换一题）与六站知识速览卡。详见 `docs/GAMES.md`。
+- 站内小游戏内容补齐：PK 擂台赛内置题库从 3 道示例扩充为 127 道覆盖九大学科、三级难度且附解析的精选题（`pk-arena.html` 的 `QUESTIONS`）；化学小岛 `NODE_QUESTIONS` 合并两支分支后六站 × 三关共 18 关、184 道递进题（含解析），原先空白的进阶关与挑战关全部可玩。
+- 问答社区冷启动内容包：`data/seed/community-content.json`（四板块 28 篇主题帖、52 条楼中楼回复、点赞、8 条关注、3 组私信）与幂等导入脚本 `tools/seed_community_content.py`（自建 `community_seed_items` 标记表、支持 `--dry-run` 与 `--status pending`、复用现有用户并创建不可登录的锁定作者账号），详见 `docs/COMMUNITY.md` 第 7 节。
+- 化学小岛题目后端化与服务端判题：新增 `game_island_questions`（按站点主题关键词过滤题库 + 难度分层随机抽题）与 `game_island_answer`（服务端判题，答案不下发前端，防作弊）；前端优先题库取题，题库不可用自动降级本地题池。
+- PK 擂台赛内置题库扩充：另一分支新增的 49 道多学科题并入原 127 道题库（合并时轮换选项顺序，避免正确答案全部落在 A）。
+
+### 变更
+
+- 化学小岛动效打磨：答错抖动、连对升调音效、通关三连琶音 + 分数弹出 + 星星迸发彩带；PK 连对 ≥3 时音调升高与选手卡片「着火」脉冲。全部纯 CSS/WebAudio 合成，零外部资源，`prefers-reduced-motion` 自动回退。
+
 ## [0.5.0] - 2026-12-28
 
 ### 新增
