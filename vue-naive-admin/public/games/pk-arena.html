@@ -2572,7 +2572,7 @@ function endSprint() {
   setFlash(`本局 ${score} 分（${grade} 级），历史最佳 ${best} 分`, 'info')
   beep(784, 0.12, 'triangle', 0.05)
   setTimeout(() => beep(1046, 0.18, 'triangle', 0.05), 130)
-  notifyParent()
+  notifyParent({ result: 'done', grade })
 }
 
 async function endGame() {
@@ -2612,7 +2612,7 @@ async function endGame() {
         <button class="btn primary" type="button" data-action="start">再来一局</button>
       </div>`
     setFlash(diff > 0 ? `你以 ${mine} : ${theirs} 胜出` : diff < 0 ? `你 ${mine} : ${theirs}，再试一次` : `双方都是 ${mine} 分`, diff >= 0 ? 'good' : 'bad')
-    notifyParent()
+    notifyParent({ result: diff > 0 ? 'win' : diff < 0 ? 'lose' : 'draw', grade: gradeFor(mine, state.totalRounds) })
     beep(784, 0.12, 'triangle', 0.05)
     return
   }
@@ -2640,7 +2640,7 @@ async function endGame() {
   setFlash('比赛结束，可以重新开局', 'info')
   beep(784, 0.12, 'triangle', 0.05)
   setTimeout(() => beep(1046, 0.18, 'triangle', 0.05), 130)
-  notifyParent()
+  notifyParent({ result: a.score > b.score ? 'win' : a.score < b.score ? 'lose' : 'draw', grade: gradeFor(a.score, state.totalRounds) })
 }
 
 function reviewRow(row) {
@@ -2651,7 +2651,7 @@ function reviewRow(row) {
   return `<div class="review-row"><div class="review-q">第 ${row.round} 题 · ${escapeHtml(row.content)}</div><div class="review-meta">正确答案：${opt(row.answer)}</div><div class="review-meta">${main}${steal}</div>${explanation}</div>`
 }
 
-function notifyParent() {
+function notifyParent(extra = {}) {
   if (window.parent === window) return
   try {
     window.parent.postMessage({
@@ -2662,6 +2662,8 @@ function notifyParent() {
       questions: state.bank,
       rounds: state.totalRounds,
       seconds: state.questionSeconds,
+      result: extra.result || 'done',
+      grade: extra.grade || '',
     }, '*')
   } catch {}
 }

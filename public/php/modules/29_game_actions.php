@@ -10,7 +10,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_pk_questions', 'game_pk_challenge_get'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -76,6 +76,11 @@ function gameAction($db, string $action): void {
                 'achievements' => gameIslandAchievements($db, $uid),
                 'checkin_days' => gameIslandCheckinDays($db, $uid),
                 'recommendation' => $recommendation,
+                'daily' => [
+                    'today' => $today,
+                    'record' => dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]),
+                    'streak' => gameIslandDailyStreak($db, $uid),
+                ],
             ]);
             break;
         }
@@ -222,6 +227,66 @@ function gameAction($db, string $action): void {
                 'points' => $balance,
                 'streak' => gameIslandDailyStreak($db, $uid),
                 'aggregate' => gameIslandAggregate($db, $uid),
+            ]);
+            break;
+        }
+
+        case 'game_island_daily_leaderboard': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $limit = max(1, min(50, platformReqInt('limit', 20)));
+            $board = gameIslandDailyLeaderboard($db, 1000);
+            $rank = 0;
+            foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
+            jsonOut(true, '', [
+                'leaderboard' => array_slice($board, 0, $limit),
+                'my_rank' => $rank,
+                'streak' => gameIslandDailyStreak($db, $uid),
+            ]);
+            break;
+        }
+
+        case 'game_pk_result_submit': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_pk_result_' . $uid, 30, 60)) jsonOut(false, '上报过于频繁，请稍后再试');
+            $mode = platformReq('mode');
+            if (!in_array($mode, ['local', 'ai', 'challenge', 'sprint'], true)) $mode = 'local';
+            $score = max(0, min(100000, platformReqInt('score', 0)));
+            $opponent = max(0, min(100000, platformReqInt('opponent_score', 0)));
+            $rounds = max(1, min(100, platformReqInt('rounds', 10)));
+            $seconds = max(1, min(120, platformReqInt('seconds', 25)));
+            $grade = strtoupper(trim(platformReq('grade')));
+            if (!in_array($grade, ['S', 'A', 'B', 'C'], true)) $grade = '';
+            if ($mode === 'sprint') $result = 'done';
+            else $result = $score > $opponent ? 'win' : ($score < $opponent ? 'lose' : 'draw');
+
+            dbQuery($db, 'INSERT INTO game_pk_results(user_id, mode, score, opponent_score, rounds, seconds, result, grade) VALUES(?, ?, ?, ?, ?, ?, ?, ?)',
+                [$uid, $mode, $score, $opponent, $rounds, $seconds, $result, $grade]);
+            $board = gamePkLeaderboard($db, 1000);
+            $rank = 0;
+            foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
+            jsonOut(true, '', [
+                'result' => $result,
+                'grade' => $grade,
+                'stats' => gamePkUserStats($db, $uid),
+                'leaderboard' => array_slice($board, 0, 20),
+                'my_rank' => $rank,
+            ]);
+            break;
+        }
+
+        case 'game_pk_stats': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $limit = max(1, min(50, platformReqInt('limit', 20)));
+            $board = gamePkLeaderboard($db, 1000);
+            $rank = 0;
+            foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
+            jsonOut(true, '', [
+                'stats' => gamePkUserStats($db, $uid),
+                'leaderboard' => array_slice($board, 0, $limit),
+                'my_rank' => $rank,
             ]);
             break;
         }

@@ -83,6 +83,9 @@
             <n-tag v-if="daily.record && daily.record.points_awarded" size="small" type="success">
               ✅ 今日已达标
             </n-tag>
+            <n-button size="small" @click="openDailyBoard">
+              🏆 试炼榜
+            </n-button>
             <n-button type="warning" size="small" :loading="dailyLoading" @click="startDaily">
               {{ daily.record ? '再冲一次' : '开始试炼' }}
             </n-button>
@@ -303,6 +306,30 @@
         </div>
       </template>
     </n-modal>
+
+    <n-modal v-model:show="dailyBoard.show" preset="card" title="🏆 每日岛主试炼榜" style="width:min(520px,94vw)">
+      <div class="muted" style="margin-bottom:10px">
+        按连续达标天数、累计达标天数、最好成绩依次排名；达标线 60 分。
+      </div>
+      <n-spin :show="dailyBoard.loading">
+        <n-list v-if="dailyBoard.items.length" size="small">
+          <n-list-item v-for="(row, i) in dailyBoard.items" :key="row.user_id">
+            <n-space align="center" style="width:100%">
+              <span class="rank" :class="`rank-${i + 1}`">{{ i + 1 }}</span>
+              <n-avatar round :size="24" :src="row.avatar">
+                {{ (row.name || 'U').slice(0, 1) }}
+              </n-avatar>
+              <span class="board-name">{{ row.name }}</span>
+              <span class="board-meta">🔥 连续 {{ row.streak }} 天 · 累计 {{ row.cleared_days }} 天 · 最好 {{ row.best_score }} 分</span>
+            </n-space>
+          </n-list-item>
+        </n-list>
+        <n-empty v-else description="还没有人达标，今天就是你的机会" />
+      </n-spin>
+      <div v-if="dailyBoard.myRank" class="muted" style="margin-top:10px">
+        我的排名：第 {{ dailyBoard.myRank }} 名（连续达标 {{ dailyBoard.myStreak }} 天）
+      </div>
+    </n-modal>
   </AppPage>
 </template>
 
@@ -471,6 +498,7 @@ const checkinDays = ref([])
 const recommendation = ref(null)
 const dailyLoading = ref(false)
 const daily = reactive({ today: '', record: null, points_per_clear: 10, streak: 0 })
+const dailyBoard = reactive({ show: false, loading: false, items: [], myRank: 0, myStreak: 0 })
 
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
 const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
@@ -531,6 +559,11 @@ async function load() {
     Object.assign(achievements, data.achievements || { items: [], earned: 0, total: 0 })
     checkinDays.value = data.checkin_days || []
     recommendation.value = data.recommendation || null
+    if (data.daily) {
+      daily.today = data.daily.today || daily.today
+      daily.record = data.daily.record || null
+      daily.streak = Number(data.daily.streak ?? daily.streak)
+    }
     if (!selectedKey.value && nodes.value.length)
       selectedKey.value = nodes.value[0].key
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
@@ -577,6 +610,19 @@ async function loadDaily() {
     Object.assign(daily, res.data || {})
   }
   catch { /* 试炼成绩读取失败时不阻塞小岛主流程 */ }
+}
+
+async function openDailyBoard() {
+  dailyBoard.show = true
+  dailyBoard.loading = true
+  try {
+    const res = await gameApi.islandDailyLeaderboard()
+    dailyBoard.items = res.data?.leaderboard || []
+    dailyBoard.myRank = Number(res.data?.my_rank || 0)
+    dailyBoard.myStreak = Number(res.data?.streak || 0)
+  }
+  catch (e) { $message.error(e.message || '试炼榜加载失败') }
+  finally { dailyBoard.loading = false }
 }
 
 function startDaily() {

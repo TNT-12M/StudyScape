@@ -26,7 +26,12 @@
             </p>
             <n-space align="center" justify="space-between">
               <n-tag size="small" type="info">
-                HTML 小游戏
+                <template v-if="pkStats.games">
+                  最高 {{ pkStats.best_score }} 分 · 全站第 {{ pkRank || '-' }} 名
+                </template>
+                <template v-else>
+                  127 道精选题 · 4 种玩法
+                </template>
               </n-tag>
               <n-button type="primary" size="small" @click="$router.push('/app/games/pk')">
                 进入擂台
@@ -53,9 +58,14 @@
                   实时进度
                 </template>
               </n-tag>
-              <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
-                登上星球
-              </n-button>
+              <n-space align="center" size="small">
+                <n-tag v-if="island?.dailyStreak" size="small" type="warning">
+                  ⚡ 试炼连胜 {{ island.dailyStreak }} 天
+                </n-tag>
+                <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
+                  登岛闯关
+                </n-button>
+              </n-space>
             </n-space>
           </n-card>
         </n-gi>
@@ -73,12 +83,14 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
 
 const { isMobile } = useIsMobile()
 const island = ref(null)
+const pkStats = reactive({ games: 0, best_score: 0 })
+const pkRank = ref(0)
 
 onMounted(async () => {
   try {
@@ -87,7 +99,14 @@ onMounted(async () => {
       cleared: Number(res.data?.aggregate?.cleared || 0),
       rank: Number(res.data?.my_rank || 0),
       score: Number(res.data?.aggregate?.score || 0),
+      dailyStreak: Number(res.data?.daily?.streak || 0),
     }
+  }
+  catch { /* 未登录或接口失败时保持默认 */ }
+  try {
+    const res = await gameApi.pkStats()
+    Object.assign(pkStats, res.data?.stats || {})
+    pkRank.value = Number(res.data?.my_rank || 0)
   }
   catch { /* 未登录或接口失败时保持默认 */ }
 })
