@@ -73,6 +73,18 @@
   .player.p1 { --accent: var(--p1); }
   .player.p2 { --accent: var(--p2); }
   .player.active { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 30%, transparent); }
+  /* 连对 ≥3 时选手卡片脉冲发光 */
+  .player.on-fire {
+    animation: fire-pulse 1.1s ease-in-out infinite;
+    box-shadow: 0 0 34px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  @keyframes fire-pulse {
+    0%, 100% { outline-offset: -2px; filter: brightness(1); }
+    50% { outline-offset: 0px; filter: brightness(1.08); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .player.on-fire { animation: none; }
+  }
   .player-avatar { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 2px solid var(--accent); }
   .player-name { background: transparent; border: none; border-bottom: 1px dashed var(--line); color: var(--text); font-size: 16px; font-weight: 700; width: 100%; padding: 2px 0; }
   .player-name:focus { outline: none; border-bottom-color: var(--accent); }
@@ -272,7 +284,68 @@
  * 直接把真实题目填进这个数组即可；留空时游戏会使用内置示例题。
  * ============================================================ */
 const QUESTIONS = [
-  // TODO: 这里填真实题目（示例见下方 DEMO_QUESTIONS）
+  // 化学
+  { subject: '化学', difficulty: 1, content: '水的化学式是？', options: ['H2O', 'CO2', 'O2', 'NaCl'], answer: 0, explanation: '水由两个氢原子和一个氧原子组成，化学式 H2O。' },
+  { subject: '化学', difficulty: 1, content: '铁锈的主要成分是？', options: ['氧化铁', '氧化亚铁', '四氧化三铁', '碳酸铁'], answer: 0, explanation: '铁锈主要成分是氧化铁（Fe2O3）。' },
+  { subject: '化学', difficulty: 1, content: '下列属于氧化物的是？', options: ['H2O', 'NaOH', 'H2SO4', 'NaCl'], answer: 0, explanation: '氧化物由两种元素组成且其中一种是氧，水符合定义。' },
+  { subject: '化学', difficulty: 1, content: '镁条燃烧发出的是？', options: ['耀眼的白光', '蓝紫色火焰', '黄色火焰', '红色光'], answer: 0, explanation: '镁条在空气中燃烧发出耀眼白光，生成氧化镁。' },
+  { subject: '化学', difficulty: 2, content: 'pH = 3 的溶液呈？', options: ['酸性', '碱性', '中性', '无法判断'], answer: 0, explanation: 'pH < 7 呈酸性，pH = 3 酸性较强。' },
+  { subject: '化学', difficulty: 2, content: '二氧化碳通入澄清石灰水，现象是？', options: ['变浑浊', '变红', '变蓝', '无现象'], answer: 0, explanation: 'CO2 与 Ca(OH)2 反应生成不溶于水的碳酸钙，石灰水变浑浊。' },
+  { subject: '化学', difficulty: 2, content: '下列气体中能溶于水且水溶液显酸性的是？', options: ['CO2', 'O2', 'H2', 'N2'], answer: 0, explanation: '二氧化碳溶于水生成碳酸，溶液显酸性。' },
+  { subject: '化学', difficulty: 2, content: '质量守恒定律的适用范围是？', options: ['一切化学变化', '只有物理变化', '只有分解反应', '核反应'], answer: 0, explanation: '所有化学反应都遵守质量守恒定律，参加反应的各物质质量总和等于生成物质量总和。' },
+  { subject: '化学', difficulty: 3, content: '配置 100g 质量分数为 10% 的 NaCl 溶液，需 NaCl 的质量是？', options: ['10 g', '90 g', '100 g', '1 g'], answer: 0, explanation: '溶质质量 = 100 × 10% = 10 g。' },
+  { subject: '化学', difficulty: 3, content: '下列关于催化剂的说法正确的是？', options: ['反应前后质量与化学性质不变', '反应后质量减少', '一定能加快反应', '参与反应后被消耗'], answer: 0, explanation: '催化剂在反应前后质量和化学性质不变，它改变（加快或减慢）反应速率。' },
+
+  // 物理
+  { subject: '物理', difficulty: 1, content: '光在真空中的传播速度约为？', options: ['3×10^8 m/s', '3×10^6 m/s', '340 m/s', '1.5×10^8 m/s'], answer: 0, explanation: '真空光速约为 3×10^8 米每秒。' },
+  { subject: '物理', difficulty: 1, content: '1 标准大气压下水的沸点是？', options: ['100 ℃', '90 ℃', '110 ℃', '80 ℃'], answer: 0, explanation: '标准大气压下水的沸点是 100 摄氏度。' },
+  { subject: '物理', difficulty: 1, content: '下列属于费力杠杆的是？', options: ['镊子', '撬棒', '动滑轮', '老虎钳'], answer: 0, explanation: '镊子动力臂小于阻力臂，是费力杠杆但省距离。' },
+  { subject: '物理', difficulty: 2, content: '物体在平衡力作用下一定做？', options: ['匀速直线运动或保持静止', '加速运动', '圆周运动', '自由落体'], answer: 0, explanation: '合力为零时运动状态不变：静止的保持静止，运动的保持匀速直线运动。' },
+  { subject: '物理', difficulty: 2, content: '把 10 Ω 和 20 Ω 的电阻串联，总电阻是？', options: ['30 Ω', '6.7 Ω', '20 Ω', '10 Ω'], answer: 0, explanation: '串联电阻相加：10 + 20 = 30 Ω。' },
+  { subject: '物理', difficulty: 2, content: '家庭电路中引起总开关跳闸的原因可能是？', options: ['短路或总功率过大', '灯泡过暗', '电压过低', '用电器过少'], answer: 0, explanation: '电流过大（短路或总功率过大）会触发过流保护跳闸。' },
+  { subject: '物理', difficulty: 3, content: '质量 2 kg 的物体在地球表面所受重力约为？（g 取 10 N/kg）', options: ['20 N', '2 N', '10 N', '200 N'], answer: 0, explanation: 'G = mg = 2 × 10 = 20 N。' },
+  { subject: '物理', difficulty: 3, content: '额定电压 220 V、额定功率 100 W 的灯泡正常工作 10 小时耗电？', options: ['1 kW·h', '0.1 kW·h', '10 kW·h', '2 kW·h'], answer: 0, explanation: 'W = Pt = 0.1 kW × 10 h = 1 kW·h（1 度电）。' },
+
+  // 数学
+  { subject: '数学', difficulty: 1, content: '|-5| 的值是？', options: ['5', '-5', '±5', '1/5'], answer: 0, explanation: '绝对值表示到原点的距离，|-5| = 5。' },
+  { subject: '数学', difficulty: 1, content: '直角三角形两直角边为 3 和 4，斜边为？', options: ['5', '6', '7', '√7'], answer: 0, explanation: '勾股定理：3² + 4² = 5²，斜边为 5。' },
+  { subject: '数学', difficulty: 1, content: '0.25 写成分数是？', options: ['1/4', '1/2', '2/5', '1/5'], answer: 0, explanation: '0.25 = 25/100 = 1/4。' },
+  { subject: '数学', difficulty: 2, content: '方程 x² - 9 = 0 的解是？', options: ['x = ±3', 'x = 3', 'x = 9', 'x = ±9'], answer: 0, explanation: 'x² = 9，x = ±3，两解都要写。' },
+  { subject: '数学', difficulty: 2, content: '一次函数 y = -2x + 1 的图象不经过？', options: ['第三象限', '第一象限', '第二象限', '第四象限'], answer: 0, explanation: 'k = -2 < 0，b = 1 > 0，经过一、二、四象限，不经过第三象限。' },
+  { subject: '数学', difficulty: 2, content: '一组数据 2, 4, 6, 8 的平均数是？', options: ['5', '4', '6', '20'], answer: 0, explanation: '(2+4+6+8)/4 = 20/4 = 5。' },
+  { subject: '数学', difficulty: 3, content: 'sin 30° 的值是？', options: ['1/2', '√3/2', '√2/2', '1'], answer: 0, explanation: 'sin 30° = 1/2。' },
+  { subject: '数学', difficulty: 3, content: '半径为 3 的圆的面积是？', options: ['9π', '6π', '3π', '12π'], answer: 0, explanation: 'S = πr² = π × 9 = 9π。' },
+
+  // 生物
+  { subject: '生物', difficulty: 1, content: '绿色植物进行光合作用的主要场所是？', options: ['叶绿体', '线粒体', '细胞核', '液泡'], answer: 0, explanation: '光合作用在叶绿体中进行。' },
+  { subject: '生物', difficulty: 1, content: '人体的消化和吸收的主要场所是？', options: ['小肠', '胃', '大肠', '口腔'], answer: 0, explanation: '小肠长且内表面积大，是消化吸收的主要场所。' },
+  { subject: '生物', difficulty: 1, content: '细胞生命活动的控制中心是？', options: ['细胞核', '细胞膜', '细胞质', '细胞壁'], answer: 0, explanation: '细胞核含遗传物质，是细胞生命活动的控制中心。' },
+  { subject: '生物', difficulty: 2, content: '血液中运输氧气的细胞是？', options: ['红细胞', '白细胞', '血小板', '血浆细胞'], answer: 0, explanation: '红细胞含血红蛋白，负责运输氧气。' },
+  { subject: '生物', difficulty: 2, content: '生态系统中生产者主要是？', options: ['绿色植物', '动物', '细菌', '真菌'], answer: 0, explanation: '绿色植物通过光合作用制造有机物，是生产者。' },
+  { subject: '生物', difficulty: 2, content: 'DNA 主要存在于细胞的？', options: ['细胞核', '核糖体', '细胞膜', '液泡'], answer: 0, explanation: '真核细胞的 DNA 主要分布在细胞核中。' },
+  { subject: '生物', difficulty: 3, content: '光合作用释放的氧气来源于？', options: ['水的光解', '二氧化碳', '葡萄糖', '空气'], answer: 0, explanation: '光反应中水被光解产生氧气。' },
+  { subject: '生物', difficulty: 3, content: '一对相对性状的杂交实验中，F1 自交后代性状分离比约为？', options: ['3:1', '1:1', '9:3:3:1', '2:2'], answer: 0, explanation: '孟德尔分离定律：F1（Aa）自交，F2 显性:隐性 ≈ 3:1。' },
+
+  // 语文
+  { subject: '语文', difficulty: 1, content: '"落霞与孤鹜齐飞，秋水共长天一色"出自？', options: ['《滕王阁序》', '《岳阳楼记》', '《醉翁亭记》', '《赤壁赋》'], answer: 0, explanation: '王勃《滕王阁序》中的名句。' },
+  { subject: '语文', difficulty: 1, content: '《红楼梦》的作者是？', options: ['曹雪芹', '罗贯中', '吴承恩', '施耐庵'], answer: 0, explanation: '《红楼梦》前八十回作者为曹雪芹。' },
+  { subject: '语文', difficulty: 2, content: '下列词语中没有错别字的是？', options: ['迫不及待', '迫不急待', '一发千钧', '世外桃园'], answer: 0, explanation: '"迫不急待"应为"迫不及待"，"世外桃园"应为"世外桃源"。' },
+  { subject: '语文', difficulty: 2, content: '"感时花溅泪，恨别鸟惊心"运用了？', options: ['拟人', '比喻', '夸张', '排比'], answer: 0, explanation: '赋予花、鸟以人的情感，是拟人（移情于物）。' },
+  { subject: '语文', difficulty: 3, content: '"但愿人长久，千里共婵娟"中"婵娟"指？', options: ['月亮', '美女', '嫦娥', '星星'], answer: 0, explanation: '苏轼借婵娟（月亮）表达对弟弟的思念。' },
+
+  // 历史
+  { subject: '历史', difficulty: 1, content: '中国历史上第一个王朝是？', options: ['夏朝', '商朝', '周朝', '秦朝'], answer: 0, explanation: '约公元前 2070 年禹建立夏朝。' },
+  { subject: '历史', difficulty: 1, content: '四大发明中用于航海的是？', options: ['指南针', '造纸术', '火药', '印刷术'], answer: 0, explanation: '指南针应用于航海，大幅推动远洋航行。' },
+  { subject: '历史', difficulty: 2, content: '丝绸之路最早开辟于？', options: ['西汉', '东汉', '唐朝', '宋朝'], answer: 0, explanation: '西汉张骞两次出使西域，开辟了丝绸之路。' },
+  { subject: '历史', difficulty: 2, content: '"贞观之治"出现在哪个朝代？', options: ['唐朝', '汉朝', '宋朝', '明朝'], answer: 0, explanation: '唐太宗李世民年号贞观，其统治时期被誉为贞观之治。' },
+  { subject: '历史', difficulty: 3, content: '第一次世界大战爆发的导火索是？', options: ['萨拉热窝事件', '凡尔登战役', '慕尼黑阴谋', '九一八事变'], answer: 0, explanation: '1914 年萨拉热窝事件成为一战导火索。' },
+
+  // 英语
+  { subject: '英语', difficulty: 1, content: 'Choose the correct form: She ___ to school every day.', options: ['goes', 'go', 'going', 'gone'], answer: 0, explanation: '主语第三人称单数，一般现在时动词加 -es。' },
+  { subject: '英语', difficulty: 1, content: '"图书馆"的英文是？', options: ['library', 'laboratory', 'litter', 'liter'], answer: 0, explanation: 'library 是图书馆。' },
+  { subject: '英语', difficulty: 2, content: 'I have two ___ in my pencil box.', options: ['pens', 'pen', 'a pen', 'penes'], answer: 0, explanation: '数词 two 后接可数名词复数 pens。' },
+  { subject: '英语', difficulty: 2, content: 'The film ___ by millions of people since it came out.', options: ['has been watched', 'watched', 'was watching', 'is watching'], answer: 0, explanation: 'since 引导时间状语用现在完成时，且电影被观看，用被动。' },
+  { subject: '英语', difficulty: 3, content: 'If I ___ you, I would take the job.', options: ['were', 'am', 'be', 'will be'], answer: 0, explanation: '虚拟语气中 be 动词统一用 were。' },
 ]
 
 const DEMO_QUESTIONS = [
@@ -393,6 +466,7 @@ function renderScores() {
     els.score[i].textContent = shadow ? state.shadowScore : p.score
     els.streak[i].textContent = p.streak
     els.player[i].classList.toggle('active', state.active === i)
+    els.player[i].classList.toggle('on-fire', p.streak >= 3)
     els.buzz[i].disabled = state.phase !== 'buzzing' || (state.mode === 'challenge' && i === 1)
   })
 }
@@ -647,6 +721,14 @@ async function answer(index) {
       state.lastMain = { player, picked: index, gained: 10 + bonus }
     }
     beep(1046, 0.12, 'triangle', 0.05)
+    // 连对音效：streak 越高音调越高 + 短琶音，营造「连击感」
+    if (!isSteal && state.players[player].streak >= 2) {
+      const streak = state.players[player].streak
+      const pitch = Math.min(1568, 1046 * (1 + streak * 0.06))
+      beep(pitch, 0.08, 'triangle', 0.04)
+      setTimeout(beep, 90, pitch * 1.25, 0.08, 'triangle', 0.04)
+      if (streak >= 3) setTimeout(beep, 180, pitch * 1.5, 0.12, 'triangle', 0.05)
+    }
     renderScores()
     await revealAnswer()
     return

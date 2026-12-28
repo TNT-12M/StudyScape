@@ -18,6 +18,7 @@
 - 本地偏好：昵称、回合数、每题时间、音效开关会记在浏览器里，下次打开自动恢复。
 - 站内 PK 页可从 StudyScape 题库按学科/学段/难度取单选题（`game_pk_questions`）；取题响应不含答案，浏览器通过短期会话调用 `game_pk_answer` 判题，比赛结束后再由 `game_pk_finish` 返回已作答题目的答案与解析。也可切回内置示例题。
 - 待填：更多题型（多选/填空）与结果上报。
+- 内置题库：`QUESTIONS` 数组已预置 50 道多学科题（化学/物理/数学/生物/语文/历史/英语，难度 1-3），站内题库模式仍是首选。
 
 ## 2. 化学小岛（Vue + 后端进度）
 
@@ -29,7 +30,7 @@
   - `game_progress(user_id, game_key, node_key, level, status, score, best_score, attempts, cleared_at)`，唯一键 `(user_id, game_key, node_key, level)`
   - `game_checkins(user_id, game_key, checkin_date, points_awarded)`，唯一键保证一天一次
 - 六个节点（元素森林、周期表灯塔、反应峡谷、实验码头、摩尔海滩、原子山峰），每站 3 关；上一站至少通关 1 关才解锁下一站。
-- 题目配置：`chemistry-island.vue` 里的 `NODE_QUESTIONS`，key 为 `节点key:关卡`，已内置六个站点基础关的示例题（每站至少 2 题），填入更多题目即可扩展。
+- 题目配置：双通道。优先从 StudyScape 题库后端取题（`game_island_questions` 按站点主题关键词过滤 + 难度分层随机抽取，答案不下发、服务端 `game_island_answer` 判题，防作弊）；题库不可用时降级本地 `NODE_QUESTIONS` 题池（18 关共 110 题，每关随机抽 6 题）。
 - 玩法细节：每局 3 颗爱心，答错扣 1 颗；连对显示 combo；关卡按成绩给星（60/80/100 → 1/2/3 星），结算页有最高连对与逐题回顾。
 - 实时进度：每答一题就调用 `game_island_save_progress`（状态 `playing`），结算时按得分 ≥60 记为 `cleared`；`best_score` 只升不降。
 - 打卡：每天一次，奖励积分来自 `platform.island_checkin_points`（默认 5），写入 `point_logs`。
