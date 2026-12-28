@@ -13,79 +13,21 @@
         <span>学习的新境界</span>
       </div>
       <nav class="user-menu" aria-label="用户导航">
-        <div class="nav-section">
-          学习
-        </div>
-        <RouterLink to="/app" exact-active-class="is-active">
-          <span class="nav-icon">🏠</span><span class="nav-text">学习首页</span>
-        </RouterLink>
-        <RouterLink to="/app/study-today" active-class="is-active">
-          <span class="nav-icon">🧭</span><span class="nav-text">今日学习台</span>
-        </RouterLink>
-        <RouterLink to="/app/practice" active-class="is-active">
-          <span class="nav-icon">✏️</span><span class="nav-text">在线刷题</span>
-        </RouterLink>
-        <RouterLink to="/app/knowledge" active-class="is-active">
-          <span class="nav-icon">🧠</span><span class="nav-text">知识点学习</span>
-        </RouterLink>
-        <RouterLink to="/app/courses" active-class="is-active">
-          <span class="nav-icon">🎓</span><span class="nav-text">课程中心</span>
-        </RouterLink>
-        <RouterLink to="/app/papers" active-class="is-active">
-          <span class="nav-icon">📝</span><span class="nav-text">在线考试</span>
-        </RouterLink>
-
-        <div class="nav-section">
-          资源
-        </div>
-        <RouterLink to="/app/materials" active-class="is-active">
-          <span class="nav-icon">📁</span><span class="nav-text">资料中心</span>
-        </RouterLink>
-        <RouterLink to="/app/material-requests" active-class="is-active">
-          <span class="nav-icon">🎯</span><span class="nav-text">资料需求</span>
-        </RouterLink>
-        <RouterLink to="/app/questions" active-class="is-active">
-          <span class="nav-icon">📚</span><span class="nav-text">题库浏览</span>
-        </RouterLink>
-        <RouterLink to="/app/writing" active-class="is-active">
-          <span class="nav-icon">✍️</span><span class="nav-text">作文素材</span>
-        </RouterLink>
-
-        <div class="nav-section">
-          社区
-        </div>
-        <RouterLink to="/app/community" active-class="is-active">
-          <span class="nav-icon">💬</span><span class="nav-text">问答社区</span>
-        </RouterLink>
-        <RouterLink to="/app/community/messages" active-class="is-active">
-          <span class="nav-icon">✉️</span><span class="nav-text">私信</span>
-          <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
-        </RouterLink>
-        <RouterLink to="/app/games" active-class="is-active">
-          <span class="nav-icon">🎮</span><span class="nav-text">学习小游戏</span>
-        </RouterLink>
-
-        <div class="nav-section">
-          我的
-        </div>
-        <RouterLink to="/app/vip" active-class="is-active">
-          <span class="nav-icon">✨</span><span class="nav-text">VIP 中心</span>
-        </RouterLink>
-        <RouterLink v-if="platform.activityEnabled" to="/app/activity" active-class="is-active">
-          <span class="nav-icon">🎂</span><span class="nav-text">一周岁活动</span>
-        </RouterLink>
-        <RouterLink to="/app/uploads" active-class="is-active">
-          <span class="nav-icon">📤</span><span class="nav-text">我的上传</span>
-        </RouterLink>
-        <RouterLink to="/app/feedback" active-class="is-active">
-          <span class="nav-icon">💡</span><span class="nav-text">开发者反馈</span>
-        </RouterLink>
-        <RouterLink to="/app/about" active-class="is-active">
-          <span class="nav-icon">🤝</span><span class="nav-text">加入学境</span>
-        </RouterLink>
-        <RouterLink v-if="session.isAdmin" to="/StudyScape" active-class="is-active">
-          <span class="nav-icon">⚙️</span><span class="nav-text">管理后台</span>
-        </RouterLink>
+        <template v-for="group in navGroups" :key="group.title">
+          <div class="nav-section">
+            {{ group.title }}
+          </div>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.to"
+            :to="item.to"
+            :active-class="item.exact ? undefined : 'is-active'"
+            :exact-active-class="item.exact ? 'is-active' : undefined"
+          >
+            <span class="nav-icon">{{ item.icon }}</span><span class="nav-text">{{ item.label }}</span>
+            <n-badge v-if="item.pmBadge && pmUnread" :value="pmUnread" :max="99" />
+          </RouterLink>
+        </template>
       </nav>
     </aside>
 
@@ -94,32 +36,26 @@
       <!-- 顶部 navbar（desktop + mobile 共用，但内容不同） -->
       <header v-if="!isMobile" class="user-header">
         <div class="user-page-title">
-          学习中心
+          {{ currentTitle }}
         </div>
         <div class="user-actions">
-          <n-popover trigger="click" placement="bottom-end" @update:show="v => v && loadNotifications()">
+          <n-popover trigger="click" placement="bottom-end" @update:show="v => v && loadNotifications(true)">
             <template #trigger>
-              <n-badge :value="unreadCount" :max="99">
+              <n-badge :value="unreadCount" :max="99" :show="unreadCount > 0">
                 <n-button quaternary size="small">
                   通知
                 </n-button>
               </n-badge>
             </template>
-            <n-space vertical style="max-width:340px">
-              <n-text v-if="!notifications.length" depth="3">
-                暂无通知
-              </n-text>
-              <div v-else class="notify-list-wrap">
-                <n-list size="small">
-                  <n-list-item v-for="item in notifications" :key="item.id">
-                    <n-thing :title="item.title" :description="item.body" />
-                  </n-list-item>
-                </n-list>
-              </div>
-              <n-button v-if="unreadCount" size="small" @click="readNotifications">
-                全部标记已读
-              </n-button>
-            </n-space>
+            <NotificationPanel
+              :items="notifications"
+              :unread-count="unreadCount"
+              :loading="notificationLoading"
+              :has-more="notificationHasMore"
+              @load-more="loadNotifications(false)"
+              @mark-read="readNotifications"
+              @mark-all-read="readNotifications()"
+            />
           </n-popover>
           <ThemeModeSwitch />
           <SessionProfileLink to="/app/profile" />
@@ -158,25 +94,18 @@
 
       <!-- ============ MOBILE: 底部 tab bar ============ -->
       <nav v-if="isMobile" class="mobile-tabbar">
-        <RouterLink to="/app" exact-active-class="is-active" class="mobile-tab-item">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
-          <span>首页</span>
-        </RouterLink>
-        <RouterLink to="/app/practice" active-class="is-active" class="mobile-tab-item">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-          <span>刷题</span>
-        </RouterLink>
-        <RouterLink to="/app/papers" active-class="is-active" class="mobile-tab-item">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="16" y2="17" /></svg>
-          <span>考试</span>
-        </RouterLink>
-        <RouterLink to="/app/materials" active-class="is-active" class="mobile-tab-item">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
-          <span>资料</span>
-        </RouterLink>
-        <RouterLink to="/app/profile" active-class="is-active" class="mobile-tab-item">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-          <span>我的</span>
+        <RouterLink
+          v-for="tab in mobileTabItems"
+          :key="tab.to"
+          :to="tab.to"
+          :active-class="tab.exact ? undefined : 'is-active'"
+          :exact-active-class="tab.exact ? 'is-active' : undefined"
+          class="mobile-tab-item"
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path v-for="d in tabIconPaths[tab.icon]" :key="d" :d="d" />
+          </svg>
+          <span>{{ tab.label }}</span>
         </RouterLink>
       </nav>
     </section>
@@ -193,78 +122,22 @@
           </div>
         </template>
         <div class="mobile-drawer-menu">
-          <div class="drawer-section-title">
-            学习
-          </div>
-          <RouterLink to="/app" exact-active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🏠</span> 学习首页
-          </RouterLink>
-          <RouterLink to="/app/study-today" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🧭</span> 今日学习台
-          </RouterLink>
-          <RouterLink to="/app/practice" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>✏️</span> 在线刷题
-          </RouterLink>
-          <RouterLink to="/app/knowledge" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🧠</span> 知识点学习
-          </RouterLink>
-          <RouterLink to="/app/courses" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🎓</span> 课程中心
-          </RouterLink>
-          <RouterLink to="/app/papers" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>📝</span> 在线考试
-          </RouterLink>
-          <RouterLink to="/app/questions" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>📚</span> 题库浏览
-          </RouterLink>
-
-          <div class="drawer-section-title">
-            资源
-          </div>
-          <RouterLink to="/app/materials" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>📁</span> 资料中心
-          </RouterLink>
-          <RouterLink to="/app/material-requests" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🎯</span> 资料需求
-          </RouterLink>
-
-          <div class="drawer-section-title">
-            我的
-          </div>
-          <RouterLink to="/app/attempts" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>📊</span> 我的作答
-          </RouterLink>
-          <RouterLink to="/app/profile" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>👤</span> 个人资料
-          </RouterLink>
-          <RouterLink to="/app/vip" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>✨</span> VIP 中心
-          </RouterLink>
-          <RouterLink v-if="platform.activityEnabled" to="/app/activity" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🎂</span> 一周岁活动
-          </RouterLink>
-          <RouterLink to="/app/uploads" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>📤</span> 我的上传
-          </RouterLink>
-          <RouterLink to="/app/writing" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>📝</span> 作文素材
-          </RouterLink>
-          <RouterLink to="/app/community" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>💬</span> 问答社区
-          </RouterLink>
-          <RouterLink to="/app/games" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🎮</span> 学习小游戏
-          </RouterLink>
-          <RouterLink to="/app/community/messages" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>✉️</span> 私信
-            <n-badge v-if="pmUnread" :value="pmUnread" :max="99" />
-          </RouterLink>
-          <RouterLink to="/app/feedback" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>💬</span> 开发者反馈
-          </RouterLink>
-          <RouterLink to="/app/about" active-class="is-active" @click="mobileDrawerShow = false">
-            <span>🤝</span> 加入学境
-          </RouterLink>
+          <template v-for="group in navGroups" :key="group.title">
+            <div class="drawer-section-title">
+              {{ group.title }}
+            </div>
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.to"
+              :to="item.to"
+              :active-class="item.exact ? undefined : 'is-active'"
+              :exact-active-class="item.exact ? 'is-active' : undefined"
+              @click="mobileDrawerShow = false"
+            >
+              <span>{{ item.icon }}</span> {{ item.label }}
+              <n-badge v-if="item.pmBadge && pmUnread" :value="pmUnread" :max="99" />
+            </RouterLink>
+          </template>
 
           <div class="drawer-section-title">
             外观
@@ -274,9 +147,6 @@
             <ThemeModeSwitch />
           </div>
 
-          <RouterLink v-if="session.isAdmin" to="/StudyScape" class="drawer-admin-link" @click="mobileDrawerShow = false">
-            <span>⚙️</span> 管理后台
-          </RouterLink>
           <button class="drawer-logout" @click="logout">
             🚪 退出登录
           </button>
@@ -285,24 +155,28 @@
     </n-drawer>
 
     <!-- ============ MOBILE: 通知抽屉 ============ -->
-    <n-drawer v-if="isMobile" v-model:show="mobileShowNotifications" :width="320" placement="right">
+    <n-drawer
+      v-if="isMobile"
+      v-model:show="mobileShowNotifications"
+      :width="340"
+      placement="right"
+      @update:show="v => v && loadNotifications(true)"
+    >
       <n-drawer-content>
         <template #header>
           <div class="mobile-notify-header">
             <span>通知</span>
-            <n-button v-if="unreadCount" size="small" @click="readNotifications">
-              全部已读
-            </n-button>
           </div>
         </template>
-        <div v-if="!notifications.length" class="mobile-notify-empty">
-          暂无通知
-        </div>
-        <n-list v-else>
-          <n-list-item v-for="item in notifications" :key="item.id">
-            <n-thing :title="item.title" :description="item.body" />
-          </n-list-item>
-        </n-list>
+        <NotificationPanel
+          :items="notifications"
+          :unread-count="unreadCount"
+          :loading="notificationLoading"
+          :has-more="notificationHasMore"
+          @load-more="loadNotifications(false)"
+          @mark-read="readNotifications"
+          @mark-all-read="readNotifications()"
+        />
       </n-drawer-content>
     </n-drawer>
   </div>
@@ -318,6 +192,8 @@ import { useIsMobile } from '@/composables/useIsMobile'
 import { SessionProfileLink } from '@/layouts/components'
 import { usePlatformStore, usePrefsStore, useSessionStore } from '@/store'
 import FirstLoginGuide from '@/views/user/components/FirstLoginGuide.vue'
+import NotificationPanel from './components/NotificationPanel.vue'
+import { mobileTabItems, resolveUserRouteTitle, visibleNavGroups } from './nav'
 
 const { isMobile, isTablet } = useIsMobile()
 const route = useRoute()
@@ -328,10 +204,23 @@ const platform = usePlatformStore()
 
 const notifications = ref([])
 const unreadCount = ref(0)
+const notificationPage = ref(1)
+const notificationHasMore = ref(false)
+const notificationLoading = ref(false)
 const mobileDrawerShow = ref(false)
 const mobileShowNotifications = ref(false)
 const pmUnread = ref(0)
 let pmTimer
+
+const navGroups = computed(() => visibleNavGroups(platform, session))
+const tabIconPaths = {
+  home: ['M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z', 'M9 22V12h6v10'],
+  compass: ['M12 2a10 10 0 100 20 10 10 0 000-20z', 'M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z'],
+  edit: ['M12 20h9', 'M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z'],
+  paper: ['M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z', 'M14 2v6h6', 'M8 13h8', 'M8 17h8'],
+  folder: ['M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z'],
+  user: ['M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2', 'M12 7a4 4 0 100 8 4 4 0 000-8z'],
+}
 
 async function loadPmUnread() {
   if (!session.isAuthenticated)
@@ -343,67 +232,71 @@ async function loadPmUnread() {
   catch { /* 未登录或网络失败时忽略 */ }
 }
 
-async function loadNotifications() {
+const NOTIFICATION_PAGE_SIZE = 10
+const notificationRoutes = {
+  points: '/app/vip',
+  vip: '/app/vip',
+  wallpaper: '/app/profile',
+  upload: '/app/uploads',
+  community: '/app/community',
+  feedback_reply: '/app/feedback',
+  knowledge_explanation: '/app/knowledge',
+}
+
+async function loadNotifications(reset = true) {
+  if (notificationLoading.value)
+    return
+  notificationLoading.value = true
   try {
-    const result = await phpNotificationApi.list({ page: 1, page_size: 10 })
-    notifications.value = result.data?.items || []
+    const page = reset ? 1 : notificationPage.value + 1
+    const result = await phpNotificationApi.list({ page, page_size: NOTIFICATION_PAGE_SIZE })
+    const items = result.data?.items || []
+    notifications.value = reset ? items : [...notifications.value, ...items]
     unreadCount.value = Number(result.data?.unread_count || 0)
+    notificationPage.value = page
+    notificationHasMore.value = items.length >= NOTIFICATION_PAGE_SIZE
   }
   catch { /* 通知失败不阻断 */ }
-}
-async function readNotifications() {
-  await phpNotificationApi.markRead()
-  await loadNotifications()
+  finally {
+    notificationLoading.value = false
+  }
 }
 
-// 移动端顶部标题动态显示
-const routeTitleMap = {
-  '/app': '学习首页',
-  '/app/practice': '在线刷题',
-  '/app/knowledge': '知识点学习',
-  '/app/courses': '课程中心',
-  '/app/knowledge/notes': '我的笔记',
-  '/app/knowledge/wrong': '错题回顾',
-  '/app/papers': '在线考试',
-  '/app/materials': '资料中心',
-  '/app/material-requests': '资料需求',
-  '/app/questions': '题库浏览',
-  '/app/feedback': '开发者反馈',
-  '/app/about': '加入学境',
-  '/app/profile': '个人资料',
-  '/app/attempts': '我的作答',
-  '/app/vip': 'VIP 中心',
-  '/app/activity': '一周岁活动',
-  '/app/uploads': '我的上传',
-  '/app/writing': '作文素材',
-  '/app/community': '问答社区',
-  '/app/games': '学习小游戏',
+function notificationRoute(item) {
+  if (item.type === 'activity')
+    return platform.activityEnabled ? '/app/activity' : ''
+  return notificationRoutes[item.type] || ''
 }
-const currentTitle = computed(() => {
-  const path = route.path
-  if (route.name === 'practice-run')
-    return '答题中'
-  if (path.startsWith('/app/knowledge/'))
-    return routeTitleMap[path] || '知识点详情'
-  if (path.startsWith('/app/courses/'))
-    return '课程详情'
-  if (path.startsWith('/app/community/messages'))
-    return '私信'
-  if (path.startsWith('/app/community/user/'))
-    return '用户主页'
-  if (path.startsWith('/app/community/'))
-    return '帖子详情'
-  if (path.startsWith('/app/games/'))
-    return path.startsWith('/app/games/pk') ? 'PK 擂台赛' : '化学小岛'
-  if (path.startsWith('/app/paper/'))
-    return '考试中'
-  if (path.startsWith('/app/profile'))
-    return '个人资料'
-  return routeTitleMap[path] || '学习中心'
-})
+
+async function readNotifications(item) {
+  try {
+    await phpNotificationApi.markRead(item?.id, item?.related_id)
+    if (item) {
+      const target = notifications.value.find(n => n.id === item.id)
+      if (target)
+        target.read_at = new Date().toISOString()
+      if (!item.read_at)
+        unreadCount.value = Math.max(0, unreadCount.value - 1)
+      const path = notificationRoute(item)
+      if (path) {
+        mobileShowNotifications.value = false
+        router.push(path)
+      }
+    }
+    else {
+      await loadNotifications(true)
+    }
+  }
+  catch {
+    window.$message?.error('标记通知已读失败，请稍后重试')
+  }
+}
+
+// 桌面顶栏与移动端顶栏共用同一份标题映射
+const currentTitle = computed(() => resolveUserRouteTitle(route.path, route.name))
 
 onMounted(() => {
-  loadNotifications()
+  loadNotifications(true)
   prefs.load()
   platform.load()
   loadPmUnread()
@@ -631,6 +524,8 @@ async function logout() {
   text-decoration: none;
   font-size: 11px;
   padding: 6px 0;
+  min-width: 0;
+  white-space: nowrap;
   transition: color 0.15s;
 }
 .mobile-tab-item:hover {
@@ -685,8 +580,9 @@ async function logout() {
   background: var(--app-hover);
   color: rgb(var(--primary-color, 49, 108, 114));
 }
-.drawer-admin-link {
-  margin-top: 8px;
+.user-menu a :deep(.n-badge),
+.mobile-drawer-menu a :deep(.n-badge) {
+  margin-left: auto;
 }
 .drawer-theme-row {
   display: flex;
@@ -721,12 +617,6 @@ async function logout() {
   align-items: center;
   font-weight: 600;
 }
-.mobile-notify-empty {
-  color: var(--app-text-3);
-  text-align: center;
-  padding: 32px 0;
-}
-
 /* 页面切换动画 */
 .page-fade-enter-active,
 .page-fade-leave-active {
@@ -757,23 +647,5 @@ async function logout() {
   .user-content {
     padding: 20px 20px 36px;
   }
-}
-
-/* 通知列表滚动（桌面） */
-.notify-list-wrap {
-  max-height: 60vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-.notify-list-wrap :deep(.n-list-item) {
-  padding: 10px 4px;
-}
-.notify-list-wrap :deep(.n-thing-main) {
-  max-width: 300px;
-}
-.notify-list-wrap :deep(.n-thing-content) {
-  white-space: normal;
-  word-break: break-all;
-  font-size: 12px;
 }
 </style>
