@@ -20,6 +20,8 @@ export const phpAiApi = {
   create: data => phpAction('ai_conversation_create', data),
   remove: id => phpAction('ai_conversation_delete', { id }),
   chat: (data, options = {}) => phpStreamPost('ai_chat', data, options),
+  // AI 悬浮球规划助手（NDJSON：delta/card/action/done，登录即可用，不占答疑配额）
+  agentPlan: (data, options = {}) => phpStreamPost('ai_agent_plan', data, options),
 }
 
 export const phpAdminAiApi = {

@@ -111,6 +111,7 @@
     </section>
 
     <FirstLoginGuide />
+    <AiBall />
 
     <!-- ============ MOBILE: 汉堡抽屉（完整导航 + 用户菜单） ============ -->
     <n-drawer v-if="isMobile" v-model:show="mobileDrawerShow" :width="280" placement="left" :mask-closable="true">
@@ -187,6 +188,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { communityApi } from '@/api/community'
 import { phpNotificationApi } from '@/api/php-modules'
+import AiBall from '@/components/ai-ball/AiBall.vue'
 import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { SessionProfileLink } from '@/layouts/components'
