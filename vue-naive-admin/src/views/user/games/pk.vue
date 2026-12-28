@@ -34,6 +34,15 @@
         <n-tag v-if="challengeInfo" size="small" type="success">
           {{ challengeInfo }}
         </n-tag>
+        <n-tag v-if="challengeStats.attempts" size="small" type="info">
+          已有 {{ challengeStats.attempts }} 人挑战 · 最高 {{ challengeStats.best_score }} 分
+        </n-tag>
+        <n-tag v-if="challengeStats.my_best !== null" size="small" type="warning">
+          我的最佳 {{ challengeStats.my_best }} 分 · 第 {{ challengeStats.my_rank }} 名
+        </n-tag>
+        <n-tag v-if="challengeResult" size="small" type="success">
+          {{ challengeResult }}
+        </n-tag>
       </n-space>
 
       <n-space wrap align="center" style="margin-bottom:12px">
@@ -65,7 +74,7 @@
           <template #header-extra>
             <n-space align="center" size="small">
               <n-tag v-if="pkRank" size="small" type="warning">
-                全站第 {{ pkRank }} 名
+                {{ pkRange === 'week' ? '本周' : '全站' }}第 {{ pkRank }} 名
               </n-tag>
               <n-button size="tiny" :loading="statsLoading" @click="loadStats">
                 刷新
@@ -117,6 +126,16 @@
       </n-gi>
       <n-gi>
         <n-card title="PK 排行榜" :bordered="false">
+          <template #header-extra>
+            <n-radio-group v-model:value="pkRange" size="small" @update:value="loadStats">
+              <n-radio-button value="all">
+                总榜
+              </n-radio-button>
+              <n-radio-button value="week">
+                本周
+              </n-radio-button>
+            </n-radio-group>
+          </template>
           <n-list v-if="pkBoard.length" size="small">
             <n-list-item v-for="(row, i) in pkBoard" :key="row.user_id">
               <n-space align="center" size="small" style="width:100%">
@@ -167,6 +186,10 @@ const pendingChallenge = ref(null)
 const statsLoading = ref(false)
 const pkRank = ref(0)
 const pkBoard = ref([])
+const pkRange = ref('all')
+const challengeToken = ref('')
+const challengeResult = ref('')
+const challengeStats = reactive({ attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
 const stats = reactive({ games: 0, wins: 0, draws: 0, losses: 0, best_score: 0, avg_score: 0, sprint_best: 0, recent: [] })
 
 const modeNames = { local: '双人同屏', ai: '人机对战', challenge: '好友挑战', sprint: '限时冲刺' }
@@ -276,13 +299,26 @@ async function copyChallenge() {
 async function loadStats() {
   statsLoading.value = true
   try {
-    const res = await gameApi.pkStats()
+    const res = await gameApi.pkStats({ range: pkRange.value })
     Object.assign(stats, res.data?.stats || {})
     pkBoard.value = res.data?.leaderboard || []
     pkRank.value = Number(res.data?.my_rank || 0)
   }
   catch { /* 未登录或接口失败时保持默认 */ }
   finally { statsLoading.value = false }
+}
+
+async function submitChallengeResult(score) {
+  if (!challengeToken.value)
+    return
+  try {
+    const res = await gameApi.pkChallengeSubmit({ token: challengeToken.value, score })
+    Object.assign(challengeStats, res.data?.stats || {})
+    challengeResult.value = res.data?.beat_creator
+      ? `🎉 超过了发起人（最佳 ${challengeStats.my_best} 分）`
+      : `本次第 ${challengeStats.my_rank} 名（最佳 ${challengeStats.my_best} 分）`
+  }
+  catch { /* 挑战回执失败不打断结算 */ }
 }
 
 async function submitPkResult(data) {
@@ -303,6 +339,8 @@ async function submitPkResult(data) {
     pkRank.value = Number(res.data?.my_rank || 0)
   }
   catch { /* 战绩上报失败不打断游戏体验 */ }
+  if (data.mode === 'challenge')
+    await submitChallengeResult(myScore)
 }
 
 async function onMessage(event) {
@@ -372,6 +410,9 @@ onMounted(async () => {
         throw new Error('empty')
       pendingChallenge.value = data
       mode.value = 'challenge'
+      challengeToken.value = shortToken
+      Object.assign(challengeStats, res.data?.stats || { attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
+      challengeResult.value = ''
       challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
     }
     catch (e) {

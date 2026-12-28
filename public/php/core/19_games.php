@@ -96,6 +96,18 @@ _runOnce($db, 47, 'PK 擂台赛：战绩上报与排行榜', function () use ($d
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_results_score ON game_pk_results(score DESC, created_at DESC)');
 });
 
+_runOnce($db, 48, 'PK 好友挑战：回执成绩与挑战榜', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_pk_challenge_results (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        challenge_token TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        score INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_challenge_results_token ON game_pk_challenge_results(challenge_token, score DESC)');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_challenge_results_user ON game_pk_challenge_results(challenge_token, user_id)');
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
@@ -185,18 +197,22 @@ function gamePkUserStats($db, int $uid): array {
     ];
 }
 
-// PK 全站榜：最高分 → 胜场 → 场次
-function gamePkLeaderboard($db, int $limit = 20): array {
+// PK 全站榜：最高分 → 胜场 → 场次；range=week 只统计近 7 天
+function gamePkLeaderboard($db, int $limit = 20, string $range = 'all'): array {
     $limit = max(1, min(100, $limit));
+    $weekly = $range === 'week';
+    $where = $weekly ? 'WHERE r.created_at>=?' : '';
+    $args = $weekly ? [gmdate('Y-m-d H:i:s', time() - 6 * 86400), $limit] : [$limit];
     $rows = dbFetchAll($db, "SELECT r.user_id, u.username, u.nickname, u.avatar,
             MAX(r.score) AS best_score,
             SUM(CASE WHEN r.result='win' THEN 1 ELSE 0 END) AS wins,
             COUNT(*) AS games,
             MAX(CASE WHEN r.mode='sprint' THEN r.score ELSE 0 END) AS sprint_best
         FROM game_pk_results r JOIN users u ON u.id=r.user_id
+        {$where}
         GROUP BY r.user_id
         ORDER BY best_score DESC, wins DESC, games DESC, r.user_id ASC
-        LIMIT ?", [$limit]);
+        LIMIT ?", $args);
     foreach ($rows as &$r) {
         $r['user_id'] = (int)$r['user_id'];
         $r['best_score'] = (int)$r['best_score'];
@@ -248,17 +264,24 @@ function gameIslandAggregate($db, int $uid): array {
 }
 
 // 小岛榜单：先按通关数，再按最好成绩，再按打卡次数
-function gameIslandLeaderboard($db, int $limit = 20): array {
+function gameIslandLeaderboard($db, int $limit = 20, string $range = 'all'): array {
     $limit = max(1, min(100, $limit));
+    $weekly = $range === 'week';
+    $weekStart = (new DateTimeImmutable('today', new DateTimeZone('Asia/Shanghai')))->modify('-6 days')->format('Y-m-d');
+    $cutoff = gmdate('Y-m-d H:i:s', time() - 6 * 86400);
+    $checkinSql = "SELECT COUNT(*) FROM game_checkins c WHERE c.user_id=p.user_id AND c.game_key='island'"
+        . ($weekly ? ' AND c.checkin_date>=?' : '');
+    $where = "p.game_key='island' AND p.status='cleared'" . ($weekly ? ' AND p.updated_at>=?' : '');
+    $args = $weekly ? [$weekStart, $cutoff, $limit] : [$limit];
     $rows = dbFetchAll($db, "SELECT p.user_id, u.username, u.nickname, u.avatar,
             COUNT(*) AS cleared,
             COALESCE(SUM(p.best_score),0) AS score,
-            (SELECT COUNT(*) FROM game_checkins c WHERE c.user_id=p.user_id AND c.game_key='island') AS checkins
+            ({$checkinSql}) AS checkins
         FROM game_progress p JOIN users u ON u.id=p.user_id
-        WHERE p.game_key='island' AND p.status='cleared'
+        WHERE {$where}
         GROUP BY p.user_id
         ORDER BY cleared DESC, score DESC, checkins DESC, p.user_id ASC
-        LIMIT ?", [$limit]);
+        LIMIT ?", $args);
     foreach ($rows as &$r) {
         $r['user_id'] = (int)$r['user_id'];
         $r['cleared'] = (int)$r['cleared'];

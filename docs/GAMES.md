@@ -19,6 +19,8 @@
 - 本地偏好：昵称、回合数、每题时间、音效开关会记在浏览器里，下次打开自动恢复。
 - 站内 PK 页可从 StudyScape 题库按学科/学段/难度取单选题（`game_pk_questions`）；取题响应不含答案，浏览器通过短期会话调用 `game_pk_answer` 判题，比赛结束后再由 `game_pk_finish` 返回已作答题目的答案与解析。也可切回内置示例题。
 - 结果上报与榜单：每局结束 iframe 通过 `ss-pk-end` 把模式、双方得分、回合数、评级与结果回传父页面，`pk.vue` 调用 `game_pk_result_submit` 写入 `game_pk_results`（迁移 v47）；`game_pk_stats` 返回个人战绩（场次/胜平负/最高分/均分/冲刺最佳/最近 10 局）与全站 PK 榜（最高分 → 胜场 → 场次）。页面下方展示「我的 PK 战绩」与「PK 排行榜」。
+- 好友挑战回执：打开短链挑战时 `game_pk_challenge_get` 额外返回 `stats`（已挑战人数、全场最高分、我的最佳、我的名次）；挑战结束后 `pk.vue` 调 `game_pk_challenge_submit` 写入 `game_pk_challenge_results`（迁移 v48），页面顶部展示「已有 X 人挑战 · 最高 Y 分」「我的最佳 X 分 · 第 N 名」以及本次是否超过发起人。人数按去重用户计数，名次按每位挑战者的历史最佳分排名；过期挑战的旧回执在下次生成挑战链接时顺带清理。
+- 周榜切换：「PK 排行榜」与「我的 PK 战绩」支持「总榜 / 本周」切换（`game_pk_stats?range=week`），本周榜只统计近 7 天（`created_at` 在 7×24 小时内）的对局。
 - 待填：更多题型（多选/填空）。
 
 ## 2. 化学小岛（Vue + 后端进度）
@@ -32,30 +34,37 @@
   - `game_checkins(user_id, game_key, checkin_date, points_awarded)`，唯一键保证一天一次
   - `game_island_daily(user_id, challenge_date, score, best_score, attempts, points_awarded)`（迁移 v46），唯一键 `(user_id, challenge_date)`，记录每日岛主试炼成绩与达标积分
   - `game_pk_results(user_id, mode, score, opponent_score, rounds, seconds, result, grade)`（迁移 v47），记录每局 PK 结果，支撑个人战绩与全站 PK 榜
+  - `game_pk_challenge_results(challenge_token, user_id, score, created_at)`（迁移 v48），记录好友挑战的每次回执成绩，支撑挑战人数/最高分/我的名次统计
 - 六个节点（元素森林、周期表灯塔、反应峡谷、实验码头、摩尔海滩、原子山峰），每站 3 关；上一站至少通关 1 关才解锁下一站。
 - 题目配置：`chemistry-island.vue` 里的 `NODE_QUESTIONS`，key 为 `节点key:关卡`；已补齐六站 × 三关共 18 关、90 道题（每关 5 题，按基础关 / 进阶关 / 挑战关递进，均附解析），额外增补题目即可扩展。
 - 玩法扩展：
   - **每日岛主试炼**：按北京时间日期种子从 90 题中确定性抽取 5 道跨站题，全天题目固定；达标 60 分奖励 `platform.island_daily_points`（默认 10）积分，每日只发一次，并统计连续达标天数。`game_island_bootstrap` 返回当日 `daily` 摘要，`game_island_daily_leaderboard` 提供试炼榜（连续达标天数 → 累计达标天数 → 最好成绩），前端每日试炼卡内可打开「🏆 试炼榜」。
   - **闯关道具**：每关「🔍 排除两项 ×2」「🛡️ 护心盾 ×1（抵消一次答错扣心）」「⏭️ 换一题 ×1（从本站未用题中替换）」；每日试炼为排除两项 ×1 / 护心盾 ×1 / 换一题 ×1。
   - **站点知识速览**：`NODE_TIPS` 为六站各配一段考点提示，闯关前展示。
+  - **本地错题重练**：关卡、每日试炼中答错的题自动收进浏览器 `localStorage` 错题本（键 `ss-island-wrong-v1`，按题干去重，记录来源站点与关卡）；首页「📕 错题重练 · 本地错题本」卡片可开始重练（一次最多 20 题，可用排除两项 ×2 / 护心盾 ×1，不可换题），重练答对即自动移出，也支持一键清空；错题本纯本地存储，不上传服务端。
 - 玩法细节：每局 3 颗爱心，答错扣 1 颗；连对显示 combo；关卡按成绩给星（60/80/100 → 1/2/3 星），结算页有最高连对与逐题回顾。
 - 实时进度：每答一题就调用 `game_island_save_progress`（状态 `playing`），结算时按得分 ≥60 记为 `cleared`；`best_score` 只升不降。
 - 打卡：每天一次，奖励积分来自 `platform.island_checkin_points`（默认 5），写入 `point_logs`。
-- 榜单：按通关关卡数 → 最好成绩之和 → 打卡次数排序，返回前 20 与我的排名。
+- 榜单：按通关关卡数 → 最好成绩之和 → 打卡次数排序，返回前 20 与我的排名；支持「总榜 / 本周」切换（`game_island_leaderboard?range=week`，本周榜只统计近 7 天内的通关进度与打卡记录）。
 - 成就：登岛第一步、三星旅人、半岛之主、满星岛主、连续打卡 3/7 天、高分探索者，全部由现有进度实时计算，不额外存状态。
 - 打卡日历：近 14 天逐日标记，今日高亮。
 - 今日推荐：自动定位第一个未通关的已解锁关卡，一键跳转。
-- 接口：`game_island_bootstrap`、`game_island_leaderboard`、`game_island_daily_bootstrap`、`game_island_daily_leaderboard`、`game_pk_questions`、`game_pk_stats`（GET），`game_island_save_progress`、`game_island_checkin`、`game_island_daily_submit`、`game_pk_result_submit`、`game_pk_answer`、`game_pk_finish`（POST）。
+- 接口：`game_island_bootstrap`、`game_island_leaderboard`（支持 `range=all|week`）、`game_island_daily_bootstrap`、`game_island_daily_leaderboard`、`game_pk_questions`、`game_pk_stats`（支持 `range=all|week`）、`game_pk_challenge_get`（GET），`game_island_save_progress`、`game_island_checkin`、`game_island_daily_submit`、`game_pk_result_submit`、`game_pk_answer`、`game_pk_finish`、`game_pk_challenge_create`、`game_pk_challenge_submit`（POST）。
 
 ## 3. 验证
 
 `_gh/ss/games-e2e.ps1`（本地 PHP server 8099）：初始化、成就与打卡日历、解锁规则、保存进度、最好成绩不回退、按成绩给星、今日推荐、榜单、打卡发积分、重复打卡拒绝、GET 写操作拒绝、第二关通关、PK 题库取题与答案下标。当前 21/21 通过。
+
+第 4 轮（挑战回执 / 周榜 / 迁移 v48）另用 CLI 隔离库脚本验证 18 项：v48 建表、挑战创建与回执提交、人数去重（同一用户多次挑战不重复计人）、按用户最佳分排名、GET 调写操作拒绝、非法/过期 token 拒绝、PK 与小岛总榜/本周榜过滤（10 天前的旧记录只进总榜不进周榜）、非法 `range` 回退 `all`、每日试炼回归。前端经 ESLint、`npm run build` 与 jsdom 冒烟（PK 擂台赛）验证。
 
 ## 4. 已知边界
 
 - 目前都是单机/本地玩法，没有实时对战房间、匹配或 WebSocket；题库 PK 由服务端会话判题，但本地示例题仍在浏览器端判定。
 - 化学小岛题目是前端配置；后续可迁到后端题库并按知识点自动取题。
 - PK 擂台赛结果由客户端上报（`game_pk_result_submit` 仅做范围校验与胜平负推导），服务端不重放对局，榜单适合娱乐激励而非严格竞赛；题库模式判题仍由服务端会话完成，答案不会随取题响应下发。
+- 好友挑战回执（`game_pk_challenge_submit`）同样由客户端上报分数，仅做范围与限流校验，不能防止刷分；`attempts` 为去重挑战人数，回执次数不设上限（每用户 30 次/分钟）。
+- 周榜窗口：PK 周榜按 `created_at` 最近 7×24 小时计算（UTC 截止时间）；小岛周榜按北京时间最近 7 天（含今日）的通关更新时间与打卡日期计算，两者口径略有差异。
 - 补答/连击等规则在前端判定，刷新页面会丢当前局；小岛中途退出会保留已答进度但不会保留当前题目。
 - 小岛榜单是站内全站榜，暂未做赛季/班级维度。
 - 小岛与每日试炼成绩沿用「题目前端配置、后端只存结果」的信任模型，客户端可伪造分数；PK 题库模式仍由服务端会话判题。
+- 错题本只存在当前浏览器，换设备或清缓存会丢失，不做跨端同步。

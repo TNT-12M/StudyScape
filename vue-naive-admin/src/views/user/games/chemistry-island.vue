@@ -93,6 +93,32 @@
         </n-space>
       </n-card>
 
+      <n-card :bordered="false" class="wrong-card">
+        <n-space align="center" justify="space-between" wrap>
+          <div>
+            <div class="selected-name">
+              📕 错题重练 · 本地错题本
+            </div>
+            <div class="muted">
+              <template v-if="wrongList.length">
+                答错的题会自动收进这里，重练答对后自动移出 · 待复习 {{ wrongList.length }} 题
+              </template>
+              <template v-else>
+                答错的题会自动收进这里，重练答对后自动移出；当前没有待复习错题
+              </template>
+            </div>
+          </div>
+          <n-space align="center" size="small">
+            <n-button v-if="wrongList.length" size="tiny" quaternary @click="clearWrongList">
+              清空
+            </n-button>
+            <n-button type="info" size="small" :disabled="!wrongList.length" @click="startReview">
+              开始重练
+            </n-button>
+          </n-space>
+        </n-space>
+      </n-card>
+
       <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
         <n-gi>
           <n-card title="关卡挑战" :bordered="false">
@@ -154,25 +180,42 @@
         <n-gi>
           <n-card title="小岛榜单" :bordered="false">
             <template #header-extra>
-              <n-button size="small" :loading="loading" @click="load">
-                刷新
-              </n-button>
+              <n-space align="center" size="small">
+                <n-radio-group v-model:value="boardRange" size="small" @update:value="loadBoard">
+                  <n-radio-button value="all">
+                    总榜
+                  </n-radio-button>
+                  <n-radio-button value="week">
+                    本周
+                  </n-radio-button>
+                </n-radio-group>
+                <n-button size="small" :loading="loading" @click="load">
+                  刷新
+                </n-button>
+              </n-space>
             </template>
-            <n-list v-if="leaderboard.length" size="small">
-              <n-list-item v-for="(row, i) in leaderboard" :key="row.user_id">
-                <n-space align="center" style="width:100%">
-                  <span class="rank" :class="`rank-${i + 1}`">{{ i + 1 }}</span>
-                  <n-avatar round :size="26" :src="row.avatar">
-                    {{ (row.name || 'U').slice(0, 1) }}
-                  </n-avatar>
-                  <span class="board-name">{{ row.name }}</span>
-                  <span class="board-meta">通关 {{ row.cleared }} · {{ row.score }} 分 · 打卡 {{ row.checkins }}</span>
-                </n-space>
-              </n-list-item>
-            </n-list>
-            <n-empty v-else description="还没有人上榜，来当第一个岛主" />
+            <n-spin :show="boardLoading">
+              <n-list v-if="leaderboard.length" size="small">
+                <n-list-item v-for="(row, i) in leaderboard" :key="row.user_id">
+                  <n-space align="center" style="width:100%">
+                    <span class="rank" :class="`rank-${i + 1}`">{{ i + 1 }}</span>
+                    <n-avatar round :size="26" :src="row.avatar">
+                      {{ (row.name || 'U').slice(0, 1) }}
+                    </n-avatar>
+                    <span class="board-name">{{ row.name }}</span>
+                    <span class="board-meta">通关 {{ row.cleared }} · {{ row.score }} 分 · 打卡 {{ row.checkins }}</span>
+                  </n-space>
+                </n-list-item>
+              </n-list>
+              <n-empty v-else :description="boardRange === 'week' ? '本周还没有人上榜，来当第一个岛主' : '还没有人上榜，来当第一个岛主'" />
+            </n-spin>
             <div class="muted" style="margin-top:10px">
-              排名先按通关关卡数，再按最好成绩，最后按打卡次数。
+              <template v-if="boardRange === 'week'">
+                本周榜只统计近 7 天内的通关与打卡：{{ boardRank ? `我的本周排名第 ${boardRank} 名` : '我本周还未上榜' }}。
+              </template>
+              <template v-else>
+                排名先按通关关卡数，再按最好成绩，最后按打卡次数：{{ myRank ? `我的总榜排名第 ${myRank} 名` : '我暂未上榜' }}。
+              </template>
             </div>
           </n-card>
         </n-gi>
@@ -273,13 +316,21 @@
             {{ '★'.repeat(starsForScore(quiz.score)) }}{{ '☆'.repeat(3 - starsForScore(quiz.score)) }}
           </div>
           <n-tag :type="quiz.cleared ? 'success' : 'warning'" size="large">
-            {{ quiz.kind === 'daily' ? (quiz.cleared ? '试炼达标！' : '差一点，再来一次') : (quiz.cleared ? '关卡通过！' : '再试一次就能通过') }}
+            {{ resultTitle }}
           </n-tag>
           <p class="muted">
-            答对 {{ quiz.correctCount }} / {{ quiz.questions.length }} 题 · 最高连对 {{ quiz.maxCombo }} · 通过线 60 分
+            答对 {{ quiz.correctCount }} / {{ quiz.questions.length }} 题 · 最高连对 {{ quiz.maxCombo }}<template v-if="quiz.kind !== 'review'">
+              · 通过线 60 分
+            </template>
           </p>
           <n-alert v-if="quiz.kind === 'daily' && quiz.award > 0" type="success" :show-icon="false">
             ⚡ 每日试炼达标，获得 +{{ quiz.award }} 积分！
+          </n-alert>
+          <n-alert v-if="quiz.kind === 'review' && !wrongList.length" type="success" :show-icon="false">
+            🎉 错题本已清空，所有错题都已掌握！
+          </n-alert>
+          <n-alert v-else-if="quiz.kind === 'review'" type="info" :show-icon="false">
+            📕 错题本还剩 {{ wrongList.length }} 题，答对的题已自动移出。
           </n-alert>
           <n-collapse v-if="quiz.review.length" style="width:100%;text-align:left">
             <n-collapse-item title="查看本局题目回顾" name="review">
@@ -299,8 +350,8 @@
             <n-button @click="quiz.show = false">
               返回小岛
             </n-button>
-            <n-button type="primary" @click="quiz.kind === 'daily' ? startDaily() : startLevel(quiz.level)">
-              再挑战一次
+            <n-button type="primary" :disabled="quiz.kind === 'review' && !wrongList.length" @click="retryQuiz">
+              {{ quiz.kind === 'review' ? '继续重练' : '再挑战一次' }}
             </n-button>
           </n-space>
         </div>
@@ -500,12 +551,21 @@ const dailyLoading = ref(false)
 const daily = reactive({ today: '', record: null, points_per_clear: 10, streak: 0 })
 const dailyBoard = reactive({ show: false, loading: false, items: [], myRank: 0, myStreak: 0 })
 
+/* 本地错题本：答错自动收录，重练答对自动移出，仅存本机 localStorage */
+const WRONG_KEY = 'ss-island-wrong-v1'
+const wrongList = ref([])
+
+/* 小岛榜单区间：all 总榜 | week 本周榜 */
+const boardRange = ref('all')
+const boardLoading = ref(false)
+const boardRank = ref(0)
+
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
 const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
 
 const quiz = reactive({
   show: false,
-  kind: 'level', // level | daily
+  kind: 'level', // level | daily | review
   title: '',
   nodeKey: '',
   level: 1,
@@ -545,6 +605,14 @@ function starsForScore(score) {
   return 0
 }
 
+const resultTitle = computed(() => {
+  if (quiz.kind === 'daily')
+    return quiz.cleared ? '试炼达标！' : '差一点，再来一次'
+  if (quiz.kind === 'review')
+    return quiz.cleared ? '错题重练达标！' : '继续巩固，把错题拿下'
+  return quiz.cleared ? '关卡通过！' : '再试一次就能通过'
+})
+
 async function load() {
   loading.value = true
   try {
@@ -568,9 +636,153 @@ async function load() {
       selectedKey.value = nodes.value[0].key
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
       selectedKey.value = nodes.value[0].key
+    await loadBoard()
   }
   catch (e) { $message.error(e.message || '小岛加载失败') }
   finally { loading.value = false }
+}
+
+/* 榜单按当前区间（总榜 / 本周）单独刷新，避免被 bootstrap 的总榜覆盖 */
+async function loadBoard() {
+  boardLoading.value = true
+  try {
+    const res = await gameApi.islandLeaderboard({ range: boardRange.value })
+    leaderboard.value = res.data?.leaderboard || []
+    boardRank.value = Number(res.data?.my_rank || 0)
+  }
+  catch { /* 榜单刷新失败不打断小岛主流程 */ }
+  finally { boardLoading.value = false }
+}
+
+/* ---------------- 本地错题本 ---------------- */
+function wrongKeyOf(q) {
+  return String(q?.content || '')
+}
+
+function sanitizeWrong(list) {
+  if (!Array.isArray(list))
+    return []
+  const seen = new Set()
+  const out = []
+  for (const item of list) {
+    if (!item || typeof item.content !== 'string' || !Array.isArray(item.options) || item.options.length < 2)
+      continue
+    const answer = Number(item.answer)
+    if (!Number.isInteger(answer) || answer < 0 || answer >= item.options.length)
+      continue
+    const key = wrongKeyOf(item)
+    if (!key || seen.has(key))
+      continue
+    seen.add(key)
+    out.push({
+      content: item.content,
+      options: item.options.map(String),
+      answer,
+      explanation: typeof item.explanation === 'string' ? item.explanation : '',
+      node_key: typeof item.node_key === 'string' ? item.node_key : '',
+      level: Number(item.level) || 0,
+    })
+  }
+  return out
+}
+
+function loadWrong() {
+  try {
+    wrongList.value = sanitizeWrong(JSON.parse(localStorage.getItem(WRONG_KEY) || '[]'))
+  }
+  catch { wrongList.value = [] }
+}
+
+function saveWrong() {
+  try {
+    localStorage.setItem(WRONG_KEY, JSON.stringify(wrongList.value))
+  }
+  catch { /* 本地存储不可用时忽略，仅本次会话有效 */ }
+}
+
+function addWrong(q) {
+  if (!q || typeof q.content !== 'string')
+    return
+  if (wrongList.value.some(w => wrongKeyOf(w) === wrongKeyOf(q)))
+    return
+  const entry = sanitizeWrong([{
+    content: q.content,
+    options: q.options,
+    answer: q.answer,
+    explanation: q.explanation,
+    node_key: quiz.kind === 'level' ? quiz.nodeKey : '',
+    level: quiz.kind === 'level' ? quiz.level : 0,
+  }])
+  if (!entry.length)
+    return
+  wrongList.value = [...wrongList.value, entry[0]]
+  saveWrong()
+}
+
+function removeWrong(q) {
+  const key = wrongKeyOf(q)
+  if (!key)
+    return
+  const next = wrongList.value.filter(w => wrongKeyOf(w) !== key)
+  if (next.length === wrongList.value.length)
+    return
+  wrongList.value = next
+  saveWrong()
+}
+
+function clearWrongList() {
+  if (!wrongList.value.length)
+    return
+  wrongList.value = []
+  saveWrong()
+  $message.success('错题本已清空')
+}
+
+function startReview() {
+  const list = wrongList.value.slice(0, 20)
+  if (!list.length) {
+    $message.info('当前没有待复习的错题')
+    return
+  }
+  Object.assign(quiz, {
+    show: true,
+    kind: 'review',
+    title: `错题重练 · 本地错题本（${list.length} 题）`,
+    nodeKey: '',
+    level: 0,
+    questions: list.map(q => ({
+      content: q.content,
+      options: q.options.slice(),
+      answer: q.answer,
+      explanation: q.explanation,
+    })),
+    index: 0,
+    picked: -1,
+    answered: false,
+    lastCorrect: false,
+    correctCount: 0,
+    score: 0,
+    cleared: false,
+    done: false,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    review: [],
+    eliminate: 2,
+    shield: 1,
+    swaps: 0,
+    eliminated: [],
+    award: 0,
+  })
+}
+
+function retryQuiz() {
+  if (quiz.kind === 'daily')
+    startDaily()
+  else if (quiz.kind === 'review')
+    startReview()
+  else
+    startLevel(quiz.level)
 }
 
 function chinaDateKey() {
@@ -674,6 +886,10 @@ function useIslandPower(kind) {
   else if (kind === 'swap') {
     if (quiz.swaps <= 0)
       return
+    if (quiz.kind === 'review') {
+      $message.info('错题重练不支持换题，认真把它拿下吧')
+      return
+    }
     const used = new Set([...quiz.questions.map(q => q.content), ...quiz.review.map(r => r.content)])
     const pool = quiz.kind === 'daily'
       ? Object.values(NODE_QUESTIONS).flat()
@@ -800,6 +1016,7 @@ async function choose(i) {
     quiz.combo += 1
     quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo)
     playTone(1046, 0.1, 'triangle', 0.04)
+    removeWrong(currentQuestion.value)
   }
   else {
     if (quiz.shield > 0) {
@@ -811,6 +1028,7 @@ async function choose(i) {
       playTone(180, 0.15, 'sawtooth', 0.04)
     }
     quiz.combo = 0
+    addWrong(currentQuestion.value)
   }
   quiz.review.push({
     content: currentQuestion.value?.content || '',
@@ -861,6 +1079,11 @@ async function finishQuiz() {
       })
       $message.success(res.message || '试炼成绩已记录')
     }
+    else if (quiz.kind === 'review') {
+      $message.success(wrongList.value.length
+        ? `错题重练完成，答对 ${quiz.correctCount} 题，错题本还剩 ${wrongList.value.length} 题`
+        : '错题重练完成，错题本已全部掌握')
+    }
     else {
       await gameApi.islandSaveProgress({
         node_key: quiz.nodeKey,
@@ -876,6 +1099,7 @@ async function finishQuiz() {
 }
 
 onMounted(() => {
+  loadWrong()
   load()
   loadDaily()
 })

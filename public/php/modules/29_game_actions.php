@@ -89,10 +89,11 @@ function gameAction($db, string $action): void {
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             $limit = max(1, min(50, platformReqInt('limit', 20)));
-            $board = gameIslandLeaderboard($db, 1000);
+            $range = platformReq('range') === 'week' ? 'week' : 'all';
+            $board = gameIslandLeaderboard($db, 1000, $range);
             $rank = 0;
             foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
-            jsonOut(true, '', ['leaderboard' => array_slice($board, 0, $limit), 'my_rank' => $rank, 'aggregate' => gameIslandAggregate($db, $uid)]);
+            jsonOut(true, '', ['leaderboard' => array_slice($board, 0, $limit), 'my_rank' => $rank, 'range' => $range, 'aggregate' => gameIslandAggregate($db, $uid)]);
             break;
         }
 
@@ -280,13 +281,15 @@ function gameAction($db, string $action): void {
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             $limit = max(1, min(50, platformReqInt('limit', 20)));
-            $board = gamePkLeaderboard($db, 1000);
+            $range = platformReq('range') === 'week' ? 'week' : 'all';
+            $board = gamePkLeaderboard($db, 1000, $range);
             $rank = 0;
             foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
             jsonOut(true, '', [
                 'stats' => gamePkUserStats($db, $uid),
                 'leaderboard' => array_slice($board, 0, $limit),
                 'my_rank' => $rank,
+                'range' => $range,
             ]);
             break;
         }
@@ -437,6 +440,7 @@ function gameAction($db, string $action): void {
             $json = json_encode($clean, JSON_UNESCAPED_UNICODE);
             if ($json === false || strlen($json) > 262144) jsonOut(false, '挑战内容过大，请减少题目');
             $token = bin2hex(random_bytes(12));
+            dbQuery($db, 'DELETE FROM game_pk_challenge_results WHERE challenge_token IN (SELECT token FROM game_pk_challenges WHERE expires_at<CURRENT_TIMESTAMP)');
             dbQuery($db, 'DELETE FROM game_pk_challenges WHERE expires_at<CURRENT_TIMESTAMP');
             dbQuery($db, "INSERT INTO game_pk_challenges(token,user_id,payload,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))", [$token, $uid, $json]);
             jsonOut(true, '', ['token' => $token, 'expires_in' => 86400]);
@@ -453,7 +457,52 @@ function gameAction($db, string $action): void {
             if (!$row) jsonOut(false, '挑战链接已过期或不存在');
             $data = json_decode((string)$row['payload'], true);
             if (!is_array($data) || empty($data['questions'])) jsonOut(false, '挑战内容无效');
-            jsonOut(true, '', ['challenge' => $data]);
+            $agg = dbFetchOne($db, 'SELECT COUNT(DISTINCT user_id) AS attempts, COALESCE(MAX(score),0) AS best_score FROM game_pk_challenge_results WHERE challenge_token=?', [$token]);
+            $mine = dbFetchOne($db, 'SELECT MAX(score) AS best FROM game_pk_challenge_results WHERE challenge_token=? AND user_id=?', [$token, $uid]);
+            $myBest = $mine && $mine['best'] !== null ? (int)$mine['best'] : null;
+            $myRank = 0;
+            if ($myBest !== null) {
+                $myRank = 1 + (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM (SELECT user_id, MAX(score) AS best FROM game_pk_challenge_results WHERE challenge_token=? GROUP BY user_id HAVING best>?)', [$token, $myBest])['c'] ?? 0);
+            }
+            jsonOut(true, '', [
+                'challenge' => $data,
+                'stats' => [
+                    'attempts' => (int)($agg['attempts'] ?? 0),
+                    'best_score' => (int)($agg['best_score'] ?? 0),
+                    'my_best' => $myBest,
+                    'my_rank' => $myRank,
+                ],
+            ]);
+            break;
+        }
+
+        case 'game_pk_challenge_submit': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_pk_challenge_submit_' . $uid, 30, 60)) jsonOut(false, '提交过于频繁，请稍后再试');
+            $token = platformReq('token');
+            if (!preg_match('/^[a-f0-9]{24}$/', $token)) jsonOut(false, '挑战链接无效');
+            $row = dbFetchOne($db, 'SELECT payload FROM game_pk_challenges WHERE token=? AND expires_at>=CURRENT_TIMESTAMP', [$token]);
+            if (!$row) jsonOut(false, '挑战链接已过期或不存在');
+            $data = json_decode((string)$row['payload'], true);
+            if (!is_array($data) || empty($data['questions'])) jsonOut(false, '挑战内容无效');
+            $score = max(0, min(100000, platformReqInt('score', 0)));
+            dbQuery($db, 'INSERT INTO game_pk_challenge_results(challenge_token, user_id, score) VALUES(?, ?, ?)', [$token, $uid, $score]);
+            $agg = dbFetchOne($db, 'SELECT COUNT(DISTINCT user_id) AS attempts, COALESCE(MAX(score),0) AS best_score FROM game_pk_challenge_results WHERE challenge_token=?', [$token]);
+            $mine = dbFetchOne($db, 'SELECT MAX(score) AS best FROM game_pk_challenge_results WHERE challenge_token=? AND user_id=?', [$token, $uid]);
+            $myBest = (int)($mine['best'] ?? $score);
+            $myRank = 1 + (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM (SELECT user_id, MAX(score) AS best FROM game_pk_challenge_results WHERE challenge_token=? GROUP BY user_id HAVING best>?)', [$token, $myBest])['c'] ?? 0);
+            $creatorScore = (int)($data['score'] ?? 0);
+            jsonOut(true, '', [
+                'score' => $score,
+                'beat_creator' => $myBest > $creatorScore,
+                'stats' => [
+                    'attempts' => (int)($agg['attempts'] ?? 0),
+                    'best_score' => (int)($agg['best_score'] ?? 0),
+                    'my_best' => $myBest,
+                    'my_rank' => $myRank,
+                ],
+            ]);
             break;
         }
 
