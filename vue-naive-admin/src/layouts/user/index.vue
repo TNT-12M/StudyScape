@@ -1,17 +1,17 @@
 <template>
   <div
     class="user-shell"
-    :class="{ 'is-mobile': isMobile, 'is-tablet': isTablet }"
+    :class="{ 'is-mobile': isMobile, 'is-tablet': isTablet, 'has-wallpaper': prefs.wallpaperUrl }"
     :style="prefs.wallpaperUrl ? { '--ss-wallpaper': `url(${prefs.wallpaperUrl})` } : undefined"
   >
     <!-- 全屏不透明全局壁纸：固定 cover 铺满视口，内容浮于其上 -->
     <div class="ss-wallpaper-layer" aria-hidden="true" />
     <!-- ============ DESKTOP: 侧边栏 ============ -->
     <aside v-if="!isMobile" class="user-sidebar">
-      <div class="user-brand">
-        <strong>学境・StudyScape</strong>
-        <span>学习的新境界</span>
-      </div>
+      <RouterLink to="/app" class="user-brand" aria-label="学境首页">
+        <span class="brand-mark" aria-hidden="true"><i class="i-fe-book-open" /></span>
+        <span class="brand-copy"><strong>学境</strong><small>StudyScape</small></span>
+      </RouterLink>
       <nav class="user-menu" aria-label="用户导航">
         <template v-for="group in navGroups" :key="group.title">
           <div class="nav-section">
@@ -24,8 +24,8 @@
             :active-class="item.exact ? undefined : 'is-active'"
             :exact-active-class="item.exact ? 'is-active' : undefined"
           >
-            <span class="nav-icon">{{ item.icon }}</span><span class="nav-text">{{ item.label }}</span>
-            <n-badge v-if="item.pmBadge && pmUnread" :value="pmUnread" :max="99" />
+            <i class="nav-icon" :class="item.icon" aria-hidden="true" /><span class="nav-text">{{ item.label }}</span>
+            <NBadge v-if="item.pmBadge && pmUnread" :value="pmUnread" :max="99" />
           </RouterLink>
         </template>
       </nav>
@@ -36,16 +36,20 @@
       <!-- 顶部 navbar（desktop + mobile 共用，但内容不同） -->
       <header v-if="!isMobile" class="user-header">
         <div class="user-page-title">
-          {{ currentTitle }}
+          <span class="header-context">学境</span><i class="i-fe-chevron-right" aria-hidden="true" />
+          <span>{{ currentTitle }}</span>
         </div>
         <div class="user-actions">
-          <n-popover trigger="click" placement="bottom-end" @update:show="v => v && loadNotifications(true)">
+          <NPopover trigger="click" placement="bottom-end" @update:show="v => v && loadNotifications(true)">
             <template #trigger>
-              <n-badge :value="unreadCount" :max="99" :show="unreadCount > 0">
-                <n-button quaternary size="small">
+              <NBadge :value="unreadCount" :max="99" :show="unreadCount > 0">
+                <NButton quaternary size="small" aria-label="通知">
+                  <template #icon>
+                    <i class="i-fe-bell" aria-hidden="true" />
+                  </template>
                   通知
-                </n-button>
-              </n-badge>
+                </NButton>
+              </NBadge>
             </template>
             <NotificationPanel
               :items="notifications"
@@ -56,31 +60,27 @@
               @mark-read="readNotifications"
               @mark-all-read="readNotifications()"
             />
-          </n-popover>
+          </NPopover>
           <ThemeModeSwitch />
           <SessionProfileLink to="/app/profile" />
-          <n-button quaternary size="small" @click="logout">
+          <NButton quaternary size="small" @click="logout">
             退出
-          </n-button>
+          </NButton>
         </div>
       </header>
 
       <!-- ============ MOBILE: 顶部 navbar + 汉堡菜单 ============ -->
       <header v-else class="mobile-header">
-        <button class="mobile-header-btn" aria-label="菜单" @click="mobileDrawerShow = true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
+        <button type="button" class="mobile-header-btn" aria-label="菜单" :aria-expanded="mobileDrawerShow" @click="mobileDrawerShow = true">
+          <i class="i-fe-menu" aria-hidden="true" />
         </button>
         <div class="mobile-header-title">
           {{ currentTitle }}
         </div>
-        <button class="mobile-header-btn" @click="mobileShowNotifications = true">
-          <n-badge :value="unreadCount" :max="99" :show="unreadCount > 0">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 01-3.46 0" />
-            </svg>
-          </n-badge>
+        <button type="button" class="mobile-header-btn" aria-label="通知" :aria-expanded="mobileShowNotifications" @click="openMobileNotifications">
+          <NBadge :value="unreadCount" :max="99" :show="unreadCount > 0">
+            <i class="i-fe-bell" aria-hidden="true" />
+          </NBadge>
         </button>
       </header>
 
@@ -93,7 +93,7 @@
       </main>
 
       <!-- ============ MOBILE: 底部 tab bar ============ -->
-      <nav v-if="isMobile" class="mobile-tabbar">
+      <nav v-if="isMobile" class="mobile-tabbar" aria-label="快捷导航">
         <RouterLink
           v-for="tab in mobileTabItems"
           :key="tab.to"
@@ -102,10 +102,8 @@
           :exact-active-class="tab.exact ? 'is-active' : undefined"
           class="mobile-tab-item"
         >
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path v-for="d in tabIconPaths[tab.icon]" :key="d" :d="d" />
-          </svg>
-          <span>{{ tab.label }}</span>
+          <span class="tab-icon" aria-hidden="true"><i :class="tab.icon" /></span>
+          <span>{{ tab.tab }}</span>
         </RouterLink>
       </nav>
     </section>
@@ -114,12 +112,12 @@
     <AiBall />
 
     <!-- ============ MOBILE: 汉堡抽屉（完整导航 + 用户菜单） ============ -->
-    <n-drawer v-if="isMobile" v-model:show="mobileDrawerShow" :width="280" placement="left" :mask-closable="true">
-      <n-drawer-content>
+    <NDrawer v-if="isMobile" v-model:show="mobileDrawerShow" :width="280" placement="left" :mask-closable="true">
+      <NDrawerContent>
         <template #header>
           <div class="mobile-drawer-brand">
-            <strong>学境・StudyScape</strong>
-            <span>{{ session.user?.username || '未登录' }}</span>
+            <span class="brand-mark" aria-hidden="true"><i class="i-fe-book-open" /></span>
+            <span class="brand-copy"><strong>学境</strong><small>{{ session.user?.username || '未登录' }}</small></span>
           </div>
         </template>
         <div class="mobile-drawer-menu">
@@ -135,8 +133,8 @@
               :exact-active-class="item.exact ? 'is-active' : undefined"
               @click="mobileDrawerShow = false"
             >
-              <span>{{ item.icon }}</span> {{ item.label }}
-              <n-badge v-if="item.pmBadge && pmUnread" :value="pmUnread" :max="99" />
+              <i class="nav-icon" :class="item.icon" aria-hidden="true" /><span class="nav-text">{{ item.label }}</span>
+              <NBadge v-if="item.pmBadge && pmUnread" :value="pmUnread" :max="99" />
             </RouterLink>
           </template>
 
@@ -148,22 +146,21 @@
             <ThemeModeSwitch />
           </div>
 
-          <button class="drawer-logout" @click="logout">
-            🚪 退出登录
+          <button type="button" class="drawer-logout" @click="logout">
+            <i class="i-fe-log-out" aria-hidden="true" /> 退出登录
           </button>
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </NDrawerContent>
+    </NDrawer>
 
     <!-- ============ MOBILE: 通知抽屉 ============ -->
-    <n-drawer
+    <NDrawer
       v-if="isMobile"
       v-model:show="mobileShowNotifications"
-      :width="340"
+      width="min(340px, 100vw)"
       placement="right"
-      @update:show="v => v && loadNotifications(true)"
     >
-      <n-drawer-content>
+      <NDrawerContent>
         <template #header>
           <div class="mobile-notify-header">
             <span>通知</span>
@@ -178,12 +175,13 @@
           @mark-read="readNotifications"
           @mark-all-read="readNotifications()"
         />
-      </n-drawer-content>
-    </n-drawer>
+      </NDrawerContent>
+    </NDrawer>
   </div>
 </template>
 
 <script setup>
+import { NBadge, NButton, NDrawer, NDrawerContent, NPopover } from 'naive-ui'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { communityApi } from '@/api/community'
@@ -196,6 +194,7 @@ import { usePlatformStore, usePrefsStore, useSessionStore } from '@/store'
 import FirstLoginGuide from '@/views/user/components/FirstLoginGuide.vue'
 import NotificationPanel from './components/NotificationPanel.vue'
 import { mobileTabItems, resolveUserRouteTitle, visibleNavGroups } from './nav'
+import '@/styles/student.css'
 
 const { isMobile, isTablet } = useIsMobile()
 const route = useRoute()
@@ -215,13 +214,9 @@ const pmUnread = ref(0)
 let pmTimer
 
 const navGroups = computed(() => visibleNavGroups(platform, session))
-const tabIconPaths = {
-  home: ['M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z', 'M9 22V12h6v10'],
-  compass: ['M12 2a10 10 0 100 20 10 10 0 000-20z', 'M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z'],
-  edit: ['M12 20h9', 'M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z'],
-  paper: ['M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z', 'M14 2v6h6', 'M8 13h8', 'M8 17h8'],
-  folder: ['M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z'],
-  user: ['M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2', 'M12 7a4 4 0 100 8 4 4 0 000-8z'],
+function openMobileNotifications() {
+  mobileShowNotifications.value = true
+  loadNotifications(true)
 }
 
 async function loadPmUnread() {
@@ -341,73 +336,117 @@ async function logout() {
   background-repeat: no-repeat;
 }
 .user-sidebar {
-  width: 232px;
-  flex: 0 0 232px;
-  min-height: 100vh;
-  padding: 26px 14px;
-  background: rgba(23, 32, 51, 0.82);
-  backdrop-filter: blur(8px);
-  color: #fff;
+  width: 216px;
+  flex: 0 0 216px;
+  min-height: 0;
+  padding: 20px 13px;
+  background: var(--ss-chrome);
+  border-right: 1px solid var(--ss-line);
+  color: var(--ss-ink);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+}
+.user-brand,
+.mobile-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ss-ink);
+  text-decoration: none;
 }
 .user-brand {
-  padding: 0 14px 30px;
+  padding: 4px 9px 20px;
+  flex: 0 0 auto;
 }
-.user-brand strong {
-  display: block;
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--ss-brand);
+  color: var(--ss-on-brand);
   font-size: 19px;
-  white-space: nowrap;
 }
-.user-brand span {
-  display: block;
-  margin-top: 7px;
-  color: #9eabc1;
-  font-size: 12px;
+.brand-copy {
+  display: grid;
+  gap: 2px;
+  line-height: 1.2;
+}
+.brand-copy strong {
+  font-size: 17px;
+  letter-spacing: 0.06em;
+}
+.brand-copy small {
+  color: var(--ss-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 .user-menu {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 3px;
 }
-.nav-section {
-  padding: 14px 14px 2px;
+.nav-section,
+.drawer-section-title {
+  padding: 14px 10px 4px;
   font-size: 11px;
-  letter-spacing: 1.5px;
-  color: #7f8ba3;
-  text-transform: uppercase;
-  user-select: none;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ss-muted);
 }
 .nav-section:first-child {
   padding-top: 2px;
 }
-.user-menu a {
+.user-menu a,
+.mobile-drawer-menu a {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
-  color: #b9c3d6;
+  padding: 8px 10px;
+  color: var(--ss-muted);
   text-decoration: none;
-  border-radius: 6px;
-  font-size: 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  min-height: 36px;
   transition:
     background-color 0.15s,
     color 0.15s;
 }
 .nav-icon {
   font-size: 16px;
-  width: 20px;
-  text-align: center;
   flex-shrink: 0;
 }
 .nav-text {
   flex: 1;
 }
 .user-menu a:hover,
-.user-menu a.is-active {
-  color: #fff;
-  background: #2a3957;
+.mobile-drawer-menu a:hover {
+  color: var(--ss-ink);
+  background: var(--ss-subtle);
+}
+.user-menu a.is-active,
+.mobile-drawer-menu a.is-active {
+  color: var(--ss-accent);
+  background: var(--ss-accent-soft);
+  font-weight: 700;
+}
+.user-menu a.is-active::before,
+.mobile-drawer-menu a.is-active::before {
+  content: '';
+  position: absolute;
+  inset: 9px auto 9px 0;
+  width: 3px;
+  border-radius: 3px;
+  background: currentColor;
 }
 
 .user-main {
@@ -418,22 +457,27 @@ async function logout() {
   height: 100%;
 }
 .user-header {
-  height: 64px;
-  padding: 0 32px;
+  flex: 0 0 60px;
+  padding: 0 clamp(16px, 3vw, 34px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--n-border-color);
-  background: color-mix(in srgb, var(--n-color) 78%, transparent);
-  backdrop-filter: blur(10px);
-  position: sticky;
-  top: 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--ss-line);
+  background: var(--ss-chrome);
   z-index: 10;
 }
 .user-page-title {
-  color: var(--n-text-color);
-  font-size: 16px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ss-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.header-context,
+.user-page-title i {
+  color: var(--ss-muted);
 }
 .user-actions {
   display: flex;
@@ -454,66 +498,54 @@ async function logout() {
 }
 
 /* ==================== MOBILE 布局 ==================== */
-.is-mobile .user-content {
-  padding: 0;
-  max-width: 100%;
-  overflow-x: hidden;
-}
 .user-content--mobile {
-  padding-bottom: 72px !important;
-} /* 给底部 tab bar 留空间 */
+  padding: 0 0 calc(64px + env(safe-area-inset-bottom, 0px));
+  max-width: 100%;
+}
 
 .mobile-header {
-  height: 52px;
+  flex: 0 0 54px;
   padding: 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--n-border-color);
-  background: color-mix(in srgb, var(--n-color) 78%, transparent);
-  backdrop-filter: blur(10px);
-  position: sticky;
-  top: 0;
+  border-bottom: 1px solid var(--ss-line);
+  background: var(--ss-chrome);
   z-index: 10;
 }
 .mobile-header-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: none;
   background: transparent;
-  color: var(--n-text-color);
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  color: var(--ss-ink);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  transition: background 0.15s;
+  font-size: 20px;
 }
 .mobile-header-btn:hover {
-  background: var(--app-hover);
+  background: var(--ss-subtle);
 }
 .mobile-header-title {
   font-size: 15px;
-  font-weight: 600;
-  color: var(--n-text-color);
+  font-weight: 700;
+  color: var(--ss-ink);
   flex: 1;
   text-align: center;
 }
 
-/* 底部 tab bar */
+/* 底部导航的安全区额外计入高度，不挤压触控区 */
 .mobile-tabbar {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 58px;
+  inset: auto 0 0;
   display: flex;
-  background: color-mix(in srgb, var(--n-color) 82%, transparent);
-  backdrop-filter: blur(10px);
-  border-top: 1px solid var(--n-border-color);
-  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+  min-height: calc(60px + env(safe-area-inset-bottom, 0px));
+  padding: 3px 4px env(safe-area-inset-bottom, 0px);
+  background: var(--ss-chrome);
+  border-top: 1px solid var(--ss-line);
   z-index: 100;
-  padding-bottom: env(safe-area-inset-bottom, 0);
 }
 .mobile-tab-item {
   flex: 1;
@@ -522,65 +554,46 @@ async function logout() {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  color: var(--app-text-3);
+  color: var(--ss-muted);
   text-decoration: none;
   font-size: 11px;
-  padding: 6px 0;
   min-width: 0;
   white-space: nowrap;
-  transition: color 0.15s;
 }
-.mobile-tab-item:hover {
-  color: rgb(var(--primary-color, 49, 108, 114));
+.tab-icon {
+  display: grid;
+  place-items: center;
+  width: min(42px, 100%);
+  height: 27px;
+  border-radius: 9px;
+  font-size: 18px;
+}
+.mobile-tab-item:hover,
+.mobile-tab-item.is-active {
+  color: var(--ss-accent);
 }
 .mobile-tab-item.is-active {
-  color: rgb(var(--primary-color, 49, 108, 114));
+  font-weight: 700;
+}
+.mobile-tab-item.is-active .tab-icon {
+  background: var(--ss-accent-soft);
 }
 
 /* 汉堡抽屉 */
 .mobile-drawer-brand {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 4px;
-}
-.mobile-drawer-brand strong {
-  font-size: 16px;
-}
-.mobile-drawer-brand span {
-  font-size: 12px;
-  color: var(--app-text-3);
+  padding: 4px 0;
 }
 .mobile-drawer-menu {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 16px 4px;
-}
-.drawer-section-title {
-  font-size: 11px;
-  color: var(--app-text-3);
-  padding: 12px 14px 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 .mobile-drawer-menu a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  color: var(--n-text-color);
-  text-decoration: none;
-  border-radius: 8px;
+  min-height: 44px;
   font-size: 14px;
-  transition: background 0.15s;
 }
-.mobile-drawer-menu a:hover {
-  background: var(--app-hover);
-}
-.mobile-drawer-menu a.is-active {
-  background: var(--app-hover);
-  color: rgb(var(--primary-color, 49, 108, 114));
+.mobile-drawer-menu .drawer-section-title:first-child {
+  padding-top: 0;
 }
 .user-menu a :deep(.n-badge),
 .mobile-drawer-menu a :deep(.n-badge) {
@@ -629,25 +642,20 @@ async function logout() {
   opacity: 0;
 }
 
-/* 桌面端窄屏兼容（800-1024px 平板） */
-@media (min-width: 800px) and (max-width: 1024px) {
-  .user-sidebar {
-    width: 180px;
-    flex-basis: 180px;
-    padding: 18px 10px;
-  }
-  .user-brand {
-    padding: 0 8px 18px;
-  }
-  .user-brand strong {
-    font-size: 16px;
-  }
-  .user-menu a {
-    padding: 10px 10px;
-    font-size: 13px;
-  }
-  .user-content {
-    padding: 20px 20px 36px;
-  }
+.user-menu a:focus-visible,
+.user-brand:focus-visible,
+.mobile-drawer-menu a:focus-visible,
+.mobile-header-btn:focus-visible,
+.mobile-tab-item:focus-visible {
+  outline: 2px solid var(--ss-accent);
+  outline-offset: -2px;
+}
+.is-tablet:not(.is-mobile) .user-sidebar {
+  width: 174px;
+  flex-basis: 174px;
+  padding-inline: 9px;
+}
+.is-tablet:not(.is-mobile) .user-content {
+  padding: 18px 16px 30px;
 }
 </style>

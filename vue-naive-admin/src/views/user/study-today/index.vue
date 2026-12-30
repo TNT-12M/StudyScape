@@ -1,205 +1,198 @@
 <template>
-  <AppPage show-footer>
-    <div class="hero">
-      <div>
-        <p class="eyebrow">
-          今日学习台
-        </p>
-        <h1>今天该做什么</h1>
-        <p class="muted">
-          {{ today.date || '今天' }} · 把复习、错题与课程串成一条清晰的学习路线
-        </p>
+  <AppPage class="student-overview" show-footer>
+    <section class="student-banner" aria-labelledby="today-heading">
+      <div class="student-banner-copy">
+        <span class="student-banner-kicker"><i class="i-fe-calendar" aria-hidden="true" /> {{ today.date || '今日' }}</span>
+        <h1 id="today-heading">
+          今天该做什么
+        </h1>
+        <p>按顺序处理待复习知识点和错题，或继续上次的课程。</p>
       </div>
-      <n-space>
-        <n-button secondary :loading="loading" @click="loadAll">
-          刷新
-        </n-button>
-        <n-button type="primary" @click="router.push('/app/practice')">
-          开始刷题
-        </n-button>
-      </n-space>
+      <div class="student-banner-actions">
+        <RouterLink class="student-banner-action" to="/app/practice">
+          开始刷题 <i class="i-fe-arrow-right" aria-hidden="true" />
+        </RouterLink>
+        <button type="button" class="student-banner-action student-banner-action--quiet" :disabled="loading || reportLoading" @click="loadAll">
+          <i class="i-fe-refresh-cw" aria-hidden="true" /> 刷新数据
+        </button>
+      </div>
+    </section>
+
+    <div class="student-stack">
+      <NCard class="student-panel" title="行动建议" :aria-busy="loading">
+        <template #header-extra>
+          <span class="student-muted">按紧迫度排序</span>
+        </template>
+        <div v-if="loading && !today.date" class="state-wrap">
+          <NSpin size="medium" />
+        </div>
+        <NEmpty v-else-if="todayFailed && !today.date" description="暂时无法加载行动建议，请刷新重试" />
+        <NEmpty v-else-if="!tasks.length" description="今天的任务都完成啦，可以自由安排学习" />
+        <ol v-else class="task-list">
+          <li v-for="(task, index) in tasks" :key="task.key" class="task-row" :class="{ 'task-row--first': index === 0 }">
+            <span class="task-index" aria-hidden="true">{{ index + 1 }}</span>
+            <div class="task-body">
+              <span class="student-muted">{{ taskLabel(task.key) }}</span>
+              <b>{{ task.text }}</b>
+            </div>
+            <RouterLink class="task-action" :to="taskRoutes[task.key] || '/app/practice'" :aria-label="`去完成：${taskLabel(task.key)}`">
+              去完成 <i class="i-fe-arrow-right" aria-hidden="true" />
+            </RouterLink>
+          </li>
+        </ol>
+      </NCard>
+
+      <section aria-labelledby="today-stats-heading">
+        <h2 id="today-stats-heading" class="student-section-title">
+          今天的进度
+        </h2>
+        <div class="student-metrics">
+          <div v-for="item in stats" :key="item.label" class="student-metric">
+            <span class="student-metric-label"><i :class="item.icon" aria-hidden="true" /> {{ item.label }}</span>
+            <strong>{{ item.value }}</strong>
+            <span class="student-muted">{{ item.hint }}</span>
+          </div>
+        </div>
+      </section>
     </div>
 
-    <n-card class="mt-16" title="行动建议" segmented>
-      <template #header-extra>
-        <span class="muted">按紧迫度排序 · 最多 3 条</span>
-      </template>
-      <div v-if="loading && !today.date" class="state-wrap">
-        <n-spin size="medium" />
-      </div>
-      <n-empty v-else-if="!tasks.length" description="今天的任务都完成啦，可以自由安排学习" />
-      <n-list v-else>
-        <n-list-item v-for="(task, index) in tasks" :key="task.key">
-          <div class="task-row">
-            <span class="task-index">{{ index + 1 }}</span>
-            <div class="task-body">
-              <b>{{ task.text }}</b>
-              <span class="muted">{{ taskLabel(task.key) }}</span>
-            </div>
-            <n-button size="small" secondary type="primary" @click="openTask(task.key)">
-              去完成
-            </n-button>
-          </div>
-        </n-list-item>
-      </n-list>
-    </n-card>
-
-    <n-grid class="mt-16" :cols="4" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-      <n-gi v-for="item in stats" :key="item.label" span="4 m:2 l:1">
-        <n-card size="small">
-          <div class="stat-label">
-            {{ item.label }}
-          </div>
-          <div class="stat-value">
-            {{ item.value }}
-          </div>
-          <div class="muted stat-hint">
-            {{ item.hint }}
-          </div>
-        </n-card>
-      </n-gi>
-    </n-grid>
-
-    <n-grid class="mt-16" :cols="2" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-      <n-gi span="2 l:1">
-        <n-card title="到复习期的知识点" segmented>
+    <div class="student-stack">
+      <div class="student-columns">
+        <NCard class="student-panel" title="到期复习">
           <template #header-extra>
-            <n-button v-if="today.review?.due_count" size="tiny" quaternary @click="router.push('/app/knowledge')">
+            <NButton v-if="today.review?.due_count" size="tiny" quaternary @click="router.push('/app/knowledge')">
               全部 {{ today.review.due_count }}
-            </n-button>
+            </NButton>
           </template>
-          <n-list v-if="reviewItems.length">
-            <n-list-item v-for="item in reviewItems" :key="item.knowledge_id">
+          <NList v-if="reviewItems.length">
+            <NListItem v-for="item in reviewItems" :key="item.knowledge_id">
               <div class="row-between">
                 <div>
                   <b>{{ item.title }}</b>
-                  <div class="muted">
+                  <div class="student-muted">
                     {{ item.subject }} · 掌握度 {{ item.mastery }}%
                   </div>
                 </div>
-                <n-button size="tiny" secondary @click="router.push(`/app/knowledge/${item.knowledge_id}`)">
+                <NButton size="tiny" secondary @click="router.push(`/app/knowledge/${item.knowledge_id}`)">
                   复习
-                </n-button>
+                </NButton>
               </div>
-            </n-list-item>
-          </n-list>
-          <n-empty v-else description="暂无到期复习的知识点" />
-        </n-card>
-      </n-gi>
-      <n-gi span="2 l:1">
-        <n-card title="待消灭的错题" segmented>
+            </NListItem>
+          </NList>
+          <NEmpty v-else :description="today.date ? '暂无到期复习的知识点' : '暂无复习数据'" />
+        </NCard>
+        <NCard class="student-panel" title="待重做的错题">
           <template #header-extra>
-            <n-button v-if="today.wrong?.pending" size="tiny" quaternary @click="router.push('/app/knowledge/wrong')">
+            <NButton v-if="today.wrong?.pending" size="tiny" quaternary @click="router.push('/app/knowledge/wrong')">
               全部 {{ today.wrong.pending }}
-            </n-button>
+            </NButton>
           </template>
-          <n-list v-if="wrongItems.length">
-            <n-list-item v-for="item in wrongItems" :key="item.question_id">
+          <NList v-if="wrongItems.length">
+            <NListItem v-for="item in wrongItems" :key="item.question_id">
               <div class="row-between">
                 <div>
                   <b>{{ item.knowledge_title || `题目 #${item.question_id}` }}</b>
-                  <div class="muted">
+                  <div class="student-muted">
                     {{ item.source || '错题本' }} · {{ item.added_at || '最近加入' }}
                   </div>
                 </div>
-                <n-button size="tiny" secondary @click="router.push('/app/knowledge/wrong')">
+                <NButton size="tiny" secondary @click="router.push('/app/knowledge/wrong')">
                   重做
-                </n-button>
+                </NButton>
               </div>
-            </n-list-item>
-          </n-list>
-          <n-empty v-else description="错题本已全部攻克" />
-        </n-card>
-      </n-gi>
-    </n-grid>
-
-    <n-card v-if="today.lesson" class="mt-16" size="small" :bordered="false">
-      <div class="row-between">
-        <div>
-          <b>🎓 下一课时：{{ today.lesson.course_title }} · {{ today.lesson.lesson_title }}</b>
-          <div class="muted">
-            上次学习 {{ today.lesson.updated_at || '最近' }}，继续从断点学起
-          </div>
-        </div>
-        <n-button size="small" type="primary" secondary @click="router.push(`/app/courses/${today.lesson.course_id}`)">
-          继续学习
-        </n-button>
+            </NListItem>
+          </NList>
+          <NEmpty v-else :description="today.date ? '暂无待重做的错题' : '暂无错题数据'" />
+        </NCard>
       </div>
-    </n-card>
 
-    <n-card class="mt-16" title="学习报告" segmented>
+      <NCard v-if="today.lesson" class="student-panel" title="下一课时">
+        <div class="row-between">
+          <div>
+            <b>{{ today.lesson.course_title }} · {{ today.lesson.lesson_title }}</b>
+            <div class="student-muted">
+              上次学习：{{ today.lesson.updated_at || '最近' }}
+            </div>
+          </div>
+          <NButton size="small" type="primary" secondary @click="router.push(`/app/courses/${today.lesson.course_id}`)">
+            继续学习
+          </NButton>
+        </div>
+      </NCard>
+    </div>
+
+    <NCard class="student-panel" title="学习报告" :aria-busy="reportLoading">
       <template #header-extra>
-        <n-button-group size="small">
-          <n-button
+        <div class="report-period" role="group" aria-label="学习报告时间范围">
+          <button
             v-for="option in [7, 30, 90]"
             :key="option"
-            :type="days === option ? 'primary' : 'default'"
+            type="button"
+            :aria-pressed="days === option"
+            :disabled="reportLoading"
             @click="switchDays(option)"
           >
             {{ option }} 天
-          </n-button>
-        </n-button-group>
+          </button>
+        </div>
       </template>
 
-      <div v-if="reportLoading && !report.days" class="state-wrap">
-        <n-spin size="medium" />
+      <div v-if="reportLoading" class="state-wrap">
+        <NSpin size="medium" />
       </div>
-      <template v-else>
-        <n-grid :cols="4" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
-          <n-gi v-for="item in reportStats" :key="item.label" span="4 m:2 l:1">
-            <div class="report-stat">
-              <span class="muted">{{ item.label }}</span>
-              <b>{{ item.value }}</b>
-            </div>
-          </n-gi>
-        </n-grid>
-
-        <div v-if="daily.length" class="chart-wrap mt-16">
-          <VChart class="trend-chart" :option="trendOption" autoresize />
+      <NEmpty v-else-if="reportFailed" description="暂时无法加载学习报告，请刷新重试" />
+      <div v-else class="report-content">
+        <div class="student-metrics">
+          <div v-for="item in reportStats" :key="item.label" class="report-stat">
+            <span class="student-muted">{{ item.label }}</span>
+            <b>{{ item.value }}</b>
+          </div>
         </div>
-        <n-empty v-else class="mt-16" description="这段时间还没有作答记录" />
 
-        <n-grid class="mt-16" :cols="2" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-          <n-gi span="2 l:1">
+        <VChart v-if="daily.length" class="trend-chart" :option="trendOption" autoresize />
+        <NEmpty v-else description="这段时间还没有作答记录" />
+
+        <div class="student-columns">
+          <section>
             <div class="sub-title">
               薄弱知识点 Top5
             </div>
-            <n-list v-if="weakItems.length" size="small">
-              <n-list-item v-for="item in weakItems" :key="item.knowledge_id">
+            <NList v-if="weakItems.length" size="small">
+              <NListItem v-for="item in weakItems" :key="item.knowledge_id">
                 <div class="row-between">
                   <div>
                     <b>{{ item.title }}</b>
-                    <div class="muted">
+                    <div class="student-muted">
                       {{ item.subject }} · 错 {{ item.wrong }}/{{ item.total }} 题
                     </div>
                   </div>
-                  <n-tag size="small" :type="item.accuracy < 60 ? 'error' : 'warning'">
+                  <NTag size="small" :type="item.accuracy < 60 ? 'error' : 'warning'">
                     {{ item.accuracy }}%
-                  </n-tag>
+                  </NTag>
                 </div>
-              </n-list-item>
-            </n-list>
-            <n-empty v-else description="暂无薄弱知识点" size="small" />
-          </n-gi>
-          <n-gi span="2 l:1">
+              </NListItem>
+            </NList>
+            <NEmpty v-else description="暂无薄弱知识点" size="small" />
+          </section>
+          <section>
             <div class="sub-title">
               分学科分布
             </div>
-            <n-list v-if="subjectItems.length" size="small">
-              <n-list-item v-for="item in subjectItems" :key="item.subject">
+            <NList v-if="subjectItems.length" size="small">
+              <NListItem v-for="item in subjectItems" :key="item.subject">
                 <div class="row-between">
                   <b>{{ item.subject }}</b>
-                  <span class="muted">
+                  <span class="student-muted">
                     {{ item.total }} 题 · 正确率 {{ item.accuracy ?? 0 }}%
                   </span>
                 </div>
-              </n-list-item>
-            </n-list>
-            <n-empty v-else description="暂无学科数据" size="small" />
-          </n-gi>
-        </n-grid>
-      </template>
-    </n-card>
+              </NListItem>
+            </NList>
+            <NEmpty v-else description="暂无学科数据" size="small" />
+          </section>
+        </div>
+      </div>
+    </NCard>
   </AppPage>
 </template>
 
@@ -208,6 +201,7 @@ import { BarChart, LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
+import { NButton, NCard, NEmpty, NList, NListItem, NSpin, NTag } from 'naive-ui'
 import { computed, onMounted, reactive, ref } from 'vue'
 import VChart from 'vue-echarts'
 import { useRouter } from 'vue-router'
@@ -223,8 +217,10 @@ const chartColor = createThemeColorReader(() => appStore.isDark)
 
 const today = reactive({})
 const report = reactive({})
-const loading = ref(false)
-const reportLoading = ref(false)
+const loading = ref(true)
+const reportLoading = ref(true)
+const todayFailed = ref(false)
+const reportFailed = ref(false)
 const days = ref(30)
 
 const taskRoutes = {
@@ -253,10 +249,10 @@ const weakItems = computed(() => report.weak || [])
 const subjectItems = computed(() => report.subjects || [])
 
 const stats = computed(() => [
-  { label: '待复习知识点', value: today.review?.due_count ?? 0, hint: '到期需回顾' },
-  { label: '待消灭错题', value: today.wrong?.pending ?? 0, hint: `已攻克 ${today.wrong?.conquered ?? 0} 道` },
-  { label: '今日正确率', value: today.answers?.accuracy == null ? '—' : `${today.answers.accuracy}%`, hint: `今日作答 ${today.answers?.total ?? 0} 题` },
-  { label: '连续打卡', value: `${today.checkin?.streak ?? 0} 天`, hint: `今日积分 ${today.points?.today ?? 0}` },
+  { label: '待复习知识点', value: today.review?.due_count ?? '—', hint: '到期需回顾', icon: 'i-fe-book-open' },
+  { label: '待重做错题', value: today.wrong?.pending ?? '—', hint: today.wrong ? `已攻克 ${today.wrong.conquered ?? 0} 道` : '错题回顾', icon: 'i-fe-edit-2' },
+  { label: '今日正确率', value: today.answers?.accuracy == null ? '—' : `${today.answers.accuracy}%`, hint: today.answers ? `今日作答 ${today.answers.total ?? 0} 题` : '今日作答', icon: 'i-fe-target' },
+  { label: '连续打卡', value: today.checkin ? `${today.checkin.streak ?? 0} 天` : '—', hint: today.points ? `今日积分 ${today.points.today ?? 0}` : '今日积分', icon: 'i-fe-calendar' },
 ])
 
 const reportStats = computed(() => {
@@ -326,17 +322,15 @@ function taskLabel(key) {
   return taskLabels[key] || '学习任务'
 }
 
-function openTask(key) {
-  router.push(taskRoutes[key] || '/app/practice')
-}
-
 async function loadToday() {
   loading.value = true
+  todayFailed.value = false
 
   try {
     Object.assign(today, (await phpStudyApi.today()).data || {})
   }
   catch (error) {
+    todayFailed.value = true
     window.$message.error(error.message || '今日学习台加载失败')
   }
   finally {
@@ -346,11 +340,13 @@ async function loadToday() {
 
 async function loadReport() {
   reportLoading.value = true
+  reportFailed.value = false
 
   try {
     Object.assign(report, (await phpStudyApi.report(days.value)).data || {})
   }
   catch (error) {
+    reportFailed.value = true
     window.$message.error(error.message || '学习报告加载失败')
   }
   finally {
@@ -359,6 +355,8 @@ async function loadReport() {
 }
 
 function switchDays(value) {
+  if (reportLoading.value || (days.value === value && !reportFailed.value))
+    return
   days.value = value
   loadReport()
 }
@@ -372,106 +370,135 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding: 28px;
-  margin-bottom: 20px;
-  border-radius: 20px;
-  border: 1px solid var(--glass-border);
-  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.14), transparent 62%), var(--glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
+.task-list,
+.report-content {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
 }
-:global(html.dark) .hero {
-  border: 1px solid var(--glass-border);
-  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.24), transparent 62%), var(--glass-bg);
-}
-.eyebrow {
-  margin: 0 0 8px;
-  color: #3b82f6;
-}
-:global(html.dark) .eyebrow {
-  color: #7aa7ff;
-}
-.hero h1 {
-  margin: 0 0 6px;
+.report-content {
+  gap: 16px;
 }
 .task-row,
 .row-between {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
 }
+.task-row {
+  padding: 8px 10px;
+  border: 1px solid var(--ss-line);
+  border-radius: 10px;
+}
+.task-row--first {
+  background: var(--ss-accent-soft);
+}
 .task-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   flex: 0 0 28px;
   height: 28px;
-  border-radius: 50%;
-  background: rgb(var(--primary-color));
-  color: #fff;
-  font-weight: 700;
+  border-radius: 8px;
+  background: var(--ss-subtle);
+  color: var(--ss-accent);
   font-size: 13px;
+  font-weight: 750;
+}
+.task-row--first .task-index {
+  background: var(--ss-brand);
+  color: var(--ss-on-brand);
 }
 .task-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  gap: 2px;
   flex: 1;
+}
+.task-body,
+.row-between > div {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.stat-label {
-  color: var(--app-text-3);
-  font-size: 12px;
-}
-.stat-value {
-  margin: 6px 0 2px;
-  font-size: 24px;
+.task-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 3px 6px;
+  flex: 0 0 auto;
+  color: var(--ss-accent);
+  font-size: 13px;
   font-weight: 700;
-  color: var(--primary-color);
+  text-decoration: none;
 }
-.stat-hint {
-  font-size: 12px;
+.task-action:hover {
+  text-decoration: underline;
+}
+.row-between :deep(.n-button),
+.row-between :deep(.n-tag) {
+  flex-shrink: 0;
 }
 .state-wrap {
-  display: flex;
-  justify-content: center;
-  padding: 32px 0;
-}
-.chart-wrap {
-  height: 260px;
+  display: grid;
+  place-items: center;
+  min-height: 104px;
 }
 .trend-chart {
   width: 100%;
-  height: 100%;
+  height: 260px;
+}
+.report-period {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ss-subtle);
+}
+.report-period button {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ss-muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.report-period button[aria-pressed='true'] {
+  background: var(--ss-surface);
+  border-color: var(--ss-line);
+  color: var(--ss-accent);
+  font-weight: 750;
+}
+.report-period button:disabled {
+  cursor: wait;
 }
 .report-stat {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 4px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--app-fill-soft);
+  background: var(--ss-subtle);
 }
 .report-stat b {
+  color: var(--ss-ink);
   font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
 .sub-title {
   margin-bottom: 8px;
-  font-weight: 600;
+  font-weight: 700;
 }
-@media (max-width: 640px) {
-  .hero {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 20px;
+@media (max-width: 420px) {
+  .task-row {
+    gap: 6px;
+    padding-inline: 7px;
+  }
+  .task-action i {
+    display: none;
   }
 }
 </style>

@@ -23,6 +23,9 @@
     </template>
     <div class="question-content" v-html="renderQuestionContent(question)" />
     <div v-if="mode === 'answer'" class="answer-area">
+      <div v-if="isChoiceQuestion(question)" class="answer-helper">
+        <i class="i-fe-mouse-pointer" aria-hidden="true" /> 选择答案后会自动保存草稿
+      </div>
       <n-radio-group
         v-if="question.question_type === 'single'"
         :value="answer"
@@ -115,7 +118,7 @@
 
       <n-alert
         v-if="
-          !answerIsFilled(question, { [question.id]: question.student_answer })
+          !answerIsFilled(question, { [question.id]: normalizeAnswer(question, question.student_answer) })
         "
         type="warning"
         :show-icon="false"
@@ -205,6 +208,10 @@ watch(
   },
 )
 
+function isChoiceQuestion(question) {
+  return ['single', 'multi', 'multiple', 'judge'].includes(question.question_type)
+}
+
 function update(value) {
   emit('update:answer', value)
 }
@@ -252,7 +259,14 @@ function updateBlank(index, value) {
 
 <style scoped>
 .question-card {
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+}
+.question-card :deep(.n-card-header) {
+  padding: 14px 18px 10px;
+}
+.question-card :deep(.n-card__content) {
+  padding: 10px 18px 20px;
 }
 .question-header {
   display: flex;
@@ -306,9 +320,40 @@ function updateBlank(index, value) {
   border-radius: 4px;
   font-size: 12px;
 }
+.answer-helper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 9px;
+  color: var(--app-text-3);
+  font-size: 12px;
+}
+.answer-helper i {
+  color: rgb(var(--primary-color, 49, 108, 114));
+}
+.answer-area :deep(.n-radio),
+.answer-area :deep(.n-checkbox) {
+  max-width: 100%;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.answer-area :deep(.n-radio:hover),
+.answer-area :deep(.n-checkbox:hover) {
+  border-color: var(--glass-border);
+  background: var(--app-fill-soft);
+}
+.answer-area :deep(.n-radio--checked),
+.answer-area :deep(.n-checkbox--checked) {
+  border-color: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 35%, transparent);
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 10%, transparent);
+}
 .option-letter {
   margin-right: 6px;
-  font-weight: 600;
+  font-weight: 650;
 }
 .review-row {
   padding: 10px 12px;

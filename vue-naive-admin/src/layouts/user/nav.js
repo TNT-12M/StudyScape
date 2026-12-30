@@ -3,54 +3,47 @@ export const userNavGroups = [
   {
     title: '学习',
     items: [
-      { to: '/app', label: '学习首页', icon: '🏠', exact: true },
-      { to: '/app/study-today', label: '今日学习台', icon: '🧭' },
-      { to: '/app/practice', label: '在线刷题', icon: '✏️' },
-      { to: '/app/knowledge', label: '知识点学习', icon: '🧠' },
-      { to: '/app/courses', label: '课程中心', icon: '🎓' },
-      { to: '/app/papers', label: '在线考试', icon: '📝' },
+      { to: '/app', label: '学习首页', icon: 'i-fe-home', exact: true, tab: '首页' },
+      { to: '/app/study-today', label: '今日学习台', icon: 'i-fe-compass', tab: '学习台' },
+      { to: '/app/practice', label: '在线刷题', icon: 'i-fe-edit-2', tab: '刷题' },
+      { to: '/app/knowledge', label: '知识点学习', icon: 'i-fe-book-open' },
+      { to: '/app/courses', label: '课程中心', icon: 'i-fe-play-circle' },
+      { to: '/app/papers', label: '在线考试', icon: 'i-fe-file-text', tab: '考试' },
     ],
   },
   {
     title: '资源',
     items: [
-      { to: '/app/materials', label: '资料中心', icon: '📁' },
-      { to: '/app/material-requests', label: '资料需求', icon: '🎯' },
-      { to: '/app/questions', label: '题库浏览', icon: '📚' },
-      { to: '/app/writing', label: '作文素材', icon: '✍️' },
+      { to: '/app/materials', label: '资料中心', icon: 'i-fe-folder', tab: '资料' },
+      { to: '/app/material-requests', label: '资料需求', icon: 'i-fe-target' },
+      { to: '/app/questions', label: '题库浏览', icon: 'i-fe-layers' },
+      { to: '/app/writing', label: '作文素材', icon: 'i-fe-feather' },
     ],
   },
   {
     title: '社区',
     items: [
-      { to: '/app/community', label: '问答社区', icon: '💬', exact: true },
-      { to: '/app/community/messages', label: '私信', icon: '✉️', pmBadge: true },
-      { to: '/app/games', label: '学习小游戏', icon: '🎮' },
+      { to: '/app/community', label: '问答社区', icon: 'i-fe-message-circle', exact: true },
+      { to: '/app/community/messages', label: '私信', icon: 'i-fe-mail', pmBadge: true },
+      { to: '/app/games', label: '学习小游戏', icon: 'i-fe-zap' },
     ],
   },
   {
     title: '我的',
     items: [
-      { to: '/app/attempts', label: '我的作答', icon: '📊' },
-      { to: '/app/vip', label: 'VIP 中心', icon: '✨' },
-      { to: '/app/activity', label: '一周岁活动', icon: '🎂', when: 'activityEnabled' },
-      { to: '/app/uploads', label: '我的上传', icon: '📤' },
-      { to: '/app/profile', label: '个人资料', icon: '👤' },
-      { to: '/app/feedback', label: '开发者反馈', icon: '💡' },
-      { to: '/app/about', label: '加入学境', icon: '🤝' },
-      { to: '/StudyScape', label: '管理后台', icon: '⚙️', when: 'isAdmin' },
+      { to: '/app/attempts', label: '我的作答', icon: 'i-fe-bar-chart-2' },
+      { to: '/app/vip', label: 'VIP 中心', icon: 'i-fe-award' },
+      { to: '/app/activity', label: '一周岁活动', icon: 'i-fe-gift', when: 'activityEnabled' },
+      { to: '/app/uploads', label: '我的上传', icon: 'i-fe-upload' },
+      { to: '/app/profile', label: '个人资料', icon: 'i-fe-user', tab: '我的' },
+      { to: '/app/feedback', label: '开发者反馈', icon: 'i-fe-flag' },
+      { to: '/app/about', label: '加入学境', icon: 'i-fe-users' },
+      { to: '/StudyScape', label: '管理后台', icon: 'i-fe-settings', when: 'isAdmin' },
     ],
   },
 ]
 
-export const mobileTabItems = [
-  { to: '/app', label: '首页', icon: 'home', exact: true },
-  { to: '/app/study-today', label: '学习台', icon: 'compass' },
-  { to: '/app/practice', label: '刷题', icon: 'edit' },
-  { to: '/app/papers', label: '考试', icon: 'paper' },
-  { to: '/app/materials', label: '资料', icon: 'folder' },
-  { to: '/app/profile', label: '我的', icon: 'user' },
-]
+export const mobileTabItems = userNavGroups.flatMap(group => group.items.filter(item => item.tab))
 
 // 精确路径与路径前缀都在此维护，键按长度降序匹配
 export const userRouteTitles = {

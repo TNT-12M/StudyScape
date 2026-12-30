@@ -1,21 +1,33 @@
 <template>
-  <AppPage show-footer>
-    <n-card title="学习记录" :bordered="false">
+  <AppPage class="student-overview" show-footer>
+    <section class="records-hero" aria-labelledby="records-heading">
+      <div>
+        <span class="records-kicker"><i class="i-fe-bar-chart-2" aria-hidden="true" /> 学习回顾</span>
+        <h1 id="records-heading">
+          我的作答
+        </h1>
+        <p>继续未完成的练习或考试，回顾已提交的答卷。</p>
+      </div>
+      <div class="records-count">
+        <strong>{{ loading && !attempts.length ? '—' : attempts.length }}</strong><span>条记录</span>
+      </div>
+    </section>
+    <NCard class="records-panel" title="学习记录">
       <template #header-extra>
-        <n-button secondary :loading="loading" @click="loadAttempts">
+        <NButton secondary :loading="loading" @click="loadAttempts">
           刷新
-        </n-button>
+        </NButton>
       </template>
-      <n-tabs v-model:value="tab" type="line">
-        <n-tab-pane name="all" tab="全部记录">
+      <NTabs v-model:value="tab" type="line">
+        <NTabPane name="all" tab="全部记录">
           <AttemptTable
             :attempts="attempts"
             :loading="loading"
             @resume="resume"
             @result="showResult"
           />
-        </n-tab-pane>
-        <n-tab-pane name="exam" tab="组卷考试">
+        </NTabPane>
+        <NTabPane name="exam" tab="组卷考试">
           <AttemptTable
             :attempts="examAttempts"
             :loading="loading"
@@ -23,8 +35,8 @@
             @resume="resume"
             @result="showResult"
           />
-        </n-tab-pane>
-        <n-tab-pane name="practice" tab="自由刷题">
+        </NTabPane>
+        <NTabPane name="practice" tab="自由刷题">
           <AttemptTable
             :attempts="practiceAttempts"
             :loading="loading"
@@ -32,10 +44,10 @@
             @resume="resume"
             @result="showResult"
           />
-        </n-tab-pane>
-      </n-tabs>
-    </n-card>
-    <n-modal
+        </NTabPane>
+      </NTabs>
+    </NCard>
+    <NModal
       v-model:show="resultVisible"
       preset="card"
       style="width: min(960px, calc(100vw - 32px))"
@@ -50,18 +62,21 @@
         @back="resultVisible = false"
         @save="saveGrades"
       />
-    </n-modal>
+    </NModal>
   </AppPage>
 </template>
 
 <script setup>
+import { NButton, NCard, NModal, NTabPane, NTabs } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { phpExamApi, phpPracticeApi } from '@/api/php-modules'
 import AttemptTable from '@/views/user/components/AttemptTable.vue'
 import ResultPanel from '@/views/user/components/ResultPanel.vue'
 
+const router = useRouter()
 const attempts = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const savingGrade = ref(false)
 const tab = ref('all')
 const resultVisible = ref(false)
@@ -87,16 +102,8 @@ async function loadAttempts() {
   }
 }
 
-async function resume(attempt) {
-  try {
-    const result = await phpExamApi.get(attempt.id)
-    if (result.data?.attempt?.status === 'submitted')
-      return showResult(attempt)
-    window.$message?.info('请在对应的考试或刷题页面继续作答')
-  }
-  catch (error) {
-    window.$message?.error(error.message || '作答加载失败')
-  }
+function resume(attempt) {
+  return router.push({ name: attempt.paper_id ? 'AppPapers' : 'AppPractice', query: { attempt: attempt.id } })
 }
 
 async function showResult(attempt) {
@@ -145,3 +152,69 @@ async function saveGrades(grades) {
 
 onMounted(loadAttempts)
 </script>
+
+<style scoped>
+.records-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 26px clamp(20px, 4vw, 36px);
+  color: var(--ss-hero-ink);
+  border-radius: 18px;
+  background: linear-gradient(115deg, var(--ss-hero), var(--ss-hero-end));
+}
+.records-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ss-hero-accent);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+.records-hero h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(24px, 4vw, 34px);
+}
+.records-hero p {
+  margin: 0;
+  color: var(--ss-hero-muted);
+  font-size: 14px;
+}
+.records-count {
+  display: grid;
+  gap: 2px;
+  min-width: 92px;
+  padding: 12px 14px;
+  border: 1px solid rgb(194 240 217 / 34%);
+  border-radius: 12px;
+  background: rgb(11 47 43 / 30%);
+}
+.records-count strong {
+  font-size: 25px;
+  font-variant-numeric: tabular-nums;
+}
+.records-count span {
+  color: var(--ss-hero-muted);
+  font-size: 12px;
+}
+.records-panel {
+  padding: 0 !important;
+}
+.records-panel :deep(.n-card-header) {
+  padding: 18px 20px 12px !important;
+}
+.records-panel :deep(.n-card-content) {
+  padding: 0 20px 20px !important;
+}
+@media (max-width: 640px) {
+  .records-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .records-count {
+    width: 100%;
+  }
+}
+</style>

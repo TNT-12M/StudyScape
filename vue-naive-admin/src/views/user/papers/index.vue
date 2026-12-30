@@ -151,6 +151,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { phpExamApi, phpPapersApi } from '@/api/php-modules'
 import AttemptRunner from '@/views/user/components/AttemptRunner.vue'
 import AttemptTable from '@/views/user/components/AttemptTable.vue'
@@ -160,6 +161,7 @@ import {
 } from '@/views/user/components/question-utils'
 import ResultPanel from '@/views/user/components/ResultPanel.vue'
 
+const route = useRoute()
 const view = ref('list')
 const tab = ref('available')
 const loading = ref(false)
@@ -241,7 +243,9 @@ async function doStartExam() {
 async function resumeAttempt(attempt) {
   try {
     const result = await phpExamApi.get(attempt.id)
-    if (result.data?.attempt?.status === 'submitted')
+    if (!result.data?.attempt || !(result.data.attempt.paper_id || result.data.paper?.id))
+      throw new Error('该记录不是考试答卷')
+    if (result.data.attempt.status === 'submitted')
       return showResult(attempt)
     selectedPaper.value = result.data?.paper || { name: attempt.paper_name }
     enterAttempt(result.data)
@@ -342,7 +346,14 @@ function backToList() {
   tab.value = 'history'
   loadList()
 }
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  const attemptId = Number(route.query.attempt)
+  if (Number.isSafeInteger(attemptId) && attemptId > 0) {
+    tab.value = 'history'
+    resumeAttempt({ id: attemptId })
+  }
+})
 </script>
 
 <style scoped>

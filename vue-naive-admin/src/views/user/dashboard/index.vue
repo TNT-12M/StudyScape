@@ -1,6 +1,6 @@
 <template>
-  <AppPage show-footer>
-    <n-alert
+  <AppPage class="student-overview" show-footer>
+    <NAlert
       v-if="platform.activityEnabled"
       type="warning"
       closable
@@ -9,133 +9,115 @@
     >
       🎂 {{ platform.activity?.title || '一周岁活动' }} 进行中：
       {{ platform.activity?.description || '点击查看活动玩法与奖励' }}
-    </n-alert>
-    <div class="hero">
-      <div>
-        <p class="eyebrow">
-          学习中心
-        </p>
-        <h1>{{ session.user?.is_member ? `欢迎会员用户，${session.user?.nickname || session.user?.username}` : `欢迎回来，${session.user?.username}` }}</h1>
-        <p class="muted">
-          {{ session.user?.is_member ? (session.user?.member_until ? `会员有效期至 ${session.user.member_until}` : '尊贵的会员用户') : '继续完成今天的练习，稳步积累每一次进步。' }}
-        </p>
+    </NAlert>
+    <section class="student-banner" aria-labelledby="home-heading">
+      <div class="student-banner-copy">
+        <span class="student-banner-kicker"><i class="i-fe-compass" aria-hidden="true" /> 学习首页</span>
+        <h1 id="home-heading">
+          {{ learnerName ? `欢迎回来，${learnerName}` : '欢迎回来' }}
+        </h1>
+        <p>在学习台查看待复习知识点、错题和下一节课。</p>
       </div>
-      <n-space>
-        <n-button type="primary" size="large" @click="router.push('/app/study-today')">
-          今日学习台
-        </n-button>
-        <n-button size="large" @click="router.push('/app/practice')">
-          开始刷题
-        </n-button>
-        <n-button size="large" @click="router.push('/app/knowledge')">
-          知识点学习
-        </n-button>
-        <n-button size="large" secondary type="primary" @click="router.push('/app/games/pk')">
-          ⚔️ 抢答 PK
-        </n-button>
-      </n-space>
-    </div>
+      <div class="student-banner-actions">
+        <RouterLink class="student-banner-action" to="/app/study-today">
+          打开今日学习台 <i class="i-fe-arrow-right" aria-hidden="true" />
+        </RouterLink>
+      </div>
+    </section>
 
-    <n-card size="small" class="mt-16">
-      <n-space align="center" justify="space-between" :wrap="true">
-        <n-space align="center" :size="14" :wrap="true">
-          <n-tag v-if="platform.vipActive" type="warning" size="small">
-            ✨ VIP {{ platform.vipLevel }} 级 · 剩余 {{ platform.user?.vip?.days_left || 0 }} 天
-          </n-tag>
-          <n-tag v-else size="small">
-            普通用户
-          </n-tag>
-          <span class="muted">积分 {{ platform.points }}</span>
-          <span class="muted">用户 ID #{{ session.user?.id }}</span>
-          <n-tag v-if="platform.identity" size="small" type="info">
-            {{ platform.identity }}
-          </n-tag>
-          <span v-if="platform.quotaEnabled" class="muted">
-            今日刷题 {{ platform.quota?.practice?.used ?? 0 }}/{{ platform.quota?.practice?.limit ?? 0 }} ·
-            下载 {{ platform.quota?.download?.used ?? 0 }}/{{ platform.quota?.download?.limit ?? 0 }}
-          </span>
-        </n-space>
-        <n-space>
-          <n-button size="small" @click="router.push('/app/vip')">
-            VIP 中心
-          </n-button>
-          <n-button size="small" @click="router.push('/app/uploads')">
-            我的上传
-          </n-button>
-          <n-button v-if="platform.activityEnabled" size="small" @click="router.push('/app/activity')">
-            一周岁活动
-          </n-button>
-        </n-space>
-      </n-space>
-    </n-card>
-
-    <DailyQuote class="mt-16" />
-
-    <n-grid :cols="4" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-      <n-gi v-for="item in stats" :key="item.label" span="4 m:2 l:1">
-        <n-card size="small">
-          <div class="stat-label">
-            {{ item.label }}
-          </div>
-          <div class="stat-value">
-            {{ item.value }}
-          </div>
-        </n-card>
-      </n-gi>
-    </n-grid>
-
-    <n-card class="game-strip mt-16" size="small" :bordered="false">
-      <div class="strip-inner">
-        <div class="strip-text">
-          <b>🎮 学习小游戏</b>
-          <span class="muted">抢答 PK、化学星球，随时来一局</span>
+    <div class="student-stack">
+      <section aria-labelledby="quick-links-heading">
+        <h2 id="quick-links-heading" class="student-section-title">
+          快速开始
+        </h2>
+        <div class="quick-links">
+          <RouterLink v-for="item in shortcuts" :key="item.to" :to="item.to" class="quick-link">
+            <span class="quick-icon" aria-hidden="true"><i :class="item.icon" /></span>
+            <span class="quick-copy"><strong>{{ item.label }}</strong><small>{{ item.description }}</small></span>
+            <i class="quick-arrow i-fe-chevron-right" aria-hidden="true" />
+          </RouterLink>
         </div>
-        <n-space>
-          <n-button size="small" type="primary" secondary @click="router.push('/app/games/pk')">
-            ⚔️ 进入擂台
-          </n-button>
-          <n-button size="small" secondary @click="router.push('/app/games/chemistry-island')">
-            🪐 登上星球
-          </n-button>
-        </n-space>
+      </section>
+
+      <section aria-labelledby="resources-heading">
+        <h2 id="resources-heading" class="student-section-title">
+          学习资源概览
+        </h2>
+        <div class="student-metrics">
+          <div v-for="item in stats" :key="item.label" class="student-metric">
+            <span class="student-metric-label"><i :class="item.icon" aria-hidden="true" /> {{ item.label }}</span>
+            <strong>{{ item.value }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <div class="student-columns">
+        <NCard class="student-panel" title="题库分布">
+          <VChart v-if="subjectData.length" class="subject-chart" :option="subjectOption" autoresize />
+          <NEmpty v-else description="暂无题库数据" />
+        </NCard>
+        <NCard class="student-panel" title="资料分布">
+          <VChart v-if="materialData.length" class="subject-chart" :option="materialOption" autoresize />
+          <NEmpty v-else description="暂无资料数据" />
+        </NCard>
       </div>
-    </n-card>
 
-    <n-grid class="mt-16" :cols="2" :x-gap="16" responsive="screen" item-responsive>
-      <n-gi span="2 l:1">
-        <n-card title="题库分布" segmented>
-          <div v-if="subjectData.length" class="chart-wrap">
-            <VChart class="subject-chart" :option="subjectOption" autoresize />
-          </div>
-          <n-empty v-else description="暂无题库数据" />
-        </n-card>
-      </n-gi>
-      <n-gi span="2 l:1">
-        <n-card title="资料分布" segmented>
-          <div v-if="materialData.length" class="chart-wrap">
-            <VChart class="subject-chart" :option="materialOption" autoresize />
-          </div>
-          <n-empty v-else description="暂无资料数据" />
-        </n-card>
-      </n-gi>
-    </n-grid>
-
-    <n-card class="mt-16" title="最近发布的试卷" segmented>
-      <n-list v-if="overview.published_papers?.length">
-        <n-list-item v-for="paper in overview.published_papers" :key="paper.id">
-          <div>
-            <b>{{ paper.name }}</b>
-            <div class="muted">
-              {{ paper.question_count }} 题 · {{ paper.duration_minutes }} 分钟
+      <NCard class="student-panel" title="最近发布的试卷">
+        <NList v-if="overview.published_papers?.length">
+          <NListItem v-for="paper in overview.published_papers" :key="paper.id">
+            <div class="paper-row">
+              <div>
+                <b>{{ paper.name }}</b>
+                <div class="student-muted">
+                  {{ paper.question_count }} 题 · {{ paper.duration_minutes }} 分钟
+                </div>
+              </div>
+              <NButton size="small" @click="router.push('/app/papers')">
+                查看
+              </NButton>
             </div>
-          </div>
-          <n-button size="small" @click="router.push('/app/papers')">
-            查看
-          </n-button>
-        </n-list-item>
-      </n-list>
-      <n-empty v-else description="暂无已发布试卷" />
-    </n-card>
+          </NListItem>
+        </NList>
+        <NEmpty v-else description="暂无已发布试卷" />
+      </NCard>
+
+      <NCard size="small" class="student-panel" title="我的账户">
+        <NSpace align="center" justify="space-between">
+          <NSpace align="center" :size="14">
+            <NTag v-if="platform.vipActive" type="warning" size="small">
+              VIP {{ platform.vipLevel }} 级 · 剩余 {{ platform.user?.vip?.days_left || 0 }} 天
+            </NTag>
+            <NTag v-else size="small">
+              普通用户
+            </NTag>
+            <span class="student-muted">积分 {{ platform.points }}</span>
+            <span class="student-muted">用户 ID #{{ session.user?.id }}</span>
+            <span v-if="session.user?.is_member && session.user?.member_until" class="student-muted">
+              会员有效期至 {{ session.user.member_until }}
+            </span>
+            <NTag v-if="platform.identity" size="small" type="info">
+              {{ platform.identity }}
+            </NTag>
+            <span v-if="platform.quotaEnabled" class="student-muted">
+              今日刷题 {{ platform.quota?.practice?.used ?? 0 }}/{{ platform.quota?.practice?.limit ?? 0 }} ·
+              下载 {{ platform.quota?.download?.used ?? 0 }}/{{ platform.quota?.download?.limit ?? 0 }}
+            </span>
+          </NSpace>
+          <NSpace>
+            <NButton size="small" @click="router.push('/app/vip')">
+              VIP 中心
+            </NButton>
+            <NButton size="small" @click="router.push('/app/uploads')">
+              我的上传
+            </NButton>
+            <NButton v-if="platform.activityEnabled" size="small" @click="router.push('/app/activity')">
+              一周岁活动
+            </NButton>
+          </NSpace>
+        </NSpace>
+      </NCard>
+      <DailyQuote />
+    </div>
   </AppPage>
 </template>
 
@@ -144,6 +126,7 @@ import { PieChart } from 'echarts/charts'
 import { LegendComponent, TitleComponent, TooltipComponent } from 'echarts/components'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
+import { NAlert, NButton, NCard, NEmpty, NList, NListItem, NSpace, NTag } from 'naive-ui'
 import { computed, onMounted, reactive } from 'vue'
 import VChart from 'vue-echarts'
 import { useRouter } from 'vue-router'
@@ -164,11 +147,20 @@ const chartColor = createThemeColorReader(() => appStore.isDark)
 
 const overview = reactive({ stats: {}, subjects: [], by_subject: [], published_papers: [], materials: [] })
 
+const learnerName = computed(() => session.user?.nickname || session.user?.username)
+const numberFormat = new Intl.NumberFormat('zh-CN')
+const shortcuts = [
+  { to: '/app/practice', label: '开始刷题', description: '按学科与难度练习', icon: 'i-fe-edit-2' },
+  { to: '/app/knowledge', label: '知识点学习', description: '回顾概念与例题', icon: 'i-fe-book-open' },
+  { to: '/app/games/pk', label: '抢答 PK', description: '限时抢答，挑战手速', icon: 'i-fe-zap' },
+  { to: '/app/games/chemistry-island', label: '化学小岛', description: '闯关练习与每日打卡', icon: 'i-fe-map' },
+]
+
 const stats = computed(() => [
-  { label: '题库题目', value: overview.stats.question_count || 0 },
-  { label: '科目数量', value: overview.stats.subject_count || 0 },
-  { label: '已发布试卷', value: overview.stats.published_paper_count || 0 },
-  { label: '学习资料', value: overview.stats.material_count || 0 },
+  { label: '题库题目', value: numberFormat.format(overview.stats?.question_count || 0), icon: 'i-fe-layers' },
+  { label: '科目数量', value: numberFormat.format(overview.stats?.subject_count || 0), icon: 'i-fe-grid' },
+  { label: '已发布试卷', value: numberFormat.format(overview.stats?.published_paper_count || 0), icon: 'i-fe-file-text' },
+  { label: '学习资料', value: numberFormat.format(overview.stats?.material_count || 0), icon: 'i-fe-folder' },
 ])
 
 const subjectData = computed(() => {
@@ -217,96 +209,92 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding: 28px;
-  margin-bottom: 20px;
-  border-radius: 20px;
-  border: 1px solid var(--glass-border);
-  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.14), transparent 62%), var(--glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
+.quick-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
 }
-:global(html.dark) .hero {
-  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.24), transparent 62%), var(--glass-bg);
-  border: 1px solid var(--glass-border);
-}
-:global(html.dark) .eyebrow {
-  color: #7aa7ff;
-}
-.eyebrow {
-  margin: 0 0 8px;
-  color: #3b82f6;
-  font-size: 13px;
-}
-.hero h1 {
-  margin: 0;
-  font-size: 28px;
-  letter-spacing: -0.02em;
-}
-.muted {
-  color: var(--app-text-3);
-  font-size: 13px;
-}
-.stat-label {
-  color: var(--app-text-3);
-  font-size: 13px;
-}
-.stat-value {
-  margin-top: 8px;
-  font-size: 28px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  /* 关键：--n-primary-color 在 n-card 作用域内不存在，旧写法会让整条 background
-     失效，而 -webkit-text-fill-color: transparent 仍然生效，导致统计数字完全隐形。
-     这里改用 body 上真实存在的 --primary-color，并保证任何情况下文字都有实色可读。 */
-  color: rgb(var(--primary-color, 49, 108, 114));
-}
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .stat-value {
-    background: linear-gradient(135deg, rgb(var(--primary-color, 49, 108, 114)), #7c4dff);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-}
-.game-strip {
-  background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.1), transparent 60%), var(--glass-bg);
-  border: 1px solid var(--glass-border);
-}
-.strip-inner {
+.quick-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  min-height: 70px;
+  padding: 11px;
+  border: 1px solid var(--ss-line);
+  border-radius: 13px;
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow);
+  color: var(--ss-ink);
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
-.strip-text {
-  display: flex;
-  flex-direction: column;
+.quick-link:hover {
+  background: var(--ss-subtle);
+  border-color: var(--ss-accent);
+}
+.quick-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--ss-accent-soft);
+  color: var(--ss-accent);
+  font-size: 18px;
+}
+.quick-copy {
+  display: grid;
+  flex: 1;
   gap: 2px;
+  min-width: 0;
+  line-height: 1.4;
 }
-.mt-16 {
-  margin-top: 16px;
+.quick-copy strong {
+  font-size: 14px;
 }
-.chart-wrap {
-  width: 100%;
+.quick-copy small {
+  color: var(--ss-muted);
+  font-size: 12px;
+}
+.quick-arrow {
+  color: var(--ss-muted);
+  flex: 0 0 auto;
+}
+.paper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paper-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.paper-row :deep(.n-button) {
+  flex-shrink: 0;
 }
 .subject-chart {
   width: 100%;
-  height: 280px;
+  height: 260px;
 }
-@media (max-width: 768px) {
-  .hero {
-    flex-direction: column;
-    align-items: flex-start;
+@media (max-width: 1180px) {
+  .quick-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .subject-chart {
-    height: 240px;
+}
+@media (max-width: 420px) {
+  .quick-links {
+    gap: 8px;
+  }
+  .quick-link {
+    gap: 7px;
+    padding: 9px;
+  }
+  .quick-arrow {
+    display: none;
   }
 }
 </style>

@@ -10,8 +10,10 @@ import { FileSystemIconLoader } from '@iconify/utils/lib/loader/node-loaders'
 import presetRemToPx from '@unocss/preset-rem-to-px'
 import { defineConfig, presetAttributify, presetIcons, presetWind3 } from 'unocss'
 import { getIcons } from './build/index.js'
+import { userNavGroups } from './src/layouts/user/nav.js'
 
 const icons = getIcons()
+const studentNavIcons = userNavGroups.flatMap(group => group.items.map(item => item.icon))
 export default defineConfig({
   presets: [
     presetWind3(),
@@ -31,7 +33,7 @@ export default defineConfig({
     }),
     presetRemToPx({ baseFontSize: 4 }),
   ],
-  safelist: icons.map(icon => `${icon} ${icon}?mask`.split(' ')).flat(),
+  safelist: [...icons.flatMap(icon => [icon, `${icon}?mask`]), ...studentNavIcons],
   shortcuts: [
     ['wh-full', 'w-full h-full'],
     ['f-c-c', 'flex justify-center items-center'],

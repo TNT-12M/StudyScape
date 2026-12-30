@@ -12,7 +12,7 @@
           </div>
         </div>
         <n-space align="center">
-          <span v-if="lastSaved" class="muted">已自动保存 {{ lastSaved }}</span>
+          <span v-if="lastSaved" class="muted save-status"><i class="i-fe-check-circle" aria-hidden="true" /> 已保存 {{ lastSaved }}</span>
           <n-tag v-if="saveError" size="small" type="warning">
             自动保存失败，草稿仍在本地
           </n-tag>
@@ -25,14 +25,21 @@
                   : 'info'
             "
             size="large"
+            class="timer-tag"
           >
-            {{ timerText }}
+            <i class="i-fe-clock" aria-hidden="true" /> {{ timerText }}
           </n-tag>
           <n-button quaternary @click="saveDraft">
+            <template #icon>
+              <i class="i-fe-save" aria-hidden="true" />
+            </template>
             暂存草稿
           </n-button>
-          <n-button type="primary" :loading="submitting" @click="submit">
-            提交
+          <n-button type="primary" :loading="submitting" @click="submit()">
+            <template #icon>
+              <i class="i-fe-send" aria-hidden="true" />
+            </template>
+            提交答卷
           </n-button>
         </n-space>
       </div>
@@ -65,10 +72,18 @@
             </n-button>
           </div>
           <n-divider />
-          <n-space vertical size="small" class="muted">
-            <span>已作答 {{ answeredCount }} / {{ questions.length }}</span>
-            <span>提交后可查看参考答案并自评</span>
-          </n-space>
+          <div class="progress-copy">
+            <strong>{{ answeredCount }} / {{ questions.length }}</strong>
+            <span>已作答</span>
+          </div>
+          <NProgress
+            type="line"
+            :percentage="progressPercent"
+            :show-indicator="false"
+            :height="6"
+            :border-radius="6"
+          />
+          <span class="muted">提交后可查看参考答案并自评</span>
         </n-card>
       </n-gi>
       <n-gi span="5 m:4">
@@ -89,6 +104,7 @@
 </template>
 
 <script setup>
+import { NProgress } from 'naive-ui'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { platformApi } from '@/api/platform'
 import { answerIsFilled, normalizeAnswer, parseDbDate } from './question-utils'
@@ -121,6 +137,9 @@ const answeredCount = computed(
       answerIsFilled(question, answers.value),
     ).length,
 )
+const progressPercent = computed(() => props.questions.length
+  ? Math.round((answeredCount.value / props.questions.length) * 100)
+  : 0)
 const timerText = computed(() => {
   if (!props.duration)
     return '不限时'
@@ -267,43 +286,99 @@ function doSubmit(forced) {
 .attempt-page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 .attempt-toolbar {
   position: sticky;
-  top: 12px;
+  top: 10px;
   z-index: 5;
+  padding: 0 !important;
+}
+.attempt-toolbar :deep(.n-card__content) {
+  padding: 14px 16px !important;
 }
 .toolbar-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .attempt-title {
+  color: var(--ss-ink);
   font-size: 18px;
-  font-weight: 650;
+  font-weight: 750;
 }
 .muted {
-  color: var(--app-text-3);
+  color: var(--ss-muted);
   font-size: 13px;
+}
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--app-success);
+}
+.timer-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
 }
 .question-nav-card {
   position: sticky;
-  top: 106px;
+  top: 92px;
+}
+.question-nav-card :deep(.n-card-header) {
+  padding-bottom: 10px;
 }
 .question-nav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
+}
+.question-nav :deep(.n-button) {
+  min-width: 0;
+  padding-inline: 0;
+}
+.progress-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--ss-muted);
+  font-size: 12px;
+}
+.progress-copy strong {
+  color: var(--ss-accent);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 800px) {
   .attempt-toolbar {
-    position: static;
+    position: sticky;
+    top: 0;
+  }
+  .toolbar-content {
+    align-items: stretch;
+  }
+  .toolbar-content > .n-space {
+    width: 100%;
+  }
+  .toolbar-content > .n-space :deep(.n-button) {
+    flex: 1;
   }
   .question-nav-card {
-    position: static;
+    position: sticky;
+    top: 4px;
+    z-index: 4;
+  }
+  .question-nav {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 3px;
+  }
+  .question-nav :deep(.n-button) {
+    flex: 0 0 36px;
   }
 }
 </style>
