@@ -6,8 +6,13 @@
         <span
           v-if="question.display_id || question.id"
           class="qid-label"
+          role="button"
+          tabindex="0"
           title="点击复制反馈编号，方便举报问题题目"
+          :aria-label="`复制题目编号 ${question.display_id || `Q${question.id}`}`"
           @click="copyDisplayId(question)"
+          @keydown.enter.prevent="copyDisplayId(question)"
+          @keydown.space.prevent="copyDisplayId(question)"
         >
           {{ question.display_id || `Q${question.id}` }}
         </span>
@@ -261,6 +266,20 @@ function updateBlank(index, value) {
 .question-card {
   margin-bottom: 14px;
   border-radius: 14px;
+  background: var(--ss-surface) !important;
+  border: 1px solid var(--ss-line) !important;
+  box-shadow: var(--ss-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  /* 点击题号滚动定位时，给吸顶工具栏 / 题号导航留出空间，题干不被遮住 */
+  scroll-margin-top: 112px;
+}
+.question-card:hover {
+  border-color: var(--ss-line) !important;
+  box-shadow: var(--ss-shadow) !important;
+}
+:global(html.dark) .question-card {
+  background: var(--ss-surface) !important;
 }
 .question-card :deep(.n-card-header) {
   padding: 14px 18px 10px;
@@ -282,17 +301,22 @@ function updateBlank(index, value) {
   font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
   font-size: 11px;
   padding: 1px 6px;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.04);
-  color: rgba(0, 0, 0, 0.3);
+  border-radius: 4px;
+  background: var(--ss-subtle, rgba(0, 0, 0, 0.04));
+  color: var(--ss-muted, rgba(0, 0, 0, 0.3));
   cursor: pointer;
   user-select: none;
   transition: all 0.15s;
   margin-left: 4px;
+  margin-right: auto;
 }
 .qid-label:hover {
-  background: rgba(24, 160, 88, 0.12);
-  color: #18a058;
+  background: var(--ss-accent-soft, rgba(24, 160, 88, 0.12));
+  color: var(--ss-accent, #18a058);
+}
+.qid-label:focus-visible {
+  outline: 2px solid var(--ss-accent, #18a058);
+  outline-offset: 1px;
 }
 .question-content {
   line-height: 1.8;
@@ -321,7 +345,7 @@ function updateBlank(index, value) {
   font-size: 12px;
 }
 .answer-helper {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 5px;
   margin-bottom: 9px;
@@ -334,12 +358,26 @@ function updateBlank(index, value) {
 .answer-area :deep(.n-radio),
 .answer-area :deep(.n-checkbox) {
   max-width: 100%;
+  width: 100%;
+  align-items: flex-start;
   padding: 9px 11px;
   border: 1px solid transparent;
   border-radius: 9px;
   transition:
     background-color 0.15s,
     border-color 0.15s;
+}
+/* Naive 的 radio/checkbox group 里 n-space 默认是 inline-flex，会被内容收窄；
+   拉满整行，选项的悬停 / 选中底色才能真正覆盖整行（整行都可点） */
+.answer-area :deep(.n-radio-group),
+.answer-area :deep(.n-checkbox-group) {
+  display: block;
+  width: 100%;
+}
+.answer-area :deep(.n-radio-group .n-space),
+.answer-area :deep(.n-checkbox-group .n-space) {
+  display: flex;
+  width: 100%;
 }
 .answer-area :deep(.n-radio:hover),
 .answer-area :deep(.n-checkbox:hover) {
@@ -379,5 +417,11 @@ function updateBlank(index, value) {
 }
 .muted {
   color: var(--app-text-3);
+}
+@media (max-width: 800px) {
+  .question-card {
+    /* 小屏题号导航吸顶，留出更高的滚动边距 */
+    scroll-margin-top: 136px;
+  }
 }
 </style>
