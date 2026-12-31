@@ -9,6 +9,7 @@ export const userNavGroups = [
       { to: '/app/knowledge', label: '知识点学习', icon: '🧠' },
       { to: '/app/courses', label: '课程中心', icon: '🎓' },
       { to: '/app/papers', label: '在线考试', icon: '📝' },
+      { to: '/app/books/organic-chemistry', label: '有机化学立体书', icon: '📖' },
     ],
   },
   {
@@ -84,6 +85,7 @@ export const userRouteTitles = {
   '/app/games': '学习小游戏',
   '/app/games/pk': 'PK 擂台赛',
   '/app/games/chemistry-island': '化学小岛',
+  '/app/books/organic-chemistry': '有机化学立体书',
   '/StudyScape': '管理后台',
 }
 

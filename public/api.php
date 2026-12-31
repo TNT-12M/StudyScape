@@ -39,6 +39,7 @@ require_once __DIR__ . '/php/core/16_platform.php';         // 平台运营底�
 require_once __DIR__ . '/php/core/17_courses.php';          // 课程系统：课程/课时/进度/关联
 require_once __DIR__ . '/php/core/18_community.php';        // 问答社区：帖子/回复/点赞/举报/图片
 require_once __DIR__ . '/php/core/19_games.php';            // 站内小游戏：进度/打卡/榜单
+require_once __DIR__ . '/php/core/22_books.php';            // 学科工具书：立体书云端进度表与清洗
 require_once __DIR__ . '/php/core/20_ai.php';               // AI 答疑：迁移/配置/Responses API 流式客户端
 require_once __DIR__ . '/php/core/21_router_helpers.php';  // 路由辅助：存储桥/解压/验证码/目录检查
 
@@ -61,6 +62,7 @@ require_once __DIR__ . '/php/modules/36_question_actions.php';       // 题库�
 require_once __DIR__ . '/php/modules/37_practice_actions.php';       // 组卷、考试与自由刷题接口
 require_once __DIR__ . '/php/modules/38_material_actions.php';       // 资料中心、下载与需求接口
 require_once __DIR__ . '/php/modules/39_study_actions.php';          // 今日学习台 · study_*（只读聚合）
+require_once __DIR__ . '/php/modules/41_book_actions.php';           // 学科工具书 · book_*（立体书进度云同步）
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();
