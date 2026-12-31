@@ -4,11 +4,13 @@
       v-if="platform.activityEnabled"
       type="warning"
       closable
-      style="margin-bottom:16px;cursor:pointer"
-      @click="router.push('/app/activity')"
+      class="activity-alert"
     >
       🎂 {{ platform.activity?.title || '一周岁活动' }} 进行中：
       {{ platform.activity?.description || '点击查看活动玩法与奖励' }}
+      <RouterLink to="/app/activity" class="activity-link">
+        查看活动 →
+      </RouterLink>
     </n-alert>
     <div class="hero">
       <div>
@@ -234,6 +236,20 @@ onMounted(async () => {
 :global(html.dark) .hero {
   background: linear-gradient(120deg, rgba(var(--primary-color, 49, 108, 114), 0.24), transparent 62%), var(--glass-bg);
   border: 1px solid var(--glass-border);
+}
+.activity-alert {
+  margin-bottom: 16px;
+}
+.activity-link {
+  display: inline-block;
+  margin-left: 4px;
+  font-weight: 600;
+  color: rgb(var(--primary-color, 49, 108, 114));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.activity-link:hover {
+  opacity: 0.8;
 }
 :global(html.dark) .eyebrow {
   color: #7aa7ff;

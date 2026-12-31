@@ -109,9 +109,9 @@
         <div class="review-list">
           <div v-for="item in reviewItems" :key="item.knowledge_id" class="review-item">
             <div class="review-main">
-              <div class="review-title" @click="openKnowledge(item)">
+              <RouterLink class="review-title" :to="`/app/knowledge/${item.knowledge_id}`">
                 {{ item.title }}
-              </div>
+              </RouterLink>
               <div class="review-meta">
                 <n-tag size="small" :type="item.review_due ? 'warning' : 'default'" :bordered="false">
                   {{ item.review_due ? '待复习' : '下次复习' }}
@@ -131,39 +131,39 @@
       <n-spin :show="loading">
         <n-grid v-if="items.length" :cols="3" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
           <n-gi v-for="item in items" :key="item.id" span="3 m:1">
-            <n-card hoverable class="knowledge-card" :bordered="true" @click="openKnowledge(item)">
-              <div class="card-head">
-                <n-tag size="small" :type="knowledgeSubjectTagType(item.subject)">
-                  {{ item.subject }}
-                </n-tag>
-                <n-tag size="small" :bordered="false">
-                  {{ item.level_label }}
-                </n-tag>
-                <n-tag v-if="item.grade_label" size="small" :bordered="false">
-                  {{ item.grade_label }}
-                </n-tag>
-              </div>
-              <div class="card-title">
-                {{ item.title }}
-              </div>
-              <div v-if="item.textbook_version || item.chapter" class="card-context">
-                {{ [item.textbook_version, item.chapter].filter(Boolean).join(' · ') }}
-              </div>
-              <p v-if="item.summary" class="card-summary">
-                {{ item.summary }}
-              </p>
-              <div v-if="item.key_points?.length" class="card-points">
-                <n-tag v-for="point in item.key_points.slice(0, 4)" :key="point" size="small" :bordered="false" type="success">
-                  {{ point }}
-                </n-tag>
-              </div>
-              <div class="card-foot">
-                <span class="muted">{{ item.question_count || 0 }} 道关联练习</span>
-                <n-button size="small" type="primary" ghost @click.stop="openKnowledge(item)">
-                  开始学习
-                </n-button>
-              </div>
-            </n-card>
+            <RouterLink class="knowledge-card-link" :to="`/app/knowledge/${item.id}`">
+              <n-card hoverable class="knowledge-card" :bordered="true">
+                <div class="card-head">
+                  <n-tag size="small" :type="knowledgeSubjectTagType(item.subject)">
+                    {{ item.subject }}
+                  </n-tag>
+                  <n-tag size="small" :bordered="false">
+                    {{ item.level_label }}
+                  </n-tag>
+                  <n-tag v-if="item.grade_label" size="small" :bordered="false">
+                    {{ item.grade_label }}
+                  </n-tag>
+                </div>
+                <div class="card-title">
+                  {{ item.title }}
+                </div>
+                <div v-if="item.textbook_version || item.chapter" class="card-context">
+                  {{ [item.textbook_version, item.chapter].filter(Boolean).join(' · ') }}
+                </div>
+                <p v-if="item.summary" class="card-summary">
+                  {{ item.summary }}
+                </p>
+                <div v-if="item.key_points?.length" class="card-points">
+                  <n-tag v-for="point in item.key_points.slice(0, 4)" :key="point" size="small" :bordered="false" type="success">
+                    {{ point }}
+                  </n-tag>
+                </div>
+                <div class="card-foot">
+                  <span class="muted">{{ item.question_count || 0 }} 道关联练习</span>
+                  <span class="card-go">开始学习</span>
+                </div>
+              </n-card>
+            </RouterLink>
           </n-gi>
         </n-grid>
 
@@ -203,6 +203,7 @@ const overview = ref(null)
 const reviewItems = ref([])
 const reviewingId = ref(null)
 const reviewCardRef = ref(null)
+let listRequestId = 0
 
 const filters = reactive({
   subject: null,
@@ -258,6 +259,7 @@ async function loadOptions() {
 }
 
 async function loadPage() {
+  const requestId = ++listRequestId
   loading.value = true
   error.value = ''
   try {
@@ -266,15 +268,19 @@ async function loadPage() {
       page: pagination.page,
       page_size: pageSize,
     })
+    if (requestId !== listRequestId)
+      return
     const data = result.data || {}
     items.value = data.items || []
     total.value = Number(data.total) || 0
   }
   catch (err) {
-    error.value = err.message || '知识点加载失败'
+    if (requestId === listRequestId)
+      error.value = err.message || '知识点加载失败'
   }
   finally {
-    loading.value = false
+    if (requestId === listRequestId)
+      loading.value = false
   }
 }
 
@@ -456,11 +462,14 @@ onMounted(async () => {
   min-width: 0;
 }
 .review-title {
+  display: inline-block;
   font-weight: 600;
-  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 .review-title:hover {
+  color: rgb(var(--primary-color, 49, 108, 114));
   text-decoration: underline;
 }
 .review-meta {
@@ -481,6 +490,16 @@ onMounted(async () => {
 }
 .error-alert {
   margin-bottom: 4px;
+}
+.knowledge-card-link {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--n-border-radius, 8px);
+}
+.knowledge-card-link:focus-visible {
+  outline-offset: 3px;
 }
 .knowledge-card {
   height: 100%;
@@ -551,6 +570,25 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+.card-go {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgb(var(--primary-color, 49, 108, 114));
+  border-radius: 3px;
+  color: rgb(var(--primary-color, 49, 108, 114));
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.knowledge-card-link:hover .card-go {
+  background: rgb(var(--primary-color, 49, 108, 114));
+  color: #fff;
 }
 .muted {
   color: var(--app-text-3);
