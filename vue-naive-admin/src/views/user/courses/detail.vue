@@ -57,13 +57,15 @@
           <div v-if="course.knowledge_points?.length" style="margin-top:14px">
             <span class="muted">关联知识点：</span>
             <n-space size="small" style="margin-top:6px">
-              <n-tag
+              <RouterLink
                 v-for="kp in course.knowledge_points" :key="kp.id"
-                size="small" type="info" style="cursor:pointer"
-                @click="$router.push(`/app/knowledge/${kp.id}`)"
+                class="kp-link"
+                :to="`/app/knowledge/${kp.id}`"
               >
-                {{ kp.title }}
-              </n-tag>
+                <n-tag size="small" type="info">
+                  {{ kp.title }}
+                </n-tag>
+              </RouterLink>
             </n-space>
           </div>
         </n-card>
@@ -79,7 +81,12 @@
                   <n-list-item
                     v-for="item in group.items" :key="item.id"
                     :class="{ active: currentLessonId === item.id }"
+                    role="button"
+                    tabindex="0"
+                    :aria-current="currentLessonId === item.id ? 'true' : undefined"
                     @click="openLesson(item)"
+                    @keydown.enter="openLesson(item)"
+                    @keydown.space.prevent="openLesson(item)"
                   >
                     <n-thing>
                       <template #header>
@@ -259,6 +266,7 @@ const startingPractice = ref(false)
 const currentLessonId = ref(0)
 let lastPosition = 0
 let lastSavedAt = 0
+let lessonRequestId = 0
 
 onMounted(load)
 
@@ -286,6 +294,7 @@ async function load() {
 async function openLesson(item) {
   if (!item)
     return
+  const requestId = ++lessonRequestId
   currentLessonId.value = item.id
   locked.value = false
   lesson.value = null
@@ -293,6 +302,8 @@ async function openLesson(item) {
   lessonLoading.value = true
   try {
     const res = await courseApi.lesson(item.id)
+    if (requestId !== lessonRequestId)
+      return
     const data = res.data || {}
     locked.value = Boolean(data.locked)
     if (locked.value) {
@@ -311,8 +322,14 @@ async function openLesson(item) {
     lastSavedAt = lastPosition
     lessonMaterials.value = data.materials || []
   }
-  catch (e) { $message.error(e.message || '课时加载失败') }
-  finally { lessonLoading.value = false }
+  catch (e) {
+    if (requestId === lessonRequestId)
+      $message.error(e.message || '课时加载失败')
+  }
+  finally {
+    if (requestId === lessonRequestId)
+      lessonLoading.value = false
+  }
 }
 
 function openLessonById(id) {
@@ -428,6 +445,14 @@ async function downloadMaterial(material) {
   background: var(--n-color-embedded);
   font-size: 11px;
   flex-shrink: 0;
+}
+.kp-link {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 3px;
+}
+.kp-link:hover {
+  opacity: 0.85;
 }
 .active {
   background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 8%, transparent);

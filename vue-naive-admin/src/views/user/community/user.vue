@@ -95,7 +95,16 @@
               <n-spin :show="followState.loading">
                 <n-list v-if="followState.items.length">
                   <n-list-item v-for="u in followState.items" :key="u.id">
-                    <n-space align="center" style="cursor:pointer" @click="openUser(u.id)">
+                    <n-space
+                      align="center"
+                      style="cursor:pointer"
+                      role="link"
+                      tabindex="0"
+                      :aria-label="`查看 ${u.name || '用户'} 的主页`"
+                      @click="openUser(u.id)"
+                      @keydown.enter="openUser(u.id)"
+                      @keydown.space.prevent="openUser(u.id)"
+                    >
                       <n-avatar round :size="30" :src="u.avatar">
                         {{ (u.name || 'U').slice(0, 1) }}
                       </n-avatar>
@@ -118,7 +127,16 @@
               <n-spin :show="followState.loading">
                 <n-list v-if="followState.items.length">
                   <n-list-item v-for="u in followState.items" :key="u.id">
-                    <n-space align="center" style="cursor:pointer" @click="openUser(u.id)">
+                    <n-space
+                      align="center"
+                      style="cursor:pointer"
+                      role="link"
+                      tabindex="0"
+                      :aria-label="`查看 ${u.name || '用户'} 的主页`"
+                      @click="openUser(u.id)"
+                      @keydown.enter="openUser(u.id)"
+                      @keydown.space.prevent="openUser(u.id)"
+                    >
                       <n-avatar round :size="30" :src="u.avatar">
                         {{ (u.name || 'U').slice(0, 1) }}
                       </n-avatar>

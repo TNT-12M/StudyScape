@@ -30,47 +30,49 @@
           <n-skeleton v-if="loading && !courses.length" text :repeat="6" style="margin-bottom:16px" />
           <n-grid :cols="isMobile ? 1 : 3" :x-gap="16" :y-gap="16">
             <n-gi v-for="course in courses" :key="course.id">
-              <n-card size="small" hoverable class="course-card" @click="openCourse(course)">
-                <div class="cover" :class="{ 'cover--image': !!course.cover }">
-                  <img v-if="course.cover" :src="course.cover" alt="" loading="lazy" decoding="async" @error="course.cover = ''">
-                  <div v-else class="cover-fallback">
-                    <span class="cover-theme">{{ course.theme || course.subject || '学境课程' }}</span>
-                    <span class="cover-title">{{ course.title.slice(0, 2) }}</span>
+              <RouterLink class="course-link" :to="{ name: 'AppCourseDetail', params: { id: course.id } }">
+                <n-card size="small" hoverable class="course-card">
+                  <div class="cover" :class="{ 'cover--image': !!course.cover }">
+                    <img v-if="course.cover" :src="course.cover" alt="" loading="lazy" decoding="async" @error="course.cover = ''">
+                    <div v-else class="cover-fallback">
+                      <span class="cover-theme">{{ course.theme || course.subject || '学境课程' }}</span>
+                      <span class="cover-title">{{ course.title.slice(0, 2) }}</span>
+                    </div>
+                    <div class="cover-tags">
+                      <n-tag v-if="course.access.access_level === 'vip'" type="warning" size="tiny">
+                        💎 VIP
+                      </n-tag>
+                      <n-tag v-else size="tiny">
+                        免费
+                      </n-tag>
+                    </div>
                   </div>
-                  <div class="cover-tags">
-                    <n-tag v-if="course.access.access_level === 'vip'" type="warning" size="tiny">
-                      💎 VIP
-                    </n-tag>
-                    <n-tag v-else size="tiny">
-                      免费
-                    </n-tag>
+                  <div class="course-title">
+                    {{ course.title }}
                   </div>
-                </div>
-                <div class="course-title">
-                  {{ course.title }}
-                </div>
-                <div class="course-summary">
-                  {{ course.summary || '暂无简介' }}
-                </div>
-                <n-space size="small" wrap style="margin-top:8px">
-                  <n-tag size="tiny" type="info">
-                    {{ course.subject || '综合' }}
-                  </n-tag>
-                  <n-tag size="tiny">
-                    {{ course.education_level === 'senior' ? '高中' : '初中' }}
-                  </n-tag>
-                  <n-tag v-for="tag in course.tags.slice(0, 2)" :key="tag" size="tiny" type="success">
-                    {{ tag }}
-                  </n-tag>
-                </n-space>
-                <div class="course-progress">
-                  <n-progress
-                    type="line" :percentage="course.progress_percent" :show-indicator="false"
-                    :status="course.progress_percent >= 100 ? 'success' : 'default'"
-                  />
-                  <span class="muted">{{ course.lesson_completed }}/{{ course.lesson_total }} 课时</span>
-                </div>
-              </n-card>
+                  <div class="course-summary">
+                    {{ course.summary || '暂无简介' }}
+                  </div>
+                  <n-space size="small" wrap style="margin-top:8px">
+                    <n-tag size="tiny" type="info">
+                      {{ course.subject || '综合' }}
+                    </n-tag>
+                    <n-tag size="tiny">
+                      {{ course.education_level === 'senior' ? '高中' : '初中' }}
+                    </n-tag>
+                    <n-tag v-for="tag in course.tags.slice(0, 2)" :key="tag" size="tiny" type="success">
+                      {{ tag }}
+                    </n-tag>
+                  </n-space>
+                  <div class="course-progress">
+                    <n-progress
+                      type="line" :percentage="course.progress_percent" :show-indicator="false"
+                      :status="course.progress_percent >= 100 ? 'success' : 'default'"
+                    />
+                    <span class="muted">{{ course.lesson_completed }}/{{ course.lesson_total }} 课时</span>
+                  </div>
+                </n-card>
+              </RouterLink>
             </n-gi>
           </n-grid>
           <n-empty v-if="!loading && !courses.length" description="暂无课程" style="padding:60px 0" />
@@ -116,6 +118,7 @@ const pageSize = 12
 const vipActive = ref(false)
 const filters = reactive({ education_level: '', subject: '', keyword: '' })
 const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }]
+let listRequestId = 0
 
 const subjectOptions = ['语文', '数学', '英语', '物理', '化学', '生物', '道德与法治', '历史', '地理']
   .map(s => ({ label: s, value: s }))
@@ -126,22 +129,31 @@ function search() {
 }
 
 async function load() {
+  const requestId = ++listRequestId
   loading.value = true
+  error.value = ''
   try {
     const [res, mine] = await Promise.all([
       courseApi.list({ ...filters, page: page.value, page_size: pageSize }),
       courseApi.myLearning().catch(() => null),
     ])
+    if (requestId !== listRequestId)
+      return
     courses.value = res.data?.courses || []
     total.value = Number(res.data?.total || 0)
     vipActive.value = Boolean(res.data?.vip_active)
     myLearning.value = mine?.data?.courses || []
   }
   catch (e) {
-    error.value = e.message || '课程加载失败'
-    $message.error(error.value)
+    if (requestId === listRequestId) {
+      error.value = e.message || '课程加载失败'
+      $message.error(error.value)
+    }
   }
-  finally { loading.value = false }
+  finally {
+    if (requestId === listRequestId)
+      loading.value = false
+  }
 }
 
 function openCourse(course) {
@@ -152,6 +164,16 @@ onMounted(load)
 </script>
 
 <style scoped>
+.course-link {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--n-border-radius, 8px);
+}
+.course-link:focus-visible {
+  outline-offset: 3px;
+}
 .course-card {
   cursor: pointer;
   height: 100%;

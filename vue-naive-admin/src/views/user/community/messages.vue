@@ -27,7 +27,12 @@
               <n-list-item
                 v-for="item in threads" :key="item.id"
                 :class="{ active: activeThreadId === item.id }"
+                role="button"
+                tabindex="0"
+                :aria-current="activeThreadId === item.id ? 'true' : undefined"
                 @click="openThread(item)"
+                @keydown.enter="openThread(item)"
+                @keydown.space.prevent="openThread(item)"
               >
                 <n-thing>
                   <template #header>
@@ -139,6 +144,7 @@ const sending = ref(false)
 const canSend = ref(true)
 const mobileView = ref('list')
 const messagesBox = ref(null)
+let messageRequestId = 0
 
 async function loadThreads() {
   threadsLoading.value = true
@@ -163,21 +169,32 @@ async function openPeer(peerId) {
 }
 
 async function loadMessages(params) {
+  const requestId = ++messageRequestId
   messagesLoading.value = true
   try {
     const res = await communityApi.pmThread(params)
+    if (requestId !== messageRequestId)
+      return
     activeThreadId.value = Number(res.data?.thread_id || 0)
     peer.value = res.data?.peer || null
     peerVip.value = Boolean(res.data?.peer_vip)
     messages.value = res.data?.messages || []
     canSend.value = Boolean(res.data?.can_send)
     await nextTick()
+    if (requestId !== messageRequestId)
+      return
     if (messagesBox.value)
       messagesBox.value.scrollTop = messagesBox.value.scrollHeight
     await loadThreads()
   }
-  catch (e) { $message.error(e.message || '私信加载失败') }
-  finally { messagesLoading.value = false }
+  catch (e) {
+    if (requestId === messageRequestId)
+      $message.error(e.message || '私信加载失败')
+  }
+  finally {
+    if (requestId === messageRequestId)
+      messagesLoading.value = false
+  }
 }
 
 async function send() {
