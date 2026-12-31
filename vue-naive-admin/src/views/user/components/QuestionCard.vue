@@ -335,4 +335,41 @@ function updateBlank(index, value) {
 .muted {
   color: var(--app-text-3);
 }
+/* 手机端：选项整行可点、高度 ≥ 36px，避免细小的单选圆点难以命中 */
+@media (max-width: 767px) {
+  .question-header {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .question-content {
+    line-height: 1.75;
+    margin-bottom: 14px;
+    font-size: 15px;
+  }
+  .answer-area :deep(.n-radio),
+  .answer-area :deep(.n-checkbox) {
+    min-height: 38px;
+    padding: 6px 0;
+    align-items: flex-start;
+  }
+  .answer-area :deep(.n-radio__label),
+  .answer-area :deep(.n-checkbox__label) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+    font-size: 15px;
+  }
+  .answer-area :deep(.n-radio__dot-wrapper),
+  .answer-area :deep(.n-checkbox-box) {
+    margin-top: 3px;
+  }
+  .grade-row :deep(.n-select) {
+    flex: 1 1 100px;
+    min-width: 100px;
+  }
+  .grade-row :deep(.n-input-number) {
+    flex: 1 1 110px;
+    min-width: 110px;
+  }
+}
 </style>

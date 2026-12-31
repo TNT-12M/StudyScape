@@ -174,7 +174,7 @@ function openPreview(item) {
   background: var(--n-color-embedded);
 }
 .qr-placeholder small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .qr-card h3 {
   margin: 0 0 6px;

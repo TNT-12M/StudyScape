@@ -1,15 +1,17 @@
 import { computed, ref } from 'vue'
 
 /**
- * 响应式移动端检测
- * 三重保险：
- *  1. 视口宽度 < 768px
- *  2. UA 包含 mobile/Android/iPhone/iPad/iPod
- *  3. URL ?mobile=1 强制 mobile，?mobile=0 强制 desktop
- * 返回 { isMobile, forceMobile, forceDesktop } 三种状态
+ * 响应式设备检测（手机 / 平板 / 桌面）
+ * 判定顺序：
+ *  1. URL ?mobile=1 / ?mobile=0 强制指定（会话内保持）
+ *  2. 视口宽度 < 768px 一律按手机布局
+ *  3. 手机 UA 或粗指针设备横屏时（宽度超过 768 但高度很矮）仍按手机布局
+ *  4. 其余宽度 < 1024px 视为平板
+ * 每次 resize / orientationchange 都会重新计算。
  */
 const WIDTH_BREAKPOINT = 768
 const TABLET_BREAKPOINT = 1024
+const FORCE_KEY = 'studyscape_mobile_force'
 
 const state = {
   isMobile: ref(false),
@@ -20,58 +22,83 @@ const state = {
   listenersBound: false,
 }
 
-function checkUA() {
+function isPhoneUA() {
   if (typeof navigator === 'undefined')
     return false
   const ua = navigator.userAgent.toLowerCase()
-  return /mobile|android|iphone|ipod|ipad|blackberry|operamini|iemobile|silk|windows phone/.test(ua)
+  return /iphone|ipod|android.+mobile|windows phone|blackberry|opera mini|iemobile|silk/.test(ua)
 }
 
-function checkForce() {
+function isCoarsePointer() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
+    return false
+  try {
+    return window.matchMedia('(pointer: coarse)').matches
+  }
+  catch {
+    return false
+  }
+}
+
+function readForce() {
   if (typeof window === 'undefined')
     return null
-  const params = new URLSearchParams(window.location.search)
-  const m = params.get('mobile')
-  if (m === '1' || m === 'true')
-    return 'mobile'
-  if (m === '0' || m === 'false')
-    return 'desktop'
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const m = params.get('mobile')
+    if (m === '1' || m === 'true') {
+      sessionStorage.setItem(FORCE_KEY, 'mobile')
+      return 'mobile'
+    }
+    if (m === '0' || m === 'false') {
+      sessionStorage.setItem(FORCE_KEY, 'desktop')
+      return 'desktop'
+    }
+    const saved = sessionStorage.getItem(FORCE_KEY)
+    if (saved === 'mobile' || saved === 'desktop')
+      return saved
+  }
+  catch { /* 隐私模式下 storage 可能不可用 */ }
   return null
 }
 
 function updateFromWidth() {
+  if (typeof window === 'undefined')
+    return
   const w = window.innerWidth
+  const h = window.innerHeight
   state.width.value = w
-  state.height.value = window.innerHeight
-  state.isTablet.value = w >= WIDTH_BREAKPOINT && w < TABLET_BREAKPOINT
-  state.isMobile.value = w < WIDTH_BREAKPOINT
+  state.height.value = h
+  const force = state.force ?? (state.force = readForce())
+  if (force) {
+    state.isMobile.value = force === 'mobile'
+    state.isTablet.value = force === 'mobile' ? false : w >= WIDTH_BREAKPOINT && w < TABLET_BREAKPOINT
+    return
+  }
+  const phoneLike = isPhoneUA() || isCoarsePointer()
+  // 手机横屏（如 844×390、932×430）宽度已超过 768，但仍然是手机
+  const landscapePhone = phoneLike && w <= TABLET_BREAKPOINT && Math.min(w, h) < 520 && h < w
+  state.isMobile.value = w < WIDTH_BREAKPOINT || landscapePhone
+  state.isTablet.value = !state.isMobile.value && w < TABLET_BREAKPOINT
 }
 
 function bindListeners() {
-  if (state.listenersBound)
+  if (state.listenersBound || typeof window === 'undefined')
     return
   state.listenersBound = true
-  window.addEventListener('resize', updateFromWidth)
-  window.addEventListener('orientationchange', updateFromWidth)
+  let raf = 0
+  const schedule = () => {
+    cancelAnimationFrame(raf)
+    raf = requestAnimationFrame(updateFromWidth)
+  }
+  window.addEventListener('resize', schedule)
+  window.addEventListener('orientationchange', schedule)
+  window.visualViewport?.addEventListener('resize', schedule)
 }
 
 export function useIsMobile() {
-  // 强制模式优先
-  const force = checkForce()
-  state.force = force
-  if (force === 'mobile') {
-    state.isMobile.value = true
-    state.isTablet.value = false
-  }
-  else if (force === 'desktop') {
-    state.isMobile.value = false
-  }
-  else {
-    updateFromWidth()
-    // 桌面浏览器但 UA 是 mobile（比如手机上的 Chrome DevTools 模拟）→ 也当 mobile
-    if (checkUA())
-      state.isMobile.value = true
-  }
+  state.force = readForce()
+  updateFromWidth()
   bindListeners()
 
   return {
@@ -85,9 +112,12 @@ export function useIsMobile() {
     toggleForce() {
       const cur = state.force ?? (state.isMobile.value ? 'mobile' : 'desktop')
       const next = cur === 'mobile' ? 'desktop' : 'mobile'
-      sessionStorage.setItem('studyscape_mobile_force', next)
+      try {
+        sessionStorage.setItem(FORCE_KEY, next)
+      }
+      catch { /* ignore */ }
       state.force = next
-      state.isMobile.value = next === 'mobile'
+      updateFromWidth()
     },
   }
 }

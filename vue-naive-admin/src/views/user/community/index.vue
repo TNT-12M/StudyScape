@@ -42,7 +42,7 @@
           </n-collapse-item>
         </n-collapse>
 
-        <n-space wrap align="center" style="margin-top:14px">
+        <n-space wrap align="center" class="community-filters" style="margin-top:14px">
           <n-radio-group v-model:value="board" size="small" @update:value="search">
             <n-radio-button value="">
               全部
@@ -484,5 +484,52 @@ onMounted(() => {
   white-space: pre-wrap;
   line-height: 1.7;
   margin-top: 4px;
+}
+
+/* 手机与平板竖屏：版块/排序切换改为可横滑的分段条，搜索框独占一行 */
+@media (max-width: 1023px) {
+  .community-filters {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .community-filters :deep(.n-space-item) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .community-filters :deep(.n-radio-group) {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .community-filters :deep(.n-radio-group::-webkit-scrollbar) {
+    display: none;
+  }
+  .community-filters :deep(.n-radio-button) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .community-filters :deep(.n-input) {
+    width: 100% !important;
+  }
+  .post-head {
+    align-items: flex-start;
+  }
+  .post-head :deep(.n-avatar) {
+    flex-shrink: 0;
+  }
+  .post-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .post-footer :deep(.n-button) {
+    min-height: 32px;
+  }
 }
 </style>

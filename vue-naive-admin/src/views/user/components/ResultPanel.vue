@@ -110,6 +110,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { phpPracticeApi, phpWrongBookApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
+import { useIsMobile } from '@/composables/useIsMobile'
 import { formatDate, renderRichText } from './question-utils'
 import QuestionCard from './QuestionCard.vue'
 
@@ -122,6 +123,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['back', 'save', 'retry'])
 const router = useRouter()
+const { isMobile } = useIsMobile()
+// 手机端“举一反三”抽屉几乎铺满视口，桌面保留 520px 侧栏
+const similarWidth = computed(() => (isMobile.value ? '92%' : 520))
 const similar = reactive({ show: false, loading: false, items: [], selected: [], base: null, starting: false })
 
 function difficultyLabel(value) {
@@ -263,7 +267,7 @@ function saveGrades() {
   color: rgb(var(--primary-color, 49, 108, 114));
 }
 .summary-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--app-text-3);
 }
 .similar-item {

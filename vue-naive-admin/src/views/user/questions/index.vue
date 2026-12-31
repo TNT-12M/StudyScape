@@ -6,7 +6,8 @@
           刷新
         </n-button>
       </template>
-      <n-form inline label-placement="left" class="filters">
+      <!-- 桌面端：完整筛选条 -->
+      <n-form v-if="!isMobile" inline label-placement="left" class="filters">
         <n-form-item label="学段">
           <n-select v-model:value="filters.education_level" clearable :options="levelOptions" placeholder="全部学段" style="width: 140px" @update:value="changeLevel" />
         </n-form-item>
@@ -35,6 +36,45 @@
         </n-form-item>
       </n-form>
 
+      <!-- 手机端：关键词常驻 + 高级筛选可折叠，避免筛选项占满整屏 -->
+      <div v-else class="filters filters--mobile">
+        <div class="mobile-search-row">
+          <n-input v-model:value="filters.keyword" clearable placeholder="搜索题干或解析" @keyup.enter="search" />
+          <n-button type="primary" :loading="loading" @click="search">
+            搜索
+          </n-button>
+        </div>
+        <div class="mobile-filter-bar">
+          <n-button secondary size="small" @click="showMoreFilters = !showMoreFilters">
+            {{ showMoreFilters ? '收起筛选' : '筛选条件' }}
+            <span v-if="activeFilterCount && !showMoreFilters" class="filter-count">{{ activeFilterCount }}</span>
+          </n-button>
+          <n-button v-if="hasActiveFilters" quaternary size="small" @click="clearFilters">
+            清除筛选
+          </n-button>
+        </div>
+        <div v-show="showMoreFilters" class="mobile-filters-grid">
+          <n-form-item label="学段">
+            <n-select v-model:value="filters.education_level" clearable :options="levelOptions" placeholder="全部学段" @update:value="changeLevel" />
+          </n-form-item>
+          <n-form-item label="科目">
+            <n-select v-model:value="filters.subject" clearable :options="subjectOptions" placeholder="全部科目" @update:value="search" />
+          </n-form-item>
+          <n-form-item label="题型">
+            <n-select v-model:value="filters.qtype" clearable :options="questionTypeOptions" placeholder="全部题型" @update:value="search" />
+          </n-form-item>
+          <n-form-item label="难度">
+            <n-select v-model:value="filters.difficulty" clearable :options="difficultyOptions" placeholder="全部难度" @update:value="search" />
+          </n-form-item>
+          <n-form-item label="标签">
+            <n-select v-model:value="filters.tag" clearable filterable :options="tagOptions" placeholder="全部标签" @update:value="search" />
+          </n-form-item>
+          <n-form-item label="教材单元">
+            <n-select v-model:value="filters.textbook_unit" clearable filterable :options="unitOptions" placeholder="全部单元" @update:value="search" />
+          </n-form-item>
+        </div>
+      </div>
+
       <n-space v-if="error" align="center" class="alert">
         <n-alert type="error" :title="error" closable @close="error = ''" />
         <n-button size="small" @click="loadQuestions">
@@ -43,7 +83,50 @@
       </n-space>
       <n-spin :show="loading">
         <n-skeleton v-if="loading && !questions.length" text :repeat="8" style="margin-bottom: 16px;" />
+        <!-- 手机端：题干卡片列表，阅读和点按都无需横向拖动 -->
+        <template v-if="isMobile">
+          <div v-if="questions.length" class="question-mobile-list">
+            <article v-for="row in questions" :key="row.id" class="question-mobile-card">
+              <div class="qm-head">
+                <span class="qm-id">#{{ row.id }}</span>
+                <div class="qm-tags">
+                  <n-tag size="small" :bordered="false" type="info">
+                    {{ row.subject || '未分类' }}
+                  </n-tag>
+                  <n-tag size="small" :bordered="false">
+                    {{ questionTypeLabel(row.question_type) }}
+                  </n-tag>
+                  <n-tag v-if="row.difficulty" size="small" :bordered="false" type="warning">
+                    {{ difficultyLabel(row.difficulty) }}
+                  </n-tag>
+                </div>
+              </div>
+              <div class="qm-content" v-html="renderRichText(row.content || '')" />
+              <div v-if="row.options?.length" class="qm-options">
+                <div v-for="(option, index) in row.options" :key="index" class="qm-option">
+                  <span class="qm-option-letter">{{ String.fromCharCode(65 + index) }}.</span>
+                  <span class="qm-option-text" v-html="renderOption(option)" />
+                </div>
+              </div>
+              <div class="qm-foot">
+                <span class="qm-meta">{{ levelLabel(row.education_level) }} · {{ row.points ?? 1 }} 分</span>
+                <n-button size="small" type="primary" secondary @click="askAi(row.id, 'question_bank')">
+                  问 AI
+                </n-button>
+              </div>
+            </article>
+          </div>
+          <div v-if="questions.length" class="question-mobile-pager">
+            <n-pagination
+              :page="pagination.page"
+              :page-count="Math.max(1, pagination.pageCount)"
+              :page-size="pagination.pageSize"
+              @update:page="handlePageChange"
+            />
+          </div>
+        </template>
         <n-data-table
+          v-else
           :columns="columns"
           :data="questions"
           :loading="loading"
@@ -72,11 +155,14 @@ import { computed, h, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { phpQuestionsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
+import { useIsMobile } from '@/composables/useIsMobile'
 import { useSessionStore } from '@/store/modules/session'
-import { renderOption, renderRichText } from '@/views/user/components/question-utils'
+import { questionTypeLabel, renderOption, renderRichText } from '@/views/user/components/question-utils'
 
 const session = useSessionStore()
+const { isMobile } = useIsMobile()
 const router = useRouter()
+const showMoreFilters = ref(false)
 const questions = ref([])
 const subjects = ref([])
 const loading = ref(false)
@@ -179,6 +265,18 @@ function search() {
 const hasActiveFilters = computed(() =>
   Boolean(filters.subject || filters.qtype || filters.keyword || filters.difficulty || filters.tag || filters.textbook_unit),
 )
+const activeFilterCount = computed(() =>
+  [filters.subject, filters.qtype, filters.difficulty, filters.tag, filters.textbook_unit]
+    .filter(v => v !== '' && v !== null && v !== undefined).length,
+)
+
+function difficultyLabel(value) {
+  return ({ 1: '基础', 2: '中等', 3: '困难' })[Number(value)] || '未分级'
+}
+
+function levelLabel(value) {
+  return ({ junior: '初中', senior: '高中' })[value] || value || '—'
+}
 
 function clearFilters() {
   Object.assign(filters, { subject: '', qtype: '', keyword: '', difficulty: null, tag: null, textbook_unit: null })
@@ -263,5 +361,158 @@ onMounted(async () => {
   color: #fff;
   background: rgb(var(--primary-color, 49, 108, 114));
   cursor: pointer;
+  min-height: 34px;
+}
+
+/* ---------- 手机端 ---------- */
+.filters--mobile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.mobile-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mobile-search-row .n-input {
+  flex: 1;
+  min-width: 0;
+}
+.mobile-search-row .n-button {
+  flex-shrink: 0;
+}
+.mobile-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1;
+  color: #fff;
+  background: rgb(var(--primary-color, 49, 108, 114));
+}
+.mobile-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--app-fill-soft, rgba(0, 0, 0, 0.03));
+}
+.mobile-filters-grid :deep(.n-form-item) {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 359px) {
+  .mobile-filters-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.question-mobile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.question-mobile-card {
+  border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, 0.08));
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--app-fill-soft, rgba(0, 0, 0, 0.03));
+}
+.qm-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qm-id {
+  font-size: 12px;
+  color: var(--app-text-3, #777);
+  line-height: 22px;
+  flex-shrink: 0;
+}
+.qm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
+}
+.qm-content {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.qm-content :deep(img) {
+  max-width: 100%;
+  max-height: 110px;
+  object-fit: contain;
+}
+.qm-options {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--app-text-2, #444);
+}
+.qm-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.qm-option-letter {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.qm-option-text {
+  flex: 1;
+  min-width: 0;
+}
+.qm-option-text :deep(img) {
+  max-width: 100%;
+  max-height: 60px;
+  object-fit: contain;
+}
+.qm-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--glass-border-soft, rgba(0, 0, 0, 0.08));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qm-meta {
+  font-size: 12px;
+  color: var(--app-text-3, #777);
+}
+.question-mobile-pager {
+  display: flex;
+  justify-content: center;
+  padding: 14px 0 4px;
 }
 </style>
