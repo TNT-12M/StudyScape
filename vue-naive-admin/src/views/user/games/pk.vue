@@ -15,7 +15,7 @@
         </n-space>
       </template>
 
-      <n-space wrap align="center" style="margin-bottom:12px">
+      <n-space wrap align="center" class="pk-mode-bar" style="margin-bottom:12px">
         <n-radio-group v-model:value="mode" size="small" @update:value="applyMode">
           <n-radio-button value="local">
             双人同屏
@@ -45,11 +45,11 @@
         </n-tag>
       </n-space>
 
-      <n-space wrap align="center" style="margin-bottom:12px">
+      <n-space wrap align="center" class="pk-filter-bar" style="margin-bottom:12px">
         <n-select v-model:value="filters.education_level" :options="levelOptions" style="width:120px" @update:value="loadSubjects" />
         <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" clearable style="width:140px" />
         <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" clearable style="width:130px" />
-        <n-input-number v-model:value="filters.count" :min="1" :max="30" style="width:120px" />
+        <n-input-number v-model:value="filters.count" :min="1" :max="30" style="width:150px" />
         <n-button type="primary" :loading="loadingBank" :disabled="!iframeReady" @click="loadFromBank">
           从题库取题
         </n-button>
@@ -504,6 +504,63 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   .pk-frame {
     height: calc(100vh - 220px);
     min-height: 420px;
+  }
+}
+/* 手机端：模式切换可横滑，筛选项两列排布，省出屏幕给擂台本体 */
+@media (max-width: 767px) {
+  .pk-mode-bar {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .pk-mode-bar :deep(.n-space-item) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pk-mode-bar :deep(.n-radio-group) {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pk-mode-bar :deep(.n-radio-group::-webkit-scrollbar) {
+    display: none;
+  }
+  .pk-mode-bar :deep(.n-radio-button) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .pk-filter-bar {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+  .pk-filter-bar :deep(.n-space-item) {
+    flex: 1 1 calc(50% - 4px);
+    max-width: calc(50% - 4px);
+    min-width: 0;
+  }
+  .pk-filter-bar :deep(.n-select),
+  .pk-filter-bar :deep(.n-input-number) {
+    width: 100% !important;
+    min-width: 0;
+  }
+  .pk-filter-bar :deep(.n-button) {
+    width: 100%;
+  }
+  .pk-frame {
+    height: 70dvh;
+    min-height: 360px;
+  }
+}
+@media (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
+  .pk-frame {
+    height: 82dvh;
+    min-height: 300px;
   }
 }
 </style>

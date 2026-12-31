@@ -37,30 +37,35 @@
           </n-space>
         </template>
 
-        <div class="island-map">
-          <div class="sun" />
-          <div class="cloud c1">
-            ☁️
+        <div class="island-map-scroll">
+          <div class="island-map">
+            <div class="sun" />
+            <div class="cloud c1">
+              ☁️
+            </div>
+            <div class="cloud c2">
+              ☁️
+            </div>
+            <div class="island-shape" />
+            <svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <polyline :points="routePoints" />
+            </svg>
+            <button
+              v-for="node in nodes" :key="node.key"
+              class="node" :class="{ locked: !node.unlocked, selected: selected?.key === node.key }"
+              :style="{ 'left': `${node.x}%`, 'top': `${node.y}%`, '--node-color': node.color }"
+              :title="node.unlocked ? node.name : '先完成上一站'"
+              type="button"
+              @click="selectNode(node)"
+            >
+              <span class="node-icon">{{ node.unlocked ? node.icon : '🔒' }}</span>
+              <span class="node-name">{{ node.name }}</span>
+              <span class="node-stars">{{ '★'.repeat(node.stars) }}<span class="dim">{{ '★'.repeat(3 - node.stars) }}</span></span>
+            </button>
           </div>
-          <div class="cloud c2">
-            ☁️
-          </div>
-          <div class="island-shape" />
-          <svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polyline :points="routePoints" />
-          </svg>
-          <button
-            v-for="node in nodes" :key="node.key"
-            class="node" :class="{ locked: !node.unlocked, selected: selected?.key === node.key }"
-            :style="{ 'left': `${node.x}%`, 'top': `${node.y}%`, '--node-color': node.color }"
-            :title="node.unlocked ? node.name : '先完成上一站'"
-            type="button"
-            @click="selectNode(node)"
-          >
-            <span class="node-icon">{{ node.unlocked ? node.icon : '🔒' }}</span>
-            <span class="node-name">{{ node.name }}</span>
-            <span class="node-stars">{{ '★'.repeat(node.stars) }}<span class="dim">{{ '★'.repeat(3 - node.stars) }}</span></span>
-          </button>
+        </div>
+        <div class="island-map-hint">
+          ← 左右滑动查看全岛 →
         </div>
       </n-card>
 
@@ -1319,6 +1324,20 @@ onMounted(() => {
   border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.35);
   background: linear-gradient(120deg, rgba(245, 197, 66, 0.1), transparent 70%), var(--glass-bg);
 }
+.island-map-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 16px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.island-map-scroll::-webkit-scrollbar {
+  display: none;
+}
+.island-map-hint {
+  display: none;
+}
 .island-map {
   position: relative;
   height: 420px;
@@ -1640,10 +1659,27 @@ onMounted(() => {
     font-size: 21px;
   }
   .node-name {
-    font-size: 10.5px;
+    font-size: 12px;
   }
   .node-stars {
-    font-size: 9px;
+    font-size: 12px;
+  }
+}
+/* 窄屏手机：小岛保持最小可读宽度，在卡片内横向滑动，避免六个站点文字互相压叠 */
+@media (max-width: 767px) {
+  .island-map {
+    min-width: 480px;
+  }
+  .island-map-hint {
+    display: block;
+    margin-top: 6px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--app-text-3, #777);
+  }
+  .node {
+    width: 80px;
+    padding: 2px 0;
   }
 }
 .achievement {
@@ -1688,7 +1724,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--app-text-3);
 }
 .checkin-day.checked {
@@ -1704,6 +1740,6 @@ onMounted(() => {
   font-weight: 700;
 }
 .cd-week {
-  font-size: 10px;
+  font-size: 12px;
 }
 </style>

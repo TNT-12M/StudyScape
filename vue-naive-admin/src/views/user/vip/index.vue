@@ -208,6 +208,7 @@
         <n-data-table
           size="small" :columns="logColumns" :data="logs" :loading="logsLoading"
           :pagination="{ pageSize: 20 }" :row-key="row => row.id"
+          :scroll-x="560"
         />
       </n-card>
 

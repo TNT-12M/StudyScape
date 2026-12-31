@@ -18,6 +18,15 @@ body {
   height: 100%;
 }
 
+/* 手机浏览器地址栏/工具栏会动态伸缩：优先用动态视口高度，避免底部导航被遮住 */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #app {
+    height: 100dvh;
+  }
+}
+
 /* transition fade-slide */
 .fade-slide-leave-active,
 .fade-slide-enter-active {
@@ -91,141 +100,6 @@ body {
 }
 
 /* ============================================
- * 全局移动端响应式（< 768px）
- * 统一处理筛选区堆叠、表格紧凑、卡片缩小
- * 逐页面的 .n-grid responsive="screen" 单独生效
- * ============================================ */
-@media (max-width: 768px) {
-  /* 所有筛选/工具栏区域 → 堆叠 */
-  .filters,
-  .filter-row,
-  .search-bar,
-  .toolbar,
-  [class*='filter'],
-  [class*='Filter'] {
-    flex-wrap: wrap !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 8px !important;
-  }
-
-  /* 筛选区内的 n-select / n-input → 占满宽 */
-  .filters .n-select,
-  .filters .n-input,
-  .filter-row .n-select,
-  .filter-row .n-input,
-  .search-bar .n-select,
-  .search-bar .n-input {
-    width: 100% !important;
-    max-width: none !important;
-    min-width: 0 !important;
-  }
-
-  /* form inline 堆叠 */
-  .n-form-inline .n-form-item,
-  .n-form-item {
-    display: block !important;
-    width: 100% !important;
-    margin-right: 0 !important;
-    margin-bottom: 8px !important;
-  }
-  .n-form-inline .n-form-item-label,
-  .n-form-item-label {
-    padding-bottom: 4px !important;
-  }
-
-  /* 数据表格容器 → 横向滚动 */
-  .n-data-table-wrapper {
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-  }
-  .n-data-table {
-    font-size: 12px !important;
-    min-width: 600px;
-  }
-
-  /* card 缩小内边距 */
-  .n-card,
-  .n-card .n-card-header,
-  .n-card .n-card-content {
-    padding: 12px !important;
-  }
-  .n-card-header__main {
-    font-size: 15px !important;
-  }
-
-  /* 按钮组堆叠 */
-  .n-space {
-    flex-wrap: wrap;
-  }
-
-  /* 页面间距缩小 */
-  .mt-16 {
-    margin-top: 12px !important;
-  }
-  .mt-24 {
-    margin-top: 16px !important;
-  }
-  .mb-16 {
-    margin-bottom: 12px !important;
-  }
-
-  /* hero 横幅堆叠 */
-  .hero {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    padding: 20px !important;
-    gap: 12px !important;
-  }
-  .hero h1 {
-    font-size: 20px !important;
-  }
-
-  /* 列表项内堆叠 */
-  .preview-row {
-    flex-direction: column !important;
-    gap: 4px !important;
-  }
-
-  /* n-tabs 容器缩小 */
-  .n-tabs-tab {
-    padding: 0 10px !important;
-    font-size: 13px !important;
-  }
-
-  /* 媒体与长文本不撑破小屏 */
-  img,
-  video,
-  iframe,
-  svg {
-    max-width: 100%;
-  }
-  .n-card-header {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .n-card-header__extra {
-    margin-left: 0 !important;
-  }
-  .n-space {
-    gap: 8px !important;
-  }
-  .n-modal-card,
-  .n-dialog {
-    max-width: 94vw !important;
-  }
-}
-
-/* 平板（768–1024px）：适度缩小 */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .n-card,
-  .n-card .n-card-header,
-  .n-card .n-card-content {
-    padding: 16px !important;
-  }
-}
-
-/* ============================================
  * 全局可用性 / 无障碍
  * ============================================ */
 html {
@@ -255,26 +129,241 @@ body {
   }
 }
 
-/* 移动端弹窗不超出屏幕 */
-@media (max-width: 768px) {
+/* ============================================
+ * 手机端（≤ 767px）通用适配
+ * 设计原则：
+ *  1. 只修正 Naive UI 在窄屏下的排布，不覆盖组件内部尺寸逻辑；
+ *  2. 表格交给 Naive UI 自己的 scroll-x 横向滚动，不强行撑宽；
+ *  3. 触控目标 ≥ 32px，正文 ≥ 12px；
+ *  4. 所有改动限定在手机宽度内，桌面/平板保持原样。
+ * ============================================ */
+@media (max-width: 767px) {
+  /* ---------- 表单：标签改为左对齐、悬浮在控件上方 ---------- */
+  .n-form-item--left-labelled {
+    grid-template-areas:
+      'label'
+      'blank'
+      'feedback';
+    grid-template-columns: minmax(0, 100%);
+  }
+  .n-form-item--left-labelled > .n-form-item-label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: auto !important;
+    height: auto;
+    min-height: 0;
+    padding: 0 0 4px !important;
+    text-align: left;
+    white-space: normal;
+  }
+  .n-form-item-label {
+    text-align: left;
+  }
+  .n-form-item-feedback-wrapper {
+    min-height: 18px;
+  }
+  .n-form--inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .n-form--inline .n-form-item {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    margin-right: 0;
+  }
+  .n-form-item-blank {
+    min-width: 0;
+  }
+  /* iOS 聚焦输入框会自动放大页面：16px 可避免 */
+  .n-input .n-input__input-el,
+  .n-input .n-input__textarea-el,
+  .n-base-selection-input,
+  .n-input-number-input {
+    font-size: 16px !important;
+  }
+
+  /* ---------- 表格：内部滚动，不再被卡片裁切 ---------- */
+  .n-data-table-wrapper {
+    max-width: 100%;
+  }
+  .n-data-table {
+    font-size: 12px !important;
+  }
+  .n-data-table__pagination {
+    flex-wrap: wrap;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .n-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 8px;
+    max-width: 100%;
+  }
+
+  /* ---------- 卡片：收窄内边距，标题可换行 ---------- */
+  .n-card {
+    --n-padding-top: 14px !important;
+    --n-padding-bottom: 14px !important;
+    --n-padding-left: 14px !important;
+    --n-padding-right: 14px !important;
+  }
+  .n-card-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .n-card-header__main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .n-card-header__extra {
+    margin-left: 0 !important;
+    max-width: 100%;
+  }
+
+  /* ---------- 标签页：横向可滑动，避免被截断 ---------- */
+  .n-tabs-nav-scroll-wrapper {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .n-tabs-nav-scroll-wrapper::-webkit-scrollbar {
+    display: none;
+  }
+  .n-tabs-tab {
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+    flex-shrink: 0;
+  }
+  .n-pagination-item {
+    min-width: 34px !important;
+  }
+  .n-tabs-tab-pad {
+    flex-shrink: 0;
+  }
+
+  /* ---------- 按钮 / 触控 ---------- */
+  .n-space {
+    flex-wrap: wrap;
+  }
+  .n-button--tiny-type {
+    min-height: 30px;
+  }
+
+  /* ---------- 弹层：不超出小屏 ---------- */
   .n-modal {
-    max-width: 94vw !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+  .n-modal-card,
+  .n-dialog,
+  .n-card.n-modal {
+    max-width: calc(100vw - 24px) !important;
+  }
+  .n-popover-shared,
+  .n-dropdown-menu {
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  /* ---------- 文本与媒体：长内容不撑破卡片 ---------- */
+  img,
+  video,
+  iframe,
+  canvas {
+    max-width: 100%;
+  }
+  p,
+  li,
+  dd,
+  dt {
+    overflow-wrap: anywhere;
+  }
+  .preview-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hero {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px !important;
+    gap: 10px !important;
+  }
+  .hero h1 {
+    font-size: 20px !important;
+  }
+  .mt-16 {
+    margin-top: 12px !important;
+  }
+  .mt-24 {
+    margin-top: 16px !important;
+  }
+  .mb-16 {
+    margin-bottom: 12px !important;
+  }
+}
+
+/* 平板（768–1024px）：适度缩小内边距 */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .n-card {
+    --n-padding-top: 16px !important;
+    --n-padding-bottom: 16px !important;
+    --n-padding-left: 16px !important;
+    --n-padding-right: 16px !important;
   }
 }
 
 /* 触屏设备：适当放大过小的可点击目标，降低误触 */
 @media (pointer: coarse) {
-  .n-button--small-type {
-    min-height: 34px;
+  .n-button--tiny-type {
+    min-height: 32px;
+    padding-left: 10px;
+    padding-right: 10px;
   }
-
-  .n-pagination-item {
-    min-width: 36px;
+  .n-button--small-type {
     min-height: 36px;
   }
-
+  .n-button--medium-type {
+    min-height: 40px;
+  }
+  .n-pagination-item {
+    min-width: 36px !important;
+    min-height: 36px !important;
+  }
+  /* 图标按钮（刷新/搜索/数字步进/弹窗关闭）也留出足够宽的命中区 */
+  .n-button {
+    min-width: 32px;
+  }
+  .n-input-number .n-button {
+    min-width: 32px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .n-alert__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+  }
+  .n-input-word-count {
+    font-size: 12px;
+  }
   .n-tabs-tab {
     padding-top: 10px;
     padding-bottom: 10px;
+  }
+  .n-checkbox-box,
+  .n-radio__dot-wrapper {
+    flex-shrink: 0;
+  }
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
   }
 }

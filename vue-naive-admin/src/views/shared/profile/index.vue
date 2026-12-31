@@ -939,4 +939,30 @@ async function save() {
 .wallpaper-item.upload-item .wp-thumb {
   box-shadow: inset 0 0 0 1px rgba(49, 108, 114, 0.35);
 }
+/* 320px 小屏：头像外链输入框可收缩换行，不再被卡片裁切 */
+@media (max-width: 767px) {
+  .avatar-controls {
+    min-width: 0;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .avatar-controls :deep(.n-input) {
+    width: 100% !important;
+  }
+  .avatar-tip {
+    flex-basis: 100%;
+    line-height: 1.5;
+  }
+}
+/* 触屏没有 hover：壁纸删除按钮常显并放大，保证可点 */
+@media (pointer: coarse) {
+  .wp-delete-btn {
+    opacity: 1;
+    width: 28px;
+    height: 28px;
+    top: -4px;
+    right: -4px;
+    font-size: 16px;
+  }
+}
 </style>

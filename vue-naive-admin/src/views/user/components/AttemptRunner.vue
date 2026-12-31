@@ -306,4 +306,33 @@ function doSubmit(forced) {
     position: static;
   }
 }
+@media (max-width: 767px) {
+  .attempt-page {
+    gap: 12px;
+  }
+  .toolbar-content {
+    gap: 10px;
+  }
+  /* 题号导航改为单行横滑，几十道题时不再把答题区顶到屏幕外 */
+  .question-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .question-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .question-nav :deep(.n-button) {
+    flex: 0 0 auto;
+    min-width: 42px;
+    min-height: 38px;
+  }
+  .question-nav-card :deep(.n-divider) {
+    margin: 10px 0;
+  }
+}
 </style>
