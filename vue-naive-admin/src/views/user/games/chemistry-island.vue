@@ -166,7 +166,11 @@
                     <n-tag v-if="lv.status === 'cleared'" size="small" type="success">
                       ★ 已通关
                     </n-tag>
-                    <n-button size="small" :disabled="!selected.unlocked" @click="startLevel(lv.level)">
+                    <n-button
+                      size="small" :disabled="!selected.unlocked"
+                      :loading="startingKey === `${selected.key}:${lv.level}`"
+                      @click="startLevel(lv.level)"
+                    >
                       挑战
                     </n-button>
                   </n-space>
@@ -266,8 +270,11 @@
             <n-tag v-if="quiz.combo >= 2" size="small" type="warning">
               连对 x{{ quiz.combo }}
             </n-tag>
-            <n-tag v-if="quiz.shield > 0" size="small" type="info">
-              🛡️ 护心盾 {{ quiz.shield }}
+            <n-tag v-if="quiz.shieldOn" size="small" type="success">
+              🛡️ 护心盾生效中
+            </n-tag>
+            <n-tag v-else-if="quiz.shield > 0" size="small" type="info">
+              🛡️ 护心盾 ×{{ quiz.shield }}
             </n-tag>
             <span class="muted">答对 {{ quiz.correctCount }} 题</span>
           </n-space>
@@ -276,10 +283,10 @@
           {{ currentQuestion?.content }}
         </div>
         <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap>
-          <n-button size="tiny" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0" @click="useIslandPower('eliminate')">
+          <n-button size="tiny" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0 || powerBusy" @click="useIslandPower('eliminate')">
             🔍 排除两项 ×{{ quiz.eliminate }}
           </n-button>
-          <n-button size="tiny" :disabled="quiz.shield <= 0" @click="useIslandPower('shield')">
+          <n-button size="tiny" :disabled="quiz.shield <= 0 || quiz.shieldOn" @click="useIslandPower('shield')">
             🛡️ 护心盾 ×{{ quiz.shield }}
           </n-button>
           <n-button size="tiny" :disabled="quiz.swaps <= 0" @click="useIslandPower('swap')">
@@ -659,6 +666,9 @@ const boardRank = ref(0)
 const wrongShake = ref(false)
 const scorePop = ref(false)
 const starBurst = ref(false)
+/* 关卡取题中（按钮 loading）与道具请求中，避免重复触发 */
+const startingKey = ref('')
+const powerBusy = ref(false)
 
 function triggerWrongShake() {
   wrongShake.value = false
@@ -685,37 +695,42 @@ function confettiStyle(n) {
   }
 }
 
-
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
 const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
 
-const quiz = reactive({
-  show: false,
-  kind: 'level', // level | daily | review
-  title: '',
-  nodeKey: '',
-  level: 1,
-  questions: [],
-  eliminate: 2,
-  shield: 1,
-  swaps: 1,
-  eliminated: [],
-  award: 0,
-  session: '',
+/* 每局开始前的完整状态：任何开局路径（题库 / 本地 / 每日 / 错题）都从这里重置，避免残留上一局的道具与类型 */
+function baseQuizState(overrides = {}) {
+  return {
+    show: true,
+    kind: 'level', // level | daily | review
+    title: '',
+    nodeKey: '',
+    level: 1,
+    questions: [],
+    eliminate: 2,
+    shield: 1,
+    shieldOn: false,
+    swaps: 1,
+    eliminated: [],
+    award: 0,
+    session: '',
+    index: 0,
+    picked: -1,
+    answered: false,
+    lastCorrect: false,
+    correctCount: 0,
+    score: 0,
+    cleared: false,
+    done: false,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    review: [],
+    ...overrides,
+  }
+}
 
-  index: 0,
-  picked: -1,
-  answered: false,
-  lastCorrect: false,
-  correctCount: 0,
-  score: 0,
-  cleared: false,
-  done: false,
-  hearts: 3,
-  combo: 0,
-  maxCombo: 0,
-  review: [],
-})
+const quiz = reactive(baseQuizState({ show: false }))
 const currentQuestion = computed(() => quiz.questions[quiz.index] || null)
 
 function levelName(level) {
@@ -872,36 +887,19 @@ function startReview() {
     $message.info('当前没有待复习的错题')
     return
   }
-  Object.assign(quiz, {
-    show: true,
+  Object.assign(quiz, baseQuizState({
     kind: 'review',
     title: `错题重练 · 本地错题本（${list.length} 题）`,
-    nodeKey: '',
-    level: 0,
     questions: list.map(q => ({
       content: q.content,
       options: q.options.slice(),
       answer: q.answer,
       explanation: q.explanation,
     })),
-    index: 0,
-    picked: -1,
-    answered: false,
-    lastCorrect: false,
-    correctCount: 0,
-    score: 0,
-    cleared: false,
-    done: false,
-    hearts: 3,
-    combo: 0,
-    maxCombo: 0,
-    review: [],
     eliminate: 2,
     shield: 1,
     swaps: 0,
-    eliminated: [],
-    award: 0,
-  })
+  }))
 }
 
 function retryQuiz() {
@@ -967,31 +965,14 @@ async function openDailyBoard() {
 
 function startDaily() {
   const questions = dailyQuestions()
-  Object.assign(quiz, {
-    show: true,
+  Object.assign(quiz, baseQuizState({
     kind: 'daily',
     title: `每日岛主试炼 · ${daily.today || chinaDateKey()}`,
-    nodeKey: '',
-    level: 0,
     questions,
-    index: 0,
-    picked: -1,
-    answered: false,
-    lastCorrect: false,
-    correctCount: 0,
-    score: 0,
-    cleared: false,
-    done: false,
-    hearts: 3,
-    combo: 0,
-    maxCombo: 0,
-    review: [],
     eliminate: 1,
     shield: 1,
     swaps: 1,
-    eliminated: [],
-    award: 0,
-  })
+  }))
 }
 
 function useIslandPower(kind) {
@@ -1000,15 +981,45 @@ function useIslandPower(kind) {
   if (kind === 'eliminate') {
     if (quiz.eliminate <= 0 || quiz.eliminated.length)
       return
-    const wrong = currentQuestion.value.options.map((_, i) => i).filter(i => i !== currentQuestion.value.answer)
+    const q = currentQuestion.value
+    // 题库判题的题目答案不在前端，排除项由服务端按会话计算
+    if (quiz.session && Number.isInteger(q.question_id)) {
+      if (powerBusy.value)
+        return
+      powerBusy.value = true
+      const indexAtRequest = quiz.index
+      gameApi.islandPower({ session: quiz.session, question_id: q.question_id, power: 'eliminate' })
+        .then((res) => {
+          const list = Array.isArray(res?.data?.eliminated) ? res.data.eliminated : []
+          if (!list.length) {
+            $message.info('本题无法使用排除两项')
+            return
+          }
+          if (quiz.answered || quiz.index !== indexAtRequest)
+            return
+          quiz.eliminated = list
+          quiz.eliminate -= 1
+          playTone(660, 0.08, 'sine', 0.03)
+        })
+        .catch(e => $message.warning(e.message || '道具暂时不可用，请稍后再试'))
+        .finally(() => { powerBusy.value = false })
+      return
+    }
+    if (!Number.isInteger(q.answer)) {
+      $message.info('本题无法使用排除两项')
+      return
+    }
+    const wrong = q.options.map((_, i) => i).filter(i => i !== q.answer)
     quiz.eliminated = wrong.slice(0, Math.min(2, Math.max(0, wrong.length - 1)))
     quiz.eliminate -= 1
     playTone(660, 0.08, 'sine', 0.03)
   }
   else if (kind === 'shield') {
-    if (quiz.shield <= 0)
+    if (quiz.shield <= 0 || quiz.shieldOn)
       return
     quiz.shield -= 1
+    quiz.shieldOn = true
+    playTone(520, 0.08, 'sine', 0.03)
     $message.info('护心盾已生效：下一次答错不扣爱心')
   }
   else if (kind === 'swap') {
@@ -1081,75 +1092,51 @@ function shufflePool(list) {
 }
 
 async function startLevel(level) {
-  if (!selected.value)
+  if (!selected.value || startingKey.value)
     return
-  quiz.show = true
-  quiz.done = false
-  quiz.index = 0
-  quiz.picked = -1
-  quiz.answered = false
-  quiz.correctCount = 0
-  quiz.score = 0
-  quiz.cleared = false
-  quiz.hearts = 3
-  quiz.combo = 0
-  quiz.maxCombo = 0
-  quiz.review = []
-  quiz.session = ''
-  quiz.questions = []
-  quiz.title = `${selected.value.name} · ${levelName(level)}`
-
-  // 优先从题库后端取题（服务端判题、防作弊），失败降级本地题池
+  const node = selected.value
+  const key = `${node.key}:${level}`
+  startingKey.value = key
   try {
-    const res = await gameApi.islandQuestions({ node: selected.value.key, level, count: LEVEL_QUESTION_COUNT })
-    const items = Array.isArray(res?.data?.items) ? res.data.items : []
-    if (items.length) {
-      Object.assign(quiz, {
-        nodeKey: selected.value.key,
-        level,
-        questions: items.map(q => ({ ...q, answer: -1 })),
-        session: String(res.data.session || ''),
-      })
-      $message.success(`已从题库取到 ${items.length} 题（服务端判题）`)
-      return
+    // 优先从题库后端取题（服务端判题、防作弊），失败降级本地题池
+    let questions = null
+    let session = ''
+    try {
+      const res = await gameApi.islandQuestions({ node: node.key, level, count: LEVEL_QUESTION_COUNT })
+      const items = Array.isArray(res?.data?.items) ? res.data.items : []
+      if (items.length) {
+        questions = items.map(q => ({ ...q, answer: -1 }))
+        session = String(res.data.session || '')
+      }
     }
-  }
-  catch { /* 题库不可用时降级本地题目 */ }
+    catch { /* 题库不可用时降级本地题目 */ }
 
-  const pool = NODE_QUESTIONS[`${selected.value.key}:${level}`] || []
-  if (!pool.length) {
-    quiz.show = false
-    $message.info('这一关的题目还在路上：在 NODE_QUESTIONS 里填入即可开始。')
-    return
-  }
-  const questions = shufflePool(pool).slice(0, Math.min(LEVEL_QUESTION_COUNT, pool.length))
-  Object.assign(quiz, {
-    show: true,
-    kind: 'level',
-    title: `${selected.value.name} · ${levelName(level)}`,
-    nodeKey: selected.value.key,
-    level,
-    questions: questions.map(q => ({ ...q })),
-    index: 0,
-    picked: -1,
-    answered: false,
-    lastCorrect: false,
-    correctCount: 0,
-    score: 0,
-    cleared: false,
-    done: false,
-    hearts: 3,
-    combo: 0,
-    maxCombo: 0,
-    review: [],
-    eliminate: 2,
-    shield: 1,
-    swaps: 1,
-    eliminated: [],
-    award: 0,
-    session: '',
+    if (!questions) {
+      const pool = NODE_QUESTIONS[key] || []
+      if (!pool.length) {
+        $message.info('这一关的题目还在路上：在 NODE_QUESTIONS 里填入即可开始。')
+        return
+      }
+      questions = shufflePool(pool).slice(0, Math.min(LEVEL_QUESTION_COUNT, pool.length)).map(q => ({ ...q }))
+    }
 
-  })
+    Object.assign(quiz, baseQuizState({
+      kind: 'level',
+      title: `${node.name} · ${levelName(level)}`,
+      nodeKey: node.key,
+      level,
+      questions,
+      session,
+      eliminate: 2,
+      shield: 1,
+      swaps: 1,
+    }))
+    if (session)
+      $message.success(`已从题库取到 ${questions.length} 题（服务端判题）`)
+  }
+  finally {
+    startingKey.value = ''
+  }
 }
 
 function letter(i) {
@@ -1187,11 +1174,18 @@ async function choose(i) {
     return
   quiz.picked = i
   quiz.answered = true
+  const q = currentQuestion.value
   // 服务端判题（后端取题时）：答案不下发前端，防作弊
-  if (quiz.session && Number.isInteger(currentQuestion.value?.question_id)) {
+  if (quiz.session && Number.isInteger(q?.question_id)) {
     try {
-      const res = await gameApi.islandAnswer({ session: quiz.session, question_id: currentQuestion.value.question_id, answer: i })
-      quiz.lastCorrect = Boolean(res?.data?.correct)
+      const res = await gameApi.islandAnswer({ session: quiz.session, question_id: q.question_id, answer: i })
+      const data = res?.data || {}
+      quiz.lastCorrect = Boolean(data.correct)
+      // 本题已判过分且不可再答：回填正确答案与解析，供选项高亮、回顾与错题本收录
+      if (Number.isInteger(data.answer))
+        q.answer = data.answer
+      if (typeof data.explanation === 'string' && data.explanation)
+        q.explanation = data.explanation
     }
     catch {
       quiz.lastCorrect = false
@@ -1199,7 +1193,7 @@ async function choose(i) {
     }
   }
   else {
-    quiz.lastCorrect = i === currentQuestion.value?.answer
+    quiz.lastCorrect = i === q?.answer
   }
   if (quiz.lastCorrect) {
     quiz.correctCount += 1
@@ -1210,11 +1204,11 @@ async function choose(i) {
     playTone(base, 0.09, 'triangle', 0.04)
     setTimeout(playTone, 90, base * 1.25, 0.07, 'triangle', 0.03)
     removeWrong(currentQuestion.value)
-
   }
   else {
-    if (quiz.shield > 0) {
-      quiz.shield -= 1
+    if (quiz.shieldOn) {
+      // 护心盾抵消本次答错：不扣爱心
+      quiz.shieldOn = false
       playTone(420, 0.12, 'sine', 0.04)
     }
     else {
@@ -1224,15 +1218,14 @@ async function choose(i) {
     quiz.combo = 0
     addWrong(currentQuestion.value)
     triggerWrongShake()
-
   }
   quiz.review.push({
-    content: currentQuestion.value?.content || '',
-    options: currentQuestion.value?.options || [],
-    answer: currentQuestion.value?.answer ?? -1,
+    content: q?.content || '',
+    options: q?.options || [],
+    answer: q?.answer ?? -1,
     picked: i,
     correct: quiz.lastCorrect,
-    explanation: currentQuestion.value?.explanation || '',
+    explanation: q?.explanation || '',
   })
   if (quiz.kind === 'level') {
     // 实时保存进度：每答一题就写一次（状态仍是进行中）

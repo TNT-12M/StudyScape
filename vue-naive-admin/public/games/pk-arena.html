@@ -220,7 +220,7 @@
       <div class="brand-badge">⚔️</div>
       <div>
         <h1>做题 PK 擂台赛</h1>
-        <small>学境 · 127 道内置精选题 · 双人抢答 / 人机 / 好友挑战 / 限时冲刺</small>
+        <small>学境 · 176 道内置精选题 · 双人抢答 / 人机 / 好友挑战 / 限时冲刺</small>
       </div>
     </div>
     <div class="toolbar">
@@ -300,7 +300,7 @@
       <div class="player-meta"><span>连胜 <b id="streak2">0</b></span><span>抢答 P</span></div>
     </section>
   </div>
-  <div class="hint">内置 127 道九大学科精选题；右上角可按学科/难度筛题，也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>
+  <div class="hint">内置 176 道九大学科精选题；右上角可按学科/难度筛题，也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>
 </div>
 
 <script>
@@ -316,7 +316,7 @@
  *   answer: 0,                  // 正确选项下标（0 = A）
  *   explanation: '可选解析'
  * }
- * 已内置 127 道覆盖九大学科、三级难度的精选题（含解析）；也可通过 SS_PK_QUESTIONS 注入自定义题目。
+ * 已内置 176 道覆盖九大学科、三级难度的精选题（含解析）；也可通过 SS_PK_QUESTIONS 注入自定义题目。
  * ============================================================ */
 const QUESTIONS = [
   {
@@ -2045,6 +2045,7 @@ const state = {
   power: { eliminate: [1, 1], freeze: [1, 1] },
   freezeUntil: [0, 0],
   sprint: { seconds: 60, correct: 0, total: 0, combo: 0, maxCombo: 0, best: 0, log: [] },
+  sprintPending: false,
   log: [],
   answerRequests: new Map(),
   finishRequests: new Map(),
@@ -2261,6 +2262,7 @@ function setMode(mode) {
   else if (next === 'challenge' && state.challenge) els.name[1].value = state.players[1].name = state.challenge.name
   else els.name[1].value = state.players[1].name = '选手二'
   if (next === 'challenge' || next === 'sprint') els.name[0].value = '我'
+  else if (els.name[0].value === '我') els.name[0].value = '选手一'
   els.avatar[1].textContent = ai ? '🤖' : '🐼'
   renderScores()
   renderStartScreen()
@@ -2304,12 +2306,13 @@ function loadBank() {
   const injected = Array.isArray(window.SS_PK_QUESTIONS) ? window.SS_PK_QUESTIONS : []
   const configured = QUESTIONS.length ? QUESTIONS : DEMO_QUESTIONS
   const source = injected.length ? injected : configured
+  const valid = source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2
+    && (Number.isInteger(q.answer) || Number.isInteger(q.question_id)))
+  // 父页面注入的题源已按外层学科/学段/难度筛过，不再套用擂台内置题库的筛选下拉
+  if (injected.length) return valid
   const subject = $('bankSubject')?.value || ''
   const difficulty = Number($('bankDifficulty')?.value || 0)
-  return source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2
-    && (Number.isInteger(q.answer) || Number.isInteger(q.question_id))
-    && (!subject || q.subject === subject)
-    && (!difficulty || Number(q.difficulty) === difficulty))
+  return valid.filter(q => (!subject || q.subject === subject) && (!difficulty || Number(q.difficulty) === difficulty))
 }
 
 function startGame() {
@@ -2336,7 +2339,9 @@ function startGame() {
   } else {
     state.totalRounds = Number($('rounds').value) || 10
     state.questionSeconds = Number($('seconds').value) || 25
-    state.order = shuffle(Array.from({ length: state.totalRounds }, (_, i) => bank[i % bank.length]))
+    // 先洗牌整个题池再取 N 题：否则只会反复抽到题池最前面的几道
+    const pool = shuffle(bank)
+    state.order = Array.from({ length: state.totalRounds }, (_, i) => pool[i % pool.length])
   }
   state.round = 0
   state.phase = 'ready'
@@ -2347,6 +2352,7 @@ function startGame() {
   state.log = []
   state.lastMain = null
   state.lastSteal = null
+  state.sprintPending = false
   clearAiTimers()
   state.players.forEach((p, i) => {
     p.name = (els.name[i].value || `选手${i + 1}`).trim().slice(0, 12) || `选手${i + 1}`
@@ -2443,8 +2449,31 @@ function buzz(player) {
 async function answer(index) {
   const phase = state.phase
   if (phase === 'sprint') {
+    if (state.sprintPending) return
     const q = state.question
-    const correct = index >= 0 && index === q.answer
+    let correct = index >= 0 && index === q.answer
+    // 题库题（只有 question_id 没有 answer）：冲刺模式同样走服务端判题
+    if (!Number.isInteger(q.answer) && Number.isInteger(q.question_id)) {
+      state.sprintPending = true
+      document.querySelectorAll('#options .option').forEach((btn) => { btn.disabled = true })
+      try {
+        const result = await requestServerAnswer(q.question_id, index, 0)
+        correct = Boolean(result.correct)
+        if (Number.isInteger(result.answer)) {
+          q.answer = result.answer
+          q.explanation = result.explanation || q.explanation || ''
+        }
+      }
+      catch (e) {
+        correct = false
+        setFlash(e.message || '判题失败，本题按答错处理', 'bad')
+      }
+      finally {
+        state.sprintPending = false
+      }
+      // 等待判题期间冲刺可能已经结束
+      if (state.phase !== 'sprint') return
+    }
     state.sprint.total += 1
     let bonus = 0
     if (correct) {
@@ -2460,7 +2489,7 @@ async function answer(index) {
       state.deadline = Math.max(Date.now(), state.deadline - 3000)
       beep(180, 0.14, 'sawtooth', 0.04)
     }
-    state.sprint.log.push({ round: state.round, content: q.content, options: q.options.slice(), answer: q.answer, picked: index, correct })
+    state.sprint.log.push({ round: state.round, questionId: q.question_id, content: q.content, options: q.options.slice(), answer: q.answer, picked: index, correct, explanation: q.explanation || '' })
     document.querySelectorAll('#options .option').forEach((btn) => {
       btn.disabled = true
       const i = Number(btn.dataset.index)
@@ -2494,6 +2523,11 @@ async function answer(index) {
     try {
       const result = await requestServerAnswer(q.question_id, index, isSteal ? 1 : 0)
       correct = Boolean(result.correct)
+      // 答对或进入补答后服务端会回传答案与解析，记到题目上供揭晓高亮与赛后回顾使用
+      if (Number.isInteger(result.answer)) {
+        q.answer = result.answer
+        q.explanation = result.explanation || q.explanation || ''
+      }
     }
     catch (e) {
       state.phase = phase
@@ -2532,6 +2566,12 @@ async function answer(index) {
     if (index >= 0) state.players[player].score = Math.max(0, state.players[player].score - 5)
     state.players[player].streak = 0
     state.lastMain = { player, picked: index, gained: 0 }
+    // 好友挑战是单人打影子分，没有对手可补答，答错直接揭晓
+    if (state.mode === 'challenge') {
+      renderScores()
+      await revealAnswer()
+      return
+    }
     state.active = 1 - player
     state.phase = 'steal'
     state.ai.active = state.mode === 'ai' && state.active === 1
@@ -2579,8 +2619,7 @@ async function revealAnswer() {
   const q = state.question
   const main = state.lastMain
   const steal = state.lastSteal
-  let answerKnown = Number.isInteger(q.answer)
-  if (main && !steal && main.gained > 0) answerKnown = true
+  const answerKnown = Number.isInteger(q.answer)
   document.querySelectorAll('#options .option').forEach((btn) => {
     btn.disabled = true
     const i = Number(btn.dataset.index)
@@ -2599,9 +2638,10 @@ async function revealAnswer() {
     text = `${state.players[steal.player].name} 补答成功，+5 分！`
     kind = 'good'
   }
+  else if (answerKnown) text = `正确答案：${letter(q.answer)}. ${q.options[q.answer]}`
   else text = '本题作答结束，正确答案将在赛后回顾中公布。'
   setFlash(text, kind)
-  state.log.push({ round: state.round, questionId: q.question_id, content: q.content, options: q.options.slice(), answer: q.answer, mainName: main ? state.players[main.player].name : '', mainPicked: main ? main.picked : -1, stealName: steal ? state.players[steal.player].name : '', stealPicked: steal ? steal.picked : -1 })
+  state.log.push({ round: state.round, questionId: q.question_id, content: q.content, options: q.options.slice(), answer: q.answer, explanation: q.explanation || '', mainName: main ? state.players[main.player].name : '', mainPicked: main ? main.picked : -1, stealName: steal ? state.players[steal.player].name : '', stealPicked: steal ? steal.picked : -1 })
   els.buzz.forEach(b => { b.disabled = true })
   setTimeout(() => {
     if (state.round >= state.totalRounds) endGame()
@@ -2609,11 +2649,25 @@ async function revealAnswer() {
   }, 2200)
 }
 
-function endSprint() {
+async function endSprint() {
   if (state.phase !== 'sprint') return
   stopTimer()
   state.phase = 'over'
   els.powerBar.innerHTML = ''
+  // 题库题的错题回顾：冲刺中答错的题没有答案，赛后统一向服务端取一次
+  if (state.sprint.log.some(row => Number.isInteger(row.questionId) && !Number.isInteger(row.answer))) {
+    setFlash('正在整理错题回顾…', 'info')
+    try {
+      const review = await requestServerReview()
+      state.sprint.log.forEach((row) => {
+        const item = review[String(row.questionId)]
+        if (!item) return
+        row.answer = Number(item.answer)
+        row.explanation = item.explanation || row.explanation || ''
+      })
+    }
+    catch { /* 回顾加载失败不影响结算展示 */ }
+  }
   const score = state.players[0].score
   const best = saveBest('sprint', score)
   const grade = gradeFor(score, Math.max(1, state.sprint.total))
@@ -2734,6 +2788,8 @@ function notifyParent(extra = {}) {
       seconds: state.questionSeconds,
       result: extra.result || 'done',
       grade: extra.grade || '',
+      // 本局用了题库题（只有 question_id）：父页面据此刷新判题会话，保证「再来一局」可用
+      usesServer: state.order.some(q => Number.isInteger(q.question_id)),
     }, '*')
   } catch {}
 }
@@ -2811,7 +2867,8 @@ function setChallenge(data) {
 }
 
 function buildChallenge(name, score) {
-  const bank = state.bank.length ? state.bank.slice() : loadBank()
+  // 用当前题源而不是上一局的 state.bank：后者在题库模式下可能带着已失效的判题会话题号
+  const bank = state.mode === 'challenge' && state.challenge ? state.challenge.questions.slice() : loadBank()
   return {
     v: 1,
     name: String(name || '好友').slice(0, 20),
@@ -2823,9 +2880,10 @@ function buildChallenge(name, score) {
 }
 
 window.SS_PK = {
-  setQuestions(list) {
+  setQuestions(list, options = {}) {
     window.SS_PK_QUESTIONS = Array.isArray(list) ? list : []
-    if (state.phase !== 'ready') startGame()
+    // options.start === false：只替换下一局的题源（如对局结束后刷新判题会话），不打断当前结算页
+    if (options.start !== false && state.phase !== 'ready') startGame()
   },
   setMode,
   setAiLevel,

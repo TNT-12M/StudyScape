@@ -2,7 +2,8 @@
 /**
  * 站内小游戏 · 接口（action 前缀 game_*）
  *
- * 化学星球：实时保存关卡进度、每日打卡、榜单。题目由前端配置，后端只存结果。
+ * 化学小岛：实时保存关卡进度、每日打卡、榜单；关卡优先从题库取题并由服务端判题
+ * （game_island_questions / game_island_answer / game_island_power），题库不可用时前端降级本地题池。
  */
 
 function gameActionHandles(string $action): bool {
@@ -126,7 +127,48 @@ function gameAction($db, string $action): void {
             $attempts['0'] = $picked;
             $answered[$key] = $attempts;
             dbQuery($db, 'UPDATE game_pk_sessions SET answered=? WHERE token=? AND user_id=?', [json_encode($answered), $token, $uid]);
-            jsonOut(true, '', ['correct' => $picked === (int)$questions[$key]['answer']]);
+            // 本题已判过分且不可再答：判题后回传正确答案与解析，供前端高亮、回顾与错题本收录
+            jsonOut(true, '', [
+                'correct' => $picked === (int)$questions[$key]['answer'],
+                'answer' => (int)$questions[$key]['answer'],
+                'explanation' => (string)($questions[$key]['explanation'] ?? ''),
+            ]);
+            break;
+        }
+
+        case 'game_island_power': {
+            // 小岛道具「排除两项」：答案不下发前端，由服务端按会话 + 题号确定性排除两个错误选项
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_island_power_' . $uid, 60, 60)) jsonOut(false, '操作过于频繁');
+            if (platformReq('power') !== 'eliminate') jsonOut(false, '不支持的道具');
+            $token = platformReq('session');
+            $questionId = platformReqInt('question_id', -1);
+            $session = dbFetchOne($db, 'SELECT questions,answered FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$token, $uid]);
+            if (!$session) jsonOut(false, '本局已过期，请重新开始');
+            $questions = json_decode((string)$session['questions'], true) ?: [];
+            $key = (string)$questionId;
+            if (!isset($questions[$key])) jsonOut(false, '题目不存在');
+            $answered = json_decode((string)$session['answered'], true) ?: [];
+            $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
+            if (array_key_exists('0', $attempts)) jsonOut(false, '本题已作答，不能再使用道具');
+            $optionCount = (int)($questions[$key]['option_count'] ?? 0);
+            $answer = (int)$questions[$key]['answer'];
+            if ($optionCount < 2 || $answer < 0 || $answer >= $optionCount) jsonOut(false, '本局题目已失效，请重新开始');
+            $wrong = [];
+            for ($i = 0; $i < $optionCount; $i++) { if ($i !== $answer) $wrong[] = $i; }
+            $take = min(2, max(0, count($wrong) - 1));
+            if ($take < 1) jsonOut(false, '本题无法使用排除两项');
+            // 用会话 token + 题号做确定性洗牌：重复调用结果一致，避免反复调用穷举答案
+            $seed = (int)hexdec(substr(md5($token . ':' . $key), 0, 8));
+            for ($i = count($wrong) - 1; $i > 0; $i--) {
+                $seed = (int)(($seed * 1103515245 + 12345) & 0x7fffffff);
+                $j = $seed % ($i + 1);
+                [$wrong[$i], $wrong[$j]] = [$wrong[$j], $wrong[$i]];
+            }
+            $eliminated = array_slice($wrong, 0, $take);
+            sort($eliminated);
+            jsonOut(true, '', ['power' => 'eliminate', 'eliminated' => $eliminated]);
             break;
         }
 
@@ -401,12 +443,13 @@ function gameAction($db, string $action): void {
                     'content' => (string)$row['content'],
                     'options' => $options,
                 ];
-                $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? '')];
+                $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? ''), 'option_count' => count($options)];
                 if (count($items) >= $count) break;
             }
             if (!$items) jsonOut(false, '题库里暂时没有可用的单选题');
             $token = bin2hex(random_bytes(24));
-            dbQuery($db, 'DELETE FROM game_pk_sessions WHERE expires_at<CURRENT_TIMESTAMP OR user_id=?', [$uid]);
+            // 只清理过期会话：同一用户可能同时在小岛关卡与 PK 各有一局，不能互相踢掉
+            dbQuery($db, 'DELETE FROM game_pk_sessions WHERE expires_at<CURRENT_TIMESTAMP');
             dbQuery($db, "INSERT INTO game_pk_sessions(token,user_id,questions,expires_at) VALUES(?,?,?,datetime('now','+2 hours'))", [$token, $uid, json_encode($answers, JSON_UNESCAPED_UNICODE)]);
             jsonOut(true, '', ['session' => $token, 'items' => $items, 'count' => count($items), 'source' => 'StudyScape 题库']);
             break;
@@ -435,7 +478,13 @@ function gameAction($db, string $action): void {
             $attempts[(string)$attempt] = $picked;
             $answered[$key] = $attempts;
             dbQuery($db, 'UPDATE game_pk_sessions SET answered=? WHERE token=? AND user_id=?', [json_encode($answered), $token, $uid]);
-            jsonOut(true, '', ['correct' => $picked === $correctAnswer]);
+            // 答对或进入补答后本题结果已确定，可回传答案与解析；首答答错不返回，避免直接提示补答方
+            $payload = ['correct' => $picked === $correctAnswer];
+            if ($payload['correct'] || $attempt === 1) {
+                $payload['answer'] = $correctAnswer;
+                $payload['explanation'] = (string)($questions[$key]['explanation'] ?? '');
+            }
+            jsonOut(true, '', $payload);
             break;
         }
 
@@ -641,7 +690,7 @@ function gameIslandPickQuestions($db, string $keyword, int $level, int $count): 
                 'content' => (string)$row['content'],
                 'options' => $options,
             ];
-            $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? '')];
+            $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? ''), 'option_count' => count($options)];
             if (count($items) >= $count) break;
         }
         if ($items) {

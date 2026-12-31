@@ -26,6 +26,9 @@
           <n-radio-button value="challenge">
             好友挑战
           </n-radio-button>
+          <n-radio-button value="sprint">
+            限时冲刺
+          </n-radio-button>
         </n-radio-group>
         <n-select v-if="mode === 'ai'" v-model:value="aiLevel" :options="aiLevelOptions" style="width:130px" @update:value="applyAiLevel" />
         <n-button size="small" :disabled="!iframeReady" @click="copyChallenge">
@@ -63,7 +66,7 @@
 
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
       <div class="muted">
-        内置 127 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
+        内置 176 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
         点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK；也支持 <code>window.SS_PK.setQuestions([...])</code> 注入自定义题目。
       </div>
     </n-card>
@@ -201,7 +204,7 @@ const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', v
 const difficultyOptions = [{ label: '基础', value: 1 }, { label: '中等', value: 2 }, { label: '困难', value: 3 }]
 const aiLevelOptions = [{ label: 'AI 简单', value: 'easy' }, { label: 'AI 普通', value: 'normal' }, { label: 'AI 困难', value: 'hard' }]
 const subjectOptions = computed(() => subjects.value.map(s => ({ label: s, value: s })))
-const modeLabel = computed(() => ({ local: '双人同屏', ai: '人机对战', challenge: '好友挑战' })[mode.value] || '双人同屏')
+const modeLabel = computed(() => ({ local: '双人同屏', ai: '人机对战', challenge: '好友挑战', sprint: '限时冲刺' })[mode.value] || '双人同屏')
 
 function iframeApi() {
   return iframeRef.value?.contentWindow?.SS_PK
@@ -373,6 +376,26 @@ async function onMessage(event) {
     if (modeNames[data.mode])
       mode.value = data.mode
     submitPkResult(data)
+    if (data.usesServer)
+      refreshBankForNext()
+  }
+}
+
+/* 题库题对局结束后原判题会话已被消费：后台取一组新题并换新会话，保证「再来一局」仍可判题 */
+async function refreshBankForNext() {
+  try {
+    const res = await gameApi.pkQuestions({ ...filters })
+    const items = res.data?.items || []
+    if (!items.length)
+      throw new Error('empty')
+    bankSession.value = res.data?.session || ''
+    iframeApi()?.setQuestions(items, { start: false })
+    bankInfo.value = `已载入 ${items.length} 道题库单选题`
+  }
+  catch {
+    bankSession.value = ''
+    iframeApi()?.setQuestions([], { start: false })
+    bankInfo.value = '题库暂时不可用，下一局改用内置题库'
   }
 }
 

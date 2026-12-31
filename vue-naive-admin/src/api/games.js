@@ -13,6 +13,7 @@ export const gameApi = {
   islandLeaderboard: payload => get('game_island_leaderboard', payload),
   islandQuestions: payload => get('game_island_questions', payload),
   islandAnswer: payload => post('game_island_answer', payload),
+  islandPower: payload => post('game_island_power', payload),
   pkResultSubmit: payload => post('game_pk_result_submit', payload),
   pkStats: payload => get('game_pk_stats', payload),
   pkQuestions: payload => get('game_pk_questions', payload),

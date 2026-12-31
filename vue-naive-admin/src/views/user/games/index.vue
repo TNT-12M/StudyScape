@@ -8,7 +8,7 @@
           </div>
           <div>
             <h2>学习小游戏</h2>
-            <p>把刷题、复习和同伴互动变成一局游戏。两款小游戏都在持续扩充内容。</p>
+            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 176 道题随时开打，化学小岛 18 关边闯边记。</p>
           </div>
         </div>
       </n-card>
@@ -22,15 +22,15 @@
             </div>
             <h3>做题 PK 擂台赛</h3>
             <p class="muted">
-              127 道九大学科精选题，支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
+              176 道九大学科精选题，支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
             </p>
-            <n-space align="center" justify="space-between">
+            <n-space align="center" justify="space-between" wrap>
               <n-tag size="small" type="info">
                 <template v-if="pkStats.games">
                   最高 {{ pkStats.best_score }} 分 · 全站第 {{ pkRank || '-' }} 名
                 </template>
                 <template v-else>
-                  127 道精选题 · 4 种玩法
+                  176 道精选题 · 4 种玩法
                 </template>
               </n-tag>
               <n-button type="primary" size="small" @click="$router.push('/app/games/pk')">
@@ -47,52 +47,85 @@
             </div>
             <h3>化学小岛</h3>
             <p class="muted">
-              六站 18 关共 90 道递进题，另有每日岛主试炼、闯关道具、知识速览、打卡日历与全站榜单。
+              六站 18 关共 184 道递进题，另有每日岛主试炼、闯关道具、知识速览、打卡日历与全站榜单。
             </p>
-            <n-space align="center" justify="space-between">
-              <n-tag size="small" type="success">
-                <template v-if="island">
-                  已通关 {{ island.cleared }} 关 · 排名 {{ island.rank || '未上榜' }}
-                </template>
-                <template v-else>
-                  实时进度
-                </template>
-              </n-tag>
-              <n-space align="center" size="small">
-                <n-tag v-if="island?.dailyStreak" size="small" type="warning">
+            <n-space align="center" justify="space-between" wrap>
+              <n-space align="center" size="small" wrap>
+                <n-tag size="small" type="success">
+                  <template v-if="island">
+                    已通关 {{ island.cleared }} 关 · 排名 {{ island.rank || '未上榜' }}
+                  </template>
+                  <template v-else>
+                    实时进度
+                  </template>
+                </n-tag>
+                <n-tag v-if="island?.dailyCleared" size="small" type="success">
+                  ⚡ 今日试炼已达标
+                </n-tag>
+                <n-tag v-else-if="island?.dailyStreak" size="small" type="warning">
                   ⚡ 试炼连胜 {{ island.dailyStreak }} 天
                 </n-tag>
-                <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
-                  登岛闯关
-                </n-button>
+                <n-tag v-if="wrongCount" size="small" type="warning">
+                  📕 错题本 {{ wrongCount }} 题
+                </n-tag>
               </n-space>
+              <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
+                登岛闯关
+              </n-button>
             </n-space>
           </n-card>
         </n-gi>
       </n-grid>
 
-      <n-card title="接下来" :bordered="false">
-        <n-list>
-          <n-list-item><n-thing title="每日岛主试炼" description="每天一套固定跨站 5 题，达标 60 分可领积分并累计连胜天数。" /></n-list-item>
-          <n-list-item><n-thing title="题库联动" description="PK 擂台赛可从 StudyScape 题库按学科/学段/难度自动取题并生成好友挑战短链。" /></n-list-item>
-          <n-list-item><n-thing title="班级对战" description="后续可加入房间码、班级榜单与赛季。" /></n-list-item>
-        </n-list>
+      <n-card title="玩法速览" :bordered="false">
+        <n-grid :cols="isMobile ? 1 : 3" :x-gap="12" :y-gap="12">
+          <n-gi v-for="item in highlights" :key="item.title">
+            <div class="highlight">
+              <span class="hl-icon">{{ item.icon }}</span>
+              <div class="hl-main">
+                <b>{{ item.title }}</b>
+                <p>{{ item.text }}</p>
+              </div>
+            </div>
+          </n-gi>
+        </n-grid>
       </n-card>
     </n-space>
   </AppPage>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
 
 const { isMobile } = useIsMobile()
 const island = ref(null)
+const wrongCount = ref(0)
 const pkStats = reactive({ games: 0, best_score: 0 })
 const pkRank = ref(0)
 
+const highlights = computed(() => [
+  { icon: '⚔️', title: '四种对战模式', text: '双人同屏抢答、人机对战、好友挑战与 60 秒限时冲刺，每 5 回合触发双倍得分。' },
+  { icon: '🔗', title: '好友挑战', text: '复制挑战链接（24 小时内有效），好友打开即与你同题 PK，还能看到挑战人数与名次。' },
+  { icon: '🏝️', title: '每日岛主试炼', text: '每天一套固定跨站 5 题，达标 60 分可得积分并累计连胜，试炼榜按连胜排名。' },
+  {
+    icon: '📕',
+    title: '错题重练',
+    text: wrongCount.value
+      ? `本机错题本待复习 ${wrongCount.value} 题，重练答对自动移出。`
+      : '答错自动收进本机错题本，重练答对自动移出，当前没有待复习错题。',
+  },
+  { icon: '🏆', title: '总榜 / 本周榜', text: 'PK 与小岛的排行榜都支持「总榜 / 本周」切换，看看这周谁最活跃。' },
+  { icon: '💾', title: '进度实时保存', text: '小岛每答一题即保存进度，换设备登录可接着闯关；打卡日历记录近 14 天。' },
+])
+
 onMounted(async () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('ss-island-wrong-v1') || '[]')
+    wrongCount.value = Array.isArray(raw) ? raw.length : 0
+  }
+  catch { wrongCount.value = 0 }
   try {
     const res = await gameApi.islandBootstrap()
     island.value = {
@@ -100,6 +133,7 @@ onMounted(async () => {
       rank: Number(res.data?.my_rank || 0),
       score: Number(res.data?.aggregate?.score || 0),
       dailyStreak: Number(res.data?.daily?.streak || 0),
+      dailyCleared: Boolean(res.data?.daily?.record?.points_awarded),
     }
   }
   catch { /* 未登录或接口失败时保持默认 */ }
@@ -183,5 +217,32 @@ onMounted(async () => {
   font-size: 13px;
   line-height: 1.8;
   min-height: 48px;
+}
+.highlight {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 10px;
+  background: var(--app-fill-soft);
+}
+.hl-icon {
+  font-size: 22px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+.hl-main {
+  min-width: 0;
+}
+.hl-main b {
+  font-size: 13.5px;
+}
+.hl-main p {
+  margin: 4px 0 0;
+  color: var(--app-text-3);
+  font-size: 12.5px;
+  line-height: 1.7;
 }
 </style>
