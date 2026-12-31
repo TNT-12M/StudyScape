@@ -3,14 +3,16 @@
     <template #header>
       <div class="question-header">
         <span class="qnum-label">第 {{ index + 1 }} 题</span>
-        <span
+        <button
           v-if="question.display_id || question.id"
+          type="button"
           class="qid-label"
-          title="点击复制反馈编号，方便举报问题题目"
+          :title="`点击复制反馈编号，方便举报问题题目：${questionCode(question)}`"
+          :aria-label="`复制题目编号 ${questionCode(question)}`"
           @click="copyDisplayId(question)"
         >
-          {{ question.display_id || `Q${question.id}` }}
-        </span>
+          {{ questionCode(question) }}
+        </button>
         <n-space size="small">
           <n-tag size="small" type="info">
             {{ questionTypeLabel(question.question_type) }}
@@ -208,8 +210,12 @@ watch(
 function update(value) {
   emit('update:answer', value)
 }
+function questionCode(q) {
+  return q.display_id || `Q${q.id}`
+}
+
 function copyDisplayId(q) {
-  const id = q.display_id || `Q${q.id}`
+  const id = questionCode(q)
   navigator.clipboard
     .writeText(id)
     .then(() => {
@@ -267,10 +273,12 @@ function updateBlank(index, value) {
 .qid-label {
   font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
   font-size: 11px;
+  line-height: 1.5;
+  border: none;
   padding: 1px 6px;
   border-radius: 3px;
-  background: rgba(0, 0, 0, 0.04);
-  color: rgba(0, 0, 0, 0.3);
+  background: var(--n-color-embedded, rgba(0, 0, 0, 0.04));
+  color: var(--app-text-2, #555);
   cursor: pointer;
   user-select: none;
   transition: all 0.15s;
@@ -334,5 +342,42 @@ function updateBlank(index, value) {
 }
 .muted {
   color: var(--app-text-3);
+}
+/* 手机端：选项整行可点、高度 ≥ 36px，避免细小的单选圆点难以命中 */
+@media (max-width: 767px) {
+  .question-header {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .question-content {
+    line-height: 1.75;
+    margin-bottom: 14px;
+    font-size: 15px;
+  }
+  .answer-area :deep(.n-radio),
+  .answer-area :deep(.n-checkbox) {
+    min-height: 38px;
+    padding: 6px 0;
+    align-items: flex-start;
+  }
+  .answer-area :deep(.n-radio__label),
+  .answer-area :deep(.n-checkbox__label) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+    font-size: 15px;
+  }
+  .answer-area :deep(.n-radio__dot-wrapper),
+  .answer-area :deep(.n-checkbox-box) {
+    margin-top: 3px;
+  }
+  .grade-row :deep(.n-select) {
+    flex: 1 1 100px;
+    min-width: 100px;
+  }
+  .grade-row :deep(.n-input-number) {
+    flex: 1 1 110px;
+    min-width: 110px;
+  }
 }
 </style>

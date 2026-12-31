@@ -86,5 +86,15 @@ const year = new Date().getFullYear()
   .footer-content {
     justify-content: center;
   }
+  .github-link {
+    min-height: 32px;
+    padding: 6px 12px;
+  }
+}
+@media (pointer: coarse) {
+  .github-link {
+    min-height: 32px;
+    padding: 6px 12px;
+  }
 }
 </style>

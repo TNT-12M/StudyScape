@@ -226,6 +226,8 @@ const report = reactive({})
 const loading = ref(false)
 const reportLoading = ref(false)
 const days = ref(30)
+let todayRequestId = 0
+let reportRequestId = 0
 
 const taskRoutes = {
   review: '/app/knowledge',
@@ -331,30 +333,42 @@ function openTask(key) {
 }
 
 async function loadToday() {
+  const requestId = ++todayRequestId
   loading.value = true
 
   try {
-    Object.assign(today, (await phpStudyApi.today()).data || {})
+    const result = await phpStudyApi.today()
+    if (requestId !== todayRequestId)
+      return
+    Object.assign(today, result.data || {})
   }
   catch (error) {
-    window.$message.error(error.message || '今日学习台加载失败')
+    if (requestId === todayRequestId)
+      window.$message.error(error.message || '今日学习台加载失败')
   }
   finally {
-    loading.value = false
+    if (requestId === todayRequestId)
+      loading.value = false
   }
 }
 
 async function loadReport() {
+  const requestId = ++reportRequestId
   reportLoading.value = true
 
   try {
-    Object.assign(report, (await phpStudyApi.report(days.value)).data || {})
+    const result = await phpStudyApi.report(days.value)
+    if (requestId !== reportRequestId)
+      return
+    Object.assign(report, result.data || {})
   }
   catch (error) {
-    window.$message.error(error.message || '学习报告加载失败')
+    if (requestId === reportRequestId)
+      window.$message.error(error.message || '学习报告加载失败')
   }
   finally {
-    reportLoading.value = false
+    if (requestId === reportRequestId)
+      reportLoading.value = false
   }
 }
 

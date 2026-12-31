@@ -9,7 +9,17 @@
       </n-alert>
 
       <div class="qr-grid">
-        <div v-for="item in qrItems" :key="item.key" class="qr-card" @click="openPreview(item)">
+        <div
+          v-for="item in qrItems"
+          :key="item.key"
+          class="qr-card"
+          role="button"
+          tabindex="0"
+          :aria-label="`查看${item.title}二维码`"
+          @click="openPreview(item)"
+          @keydown.enter="openPreview(item)"
+          @keydown.space.prevent="openPreview(item)"
+        >
           <div class="qr-frame">
             <img v-if="!failed[item.key]" :src="qrSrc(item.key)" :alt="item.title" loading="lazy" decoding="async" @error="onImgError(item.key)">
             <div v-else class="qr-placeholder">
@@ -143,6 +153,10 @@ function openPreview(item) {
   border-color: #316c72;
   transform: translateY(-2px);
 }
+.qr-card:focus-visible {
+  border-color: #316c72;
+  outline-offset: 2px;
+}
 .qr-frame {
   width: 200px;
   height: 200px;
@@ -174,7 +188,7 @@ function openPreview(item) {
   background: var(--n-color-embedded);
 }
 .qr-placeholder small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .qr-card h3 {
   margin: 0 0 6px;

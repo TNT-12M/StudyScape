@@ -42,7 +42,7 @@
           </n-collapse-item>
         </n-collapse>
 
-        <n-space wrap align="center" style="margin-top:14px">
+        <n-space wrap align="center" class="community-filters" style="margin-top:14px">
           <n-radio-group v-model:value="board" size="small" @update:value="search">
             <n-radio-button value="">
               全部
@@ -73,11 +73,21 @@
         <n-space vertical size="medium">
           <n-card v-for="post in posts" :key="post.id" size="small" hoverable class="post-card">
             <div class="post-head">
-              <n-avatar round :size="34" :src="post.author.avatar" style="cursor:pointer" @click="openUser(post.author.id)">
-                {{ (post.author.name || 'U').slice(0, 1) }}
-              </n-avatar>
+              <RouterLink
+                class="author-avatar"
+                :to="{ name: 'AppCommunityUser', params: { id: post.author.id } }"
+                :aria-label="`查看 ${post.author.name || '用户'} 的主页`"
+              >
+                <n-avatar round :size="34" :src="post.author.avatar">
+                  {{ (post.author.name || 'U').slice(0, 1) }}
+                </n-avatar>
+              </RouterLink>
               <div class="post-author">
-                <strong class="author-link" @click="openUser(post.author.id)">{{ post.author.name }}</strong>
+                <strong class="author-link">
+                  <RouterLink :to="{ name: 'AppCommunityUser', params: { id: post.author.id } }">
+                    {{ post.author.name }}
+                  </RouterLink>
+                </strong>
                 <span class="muted">{{ post.created_at }} · {{ post.board_name }}</span>
               </div>
               <n-space size="small">
@@ -96,12 +106,14 @@
               </n-space>
             </div>
 
-            <h3 class="post-title" @click="openDetail(post)">
-              {{ post.title }}
+            <h3 class="post-title">
+              <RouterLink :to="{ name: 'AppCommunityDetail', params: { id: post.id } }">
+                {{ post.title }}
+              </RouterLink>
             </h3>
-            <div class="post-content" @click="openDetail(post)">
+            <RouterLink class="post-content" :to="{ name: 'AppCommunityDetail', params: { id: post.id } }">
               {{ post.content }}
-            </div>
+            </RouterLink>
             <div v-if="post.images.length" class="post-images">
               <n-image
                 v-for="(src, i) in post.images" :key="i"
@@ -249,6 +261,7 @@ const posts = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = 12
+let listRequestId = 0
 const board = ref('')
 const sort = ref('latest')
 const keyword = ref('')
@@ -277,6 +290,7 @@ function statusType(status) {
 }
 
 async function load() {
+  const requestId = ++listRequestId
   loading.value = true
   try {
     const res = await communityApi.list({
@@ -287,6 +301,8 @@ async function load() {
       page: page.value,
       page_size: pageSize,
     })
+    if (requestId !== listRequestId)
+      return
     posts.value = res.data?.items || []
     total.value = Number(res.data?.total || 0)
     boards.value = res.data?.boards || boards.value
@@ -294,8 +310,14 @@ async function load() {
     canModerate.value = Boolean(res.data?.can_moderate)
     guidelines.value = res.data?.guidelines || guidelines.value
   }
-  catch (e) { $message.error(e.message || '社区加载失败') }
-  finally { loading.value = false }
+  catch (e) {
+    if (requestId === listRequestId)
+      $message.error(e.message || '社区加载失败')
+  }
+  finally {
+    if (requestId === listRequestId)
+      loading.value = false
+  }
 }
 
 function search() {
@@ -315,9 +337,6 @@ async function loadPmUnread() {
     pmUnread.value = Number(res.data?.unread || 0)
   }
   catch { /* 未读加载失败时静默 */ }
-}
-function openUser(id) {
-  router.push({ name: 'AppCommunityUser', params: { id } })
 }
 function openDetailById(id) {
   mine.show = false
@@ -432,16 +451,31 @@ onMounted(() => {
   flex: 1;
   min-width: 0;
 }
+.author-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
 .author-link {
   cursor: pointer;
 }
-.author-link:hover {
+.author-link a {
+  color: inherit;
+  text-decoration: none;
+}
+.author-link:hover,
+.author-link a:hover {
   color: rgb(var(--primary-color, 49, 108, 114));
 }
 .post-title {
   margin: 12px 0 6px;
   font-size: 17px;
   cursor: pointer;
+}
+.post-title a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
 }
 .post-title:hover {
   color: rgb(var(--primary-color, 49, 108, 114));
@@ -457,6 +491,9 @@ onMounted(() => {
   -webkit-box-orient: vertical;
   overflow: hidden;
   cursor: pointer;
+}
+.post-content:hover {
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .post-images {
   display: flex;
@@ -484,5 +521,52 @@ onMounted(() => {
   white-space: pre-wrap;
   line-height: 1.7;
   margin-top: 4px;
+}
+
+/* 手机与平板竖屏：版块/排序切换改为可横滑的分段条，搜索框独占一行 */
+@media (max-width: 1023px) {
+  .community-filters {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .community-filters :deep(.n-space-item) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .community-filters :deep(.n-radio-group) {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .community-filters :deep(.n-radio-group::-webkit-scrollbar) {
+    display: none;
+  }
+  .community-filters :deep(.n-radio-button) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .community-filters :deep(.n-input) {
+    width: 100% !important;
+  }
+  .post-head {
+    align-items: flex-start;
+  }
+  .post-head :deep(.n-avatar) {
+    flex-shrink: 0;
+  }
+  .post-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .post-footer :deep(.n-button) {
+    min-height: 32px;
+  }
 }
 </style>

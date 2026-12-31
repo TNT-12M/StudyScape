@@ -27,10 +27,20 @@
             {{ post.title }}
           </h1>
           <n-space align="center" size="small" style="margin-bottom:14px">
-            <n-avatar round :size="30" :src="post.author.avatar" style="cursor:pointer" @click="$router.push({ name: 'AppCommunityUser', params: { id: post.author.id } })">
-              {{ (post.author.name || 'U').slice(0, 1) }}
-            </n-avatar>
-            <strong style="cursor:pointer" @click="$router.push({ name: 'AppCommunityUser', params: { id: post.author.id } })">{{ post.author.name }}</strong>
+            <RouterLink
+              class="author-avatar"
+              :to="{ name: 'AppCommunityUser', params: { id: post.author.id } }"
+              :aria-label="`查看 ${post.author.name || '用户'} 的主页`"
+            >
+              <n-avatar round :size="30" :src="post.author.avatar">
+                {{ (post.author.name || 'U').slice(0, 1) }}
+              </n-avatar>
+            </RouterLink>
+            <strong class="author-name">
+              <RouterLink :to="{ name: 'AppCommunityUser', params: { id: post.author.id } }">
+                {{ post.author.name }}
+              </RouterLink>
+            </strong>
             <span class="muted">{{ post.created_at }}</span>
           </n-space>
           <div class="detail-content">
@@ -341,6 +351,17 @@ onMounted(load)
 .detail-title {
   margin: 0 0 10px;
   font-size: 24px;
+}
+.author-avatar {
+  display: inline-flex;
+  border-radius: 50%;
+}
+.author-name a {
+  color: inherit;
+  text-decoration: none;
+}
+.author-name a:hover {
+  color: rgb(var(--primary-color, 49, 108, 114));
 }
 .detail-content {
   line-height: 1.95;

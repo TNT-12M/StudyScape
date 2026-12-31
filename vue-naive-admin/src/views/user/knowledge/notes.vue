@@ -30,9 +30,9 @@
             <div v-if="notes.length" class="notes-list">
               <n-card v-for="note in notes" :key="note.id" :bordered="false" class="note-card">
                 <div class="note-card-head">
-                  <div class="note-title" @click="openKnowledge(note)">
+                  <RouterLink class="note-title" :to="`/app/knowledge/${note.knowledge_point_id}`">
                     {{ note.title }}
-                  </div>
+                  </RouterLink>
                   <n-space align="center" :size="8">
                     <n-tag size="small" :bordered="false" :type="note.note_type === 'highlight' ? 'warning' : 'info'">
                       {{ note.note_type === 'highlight' ? '划线' : '笔记' }}
@@ -62,9 +62,9 @@
             <div v-if="bookmarks.length" class="notes-list">
               <n-card v-for="bookmark in bookmarks" :key="bookmark.id" :bordered="false" class="note-card">
                 <div class="note-card-head">
-                  <div class="note-title" @click="openKnowledge(bookmark)">
+                  <RouterLink class="note-title" :to="`/app/knowledge/${bookmark.knowledge_point_id}`">
                     {{ bookmark.title }}
-                  </div>
+                  </RouterLink>
                   <n-button text size="tiny" @click="removeBookmark(bookmark)">
                     取消收藏
                   </n-button>
@@ -84,11 +84,9 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { phpKnowledgeApi } from '@/api/php-modules'
 import { formatDate } from '@/views/user/components/question-utils'
 
-const router = useRouter()
 const tab = ref('notes')
 const loading = ref(false)
 const exporting = ref(false)
@@ -113,10 +111,6 @@ async function load() {
   finally {
     loading.value = false
   }
-}
-
-function openKnowledge(item) {
-  router.push(`/app/knowledge/${item.knowledge_point_id}`)
 }
 
 async function removeNote(note) {
@@ -211,11 +205,14 @@ onMounted(load)
   gap: 12px;
 }
 .note-title {
+  display: inline-block;
   font-weight: 600;
-  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 .note-title:hover {
+  color: rgb(var(--primary-color, 49, 108, 114));
   text-decoration: underline;
 }
 .note-quote {

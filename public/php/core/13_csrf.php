@@ -19,6 +19,7 @@ $csrfBypass = [
     'paper_list',
     'paper_get',
     'attempt_list_mine',
+    'attempt_get',
     'attempt_result',
     'practice_subjects',
     'practice_result',

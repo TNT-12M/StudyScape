@@ -84,7 +84,7 @@
       v-model:show="showSubmit"
       preset="card"
       title="我想要的资料"
-      style="width: 520px"
+      style="width: min(520px, calc(100vw - 24px))"
     >
       <n-form :model="form" label-placement="left" label-width="80">
         <n-form-item label="标题">

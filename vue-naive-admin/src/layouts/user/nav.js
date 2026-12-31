@@ -68,6 +68,7 @@ export const userRouteTitles = {
   '/app/materials': '资料中心',
   '/app/material-requests': '资料需求',
   '/app/questions': '题库浏览',
+  '/app/ai': 'AI 答疑',
   '/app/feedback': '开发者反馈',
   '/app/about': '加入学境',
   '/app/attempts': '我的作答',

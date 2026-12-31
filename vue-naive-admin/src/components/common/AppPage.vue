@@ -43,9 +43,21 @@ const backTopBottom = computed(() => (width.value <= 768 ? 84 : 20))
 <style scoped>
 .app-page {
   background: transparent;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .app-page-body {
   min-width: 0;
+}
+@media (max-width: 767px) {
+  .app-page-body {
+    margin: 10px 10px 0 !important;
+  }
+}
+@media (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
+  .app-page-body {
+    margin-top: 8px !important;
+  }
 }
 :global(html.dark) .app-page {
   background: transparent;
