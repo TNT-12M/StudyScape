@@ -30,7 +30,7 @@
               v-model:value="createForm.password"
               type="password"
               show-password-on="click"
-              placeholder="至少 6 位"
+              placeholder="至少 8 位，含字母与数字"
             />
           </n-form-item>
           <n-form-item label="角色">
@@ -87,6 +87,7 @@
 import { NButton, NSpace, NTag } from 'naive-ui'
 import { phpAdminApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store'
+import { passwordPolicyError } from '@/utils/password-policy'
 
 const message = window.$message
 const dialog = window.$dialog
@@ -293,8 +294,9 @@ function onPageSizeChange(s) {
 async function createAccount() {
   if (!createForm.username || !createForm.email || !createForm.password)
     return message.warning('请完整填写用户名、邮箱和初始密码')
-  if (createForm.password.length < 6)
-    return message.warning('初始密码至少 6 位')
+  const pwdError = passwordPolicyError(createForm.password, createForm.username, createForm.email)
+  if (pwdError)
+    return message.warning(pwdError)
   creating.value = true
   try {
     await phpAdminApi.createUser({ ...createForm })

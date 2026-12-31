@@ -304,7 +304,7 @@
               </n-gi>
               <n-gi>
                 <n-form-item label="新密码" path="new_password">
-                  <n-input v-model:value="pwdForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 6 位" />
+                  <n-input v-model:value="pwdForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 8 位，含字母与数字" />
                 </n-form-item>
               </n-gi>
               <n-gi>
@@ -330,6 +330,7 @@ import { communityApi } from '@/api/community'
 import { phpProfileApi, phpSettingsApi } from '@/api/php-modules'
 import { platformApi } from '@/api/platform'
 import { usePlatformStore, usePrefsStore, useSessionStore } from '@/store'
+import { passwordPolicyError } from '@/utils/password-policy'
 
 const session = useSessionStore()
 const prefs = usePrefsStore()
@@ -572,8 +573,9 @@ const pwdRules = {
     validator: (_, value) => {
       if (!value)
         return new Error('请输入新密码')
-      if (value.length < 6)
-        return new Error('新密码至少 6 位')
+      const pwdError = passwordPolicyError(value, session.user?.username, session.user?.email)
+      if (pwdError)
+        return new Error(pwdError)
       if (value === pwdForm.old_password)
         return new Error('新密码不能与旧密码相同')
       return true

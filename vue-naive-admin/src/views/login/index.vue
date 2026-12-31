@@ -58,7 +58,7 @@
               </n-button>
             </div>
             <n-form-item label="密码">
-              <n-input v-model:value="regForm.password" type="password" show-password-on="mousedown" placeholder="至少 6 位" :input-props="acNewPassword" />
+              <n-input v-model:value="regForm.password" type="password" show-password-on="mousedown" placeholder="至少 8 位，含字母与数字" :input-props="acNewPassword" />
             </n-form-item>
             <n-form-item label="确认密码">
               <n-input v-model:value="regForm.confirm_password" type="password" show-password-on="mousedown" placeholder="再次输入密码" :input-props="acNewPassword" />
@@ -118,7 +118,7 @@
                 </n-button>
               </div>
               <n-form-item label="新密码">
-                <n-input v-model:value="resetForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 6 位" :input-props="acNewPassword" />
+                <n-input v-model:value="resetForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 8 位，含字母与数字" :input-props="acNewPassword" />
               </n-form-item>
               <n-form-item label="确认新密码">
                 <n-input v-model:value="resetForm.confirm_new_password" type="password" show-password-on="mousedown" placeholder="再次输入新密码" :input-props="acNewPassword" />
@@ -178,6 +178,7 @@ import { phpAuthApi } from '@/api/php-modules'
 import SiteIcon from '@/components/common/SiteIcon.vue'
 import SlideCaptcha from '@/components/common/SlideCaptcha.vue'
 import { useSessionStore } from '@/store'
+import { passwordPolicyError } from '@/utils/password-policy'
 
 const router = useRouter()
 const route = useRoute()
@@ -390,8 +391,9 @@ async function register() {
     return $message.warning('用户名只能包含中文、英文、数字、下划线和表情符号')
   if (regForm.username.length < 2)
     return $message.warning('用户名至少 2 个字符')
-  if (regForm.password.length < 6)
-    return $message.warning('密码至少 6 位')
+  const pwdError = passwordPolicyError(regForm.password, regForm.username, regForm.email)
+  if (pwdError)
+    return $message.warning(pwdError)
   if (regForm.password !== regForm.confirm_password)
     return $message.warning('两次输入的密码不一致')
   if (regForm.email_code.length !== 6)
@@ -497,8 +499,9 @@ async function doReset() {
     return $message.warning('请完整填写所有信息')
   if (!resetSubmitCaptchaVerified.value)
     return $message.warning('请先完成滑动验证')
-  if (resetForm.new_password.length < 6)
-    return $message.warning('新密码至少 6 位')
+  const pwdError = passwordPolicyError(resetForm.new_password, '', resetForm.email)
+  if (pwdError)
+    return $message.warning(pwdError)
   if (resetForm.new_password !== resetForm.confirm_new_password)
     return $message.warning('两次输入的密码不一致')
   if (resetForm.email_code.length !== 6)
