@@ -11,7 +11,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -136,39 +136,75 @@ function gameAction($db, string $action): void {
             break;
         }
 
-        case 'game_island_power': {
-            // 小岛道具「排除两项」：答案不下发前端，由服务端按会话 + 题号确定性排除两个错误选项
+        case 'game_island_power':
+        case 'game_pk_power': {
+            // 题库题道具「排除两项」：答案不下发前端，由服务端按会话 + 题号确定性排除两个错误选项
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
-            if (!siteRateAllowed('game_island_power_' . $uid, 60, 60)) jsonOut(false, '操作过于频繁');
+            if (!siteRateAllowed('game_power_' . $uid, 60, 60)) jsonOut(false, '操作过于频繁');
             if (platformReq('power') !== 'eliminate') jsonOut(false, '不支持的道具');
-            $token = platformReq('session');
-            $questionId = platformReqInt('question_id', -1);
-            $session = dbFetchOne($db, 'SELECT questions,answered FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$token, $uid]);
-            if (!$session) jsonOut(false, '本局已过期，请重新开始');
-            $questions = json_decode((string)$session['questions'], true) ?: [];
-            $key = (string)$questionId;
-            if (!isset($questions[$key])) jsonOut(false, '题目不存在');
-            $answered = json_decode((string)$session['answered'], true) ?: [];
-            $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
-            if (array_key_exists('0', $attempts)) jsonOut(false, '本题已作答，不能再使用道具');
-            $optionCount = (int)($questions[$key]['option_count'] ?? 0);
-            $answer = (int)$questions[$key]['answer'];
-            if ($optionCount < 2 || $answer < 0 || $answer >= $optionCount) jsonOut(false, '本局题目已失效，请重新开始');
-            $wrong = [];
-            for ($i = 0; $i < $optionCount; $i++) { if ($i !== $answer) $wrong[] = $i; }
-            $take = min(2, max(0, count($wrong) - 1));
-            if ($take < 1) jsonOut(false, '本题无法使用排除两项');
-            // 用会话 token + 题号做确定性洗牌：重复调用结果一致，避免反复调用穷举答案
-            $seed = (int)hexdec(substr(md5($token . ':' . $key), 0, 8));
-            for ($i = count($wrong) - 1; $i > 0; $i--) {
-                $seed = (int)(($seed * 1103515245 + 12345) & 0x7fffffff);
-                $j = $seed % ($i + 1);
-                [$wrong[$i], $wrong[$j]] = [$wrong[$j], $wrong[$i]];
+            [$ok, $msg, $data] = gameSessionEliminate($db, $uid, (string)platformReq('session'), platformReqInt('question_id', -1));
+            jsonOut($ok, $msg, $data);
+            break;
+        }
+
+        case 'game_island_wrong_list': {
+            // 错题本云端列表：与浏览器本地错题本合并使用（本地缓存优先，离线也能用）
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $rows = dbFetchAll($db, 'SELECT payload FROM game_island_wrong_book WHERE user_id=? ORDER BY updated_at DESC, id DESC LIMIT 200', [$uid]);
+            $items = [];
+            foreach ($rows as $r) {
+                $item = json_decode((string)$r['payload'], true);
+                if (is_array($item) && isset($item['content'], $item['options'], $item['answer'])) $items[] = $item;
             }
-            $eliminated = array_slice($wrong, 0, $take);
-            sort($eliminated);
-            jsonOut(true, '', ['power' => 'eliminate', 'eliminated' => $eliminated]);
+            jsonOut(true, '', ['items' => array_reverse($items), 'count' => count($items)]);
+            break;
+        }
+
+        case 'game_island_wrong_add': {
+            // 批量补传 / 新增错题（最多 50 题一次），每人保留最近 200 题
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_wrong_add_' . $uid, 60, 60)) jsonOut(false, '操作过于频繁');
+            $items = platformReqJson('items');
+            if (!is_array($items)) $items = [];
+            $items = array_slice($items, 0, 50);
+            $saved = 0;
+            foreach ($items as $raw) {
+                $item = gameWrongSanitize($raw);
+                if (!$item) continue;
+                $json = json_encode($item, JSON_UNESCAPED_UNICODE);
+                if ($json === false) continue;
+                dbQuery($db, "INSERT INTO game_island_wrong_book(user_id, content_key, payload) VALUES(?,?,?)
+                    ON CONFLICT(user_id, content_key) DO UPDATE SET payload=excluded.payload, updated_at=CURRENT_TIMESTAMP",
+                    [$uid, md5($item['content']), $json]);
+                $saved++;
+            }
+            dbQuery($db, 'DELETE FROM game_island_wrong_book WHERE user_id=? AND id NOT IN (SELECT id FROM game_island_wrong_book WHERE user_id=? ORDER BY updated_at DESC, id DESC LIMIT 200)', [$uid, $uid]);
+            $count = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_island_wrong_book WHERE user_id=?', [$uid])['c'] ?? 0);
+            jsonOut(true, '', ['saved' => $saved, 'count' => $count]);
+            break;
+        }
+
+        case 'game_island_wrong_remove': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_wrong_remove_' . $uid, 120, 60)) jsonOut(false, '操作过于频繁');
+            $content = trim((string)platformReq('content'));
+            if ($content === '') jsonOut(false, '缺少题目内容');
+            dbQuery($db, 'DELETE FROM game_island_wrong_book WHERE user_id=? AND content_key=?', [$uid, md5($content)]);
+            $count = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_island_wrong_book WHERE user_id=?', [$uid])['c'] ?? 0);
+            jsonOut(true, '', ['count' => $count]);
+            break;
+        }
+
+        case 'game_island_wrong_clear': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_wrong_clear_' . $uid, 10, 60)) jsonOut(false, '操作过于频繁');
+            dbQuery($db, 'DELETE FROM game_island_wrong_book WHERE user_id=?', [$uid]);
+            jsonOut(true, '', ['count' => 0]);
             break;
         }
 
@@ -358,6 +394,7 @@ function gameAction($db, string $action): void {
                 'result' => $result,
                 'grade' => $grade,
                 'stats' => gamePkUserStats($db, $uid),
+                'achievements' => gamePkAchievements($db, $uid),
                 'leaderboard' => array_slice($board, 0, 20),
                 'my_rank' => $rank,
             ]);
@@ -374,6 +411,7 @@ function gameAction($db, string $action): void {
             foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
             jsonOut(true, '', [
                 'stats' => gamePkUserStats($db, $uid),
+                'achievements' => gamePkAchievements($db, $uid),
                 'leaderboard' => array_slice($board, 0, $limit),
                 'my_rank' => $rank,
                 'range' => $range,
@@ -443,7 +481,16 @@ function gameAction($db, string $action): void {
                     'content' => (string)$row['content'],
                     'options' => $options,
                 ];
-                $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? ''), 'option_count' => count($options)];
+                $answers[(string)$index] = [
+                    'answer' => $answer,
+                    'explanation' => (string)($row['explanation'] ?? ''),
+                    'option_count' => count($options),
+                    // 会话自包含题干与选项：题库题也能生成好友挑战（答案仍只在服务端）
+                    'content' => (string)$row['content'],
+                    'options' => $options,
+                    'subject' => (string)$row['subject'],
+                    'difficulty' => (int)$row['difficulty'],
+                ];
                 if (count($items) >= $count) break;
             }
             if (!$items) jsonOut(false, '题库里暂时没有可用的单选题');
@@ -516,6 +563,23 @@ function gameAction($db, string $action): void {
             if (!siteRateAllowed('game_pk_challenge_create_' . $uid, 20, 60)) jsonOut(false, '生成挑战链接过于频繁，请稍后再试');
             $payload = platformReqJson('payload');
             $questions = is_array($payload) && is_array($payload['questions'] ?? null) ? array_slice($payload['questions'], 0, 50) : [];
+            // 题库题（前端没有答案）：从判题会话还原题目，答案仍只留在服务端，随挑战快照一起下发
+            if (!$questions && is_array($payload) && is_string($payload['session'] ?? null) && $payload['session'] !== '') {
+                $session = dbFetchOne($db, 'SELECT questions FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$payload['session'], $uid]);
+                $entries = $session ? (json_decode((string)$session['questions'], true) ?: []) : [];
+                foreach ($entries as $e) {
+                    if (!is_array($e) || !is_string($e['content'] ?? null) || !is_array($e['options'] ?? null)) continue;
+                    $questions[] = [
+                        'subject' => (string)($e['subject'] ?? ''),
+                        'difficulty' => (int)($e['difficulty'] ?? 1),
+                        'content' => (string)$e['content'],
+                        'options' => array_values($e['options']),
+                        'answer' => (int)($e['answer'] ?? -1),
+                        'explanation' => (string)($e['explanation'] ?? ''),
+                    ];
+                    if (count($questions) >= 50) break;
+                }
+            }
             if (!$questions) jsonOut(false, '当前没有可用题目，请先取题或使用示例题');
             foreach ($questions as $q) {
                 if (!is_array($q) || !is_string($q['content'] ?? null) || !is_array($q['options'] ?? null)
@@ -606,6 +670,66 @@ function gameAction($db, string $action): void {
 }
 
 // 把题库的 correct_answer 映射成选项下标；无法判断时返回 -1
+/**
+ * 会话题「排除两项」：按会话 token + 题号做确定性洗牌，给出至多两个错误选项下标。
+ * 重复调用结果一致（避免反复调用穷举答案）；已作答的题不能再使用。
+ * 返回 [ok, message, data]。
+ */
+function gameSessionEliminate($db, int $uid, string $token, int $questionId): array {
+    $session = dbFetchOne($db, 'SELECT questions,answered FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$token, $uid]);
+    if (!$session) return [false, '本局已过期，请重新开始', null];
+    $questions = json_decode((string)$session['questions'], true) ?: [];
+    $key = (string)$questionId;
+    if (!isset($questions[$key])) return [false, '题目不存在', null];
+    $answered = json_decode((string)$session['answered'], true) ?: [];
+    $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
+    if (array_key_exists('0', $attempts)) return [false, '本题已作答，不能再使用道具', null];
+    $optionCount = (int)($questions[$key]['option_count'] ?? 0);
+    $answer = (int)$questions[$key]['answer'];
+    if ($optionCount < 2 || $answer < 0 || $answer >= $optionCount) return [false, '本局题目已失效，请重新开始', null];
+    $wrong = [];
+    for ($i = 0; $i < $optionCount; $i++) { if ($i !== $answer) $wrong[] = $i; }
+    $take = min(2, max(0, count($wrong) - 1));
+    if ($take < 1) return [false, '本题无法使用排除两项', null];
+    $seed = (int)hexdec(substr(md5($token . ':' . $key), 0, 8));
+    for ($i = count($wrong) - 1; $i > 0; $i--) {
+        $seed = (int)(($seed * 1103515245 + 12345) & 0x7fffffff);
+        $j = $seed % ($i + 1);
+        [$wrong[$i], $wrong[$j]] = [$wrong[$j], $wrong[$i]];
+    }
+    $eliminated = array_slice($wrong, 0, $take);
+    sort($eliminated);
+    return [true, '', ['power' => 'eliminate', 'eliminated' => $eliminated]];
+}
+
+/** 错题本条目校验（与前端 sanitizeWrong 同口径），不合法返回 null */
+function gameWrongSanitize($raw): ?array {
+    if (!is_array($raw)) return null;
+    $content = (string)($raw['content'] ?? '');
+    if (trim($content) === '' || mb_strlen($content) > 1000) return null;
+    $options = $raw['options'] ?? null;
+    if (!is_array($options) || count($options) < 2 || count($options) > 8) return null;
+    $opts = [];
+    foreach ($options as $o) {
+        if (!is_scalar($o)) return null;
+        $opts[] = mb_substr((string)$o, 0, 300);
+    }
+    $answer = $raw['answer'] ?? null;
+    if (!is_int($answer) && !(is_string($answer) && ctype_digit($answer))) return null;
+    $answer = (int)$answer;
+    if ($answer < 0 || $answer >= count($opts)) return null;
+    $nodeKey = (string)($raw['node_key'] ?? '');
+    if (!gameIslandNodeByKey($nodeKey)) $nodeKey = '';
+    return [
+        'content' => mb_substr($content, 0, 1000),
+        'options' => $opts,
+        'answer' => $answer,
+        'explanation' => mb_substr((string)($raw['explanation'] ?? ''), 0, 1000),
+        'node_key' => $nodeKey,
+        'level' => max(0, min(3, (int)($raw['level'] ?? 0))),
+    ];
+}
+
 /** 小岛站点 → 题库关键词（按站点主题过滤化学题） */
 function gameIslandNodeKeyword(string $nodeKey): string {
     $map = [
@@ -690,7 +814,15 @@ function gameIslandPickQuestions($db, string $keyword, int $level, int $count): 
                 'content' => (string)$row['content'],
                 'options' => $options,
             ];
-            $answers[(string)$index] = ['answer' => $answer, 'explanation' => (string)($row['explanation'] ?? ''), 'option_count' => count($options)];
+            $answers[(string)$index] = [
+                'answer' => $answer,
+                'explanation' => (string)($row['explanation'] ?? ''),
+                'option_count' => count($options),
+                'content' => (string)$row['content'],
+                'options' => $options,
+                'subject' => (string)$row['subject'],
+                'difficulty' => (int)$row['difficulty'],
+            ];
             if (count($items) >= $count) break;
         }
         if ($items) {

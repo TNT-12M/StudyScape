@@ -97,14 +97,14 @@
         <n-space align="center" justify="space-between" wrap>
           <div>
             <div class="selected-name">
-              📕 错题重练 · 本地错题本
+              📕 错题重练 · 云端同步错题本
             </div>
             <div class="muted">
               <template v-if="wrongList.length">
-                答错的题会自动收进这里，重练答对后自动移出 · 待复习 {{ wrongList.length }} 题
+                答错的题会自动收进这里并同步到账号，换设备也能继续练；重练答对后自动移出 · 待复习 {{ wrongList.length }} 题
               </template>
               <template v-else>
-                答错的题会自动收进这里，重练答对后自动移出；当前没有待复习错题
+                答错的题会自动收进这里并同步到账号，重练答对后自动移出；当前没有待复习错题
               </template>
             </div>
           </div>
@@ -653,7 +653,7 @@ const dailyLoading = ref(false)
 const daily = reactive({ today: '', record: null, points_per_clear: 10, streak: 0 })
 const dailyBoard = reactive({ show: false, loading: false, items: [], myRank: 0, myStreak: 0 })
 
-/* 本地错题本：答错自动收录，重练答对自动移出，仅存本机 localStorage */
+/* 错题本：答错自动收录、重练答对自动移出；本机 localStorage 缓存 + 账号云端同步 */
 const WRONG_KEY = 'ss-island-wrong-v1'
 const wrongList = ref([])
 
@@ -779,7 +779,11 @@ async function load() {
       selectedKey.value = nodes.value[0].key
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
       selectedKey.value = nodes.value[0].key
-    await loadBoard()
+    // 总榜直接复用 bootstrap 返回的榜单与名次，只有本周榜才需要单独再取一次
+    if (boardRange.value === 'all')
+      boardRank.value = myRank.value
+    else
+      await loadBoard()
   }
   catch (e) { $message.error(e.message || '小岛加载失败') }
   finally { loading.value = false }
@@ -797,7 +801,7 @@ async function loadBoard() {
   finally { boardLoading.value = false }
 }
 
-/* ---------------- 本地错题本 ---------------- */
+/* ---------------- 错题本（本机缓存 + 云端同步） ---------------- */
 function wrongKeyOf(q) {
   return String(q?.content || '')
 }
@@ -843,6 +847,44 @@ function saveWrong() {
   catch { /* 本地存储不可用时忽略，仅本次会话有效 */ }
 }
 
+const MAX_WRONG = 200
+const WRONG_SYNC_CHUNK = 50
+
+function wrongPayload(item) {
+  return {
+    content: item.content,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation || '',
+    node_key: item.node_key || '',
+    level: Number(item.level) || 0,
+  }
+}
+
+/* 错题本云端同步：本机缓存先用，启动时与账号里的错题合并，并把仅本机有的补传上去 */
+async function syncWrong() {
+  try {
+    const res = await gameApi.islandWrongList()
+    const remote = sanitizeWrong(res.data?.items || [])
+    const local = wrongList.value.slice()
+    const localKeys = new Set(local.map(wrongKeyOf))
+    const remoteKeys = new Set(remote.map(wrongKeyOf))
+    const merged = [...local]
+    for (const item of remote) {
+      if (!localKeys.has(wrongKeyOf(item)))
+        merged.push(item)
+    }
+    wrongList.value = merged.slice(-MAX_WRONG)
+    saveWrong()
+    // 以合并前的本机列表判断哪些题云端还没有，保证本机独有错题都能补传上去
+    const missing = local.filter(item => !remoteKeys.has(wrongKeyOf(item)))
+    for (let i = 0; i < missing.length; i += WRONG_SYNC_CHUNK) {
+      gameApi.islandWrongAdd({ items: missing.slice(i, i + WRONG_SYNC_CHUNK).map(wrongPayload) }).catch(() => {})
+    }
+  }
+  catch { /* 未登录或离线时保持本机错题本 */ }
+}
+
 function addWrong(q) {
   if (!q || typeof q.content !== 'string')
     return
@@ -858,8 +900,9 @@ function addWrong(q) {
   }])
   if (!entry.length)
     return
-  wrongList.value = [...wrongList.value, entry[0]]
+  wrongList.value = [...wrongList.value, entry[0]].slice(-MAX_WRONG)
   saveWrong()
+  gameApi.islandWrongAdd({ items: [wrongPayload(entry[0])] }).catch(() => {})
 }
 
 function removeWrong(q) {
@@ -871,6 +914,7 @@ function removeWrong(q) {
     return
   wrongList.value = next
   saveWrong()
+  gameApi.islandWrongRemove({ content: key }).catch(() => {})
 }
 
 function clearWrongList() {
@@ -878,6 +922,7 @@ function clearWrongList() {
     return
   wrongList.value = []
   saveWrong()
+  gameApi.islandWrongClear().catch(() => {})
   $message.success('错题本已清空')
 }
 
@@ -889,7 +934,7 @@ function startReview() {
   }
   Object.assign(quiz, baseQuizState({
     kind: 'review',
-    title: `错题重练 · 本地错题本（${list.length} 题）`,
+    title: `错题重练（${list.length} 题）`,
     questions: list.map(q => ({
       content: q.content,
       options: q.options.slice(),
@@ -1300,6 +1345,7 @@ onMounted(() => {
   loadWrong()
   load()
   loadDaily()
+  syncWrong()
 })
 </script>
 

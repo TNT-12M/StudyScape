@@ -2049,6 +2049,8 @@ const state = {
   log: [],
   answerRequests: new Map(),
   finishRequests: new Map(),
+  powerRequests: new Map(),
+  powerPending: false,
   lastMain: null,
   lastSteal: null,
 }
@@ -2162,7 +2164,8 @@ function renderPowerBar() {
       && !(mode === 'ai' && state.active === 1)) {
     const owner = mode === 'sprint' ? 0 : state.active
     const elim = state.power.eliminate[owner] || 0
-    if (elim > 0 && Number.isInteger(state.question?.answer))
+    // 本地题有答案直接排除；题库题只有 question_id，交给父页面走服务端会话排除
+    if (elim > 0 && (Number.isInteger(state.question?.answer) || Number.isInteger(state.question?.question_id)))
       parts.push(`<button class="power" type="button" data-power="eliminate" data-owner="${owner}">🔍 排除两项 ×${elim}</button>`)
   }
   els.powerBar.innerHTML = parts.join('')
@@ -2186,7 +2189,32 @@ function usePower(kind, rawOwner) {
   if (owner !== (state.mode === 'sprint' ? 0 : state.active)) return
   if (state.power.eliminate[owner] <= 0) return
   const q = state.question
-  if (!Number.isInteger(q?.answer)) return
+  if (!Number.isInteger(q?.answer)) {
+    // 题库题：前端没有答案，请父页面按会话向服务端要两个错误选项
+    if (!Number.isInteger(q?.question_id) || state.powerPending) return
+    state.powerPending = true
+    setFlash('正在排除两项…', 'info')
+    requestServerPower(q.question_id)
+      .then((result) => {
+        if (state.question !== q || !['answering', 'steal', 'sprint'].includes(state.phase)) return
+        const list = Array.isArray(result?.eliminated) ? result.eliminated : []
+        if (!list.length) {
+          setFlash('本题无法使用排除两项', 'bad')
+          return
+        }
+        state.power.eliminate[owner] -= 1
+        list.forEach((i) => {
+          const btn = document.querySelector(`#options .option[data-index="${i}"]`)
+          if (btn) btn.classList.add('eliminated')
+        })
+        beep(660, 0.1, 'sine', 0.04)
+        setFlash('🔍 已排除两个错误选项', 'info')
+        renderPowerBar()
+      })
+      .catch(e => setFlash(e.message || '道具暂时不可用', 'bad'))
+      .finally(() => { state.powerPending = false })
+    return
+  }
   const wrong = q.options.map((_, i) => i).filter(i => i !== q.answer)
   for (let i = wrong.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -2246,6 +2274,7 @@ function setMode(mode) {
   clearAiTimers()
   stopTimer()
   state.ai.active = false
+  state.powerPending = false
   state.mode = next
   state.phase = 'ready'
   state.active = -1
@@ -2353,6 +2382,7 @@ function startGame() {
   state.lastMain = null
   state.lastSteal = null
   state.sprintPending = false
+  state.powerPending = false
   clearAiTimers()
   state.players.forEach((p, i) => {
     p.name = (els.name[i].value || `选手${i + 1}`).trim().slice(0, 12) || `选手${i + 1}`
@@ -2598,6 +2628,16 @@ function requestServerAnswer(questionId, answerIndex, attempt) {
     const timer = setTimeout(() => { state.answerRequests.delete(requestId); reject(new Error('判题超时，请重试')) }, 10000)
     state.answerRequests.set(requestId, { resolve, reject, timer })
     window.parent.postMessage({ type: 'ss-pk-answer', requestId, questionId, answer: answerIndex, attempt }, '*')
+  })
+}
+
+function requestServerPower(questionId) {
+  if (window.parent === window) return Promise.reject(new Error('题库判题需要在 StudyScape 页面内运行'))
+  const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { state.powerRequests.delete(requestId); reject(new Error('道具请求超时，请重试')) }, 10000)
+    state.powerRequests.set(requestId, { resolve, reject, timer })
+    window.parent.postMessage({ type: 'ss-pk-power', requestId, questionId, power: 'eliminate' }, '*')
   })
 }
 
@@ -2915,6 +2955,20 @@ window.SS_PK = {
     clearTimeout(request.timer)
     state.finishRequests.delete(requestId)
     request.reject(new Error(message || '获取回顾失败'))
+  },
+  resolvePower(requestId, result) {
+    const request = state.powerRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.powerRequests.delete(requestId)
+    request.resolve(result)
+  },
+  rejectPower(requestId, message) {
+    const request = state.powerRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.powerRequests.delete(requestId)
+    request.reject(new Error(message || '道具暂时不可用'))
   },
   getQuestions: () => state.bank.slice(),
   buildChallenge,

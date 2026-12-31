@@ -108,6 +108,19 @@ _runOnce($db, 48, 'PK 好友挑战：回执成绩与挑战榜', function () use 
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_pk_challenge_results_user ON game_pk_challenge_results(challenge_token, user_id)');
 });
 
+_runOnce($db, 49, '化学小岛：错题本云端同步', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_wrong_book (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        content_key TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, content_key)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_wrong_user ON game_island_wrong_book(user_id, updated_at DESC)');
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
@@ -129,11 +142,9 @@ function gameIslandNodeByKey(string $key): ?array {
 
 // 关卡星级：60 分 1 星，80 分 2 星，100 分 3 星
 
-// 连续打卡天数（含今天；今天没打卡则从昨天往前算）
-function gameIslandStreak($db, int $uid): int {
-    $rows = dbFetchAll($db, "SELECT checkin_date FROM game_checkins WHERE user_id=? AND game_key='island' ORDER BY checkin_date DESC LIMIT 400", [$uid]);
-    if (!$rows) return 0;
-    $dates = array_map(static fn($r) => (string)$r['checkin_date'], $rows);
+// 连续天数：$dates 需按日期倒序排列（含今天；今天没有则从昨天往前算）
+function gameDateStreak(array $dates): int {
+    if (!$dates) return 0;
     $tz = new DateTimeZone('Asia/Shanghai');
     $cursor = new DateTimeImmutable('today', $tz);
     if ($dates[0] !== $cursor->format('Y-m-d')) {
@@ -148,23 +159,31 @@ function gameIslandStreak($db, int $uid): int {
     return $streak;
 }
 
+// 连续打卡天数（含今天；今天没打卡则从昨天往前算）
+function gameIslandStreak($db, int $uid): int {
+    $rows = dbFetchAll($db, "SELECT checkin_date FROM game_checkins WHERE user_id=? AND game_key='island' ORDER BY checkin_date DESC LIMIT 400", [$uid]);
+    return gameDateStreak(array_map(static fn($r) => (string)$r['checkin_date'], $rows));
+}
+
 // 每日岛主试炼连续达标天数（含今天；今天未达标则从昨天往前算）
 function gameIslandDailyStreak($db, int $uid): int {
     $rows = dbFetchAll($db, "SELECT challenge_date FROM game_island_daily WHERE user_id=? AND best_score>=60 ORDER BY challenge_date DESC LIMIT 400", [$uid]);
-    if (!$rows) return 0;
-    $dates = array_map(static fn($r) => (string)$r['challenge_date'], $rows);
-    $tz = new DateTimeZone('Asia/Shanghai');
-    $cursor = new DateTimeImmutable('today', $tz);
-    if ($dates[0] !== $cursor->format('Y-m-d')) {
-        $cursor = $cursor->modify('-1 day');
+    return gameDateStreak(array_map(static fn($r) => (string)$r['challenge_date'], $rows));
+}
+
+// 批量版每日试炼连续达标天数：分批查询算完全部用户，避免榜单 N+1
+function gameIslandDailyStreaks($db, array $uids): array {
+    $uids = array_values(array_unique(array_map('intval', $uids)));
+    if (!$uids) return [];
+    $grouped = [];
+    foreach (array_chunk($uids, 500) as $chunk) {
+        $marks = implode(',', array_fill(0, count($chunk), '?'));
+        $rows = dbFetchAll($db, "SELECT user_id, challenge_date FROM game_island_daily WHERE best_score>=60 AND user_id IN ({$marks}) ORDER BY user_id ASC, challenge_date DESC", $chunk);
+        foreach ($rows as $r) { $grouped[(int)$r['user_id']][] = (string)$r['challenge_date']; }
     }
-    $streak = 0;
-    foreach ($dates as $date) {
-        if ($date !== $cursor->format('Y-m-d')) break;
-        $streak++;
-        $cursor = $cursor->modify('-1 day');
-    }
-    return $streak;
+    $out = [];
+    foreach ($uids as $uid) { $out[$uid] = gameDateStreak($grouped[$uid] ?? []); }
+    return $out;
 }
 
 // PK 个人战绩汇总
@@ -199,7 +218,8 @@ function gamePkUserStats($db, int $uid): array {
 
 // PK 全站榜：最高分 → 胜场 → 场次；range=week 只统计近 7 天
 function gamePkLeaderboard($db, int $limit = 20, string $range = 'all'): array {
-    $limit = max(1, min(100, $limit));
+    // 内部调用传 1000 用于算我的名次（接口层 limit 仍限制在 50）
+    $limit = max(1, min(1000, $limit));
     $weekly = $range === 'week';
     $where = $weekly ? 'WHERE r.created_at>=?' : '';
     $args = $weekly ? [gmdate('Y-m-d H:i:s', time() - 6 * 86400), $limit] : [$limit];
@@ -228,13 +248,14 @@ function gamePkLeaderboard($db, int $limit = 20, string $range = 'all'): array {
 
 // 每日岛主试炼榜：连续达标天数 → 累计达标天数 → 最好成绩
 function gameIslandDailyLeaderboard($db, int $limit = 20): array {
-    $limit = max(1, min(100, $limit));
+    $limit = max(1, min(1000, $limit));
     $rows = dbFetchAll($db, "SELECT d.user_id, u.username, u.nickname, u.avatar,
             COUNT(*) AS cleared_days,
             COALESCE(MAX(d.best_score),0) AS best_score
         FROM game_island_daily d JOIN users u ON u.id=d.user_id
         WHERE d.best_score>=60
         GROUP BY d.user_id", []);
+    $streaks = gameIslandDailyStreaks($db, array_map(static fn($r) => (int)$r['user_id'], $rows));
     $out = [];
     foreach ($rows as $r) {
         $uid = (int)$r['user_id'];
@@ -244,12 +265,35 @@ function gameIslandDailyLeaderboard($db, int $limit = 20): array {
             'avatar' => (string)($r['avatar'] ?? ''),
             'cleared_days' => (int)$r['cleared_days'],
             'best_score' => (int)$r['best_score'],
-            'streak' => gameIslandDailyStreak($db, $uid),
+            'streak' => (int)($streaks[$uid] ?? 0),
         ];
     }
     usort($out, static fn($a, $b) => [$b['streak'], $b['cleared_days'], $b['best_score'], $a['user_id']]
         <=> [$a['streak'], $a['cleared_days'], $a['best_score'], $b['user_id']]);
     return array_slice($out, 0, $limit);
+}
+
+// PK 擂台成就：只根据已有对局与挑战回执实时计算，不额外存状态
+function gamePkAchievements($db, int $uid): array {
+    $row = dbFetchOne($db, "SELECT COUNT(*) AS games,
+            COALESCE(SUM(CASE WHEN result='win' THEN 1 ELSE 0 END),0) AS wins,
+            COALESCE(SUM(CASE WHEN grade='S' THEN 1 ELSE 0 END),0) AS s_games,
+            COALESCE(MAX(CASE WHEN mode='sprint' THEN score ELSE 0 END),0) AS sprint_best
+        FROM game_pk_results WHERE user_id=?", [$uid]);
+    $challenges = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_pk_challenge_results WHERE user_id=?', [$uid])['c'] ?? 0);
+    $games = (int)($row['games'] ?? 0);
+    $wins = (int)($row['wins'] ?? 0);
+    $defs = [
+        ['key' => 'first_game',  'name' => '初登擂台', 'desc' => '完成 1 局对战',        'icon' => '🎮', 'done' => $games >= 1],
+        ['key' => 'first_win',   'name' => '首胜',     'desc' => '赢下 1 局对战',        'icon' => '🏅', 'done' => $wins >= 1],
+        ['key' => 'win10',       'name' => '常胜将军', 'desc' => '累计获胜 10 局',       'icon' => '⚔️', 'done' => $wins >= 10],
+        ['key' => 'grade_s',     'name' => 'S 级选手', 'desc' => '单局评级拿到 S',       'icon' => '🌟', 'done' => (int)($row['s_games'] ?? 0) >= 1],
+        ['key' => 'sprint100',   'name' => '疾风答题', 'desc' => '冲刺模式单局 ≥ 100 分', 'icon' => '⚡', 'done' => (int)($row['sprint_best'] ?? 0) >= 100],
+        ['key' => 'challenge3',  'name' => '挑战达人', 'desc' => '完成 3 次好友挑战',     'icon' => '🔗', 'done' => $challenges >= 3],
+    ];
+    $earned = 0;
+    foreach ($defs as $d) { if ($d['done']) $earned++; }
+    return ['items' => $defs, 'earned' => $earned, 'total' => count($defs)];
 }
 
 // 个人小岛汇总：通关关卡数、最好成绩之和、打卡次数
@@ -265,7 +309,7 @@ function gameIslandAggregate($db, int $uid): array {
 
 // 小岛榜单：先按通关数，再按最好成绩，再按打卡次数
 function gameIslandLeaderboard($db, int $limit = 20, string $range = 'all'): array {
-    $limit = max(1, min(100, $limit));
+    $limit = max(1, min(1000, $limit));
     $weekly = $range === 'week';
     $weekStart = (new DateTimeImmutable('today', new DateTimeZone('Asia/Shanghai')))->modify('-6 days')->format('Y-m-d');
     $cutoff = gmdate('Y-m-d H:i:s', time() - 6 * 86400);

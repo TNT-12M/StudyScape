@@ -14,6 +14,12 @@
 
 - 游戏板块第 5 轮优化：化学小岛题库判题后回传正确答案与解析（`game_island_answer`），选项高亮、逐题回顾与本地错题本对题库题同样生效；新增 `game_island_power`（POST，「🔍 排除两项」对题库题由服务端按会话 + 题号确定性给出两个错误选项，重复调用结果一致）；PK 擂台赛 `pk.vue` 增加「限时冲刺」模式入口，冲刺模式支持题库题服务端判题，`game_pk_answer` 在答对或进入补答后回传答案与解析用于揭晓高亮与赛后回顾；题库题对局结束自动续取新题并换判题会话（`ss-pk-end.usesServer` + `SS_PK.setQuestions(items, { start: false })`），「再来一局」可继续用题库题；游戏大厅改为「玩法速览」并展示今日试炼状态与本机错题数，题量文案更新为 176 / 184。详见 `docs/GAMES.md`。
 
+- 游戏板块第 6 轮优化：化学小岛错题本云端同步（迁移 v49 `game_island_wrong_book`，新接口 `game_island_wrong_list`(GET) / `game_island_wrong_add`(单次最多 50 题) / `game_island_wrong_remove` / `game_island_wrong_clear`，进入页面时本机错题与云端并集合并并补传，新增/移除/清空实时同步，换设备可继续重练，离线仍用本机缓存）；PK 题库题开放「🔍 排除两项」（`game_pk_power`，arena 通过 `ss-pk-power` 桥接，与 `game_island_power` 共用确定性排除逻辑）且题库题也能生成好友挑战短链（`game_pk_challenge_create` 支持 `payload.session` 从判题会话快照出题，答案不经过浏览器）；新增 PK 擂台成就（`gamePkAchievements` 六项，随 `game_pk_stats` / `game_pk_result_submit` 返回，`pk.vue` 展示「擂台成就」卡）。详见 `docs/GAMES.md`。
+
+### 变更
+
+- 游戏板块性能与名次：每日岛主试炼榜的连续达标天数改为一次查询批量计算（去掉每位上榜用户一次查询的 N+1）；榜单内部上限提升到 1000 名，100 名之后也能拿到真实名次（接口 `limit` 仍限制 50）；小岛页面总榜直接复用 `game_island_bootstrap` 的榜单与名次，不再重复请求榜单接口。
+
 ### 修复
 
 - 修复化学小岛从题库取题后关卡类型与道具未重置（上一局为每日试炼/错题重练时结算与道具错乱）、护心盾点击激活后下一次答错仍扣爱心、题库题答错不收录错题本、答题弹窗在取题完成前闪现空题等问题；修复 PK 擂台赛每局只从题池前 N 题抽题（176 题题库实际只用前 10 题）、好友挑战答错误进入影子对手补答、题库判题答对后揭晓不显示正确答案、`game_pk_questions` 清理会话时误踢同一用户的小岛关卡会话等问题。

@@ -155,6 +155,27 @@
         </n-card>
       </n-gi>
     </n-grid>
+
+    <n-card title="擂台成就" :bordered="false" style="margin-top:16px">
+      <template #header-extra>
+        <n-tag size="small" type="success">
+          已获得 {{ achievements.earned }} / {{ achievements.total }}
+        </n-tag>
+      </template>
+      <n-grid :cols="isMobile ? 2 : 3" :x-gap="12" :y-gap="12">
+        <n-gi v-for="item in achievements.items" :key="item.key">
+          <div class="achievement" :class="{ done: item.done }">
+            <span class="ach-icon">{{ item.icon }}</span>
+            <div class="ach-main">
+              <b>{{ item.name }}</b>
+              <div class="ach-desc">
+                {{ item.desc }}
+              </div>
+            </div>
+          </div>
+        </n-gi>
+      </n-grid>
+    </n-card>
   </AppPage>
 </template>
 
@@ -194,6 +215,7 @@ const challengeToken = ref('')
 const challengeResult = ref('')
 const challengeStats = reactive({ attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
 const stats = reactive({ games: 0, wins: 0, draws: 0, losses: 0, best_score: 0, avg_score: 0, sprint_best: 0, recent: [] })
+const achievements = reactive({ items: [], earned: 0, total: 0 })
 
 const modeNames = { local: '双人同屏', ai: '人机对战', challenge: '好友挑战', sprint: '限时冲刺' }
 const resultNames = { win: '胜', lose: '负', draw: '平', done: '完成' }
@@ -272,9 +294,14 @@ async function copyChallenge() {
   const name = session.user?.nickname || session.user?.username || '好友'
   const score = lastEnd.value ? Number(lastEnd.value.scores?.[0] || 0) : 0
   const payload = api.buildChallenge(name, score)
-  if (!payload?.questions?.length) {
-    window.$message.warning('当前没有可用题目，请先取题或使用示例题')
-    return
+  const questionCount = payload?.questions?.length || 0
+  if (!questionCount) {
+    // 题库题：前端没有答案，把当前判题会话交给服务端生成挑战快照（答案不经过浏览器）
+    if (!bankSession.value) {
+      window.$message.warning('当前没有可用题目，请先取题或使用示例题')
+      return
+    }
+    payload.session = bankSession.value
   }
   // 挑战内容存服务端，链接只带 24 位短 token；生产环境为 Hash 路由，需用 vue-router 生成完整 href
   let resolved
@@ -295,7 +322,7 @@ async function copyChallenge() {
     window.$message.error('复制失败，请手动复制地址栏内容')
     return
   }
-  challengeInfo.value = `已复制 · ${payload.questions.length} 题 · 挑战分 ${score}`
+  challengeInfo.value = questionCount ? `已复制 · ${questionCount} 题 · 挑战分 ${score}` : `已复制 · 题库同题 · 挑战分 ${score}`
   window.$message.success('挑战链接已复制，发给好友即可同题 PK')
 }
 
@@ -304,6 +331,7 @@ async function loadStats() {
   try {
     const res = await gameApi.pkStats({ range: pkRange.value })
     Object.assign(stats, res.data?.stats || {})
+    Object.assign(achievements, res.data?.achievements || { items: [], earned: 0, total: 0 })
     pkBoard.value = res.data?.leaderboard || []
     pkRank.value = Number(res.data?.my_rank || 0)
   }
@@ -338,6 +366,8 @@ async function submitPkResult(data) {
       grade: data.grade || '',
     })
     Object.assign(stats, res.data?.stats || {})
+    if (res.data?.achievements)
+      Object.assign(achievements, res.data.achievements)
     pkBoard.value = res.data?.leaderboard || pkBoard.value
     pkRank.value = Number(res.data?.my_rank || 0)
   }
@@ -357,6 +387,16 @@ async function onMessage(event) {
     }
     catch (e) {
       iframeApi()?.rejectAnswer(data.requestId, e.message || '判题失败')
+    }
+    return
+  }
+  if (data.type === 'ss-pk-power') {
+    try {
+      const res = await gameApi.pkPower({ session: bankSession.value, question_id: data.questionId, power: data.power || 'eliminate' })
+      iframeApi()?.resolvePower(data.requestId, res.data || {})
+    }
+    catch (e) {
+      iframeApi()?.rejectPower(data.requestId, e.message || '道具暂时不可用')
     }
     return
   }
@@ -522,6 +562,37 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   margin-left: auto;
   color: var(--app-text-3);
   font-size: 12px;
+}
+.achievement {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px dashed var(--n-border-color);
+  border-radius: 10px;
+  opacity: 0.55;
+  height: 100%;
+}
+.achievement.done {
+  opacity: 1;
+  border-style: solid;
+  border-color: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 45%, var(--n-border-color));
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 6%, transparent);
+}
+.ach-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+.ach-main {
+  min-width: 0;
+}
+.ach-main b {
+  font-size: 13.5px;
+}
+.ach-desc {
+  color: var(--app-text-3);
+  font-size: 12px;
+  margin-top: 2px;
 }
 @media (max-width: 768px) {
   .pk-frame {
