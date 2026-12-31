@@ -98,6 +98,7 @@
           v-for="tab in mobileTabItems"
           :key="tab.to"
           :to="tab.to"
+          :class="{ 'is-active': tab.match && tab.match.some(path => route.path === path || route.path.startsWith(`${path}/`)) }"
           :active-class="tab.exact ? undefined : 'is-active'"
           :exact-active-class="tab.exact ? 'is-active' : undefined"
           class="mobile-tab-item"

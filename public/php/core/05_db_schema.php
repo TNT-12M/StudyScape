@@ -118,6 +118,9 @@ CREATE TABLE IF NOT EXISTS exam_attempts (
     submitted_at DATETIME,
     duration_minutes INTEGER NOT NULL DEFAULT 0,
     self_score_total REAL,
+    practice_mode TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    point_overrides TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_attempts_user ON exam_attempts(user_id);
@@ -193,10 +196,12 @@ CREATE TABLE IF NOT EXISTS qdb.papers (
     duration_minutes INTEGER NOT NULL DEFAULT 60,
     is_published INTEGER DEFAULT 0,
     created_by INTEGER,
+    is_personal INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS qdb.idx_papers_published ON papers(is_published);
+CREATE INDEX IF NOT EXISTS qdb.idx_papers_personal_owner ON papers(is_personal, created_by);
 CREATE TABLE IF NOT EXISTS qdb.paper_questions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     paper_id INTEGER NOT NULL,
@@ -220,7 +225,7 @@ CREATE INDEX IF NOT EXISTS qdb.idx_pq_question ON paper_questions(question_id);
 
 // ===== 只跑一次的 migration 版本 =====
 // 用 schema_migrations 跟踪已执行版本号, 避免每次请求都跑全量 UPDATE/ALTER
-$MIGRATION_VERSION = 39;
+$MIGRATION_VERSION = 50;
 
 function _runOnce($db, int $version, string $label, callable $fn): void {
     // static 数组: 同一 worker 进程内第一次查完 DB 就记住了, 后续请求 0 DB 查询
@@ -735,5 +740,45 @@ _runOnce($db, 45, 'issue #5：初始 root 身份收敛到 is_initial_root 字段
         $stmt = $db->prepare("UPDATE users SET is_initial_root=1 WHERE id=?");
         $stmt->bindValue(1, (int)$row['id'], SQLITE3_INTEGER);
         $stmt->execute();
+    }
+});
+
+// v49: 自由组卷（学生个人试卷）+ 疯狂刷题（逐题即时反馈）
+// papers.is_personal=1 的试卷只在「我的试卷」中可见，不进入官方试卷库；
+// exam_attempts 增加 practice_mode / title，用于区分普通自由刷题与疯狂刷题。
+_runOnce($db, 49, '自由组卷与疯狂刷题', function() use ($db) {
+    $paperCols = [];
+    $res = $db->query("PRAGMA qdb.table_info(papers)");
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $paperCols[] = strtolower((string)($row['name'] ?? ''));
+    }
+    if (!in_array('is_personal', $paperCols, true)) {
+        $db->exec("ALTER TABLE qdb.papers ADD COLUMN is_personal INTEGER NOT NULL DEFAULT 0");
+    }
+    $db->exec("CREATE INDEX IF NOT EXISTS qdb.idx_papers_personal_owner ON papers(is_personal, created_by)");
+
+    $attemptCols = [];
+    $res = $db->query("PRAGMA main.table_info(exam_attempts)");
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $attemptCols[] = strtolower((string)($row['name'] ?? ''));
+    }
+    if (!in_array('practice_mode', $attemptCols, true)) {
+        $db->exec("ALTER TABLE exam_attempts ADD COLUMN practice_mode TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('title', $attemptCols, true)) {
+        $db->exec("ALTER TABLE exam_attempts ADD COLUMN title TEXT NOT NULL DEFAULT ''");
+    }
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_attempts_user_mode ON exam_attempts(user_id, practice_mode)");
+});
+
+// v50: 疯狂刷题按「我的试卷」启动时沿用试卷自定义分值（JSON: {question_id: points}）。
+_runOnce($db, 50, '疯狂刷题自定义分值', function() use ($db) {
+    $attemptCols = [];
+    $res = $db->query("PRAGMA main.table_info(exam_attempts)");
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $attemptCols[] = strtolower((string)($row['name'] ?? ''));
+    }
+    if (!in_array('point_overrides', $attemptCols, true)) {
+        $db->exec("ALTER TABLE exam_attempts ADD COLUMN point_overrides TEXT NOT NULL DEFAULT ''");
     }
 });

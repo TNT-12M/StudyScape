@@ -5,10 +5,12 @@ export const userNavGroups = [
     items: [
       { to: '/app', label: '学习首页', icon: 'i-fe-home', exact: true, tab: '首页' },
       { to: '/app/study-today', label: '今日学习台', icon: 'i-fe-compass', tab: '学习台' },
-      { to: '/app/practice', label: '在线刷题', icon: 'i-fe-edit-2', tab: '刷题' },
+      { to: '/app/free-paper', label: '自由组卷', icon: 'i-fe-clipboard', tab: '组卷' },
+      { to: '/app/crazy', label: '疯狂刷题', icon: 'i-fe-zap' },
+      { to: '/app/practice', label: '自由刷题', icon: 'i-fe-edit-2', tab: '刷题', match: ['/app/practice', '/app/crazy'] },
       { to: '/app/knowledge', label: '知识点学习', icon: 'i-fe-book-open' },
       { to: '/app/courses', label: '课程中心', icon: 'i-fe-play-circle' },
-      { to: '/app/papers', label: '在线考试', icon: 'i-fe-file-text', tab: '考试' },
+      { to: '/app/papers', label: '在线考试', icon: 'i-fe-file-text' },
     ],
   },
   {
@@ -49,7 +51,9 @@ export const mobileTabItems = userNavGroups.flatMap(group => group.items.filter(
 export const userRouteTitles = {
   '/app': '学习首页',
   '/app/study-today': '今日学习台',
-  '/app/practice': '在线刷题',
+  '/app/free-paper': '自由组卷',
+  '/app/crazy': '疯狂刷题',
+  '/app/practice': '自由刷题',
   '/app/knowledge': '知识点学习',
   '/app/knowledge/notes': '我的笔记',
   '/app/knowledge/wrong': '错题回顾',

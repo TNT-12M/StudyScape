@@ -151,6 +151,8 @@ const learnerName = computed(() => session.user?.nickname || session.user?.usern
 const numberFormat = new Intl.NumberFormat('zh-CN')
 const shortcuts = [
   { to: '/app/practice', label: '开始刷题', description: '按学科与难度练习', icon: 'i-fe-edit-2' },
+  { to: '/app/free-paper', label: '自由组卷', description: '挑题组建自己的试卷', icon: 'i-fe-clipboard' },
+  { to: '/app/crazy', label: '疯狂刷题', description: '逐题即时判分与错题重练', icon: 'i-fe-zap' },
   { to: '/app/knowledge', label: '知识点学习', description: '回顾概念与例题', icon: 'i-fe-book-open' },
   { to: '/app/games/pk', label: '抢答 PK', description: '限时抢答，挑战手速', icon: 'i-fe-zap' },
   { to: '/app/games/chemistry-island', label: '化学小岛', description: '闯关练习与每日打卡', icon: 'i-fe-map' },

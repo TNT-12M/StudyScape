@@ -19,7 +19,7 @@
             开始时间：{{ formatDate(row.started_at) }}
           </p>
           <div class="attempt-card-footer">
-            <span v-if="row.status === 'submitted'" class="attempt-card-meta">自评得分：{{ row.self_score_total ?? '—' }}</span>
+            <span v-if="row.status === 'submitted'" class="attempt-card-meta">得分：{{ renderScore(row) }}</span>
             <NButton size="small" :type="row.status === 'submitted' ? 'default' : 'primary'" @click="openAttempt(row)">
               {{ row.status === 'submitted' ? '查看结果' : '继续作答' }}
             </NButton>
@@ -78,7 +78,22 @@ function openAttempt(row) {
 }
 
 function attemptName(row) {
-  return row.paper_id ? (row.paper_name || row.subject || '考试') : (row.subject ? `${row.subject} · 自由刷题` : '自由刷题')
+  if (row.paper_id)
+    return row.paper_name || row.subject || '考试'
+  if (row.practice_mode === 'crazy' || row.title)
+    return row.title || row.paper_name || row.subject || '疯狂刷题'
+  return row.subject ? `${row.subject} · 自由刷题` : '自由刷题'
+}
+
+function renderScore(row) {
+  if (row.status !== 'submitted')
+    return '—'
+  const hasAuto = row.auto_score_total !== null && row.auto_score_total !== undefined
+  const hasSelf = row.self_score_total !== null && row.self_score_total !== undefined
+  if (!hasAuto && !hasSelf)
+    return '—'
+  const total = (hasAuto ? Number(row.auto_score_total) : 0) + (hasSelf ? Number(row.self_score_total) : 0)
+  return `${Math.round(total * 100) / 100} 分`
 }
 
 const columns = [
@@ -87,7 +102,7 @@ const columns = [
   { title: '时长', key: 'duration_minutes', width: 90, render: row => row.duration_minutes ? `${row.duration_minutes} 分钟` : '不限时' },
   { title: '开始时间', key: 'started_at', minWidth: 155, render: row => formatDate(row.started_at) },
   { title: '状态', key: 'status', width: 90, render: row => h(NTag, { type: row.status === 'submitted' ? 'success' : 'warning', size: 'small' }, { default: () => row.status === 'submitted' ? '已提交' : '进行中' }) },
-  { title: '自评得分', key: 'self_score_total', width: 90, render: row => row.self_score_total ?? '—' },
+  { title: '得分', key: 'score_total', width: 90, render: renderScore },
   { title: '操作', key: 'actions', width: 150, render: row => h(NButton, { size: 'small', type: row.status === 'submitted' ? 'default' : 'primary', onClick: () => openAttempt(row) }, { default: () => row.status === 'submitted' ? '查看结果' : '继续作答' }) },
 ]
 </script>

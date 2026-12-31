@@ -1,6 +1,24 @@
 <template>
   <AppPage class="student-overview" show-footer>
     <div v-if="view === 'list'" class="practice-page">
+      <div class="practice-promo">
+        <button type="button" class="practice-promo-card practice-promo-card--crazy" @click="router.push('/app/crazy')">
+          <span class="promo-icon">⚡</span>
+          <span class="promo-copy">
+            <strong>疯狂刷题</strong>
+            <small>逐题即时判分 · 连对打卡 · 错题重练</small>
+          </span>
+          <i>→</i>
+        </button>
+        <button type="button" class="practice-promo-card practice-promo-card--paper" @click="router.push('/app/free-paper')">
+          <span class="promo-icon">🧩</span>
+          <span class="promo-copy">
+            <strong>自由组卷</strong>
+            <small>像逛题库一样挑题，用试题栏组一份自己的试卷</small>
+          </span>
+          <i>→</i>
+        </button>
+      </div>
       <section class="practice-hero" aria-labelledby="practice-heading">
         <div>
           <span class="practice-kicker"><i class="i-fe-edit-2" aria-hidden="true" /> 自主练习</span>
@@ -166,7 +184,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { phpExamApi, phpPracticeApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store/modules/session'
 import AttemptRunner from '@/views/user/components/AttemptRunner.vue'
@@ -175,6 +193,7 @@ import ResultPanel from '@/views/user/components/ResultPanel.vue'
 
 const session = useSessionStore()
 const route = useRoute()
+const router = useRouter()
 const view = ref('list')
 const tab = ref('config')
 const loading = ref(false)
@@ -215,7 +234,7 @@ const subjectOptions = computed(() =>
   subjects.value.map(subject => ({ label: subject, value: subject })),
 )
 const practiceAttempts = computed(() =>
-  attempts.value.filter(attempt => !attempt.paper_id),
+  attempts.value.filter(attempt => !attempt.paper_id && attempt.practice_mode !== 'crazy'),
 )
 const draftKey = computed(() =>
   currentAttemptId.value ? `practice-draft-${currentAttemptId.value}` : '',
@@ -392,6 +411,86 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.practice-promo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.practice-promo-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 16px;
+  font: inherit;
+  text-align: left;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  transition:
+    transform 0.16s,
+    box-shadow 0.16s;
+}
+.practice-promo-card:hover {
+  transform: translateY(-1px);
+}
+.practice-promo-card--crazy {
+  color: #fff;
+  background: linear-gradient(120deg, #2a1a54, #7c2d12 68%, #c2410c);
+  box-shadow: 0 8px 20px rgba(67, 20, 7, 0.19);
+}
+.practice-promo-card--paper {
+  color: #fff;
+  background: linear-gradient(120deg, #0b3b3c, #0f766e 62%, #14b8a6);
+  box-shadow: 0 8px 20px rgba(15, 118, 110, 0.18);
+}
+.promo-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  font-size: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 11px;
+}
+.promo-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.promo-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.promo-copy small {
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.75);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.practice-promo-card > i {
+  font-size: 17px;
+  font-style: normal;
+  opacity: 0.8;
+}
+@media (max-width: 768px) {
+  .practice-promo {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .practice-promo-card {
+    padding: 12px 13px;
+  }
+  .promo-copy small {
+    white-space: normal;
+  }
+}
 .practice-page {
   display: grid;
   gap: 18px;

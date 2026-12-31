@@ -36,9 +36,10 @@ function practiceAction($db, string $action): void {
             case 'paper_list':
                 if (!isLoggedIn()) jsonOut(false, "请先登录");
                 if (isRoot()) {
-                    $rows = dbFetchAll($db, "SELECT * FROM papers ORDER BY id DESC");
+                    // 管理端「组卷管理」只展示官方试卷；学生个人试卷仅在各自的「我的试卷」中可见。
+                    $rows = dbFetchAll($db, "SELECT * FROM papers WHERE COALESCE(is_personal,0)=0 ORDER BY id DESC");
                 } else {
-                    $rows = dbFetchAll($db, "SELECT * FROM papers WHERE is_published=1 ORDER BY id DESC");
+                    $rows = dbFetchAll($db, "SELECT * FROM papers WHERE is_published=1 AND COALESCE(is_personal,0)=0 ORDER BY id DESC");
                 }
                 foreach ($rows as &$r) {
                     $r['duration_minutes'] = (int)$r['duration_minutes'];
@@ -57,6 +58,7 @@ function practiceAction($db, string $action): void {
                 if ($pid <= 0) jsonOut(false, "试卷ID无效");
                 $paper = dbFetchOne($db, "SELECT * FROM papers WHERE id=?", [$pid]);
                 if (!$paper) jsonOut(false, "试卷不存在");
+                if ((int)($paper['is_personal'] ?? 0) === 1) jsonOut(false, "试卷不存在");
 
                 // 只有 root 可以查看草稿，其他用户只能查看已发布试卷。
                 if (!isRoot() && !(int)$paper['is_published']) {
@@ -144,8 +146,12 @@ function practiceAction($db, string $action): void {
                 }
 
                 if ($pid > 0) {
-                    if (!dbFetchOne($db, "SELECT id FROM papers WHERE id=?", [$pid])) {
+                    $existingPaper = dbFetchOne($db, "SELECT id, is_personal FROM papers WHERE id=?", [$pid]);
+                    if (!$existingPaper) {
                         jsonOut(false, "试卷不存在，请刷新后重试");
+                    }
+                    if ((int)($existingPaper['is_personal'] ?? 0) === 1) {
+                        jsonOut(false, "这是用户的个人试卷，请由本人从「自由组卷」中编辑");
                     }
                     $attemptCount = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM exam_attempts WHERE paper_id=?", [$pid])['c'] ?? 0);
                     if ($attemptCount > 0) jsonOut(false, "此试卷已有作答记录，不能修改题目");
@@ -161,7 +167,7 @@ function practiceAction($db, string $action): void {
                         dbQuery($db, "DELETE FROM paper_questions WHERE paper_id=?", [$pid]);
                     } else {
                         dbQuery($db,
-                            "INSERT INTO papers(name, description, duration_minutes, is_published, created_by) VALUES(?,?,?,0,?)",
+                            "INSERT INTO papers(name, description, duration_minutes, is_published, created_by, is_personal) VALUES(?,?,?,0,?,0)",
                             [$name, $desc, $duration, getUid()]
                         );
                         $pid = (int)$db->lastInsertRowID();
@@ -187,7 +193,9 @@ function practiceAction($db, string $action): void {
                 requireRoot();
                 $pid = (int)($_POST['paper_id'] ?? 0);
                 if ($pid <= 0) jsonOut(false, "试卷ID无效");
-                if (!dbFetchOne($db, "SELECT id FROM papers WHERE id=?", [$pid])) jsonOut(false, "试卷不存在，请刷新后重试");
+                $paper = dbFetchOne($db, "SELECT id, is_personal FROM papers WHERE id=?", [$pid]);
+                if (!$paper) jsonOut(false, "试卷不存在，请刷新后重试");
+                if ((int)($paper['is_personal'] ?? 0) === 1) jsonOut(false, "个人试卷不支持发布或下架");
                 // 必须至少有1道题
                 $cnt = (int)dbFetchOne($db, "SELECT COUNT(*) AS c FROM paper_questions WHERE paper_id=?", [$pid])['c'];
                 if ($cnt <= 0) jsonOut(false, "请先添加至少一道题目再发布");
@@ -203,7 +211,9 @@ function practiceAction($db, string $action): void {
                 requireRoot();
                 $pid = (int)($_POST['paper_id'] ?? 0);
                 if ($pid <= 0) jsonOut(false, "试卷ID无效");
-                if (!dbFetchOne($db, "SELECT id FROM papers WHERE id=?", [$pid])) jsonOut(false, "试卷不存在，请刷新后重试");
+                $paper = dbFetchOne($db, "SELECT id, is_personal FROM papers WHERE id=?", [$pid]);
+                if (!$paper) jsonOut(false, "试卷不存在，请刷新后重试");
+                if ((int)($paper['is_personal'] ?? 0) === 1) jsonOut(false, "个人试卷不支持发布或下架");
                 // 若已有已提交的 attempt，不允许下架（避免学生做了一半看不到）
                 $cnt = (int)dbFetchOne($db, "SELECT COUNT(*) AS c FROM exam_attempts WHERE paper_id=? AND status='submitted'", [$pid])['c'];
                 if ($cnt > 0) jsonOut(false, "已有学生完成此试卷，无法下架");
@@ -217,7 +227,9 @@ function practiceAction($db, string $action): void {
                 requireRoot();
                 $pid = (int)($_POST['paper_id'] ?? 0);
                 if ($pid <= 0) jsonOut(false, "试卷ID无效");
-                if (!dbFetchOne($db, "SELECT id FROM papers WHERE id=?", [$pid])) jsonOut(false, "试卷不存在，请刷新后重试");
+                $paper = dbFetchOne($db, "SELECT id, is_personal FROM papers WHERE id=?", [$pid]);
+                if (!$paper) jsonOut(false, "试卷不存在，请刷新后重试");
+                if ((int)($paper['is_personal'] ?? 0) === 1) jsonOut(false, "个人试卷请由本人在「自由组卷」中删除");
                 try {
                     $db->exec('BEGIN');
                     // 删除学生作答记录（含答案明细）
@@ -249,7 +261,7 @@ function practiceAction($db, string $action): void {
                 $pid = (int)($_POST['paper_id'] ?? 0);
                 if ($pid <= 0) jsonOut(false, "试卷ID无效");
 
-                $paper = dbFetchOne($db, "SELECT * FROM papers WHERE id=?", [$pid]);
+                $paper = dbFetchOne($db, "SELECT * FROM papers WHERE id=? AND COALESCE(is_personal,0)=0", [$pid]);
                 if (!$paper || !(int)$paper['is_published']) jsonOut(false, "试卷不存在或未发布");
 
                 $links = dbFetchAll($db,
@@ -375,7 +387,9 @@ function practiceAction($db, string $action): void {
                 $duration = (int)$att['duration_minutes'];
                 $overdue = false;
                 if ($duration > 0) {
-                    $start = strtotime($att['started_at']);
+                    // started_at 由 SQLite CURRENT_TIMESTAMP 写入（UTC），显式按 UTC 解析，
+                    // 否则在 Asia/Shanghai 时区会被当成 8 小时前开始，导致刚开考就误判超时。
+                    $start = strtotime($att['started_at'] . ' UTC');
                     $now = time();
                     $limit = $start + $duration * 60 + 60; // 60s 宽限
                     if ($now > $limit) $overdue = true;
@@ -490,7 +504,9 @@ function practiceAction($db, string $action): void {
                         $pname = dbFetchOne($db, "SELECT name FROM papers WHERE id=?", [$r['paper_id']]);
                         $r['paper_name'] = $pname ? $pname['name'] : '（已删除试卷）';
                     } else {
-                        $r['paper_name'] = '自由刷题';
+                        // 疯狂刷题会保存自定义标题；普通自由刷题保持原展示。
+                        $attemptTitle = trim((string)($r['title'] ?? ''));
+                        $r['paper_name'] = $attemptTitle !== '' ? $attemptTitle : '自由刷题';
                         // 找出刷题用的科目（从首题 subject）
                         $sq = dbFetchOne($db,
                             "SELECT q.subject FROM exam_answers ea JOIN questions q ON q.id=ea.question_id WHERE ea.attempt_id=? LIMIT 1",
@@ -500,6 +516,17 @@ function practiceAction($db, string $action): void {
                     }
                     $cnt = dbFetchOne($db, "SELECT COUNT(*) AS c FROM exam_answers WHERE attempt_id=?", [(int)$r['id']]);
                     $r['question_count'] = (int)($cnt['c'] ?? 0);
+                    $autoAgg = dbFetchOne(
+                        $db,
+                        "SELECT SUM(auto_score) AS auto_score_total,
+                                SUM(CASE WHEN auto_correct=1 THEN 1 ELSE 0 END) AS auto_correct_count,
+                                SUM(CASE WHEN auto_correct IS NOT NULL THEN 1 ELSE 0 END) AS auto_graded_count
+                         FROM exam_answers WHERE attempt_id=?",
+                        [(int)$r['id']]
+                    ) ?: [];
+                    $r['auto_score_total'] = ($autoAgg['auto_score_total'] ?? null) !== null ? round((float)$autoAgg['auto_score_total'], 2) : null;
+                    $r['auto_correct_count'] = (int)($autoAgg['auto_correct_count'] ?? 0);
+                    $r['auto_graded_count'] = (int)($autoAgg['auto_graded_count'] ?? 0);
                     $list[] = $r;
                 }
                 jsonOut(true, "", ['attempts' => $list]);
@@ -584,7 +611,7 @@ function practiceAction($db, string $action): void {
                 try {
                     $db->exec('BEGIN');
                     dbQuery($db,
-                        "INSERT INTO exam_attempts(attempt_type, paper_id, user_id, duration_minutes, status) VALUES('practice', NULL, ?, ?, 'in_progress')",
+                        "INSERT INTO exam_attempts(attempt_type, paper_id, user_id, duration_minutes, status, practice_mode) VALUES('practice', NULL, ?, ?, 'in_progress', 'random')",
                         [$uid, $dur]
                     );
                     $aid = (int)$db->lastInsertRowID();
@@ -669,7 +696,7 @@ function practiceAction($db, string $action): void {
                 $duration = (int)$att['duration_minutes'];
                 $overdue = false;
                 if ($duration > 0) {
-                    $start = strtotime($att['started_at']);
+                    $start = strtotime($att['started_at'] . ' UTC');
                     if ((time() - $start) > $duration * 60 + 60) $overdue = true;
                 }
 

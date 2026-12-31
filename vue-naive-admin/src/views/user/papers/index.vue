@@ -20,12 +20,20 @@
           <h2 id="papers-list-heading">
             考试中心
           </h2>
-          <n-button secondary size="small" :loading="loading" @click="loadList">
-            <template #icon>
-              <i class="i-fe-refresh-cw" aria-hidden="true" />
-            </template>
-            刷新
-          </n-button>
+          <div class="papers-panel-actions">
+            <n-button secondary size="small" @click="router.push('/app/free-paper')">
+              <template #icon>
+                <i class="i-fe-clipboard" aria-hidden="true" />
+              </template>
+              自由组卷
+            </n-button>
+            <n-button secondary size="small" :loading="loading" @click="loadList">
+              <template #icon>
+                <i class="i-fe-refresh-cw" aria-hidden="true" />
+              </template>
+              刷新
+            </n-button>
+          </div>
         </header>
         <n-tabs v-model:value="tab" type="line">
           <n-tab-pane name="available" tab="可参加的试卷">
@@ -110,9 +118,14 @@
           <i class="i-fe-info" aria-hidden="true" />
           开始考试后将立即计时，请确认有完整时间完成答卷。
         </span>
-        <n-button type="primary" :loading="starting" @click="startExam">
-          开始考试
-        </n-button>
+        <div class="paper-start-actions">
+          <n-button secondary :disabled="!selectedPaper" @click="router.push({ path: '/app/crazy', query: { paper_id: selectedPaper?.id } })">
+            ⚡ 疯狂刷题
+          </n-button>
+          <n-button type="primary" :loading="starting" @click="startExam">
+            开始考试
+          </n-button>
+        </div>
       </div>
     </div>
 
@@ -141,7 +154,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { phpExamApi, phpPapersApi } from '@/api/php-modules'
 import AttemptRunner from '@/views/user/components/AttemptRunner.vue'
 import AttemptTable from '@/views/user/components/AttemptTable.vue'
@@ -152,6 +165,7 @@ import {
 import ResultPanel from '@/views/user/components/ResultPanel.vue'
 
 const route = useRoute()
+const router = useRouter()
 const view = ref('list')
 const tab = ref('available')
 const loading = ref(false)
@@ -430,6 +444,14 @@ onMounted(() => {
   color: var(--ss-ink);
   font-size: 16px;
   font-weight: 700;
+}
+.papers-panel-actions,
+.paper-start-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .paper-grid {
   display: grid;

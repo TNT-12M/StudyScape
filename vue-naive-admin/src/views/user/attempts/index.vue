@@ -36,6 +36,15 @@
             @result="showResult"
           />
         </NTabPane>
+        <NTabPane name="crazy" tab="疯狂刷题">
+          <AttemptTable
+            :attempts="crazyAttempts"
+            :loading="loading"
+            empty-text="还没有疯狂刷题记录"
+            @resume="resume"
+            @result="showResult"
+          />
+        </NTabPane>
         <NTabPane name="practice" tab="自由刷题">
           <AttemptTable
             :attempts="practiceAttempts"
@@ -85,8 +94,11 @@ const resultData = ref({ attempt: null, questions: [], summary: {} })
 const examAttempts = computed(() =>
   attempts.value.filter(attempt => attempt.paper_id),
 )
+const crazyAttempts = computed(() =>
+  attempts.value.filter(attempt => !attempt.paper_id && attempt.practice_mode === 'crazy'),
+)
 const practiceAttempts = computed(() =>
-  attempts.value.filter(attempt => !attempt.paper_id),
+  attempts.value.filter(attempt => !attempt.paper_id && attempt.practice_mode !== 'crazy'),
 )
 
 async function loadAttempts() {
@@ -103,6 +115,8 @@ async function loadAttempts() {
 }
 
 function resume(attempt) {
+  if (attempt.practice_mode === 'crazy')
+    return router.push({ path: '/app/crazy', query: { attempt_id: attempt.id } })
   return router.push({ name: attempt.paper_id ? 'AppPapers' : 'AppPractice', query: { attempt: attempt.id } })
 }
 
@@ -116,9 +130,8 @@ async function showResult(attempt) {
       questions: [],
       summary: {},
     }
-    resultTitle.value = result.data?.paper?.name
-      ? `${result.data.paper.name} · 结果`
-      : `${attempt.subject || '自由刷题'} · 结果`
+    const titleSource = result.data?.paper?.name || result.data?.title || attempt.paper_name || attempt.title || attempt.subject || '自由刷题'
+    resultTitle.value = `${titleSource} · 结果`
     resultVisible.value = true
   }
   catch (error) {

@@ -18,7 +18,13 @@ $csrfBypass = [
     // B：考试/刷题读接口（P1 新增时自动免 CSRF，提前占位避免破坏顺序）
     'paper_list',
     'paper_get',
+    // 自由组卷 / 疯狂刷题读接口（写操作仍需 CSRF）
+    'paper_bank_list',
+    'free_paper_list',
+    'free_paper_get',
+    'crazy_get',
     'attempt_list_mine',
+    'attempt_get',
     'attempt_result',
     'practice_subjects',
     'practice_result',
