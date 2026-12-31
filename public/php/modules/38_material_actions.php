@@ -26,6 +26,80 @@ function materialActionHandles(string $action): bool {
     ], true);
 }
 
+/**
+ * 解析资料需求关联的资料 ID 列表。
+ * 前端以 JSON 数组字符串提交；兼容直接传数组。返回 null 表示参数非法。
+ */
+function materialRequestParseMaterialIds($raw): ?array {
+    if (is_array($raw)) {
+        $list = $raw;
+    } else {
+        $raw = trim((string)$raw);
+        if ($raw === '') return [];
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) return null;
+        $list = $decoded;
+    }
+    $ids = [];
+    foreach ($list as $value) {
+        if (is_int($value)) {
+            $id = $value;
+        } elseif (is_string($value) && ctype_digit(trim($value))) {
+            $id = (int)trim($value);
+        } else {
+            return null;
+        }
+        if ($id <= 0) return null;
+        $ids[$id] = $id;
+    }
+    return array_values($ids);
+}
+
+/** 当前已关联的资料 ID（按关联顺序）。 */
+function materialRequestLinkedIds($db, int $requestId): array {
+    $rows = dbFetchAll($db, 'SELECT material_id FROM material_request_deliveries WHERE request_id=? ORDER BY id ASC', [$requestId]);
+    $ids = [];
+    foreach ($rows as $row) $ids[] = (int)$row['material_id'];
+    return $ids;
+}
+
+/**
+ * 批量查询资料需求的关联资料，避免列表页 N+1 查询。
+ * $approvedOnly=true 时只返回已通过审核的资料（用户端展示用）。
+ */
+function materialRequestDeliveriesMap($db, array $requestIds, bool $approvedOnly = false): array {
+    $ids = [];
+    foreach ($requestIds as $rid) {
+        $rid = (int)$rid;
+        if ($rid > 0) $ids[$rid] = $rid;
+    }
+    if (!$ids) return [];
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $sql = "SELECT d.request_id, d.created_at AS linked_at, m.id, m.filename, m.subject, m.education_level,
+                   m.category_id, m.file_size, m.mime_type, m.uploaded_at, COALESCE(m.audit_status, 'approved') AS audit_status
+            FROM material_request_deliveries d
+            JOIN materials m ON m.id = d.material_id
+            WHERE d.request_id IN ($placeholders)";
+    if ($approvedOnly) $sql .= " AND COALESCE(m.audit_status, 'approved') = 'approved'";
+    $sql .= ' ORDER BY d.id ASC';
+    $rows = dbFetchAll($db, $sql, array_values($ids));
+    $map = [];
+    foreach ($rows as $row) {
+        $requestId = (int)$row['request_id'];
+        unset($row['request_id']);
+        $row['id'] = (int)$row['id'];
+        $row['file_size'] = (int)$row['file_size'];
+        if ($row['category_id'] !== null) $row['category_id'] = (int)$row['category_id'];
+        if ($approvedOnly) {
+            unset($row['audit_status']);
+        } else {
+            $row['audit_status'] = (string)$row['audit_status'];
+        }
+        $map[$requestId][] = $row;
+    }
+    return $map;
+}
+
 function materialAction($db, string $action): void {
     switch ($action) {
             // ============== P2-C：资料下载 ======================
@@ -502,6 +576,13 @@ function materialAction($db, string $action): void {
                     foreach (['created_at', 'updated_at', 'handled_at'] as $field) if ($item[$field] !== null) $item[$field] = formatDbUtcTimestamp($item[$field]);
                 }
                 unset($item);
+                $deliveries = materialRequestDeliveriesMap($db, array_column($items, 'id'), true);
+                foreach ($items as &$item) {
+                    // 仅在处理中/已满足时向用户展示交付资料；待处理（含重新打开）与已拒绝不展示。
+                    $visible = in_array((string)$item['status'], ['processing', 'fulfilled'], true);
+                    $item['deliveries'] = $visible ? ($deliveries[(int)$item['id']] ?? []) : [];
+                }
+                unset($item);
                 jsonOut(true, '', ['items' => $items, 'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total]]);
                 break;
 
@@ -533,6 +614,11 @@ function materialAction($db, string $action): void {
                     foreach (['created_at', 'updated_at', 'handled_at'] as $field) if ($item[$field] !== null) $item[$field] = formatDbUtcTimestamp($item[$field]);
                 }
                 unset($item);
+                $deliveries = materialRequestDeliveriesMap($db, array_column($items, 'id'), false);
+                foreach ($items as &$item) {
+                    $item['deliveries'] = $deliveries[(int)$item['id']] ?? [];
+                }
+                unset($item);
                 log_admin_action('list_material_requests', $adminUid);
                 jsonOut(true, '', ['items' => $items, 'pagination' => ['page' => $page, 'page_size' => $size, 'total' => $total]]);
                 break;
@@ -544,43 +630,98 @@ function materialAction($db, string $action): void {
                 $action = trim((string)($_POST['request_action'] ?? ''));
                 $note = trim(strip_tags((string)($_POST['admin_note'] ?? '')));
                 if ($id <= 0 || mb_strlen($note, 'UTF-8') > 500) jsonOut(false, '参数无效或备注过长');
-                $req = dbFetchOne($db, 'SELECT id, status FROM material_requests WHERE id=?', [$id]);
+                $allowedActions = ['fulfill', 'reject', 'processing', 'reopen'];
+                if (!in_array($action, $allowedActions, true)) jsonOut(false, '操作无效');
+                $req = dbFetchOne($db, 'SELECT id, user_id, title, status, admin_note FROM material_requests WHERE id=?', [$id]);
                 if (!$req) jsonOut(false, '需求不存在');
-                $status = $req['status'];
-                switch ($action) {
-                    case 'fulfill':
-                        $status = 'fulfilled';
-                        dbQuery($db,
-                            'UPDATE material_requests SET status=?, admin_note=?, handled_by=?, handled_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?',
-                            [$status, $note, $adminUid, $id]
-                        );
-                        break;
-                    case 'reject':
-                        $status = 'rejected';
-                        dbQuery($db,
-                            'UPDATE material_requests SET status=?, admin_note=?, handled_by=?, handled_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?',
-                            [$status, $note, $adminUid, $id]
-                        );
-                        break;
-                    case 'processing':
-                        $status = 'processing';
-                        dbQuery($db,
-                            'UPDATE material_requests SET status=?, admin_note=?, handled_by=?, handled_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?',
-                            [$status, $note, $adminUid, $id]
-                        );
-                        break;
-                    case 'reopen':
-                        $status = 'pending';
+                $statusMap = ['fulfill' => 'fulfilled', 'reject' => 'rejected', 'processing' => 'processing', 'reopen' => 'pending'];
+                $status = $statusMap[$action];
+                $oldStatus = (string)$req['status'];
+                $oldNote = (string)($req['admin_note'] ?? '');
+                $oldIds = materialRequestLinkedIds($db, $id);
+
+                $hasMaterialIds = array_key_exists('material_ids', $_POST);
+                $submittedIds = [];
+                if ($hasMaterialIds) {
+                    $submittedIds = materialRequestParseMaterialIds($_POST['material_ids']);
+                    if ($submittedIds === null) jsonOut(false, '关联资料参数无效');
+                    if (count($submittedIds) > 20) jsonOut(false, '单条需求最多关联 20 份资料');
+                    if ($submittedIds) {
+                        $placeholders = implode(',', array_fill(0, count($submittedIds), '?'));
+                        $rows = dbFetchAll($db, "SELECT id, COALESCE(audit_status, 'approved') AS audit_status FROM materials WHERE id IN ($placeholders)", $submittedIds);
+                        $approved = [];
+                        foreach ($rows as $row) {
+                            if ((string)$row['audit_status'] === 'approved') $approved[(int)$row['id']] = true;
+                        }
+                        foreach ($submittedIds as $mid) {
+                            if (!isset($approved[$mid])) jsonOut(false, '关联资料不存在或尚未通过审核：#' . $mid);
+                        }
+                    }
+                }
+                $targetIds = $hasMaterialIds ? $submittedIds : $oldIds;
+
+                if ($action === 'fulfill' && $note === '' && !count($targetIds)) {
+                    jsonOut(false, '标记已满足前，请关联至少一份资料或填写处理说明');
+                }
+                if ($action === 'reject' && $note === '') {
+                    jsonOut(false, '拒绝需求时请填写处理说明');
+                }
+
+                try {
+                    $db->exec('BEGIN IMMEDIATE');
+                    if ($action === 'reopen') {
                         dbQuery($db,
                             'UPDATE material_requests SET status=?, handled_by=NULL, handled_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?',
                             [$status, $id]
                         );
-                        break;
-                    default:
-                        jsonOut(false, '操作无效');
+                    } else {
+                        dbQuery($db,
+                            'UPDATE material_requests SET status=?, admin_note=?, handled_by=?, handled_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?',
+                            [$status, $note, $adminUid, $id]
+                        );
+                    }
+                    if ($hasMaterialIds) {
+                        dbQuery($db, 'DELETE FROM material_request_deliveries WHERE request_id=?', [$id]);
+                        foreach ($targetIds as $mid) {
+                            dbQuery($db,
+                                'INSERT OR IGNORE INTO material_request_deliveries(request_id, material_id, created_by) VALUES(?,?,?)',
+                                [$id, $mid, $adminUid]
+                            );
+                        }
+                    }
+                    $db->exec('COMMIT');
+                } catch (Throwable $e) {
+                    try { $db->exec('ROLLBACK'); } catch (Throwable $ignored) {}
+                    error_log('admin_material_request_update failed: ' . $e->getMessage());
+                    jsonOut(false, '更新失败，请稍后重试');
+                }
+
+                $newNote = $action === 'reopen' ? $oldNote : $note;
+                $sortedOld = $oldIds;
+                $sortedNew = $targetIds;
+                sort($sortedOld);
+                sort($sortedNew);
+                $changed = $status !== $oldStatus || $newNote !== $oldNote || $sortedOld !== $sortedNew;
+                if ($changed) {
+                    $statusLabels = ['pending' => '待处理', 'processing' => '处理中', 'fulfilled' => '已满足', 'rejected' => '已拒绝'];
+                    $notifyTitles = [
+                        'fulfill' => '资料需求已满足',
+                        'reject' => '资料需求被拒绝',
+                        'processing' => '资料需求处理中',
+                        'reopen' => '资料需求已重新打开',
+                    ];
+                    $reqTitle = trim((string)($req['title'] ?? ''));
+                    $body = '你的资料需求' . ($reqTitle !== '' ? '「' . $reqTitle . '」' : ' #' . $id)
+                        . '状态更新为「' . $statusLabels[$status] . '」';
+                    if ($action !== 'reopen' && $newNote !== '') $body .= '：' . $newNote;
+                    if (count($targetIds) > 0 && in_array($action, ['fulfill', 'processing'], true)) {
+                        $body .= '（已关联 ' . count($targetIds) . ' 份资料）';
+                    }
+                    $body = mb_substr($body, 0, 180, 'UTF-8');
+                    notifyUser((int)$req['user_id'], 'material_request', $notifyTitles[$action], $body, $id);
                 }
                 log_admin_action('update_material_request_' . $action, $id);
-                jsonOut(true, '状态已更新');
+                jsonOut(true, '状态已更新', ['status' => $status, 'linked_count' => count($targetIds)]);
                 break;
 
             // ---------- 申请下载 token（登录即可；一次性；5 分钟有效） ----------
