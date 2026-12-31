@@ -690,7 +690,6 @@ function confettiStyle(n) {
   }
 }
 
-
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
 const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
 
@@ -1215,7 +1214,6 @@ async function choose(i) {
     playTone(base, 0.09, 'triangle', 0.04)
     setTimeout(playTone, 90, base * 1.25, 0.07, 'triangle', 0.03)
     removeWrong(currentQuestion.value)
-
   }
   else {
     if (quiz.shield > 0) {
@@ -1229,7 +1227,6 @@ async function choose(i) {
     quiz.combo = 0
     addWrong(currentQuestion.value)
     triggerWrongShake()
-
   }
   quiz.review.push({
     content: currentQuestion.value?.content || '',

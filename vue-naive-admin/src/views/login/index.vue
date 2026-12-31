@@ -1,6 +1,6 @@
 <template>
   <div class="login-page">
-    <a class="back-home" @click="router.push('/welcome')">
+    <a class="back-home" href="#/welcome" @click.prevent="router.push('/welcome')">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
       返回首页
     </a>
@@ -15,14 +15,14 @@
         <n-tab-pane name="login" tab="登录">
           <n-form class="login-form" @submit.prevent="login">
             <n-form-item label="用户名">
-              <n-input ref="loginUsernameRef" v-model:value="form.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" @keydown.enter="login" />
+              <n-input ref="loginUsernameRef" v-model:value="form.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" :input-props="acUsername" @keydown.enter="login" />
             </n-form-item>
             <n-form-item label="密码">
-              <n-input v-model:value="form.password" type="password" show-password-on="mousedown" placeholder="请输入密码" @keydown.enter="login" />
+              <n-input v-model:value="form.password" type="password" show-password-on="mousedown" placeholder="请输入密码" :input-props="acCurrentPassword" @keydown.enter="login" />
             </n-form-item>
             <div class="form-footer-row">
               <span />
-              <a class="forgot-link" @click="goForgot">忘记密码？</a>
+              <a class="forgot-link" href="#/login?mode=forgot" @click.prevent="goForgot">忘记密码？</a>
             </div>
             <n-button type="primary" block :loading="loading" attr-type="submit">
               登录
@@ -32,10 +32,10 @@
         <n-tab-pane name="register" tab="注册">
           <n-form class="login-form" @submit.prevent="register">
             <n-form-item label="用户名">
-              <n-input ref="regUsernameRef" v-model:value="regForm.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" />
+              <n-input ref="regUsernameRef" v-model:value="regForm.username" placeholder="2-20字，中英文/数字/下划线" maxlength="20" :input-props="acUsername" />
             </n-form-item>
             <n-form-item label="邮箱">
-              <n-input v-model:value="regForm.email" placeholder="@example.com" />
+              <n-input v-model:value="regForm.email" placeholder="@example.com" :input-props="acEmail" />
             </n-form-item>
             <!-- 滑动验证码：弹窗式，点击按钮弹出 -->
             <div class="auth-captcha-row">
@@ -52,16 +52,16 @@
               </n-button>
             </div>
             <div class="email-code-row">
-              <n-input v-model:value="regForm.email_code" placeholder="邮箱验证码" maxlength="6" />
+              <n-input v-model:value="regForm.email_code" placeholder="邮箱验证码" maxlength="6" :input-props="acEmailCode" />
               <n-button :disabled="emailCountdown > 0 || !regCaptchaVerified" :loading="emailSending" @click="sendRegEmailCode">
                 {{ emailCountdown > 0 ? `${emailCountdown}s 后重发` : '获取验证码' }}
               </n-button>
             </div>
             <n-form-item label="密码">
-              <n-input v-model:value="regForm.password" type="password" show-password-on="mousedown" placeholder="至少 6 位" />
+              <n-input v-model:value="regForm.password" type="password" show-password-on="mousedown" placeholder="至少 6 位" :input-props="acNewPassword" />
             </n-form-item>
             <n-form-item label="确认密码">
-              <n-input v-model:value="regForm.confirm_password" type="password" show-password-on="mousedown" placeholder="再次输入密码" />
+              <n-input v-model:value="regForm.confirm_password" type="password" show-password-on="mousedown" placeholder="再次输入密码" :input-props="acNewPassword" />
             </n-form-item>
             <n-button type="primary" block :loading="loading" attr-type="submit">
               创建账号
@@ -73,7 +73,7 @@
             <!-- 未确认阶段: 邮箱 + 滑动验证码 → 自动匹配用户名 -->
             <template v-if="!resetConfirmed">
               <n-form-item label="注册邮箱">
-                <n-input v-model:value="resetForm.email" placeholder="请输入注册时使用的邮箱" />
+                <n-input v-model:value="resetForm.email" placeholder="请输入注册时使用的邮箱" :input-props="acEmail" />
               </n-form-item>
               <div class="auth-captcha-row">
                 <div class="captcha-label">
@@ -100,7 +100,7 @@
                 <div>用户名：<b>{{ resetForm.account }}</b><span v-if="resetForm.nickname">（{{ resetForm.nickname }}）</span></div>
               </n-alert>
               <div class="email-code-row">
-                <n-input v-model:value="resetForm.email_code" placeholder="邮箱验证码" maxlength="6" />
+                <n-input v-model:value="resetForm.email_code" placeholder="邮箱验证码" maxlength="6" :input-props="acEmailCode" />
                 <n-button :disabled="resetCountdown > 0" :loading="resetEmailSending" @click="sendResetEmailCode">
                   {{ resetCountdown > 0 ? `${resetCountdown}s 后重发` : '获取验证码' }}
                 </n-button>
@@ -109,24 +109,19 @@
                 <div class="captcha-label">
                   安全验证：
                 </div>
-                <SlideCaptcha
-                  :bg-image="resetSubmitCaptchaData.bg_image"
-                  :tile-image="resetSubmitCaptchaData.tile_image"
-                  :bg-width="resetSubmitCaptchaData.bg_width"
-                  :bg-height="resetSubmitCaptchaData.bg_height"
-                  :mark-width="resetSubmitCaptchaData.mark_width"
-                  :mark-height="resetSubmitCaptchaData.mark_height"
-                  :track-y="resetSubmitCaptchaData.pos_y"
-                  :style="{ display: 'inline-block' }"
-                  @submit="onResetSubmitCaptchaSubmit"
-                  @refresh="loadResetCaptcha('reset')"
-                />
+                <n-button
+                  size="small"
+                  :type="resetSubmitCaptchaVerified ? 'success' : 'default'"
+                  @click="openCaptchaModal('reset')"
+                >
+                  {{ resetSubmitCaptchaVerified ? '✓ 已验证' : '点击验证' }}
+                </n-button>
               </div>
               <n-form-item label="新密码">
-                <n-input v-model:value="resetForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 6 位" />
+                <n-input v-model:value="resetForm.new_password" type="password" show-password-on="mousedown" placeholder="至少 6 位" :input-props="acNewPassword" />
               </n-form-item>
               <n-form-item label="确认新密码">
-                <n-input v-model:value="resetForm.confirm_new_password" type="password" show-password-on="mousedown" placeholder="再次输入新密码" />
+                <n-input v-model:value="resetForm.confirm_new_password" type="password" show-password-on="mousedown" placeholder="再次输入新密码" :input-props="acNewPassword" />
               </n-form-item>
               <n-button type="primary" block :loading="resetLoading" attr-type="submit">
                 重置密码
@@ -136,7 +131,7 @@
               </n-button>
             </template>
             <div class="back-login-row">
-              <a @click="mode = 'login'">← 返回登录</a>
+              <a href="#/login" @click.prevent="mode = 'login'">← 返回登录</a>
             </div>
           </n-form>
         </n-tab-pane>
@@ -190,6 +185,13 @@ const session = useSessionStore()
 
 const mode = ref(route.query.mode === 'register' ? 'register' : (route.query.mode === 'forgot' ? 'forgot' : 'login'))
 const loading = ref(false)
+
+// 原生 input 的自动填充/输入法提示：让浏览器密码管理器正确识别登录、注册与找回场景
+const acUsername = { autocomplete: 'username' }
+const acCurrentPassword = { autocomplete: 'current-password' }
+const acNewPassword = { autocomplete: 'new-password' }
+const acEmail = { autocomplete: 'email', inputmode: 'email' }
+const acEmailCode = { autocomplete: 'one-time-code', inputmode: 'numeric' }
 
 // ===== 登录 =====
 const form = reactive({ username: '', password: '' })
@@ -335,6 +337,12 @@ async function captchaSubmit(payload) {
   }
 }
 
+// 验证失败后后端已作废当前拼图块，弹窗内自动换一张新图再试
+function onModalCaptchaDone(result) {
+  if (result && result.success === false && captchaModal.show)
+    loadForModal()
+}
+
 function isEmailValid(email) {
   return email && /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(email)
 }
@@ -464,6 +472,8 @@ async function lookupResetEmail() {
     $message.success(result.message || '请确认是这个账号')
   }
   catch (error) {
+    // 后端校验时已消耗一次性滑动验证通过标记，失败后需重新验证
+    resetCaptchaVerified.value = false
     $message.error(error.message || '查询失败')
   }
   finally { resetLooking.value = false }
@@ -509,7 +519,11 @@ async function doReset() {
     resetCaptchaVerified.value = false
     resetSubmitCaptchaVerified.value = false
   }
-  catch (error) { $message.error(error.message || '重置失败') }
+  catch (error) {
+    // 后端校验时已消耗一次性滑动验证通过标记，失败后需重新验证
+    resetSubmitCaptchaVerified.value = false
+    $message.error(error.message || '重置失败')
+  }
   finally { resetLoading.value = false }
 }
 </script>
@@ -542,6 +556,14 @@ async function doReset() {
 .back-home:hover {
   background: #fff;
   text-decoration: none;
+}
+/* 链接改为带 href 后键盘可达，补可见焦点环 */
+.back-home:focus-visible,
+.forgot-link:focus-visible,
+.back-login-row a:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 .login-card {
   width: min(460px, 100%);

@@ -211,7 +211,12 @@ function handleOpen(options = {}) {
 }
 
 async function onSave() {
-  await validation()
+  try {
+    await validation()
+  }
+  catch {
+    return false
+  }
   okLoading.value = true
   try {
     let newFormData

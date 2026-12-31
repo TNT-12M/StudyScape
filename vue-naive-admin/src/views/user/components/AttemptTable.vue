@@ -14,13 +14,13 @@
           <div class="attempt-card-title">
             {{ row.paper_name || row.subject || '综合' }}
           </div>
-          <n-tag
+          <NTag
             :type="row.status === 'submitted' ? 'success' : 'warning'"
             size="small"
             :bordered="false"
           >
             {{ row.status === 'submitted' ? '已提交' : '进行中' }}
-          </n-tag>
+          </NTag>
         </div>
         <div class="attempt-card-meta">
           <span><strong>{{ row.question_count ?? 0 }}</strong> 题</span>
@@ -31,14 +31,14 @@
           开始于 {{ formatDate(row.started_at) }}
         </div>
         <div class="attempt-card-actions">
-          <n-button
+          <NButton
             :type="row.status === 'submitted' ? 'default' : 'primary'"
             size="small"
             block
             @click="row.status === 'submitted' ? emit('result', row) : emit('resume', row)"
           >
             {{ row.status === 'submitted' ? '查看结果' : '继续作答' }}
-          </n-button>
+          </NButton>
         </div>
       </div>
       <div v-if="attempts.length > PAGE_SIZE" class="attempt-cards-pager">
@@ -72,13 +72,13 @@ import { computed, h, ref, watch } from 'vue'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { formatDate } from './question-utils'
 
-const PAGE_SIZE = 10
 const props = defineProps({
   attempts: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   emptyText: { type: String, default: '暂无学习记录' },
 })
 const emit = defineEmits(['resume', 'result'])
+const PAGE_SIZE = 10
 const { isMobile } = useIsMobile()
 const page = ref(1)
 const pagedAttempts = computed(() => {
