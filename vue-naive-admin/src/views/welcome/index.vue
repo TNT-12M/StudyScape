@@ -1610,6 +1610,7 @@ html.dark .welcome .nav-links {
   }
   .nav-cta {
     margin-top: 4px;
+    min-height: 44px;
   }
 
   .hero-points {
@@ -1661,6 +1662,32 @@ html.dark .welcome .nav-links {
   }
   .hero-actions .btn {
     width: 100%;
+  }
+}
+
+/* 触屏（含手机横屏仍用桌面导航的 721–1024px）：导航链接与菜单按钮补足 44px 命中区 */
+@media (pointer: coarse) {
+  .nav-links > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .nav-cta {
+    min-height: 44px;
+  }
+  .menu-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .brand {
+    min-height: 44px;
+  }
+  .footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 4px;
   }
 }
 </style>

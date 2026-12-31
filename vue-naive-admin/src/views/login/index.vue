@@ -647,4 +647,23 @@ async function doReset() {
     font-size: 12px;
   }
 }
+/* 触屏：登录页的文字链接（忘记密码 / 返回登录）补足 44px 命中区 */
+@media (pointer: coarse) {
+  .forgot-link,
+  .back-login-row a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .forgot-link {
+    margin: -11px -8px -11px 0;
+  }
+  .back-login-row {
+    margin-top: 4px;
+  }
+  .back-login-row a {
+    margin: 0 -8px;
+  }
+}
 </style>

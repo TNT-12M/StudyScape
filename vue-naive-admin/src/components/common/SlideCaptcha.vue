@@ -1,125 +1,135 @@
 <template>
   <div
-    class="slide-captcha"
-    :class="{
-      'is-success': success,
-      'is-fail': fail,
-      'is-disabled': verifying || disabled,
-    }"
+    ref="wrapRef"
+    class="slide-captcha-wrap"
+    :style="{ width: `${scaledWidth}px`, height: `${scaledHeight}px` }"
   >
-    <!-- 图片区：背景 + 拼图块 + 成功/失败叠层 -->
     <div
-      ref="trackRef"
-      class="slide-track"
+      class="slide-captcha"
+      :class="{
+        'is-success': success,
+        'is-fail': fail,
+        'is-disabled': verifying || disabled,
+      }"
       :style="{
         width: `${bgWidth}px`,
-        height: `${bgHeight}px`,
-        backgroundImage: `url(${bgImage})`,
+        transform: `scale(${scale})`,
       }"
     >
+      <!-- 图片区：背景 + 拼图块 + 成功/失败叠层 -->
       <div
-        class="slide-piece"
+        ref="trackRef"
+        class="slide-track"
         :style="{
-          left: `${pieceX}px`,
-          top: `${trackY}px`,
-          width: `${markWidth}px`,
-          height: `${markHeight}px`,
-          backgroundImage: tileImage ? `url(${tileImage})` : 'none',
+          width: `${bgWidth}px`,
+          height: `${bgHeight}px`,
+          backgroundImage: `url(${bgImage})`,
         }"
       >
-        <div v-if="!tileImage" class="piece-inner" />
-      </div>
-      <button
-        class="slide-refresh"
-        title="换一张"
-        type="button"
-        :disabled="verifying"
-        @click.stop="onRefresh"
-      >
-        ↻
-      </button>
-
-      <!-- 成功/失败叠层：后端接口返回后显示 -->
-      <div v-if="success || fail" class="slide-result">
         <div
-          class="result-icon"
-          :class="[success ? 'result-ok' : 'result-bad']"
+          class="slide-piece"
+          :style="{
+            left: `${pieceX}px`,
+            top: `${trackY}px`,
+            width: `${markWidth}px`,
+            height: `${markHeight}px`,
+            backgroundImage: tileImage ? `url(${tileImage})` : 'none',
+          }"
         >
-          <svg
-            v-if="success"
-            viewBox="0 0 24 24"
-            width="48"
-            height="48"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <polyline points="4 12 10 18 20 6" />
-          </svg>
-          <svg
-            v-else
-            viewBox="0 0 24 24"
-            width="48"
-            height="48"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="6" y1="6" x2="18" y2="18" />
-            <line x1="6" y1="18" x2="18" y2="6" />
-          </svg>
+          <div v-if="!tileImage" class="piece-inner" />
         </div>
-        <div
-          class="result-text"
-          :class="[success ? 'result-ok' : 'result-bad']"
+        <button
+          class="slide-refresh"
+          title="换一张"
+          type="button"
+          :disabled="verifying"
+          @click.stop="onRefresh"
         >
-          {{ success ? "验证通过" : "验证失败" }}
+          ↻
+        </button>
+
+        <!-- 成功/失败叠层：后端接口返回后显示 -->
+        <div v-if="success || fail" class="slide-result">
+          <div
+            class="result-icon"
+            :class="[success ? 'result-ok' : 'result-bad']"
+          >
+            <svg
+              v-if="success"
+              viewBox="0 0 24 24"
+              width="48"
+              height="48"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="4 12 10 18 20 6" />
+            </svg>
+            <svg
+              v-else
+              viewBox="0 0 24 24"
+              width="48"
+              height="48"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="6" y1="6" x2="18" y2="18" />
+              <line x1="6" y1="18" x2="18" y2="6" />
+            </svg>
+          </div>
+          <div
+            class="result-text"
+            :class="[success ? 'result-ok' : 'result-bad']"
+          >
+            {{ success ? "验证通过" : "验证失败" }}
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- 底部滑轨 -->
-    <div class="slide-bar" :style="{ width: `${bgWidth}px` }">
-      <div class="slide-bar-track">
-        <div
-          class="slide-bar-fill"
-          :class="{ 'is-ok': success, 'is-bad': fail }"
-          :style="{ width: `${Math.min(handleX + handleWidth, bgWidth)}px` }"
-        />
-        <span
-          class="slide-bar-hint"
-          :class="{ 'slide-bar-hint--hidden': handleX > 0 || success || fail }"
-        >
-          ← 按住滑块拖到缺口处 →
-        </span>
-        <span v-if="verifying" class="slide-bar-hint slide-bar-hint--center">
-          验证中…
-        </span>
-        <div
-          class="slide-handle"
-          :class="{ 'is-ok': success, 'is-bad': fail }"
-          :style="{ left: `${handleX}px` }"
-          @mousedown.prevent.stop="startHandleDrag"
-          @touchstart.prevent.stop="startHandleDragTouch"
-        >
-          <svg
-            class="handle-icon"
-            viewBox="0 0 20 20"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+      <!-- 底部滑轨 -->
+      <div class="slide-bar" :style="{ width: `${bgWidth}px` }">
+        <div class="slide-bar-track">
+          <div
+            class="slide-bar-fill"
+            :class="{ 'is-ok': success, 'is-bad': fail }"
+            :style="{ width: `${Math.min(handleX + handleWidth, bgWidth)}px` }"
+          />
+          <span
+            class="slide-bar-hint"
+            :class="{ 'slide-bar-hint--hidden': handleX > 0 || success || fail }"
           >
-            <path d="M8 4l4 6-4 6" />
-            <path d="M12 4l4 6-4 6" />
-          </svg>
+            ← 按住滑块拖到缺口处 →
+          </span>
+          <span v-if="verifying" class="slide-bar-hint slide-bar-hint--center">
+            验证中…
+          </span>
+          <div
+            class="slide-handle"
+            :class="{ 'is-ok': success, 'is-bad': fail }"
+            :style="{ left: `${handleX}px` }"
+            @mousedown.prevent.stop="startHandleDrag"
+            @touchstart.prevent.stop="startHandleDragTouch"
+          >
+            <svg
+              class="handle-icon"
+              viewBox="0 0 20 20"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M8 4l4 6-4 6" />
+              <path d="M12 4l4 6-4 6" />
+            </svg>
+          </div>
         </div>
       </div>
     </div>
@@ -127,7 +137,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   bgImage: { type: String, default: '' },
@@ -151,6 +161,30 @@ const fail = ref(false)
 const verifying = ref(false)
 
 const handleWidth = 40
+// 图片区 + 8px 间距 + 40px 滑轨
+const EXTRA_HEIGHT = 48
+const wrapRef = ref(null)
+const availableWidth = ref(0)
+let resizeObserver = null
+
+// 小屏时整块等比缩小，内部坐标仍按 bgWidth 基准，提交给后端的 captcha_r / slide_track 不变
+const scale = computed(() => {
+  if (!props.bgWidth || !availableWidth.value)
+    return 1
+  return Math.max(0.5, Math.min(1, availableWidth.value / props.bgWidth))
+})
+const scaledWidth = computed(() => Math.round(props.bgWidth * scale.value))
+const scaledHeight = computed(() => Math.round((props.bgHeight + EXTRA_HEIGHT) * scale.value))
+
+function measure() {
+  const parent = wrapRef.value?.parentElement
+  if (!parent)
+    return
+  const cs = getComputedStyle(parent)
+  const padding = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+  availableWidth.value = Math.max(0, parent.clientWidth - padding)
+}
+
 let startClientX = 0
 let trackPoints = []
 let doneTimer = null
@@ -191,7 +225,7 @@ function startHandleDrag(e) {
   if (e.button !== undefined && e.button !== 0)
     return
   dragging.value = true
-  startClientX = e.clientX - handleX.value
+  startClientX = e.clientX - handleX.value * scale.value
   trackPoints = []
   window.addEventListener('mousemove', onHandleDrag)
   window.addEventListener('mouseup', onHandleEnd)
@@ -204,7 +238,7 @@ function startHandleDragTouch(e) {
   if (!t)
     return
   dragging.value = true
-  startClientX = t.clientX - handleX.value
+  startClientX = t.clientX - handleX.value * scale.value
   trackPoints = []
   window.addEventListener('touchmove', onHandleDragTouch, { passive: false })
   window.addEventListener('touchend', onHandleEnd)
@@ -216,7 +250,7 @@ function onHandleDrag(e) {
     return
   e.preventDefault()
   handleX.value = clamp(
-    e.clientX - startClientX,
+    (e.clientX - startClientX) / scale.value,
     0,
     props.bgWidth - handleWidth,
   )
@@ -243,7 +277,7 @@ function onHandleDragTouch(e) {
   if (!t)
     return
   handleX.value = clamp(
-    t.clientX - startClientX,
+    (t.clientX - startClientX) / scale.value,
     0,
     props.bgWidth - handleWidth,
   )
@@ -296,7 +330,18 @@ watch(
   },
 )
 
+onMounted(() => {
+  measure()
+  window.addEventListener('resize', measure)
+  if (typeof ResizeObserver !== 'undefined' && wrapRef.value?.parentElement) {
+    resizeObserver = new ResizeObserver(measure)
+    resizeObserver.observe(wrapRef.value.parentElement)
+  }
+})
+
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', measure)
+  resizeObserver?.disconnect()
   window.removeEventListener('mousemove', onHandleDrag)
   window.removeEventListener('mouseup', onHandleEnd)
   window.removeEventListener('touchmove', onHandleDragTouch)
@@ -339,10 +384,15 @@ defineExpose({
 </script>
 
 <style scoped>
+.slide-captcha-wrap {
+  display: block;
+  margin: 0 auto;
+}
 .slide-captcha {
   user-select: none;
   -webkit-user-select: none;
   display: inline-block;
+  transform-origin: top left;
 }
 .slide-captcha.is-disabled .slide-handle {
   cursor: not-allowed;
@@ -371,15 +421,15 @@ defineExpose({
 }
 .slide-refresh {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 26px;
-  height: 26px;
+  top: 4px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.35);
   color: #fff;
-  font-size: 16px;
+  font-size: 19px;
   line-height: 1;
   cursor: pointer;
   display: flex;

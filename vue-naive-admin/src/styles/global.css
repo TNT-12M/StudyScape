@@ -348,10 +348,27 @@ body {
     min-width: 32px;
     min-height: 32px;
   }
+  /* 弹窗 / 抽屉 / 卡片右上角的关闭按钮：图标保持 18px，命中区放大到 44px */
+  .n-base-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+  }
+  .n-base-close.n-card-header__close,
+  .n-base-close.n-drawer-header__close {
+    flex-shrink: 0;
+    margin-left: 4px;
+  }
   .n-input-word-count {
-    font-size: 12px;
+    font-size: 12px !important;
   }
   .n-tabs-tab {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
     padding-top: 10px;
     padding-bottom: 10px;
   }
