@@ -59,7 +59,12 @@ export function useCrud({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
     if (!action && !['edit', 'add'].includes(modalAction.value)) {
       return false
     }
-    await validation()
+    try {
+      await validation()
+    }
+    catch {
+      return false
+    }
     const actions = {
       add: {
         api: () => doCreate(modalForm.value),

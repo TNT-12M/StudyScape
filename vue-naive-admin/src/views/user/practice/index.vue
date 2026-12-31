@@ -215,7 +215,14 @@ async function loadSubjects(level = form.education_level) {
 }
 
 async function startPractice() {
-  await formRef.value?.validate()
+  if (starting.value)
+    return
+  try {
+    await formRef.value?.validate()
+  }
+  catch {
+    return
+  }
   starting.value = true
   try {
     const result = await phpPracticeApi.start({ ...form })

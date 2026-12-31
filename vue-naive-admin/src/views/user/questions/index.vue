@@ -267,7 +267,8 @@ const hasActiveFilters = computed(() =>
 )
 const activeFilterCount = computed(() =>
   [filters.subject, filters.qtype, filters.difficulty, filters.tag, filters.textbook_unit]
-    .filter(v => v !== '' && v !== null && v !== undefined).length,
+    .filter(v => v !== '' && v !== null && v !== undefined)
+    .length,
 )
 
 function difficultyLabel(value) {
