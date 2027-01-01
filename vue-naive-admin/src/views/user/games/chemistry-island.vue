@@ -17,6 +17,12 @@
             <n-tag size="small">
               总积分 {{ points }}
             </n-tag>
+            <n-tag size="small" type="warning">
+              ✦ 星尘 {{ build.dust }}
+            </n-tag>
+            <n-tag size="small" type="info">
+              🏛️ 基地 Lv.{{ build.base_level }}
+            </n-tag>
           </n-space>
         </template>
         <template #header-extra>
@@ -41,36 +47,119 @@
         </template>
 
         <div class="island-map-scroll">
-          <div class="island-map">
-            <div class="sun" />
-            <div class="cloud c1">
-              ☁️
-            </div>
-            <div class="cloud c2">
-              ☁️
-            </div>
-            <div class="island-shape" />
-            <svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <polyline :points="routePoints" />
-            </svg>
-            <button
-              v-for="node in nodes" :key="node.key"
-              class="node" :class="{ locked: !node.unlocked, selected: selected?.key === node.key }"
-              :style="{ 'left': `${node.x}%`, 'top': `${node.y}%`, '--node-color': node.color }"
-              :title="node.unlocked ? node.name : '先完成上一站'"
-              type="button"
-              @click="selectNode(node)"
-            >
-              <span class="node-icon">{{ node.unlocked ? node.icon : '🔒' }}</span>
-              <span class="node-name">{{ node.name }}</span>
-              <span class="node-stars">{{ '★'.repeat(node.stars) }}<span class="dim">{{ '★'.repeat(3 - node.stars) }}</span></span>
-            </button>
+          <div class="island-scene-shell">
+            <IslandScene
+              :nodes="nodes"
+              :buildings="build.buildings"
+              :base-level="build.base_level"
+              :selected-key="selectedKey"
+              :gift-available="build.gift_available"
+              :night="isNight"
+              @select="selectNode"
+              @gift="collectGift"
+              @base="scrollToBuild"
+            />
           </div>
         </div>
         <div class="island-map-hint">
           ← 左右滑动查看全岛 →
         </div>
+        <div class="island-legend">
+          <span>✦ 星尘 <b>{{ build.dust }}</b></span>
+          <span>🏛️ 研究基地 Lv.{{ build.base_level }} · 全岛产出 +{{ build.bonus_percent }}%</span>
+          <span>🏗️ 岛屿总等级 {{ build.total_level }}</span>
+          <span>🧭 图鉴 {{ collectedCount }} / {{ codexTotal }}</span>
+          <span v-if="!build.gift_available">🌙 今日漂流瓶已拾取</span>
+          <span v-else>🍾 海面有只漂流瓶，快去捡</span>
+        </div>
       </n-card>
+
+      <n-grid :cols="isMobile ? 1 : 5" :x-gap="16" :y-gap="16">
+        <n-gi :span="isMobile ? 1 : 3">
+          <n-card id="island-build-card" title="🏗️ 岛屿建设" :bordered="false">
+            <template #header-extra>
+              <n-tag size="small" type="warning">
+                ✦ {{ build.dust }}
+              </n-tag>
+            </template>
+            <div class="build-base">
+              <div>
+                <b>🏛️ 研究基地 Lv.{{ build.base_level }} / {{ build.base_max_level }}</b>
+                <div class="muted">
+                  每升一级全岛星尘产出 +10%（当前 +{{ build.bonus_percent }}%）
+                </div>
+              </div>
+              <n-button
+                size="small" type="primary"
+                :disabled="!build.base_next_cost || build.dust < build.base_next_cost"
+                :loading="buildBusy === 'base'"
+                @click="upgradeBase"
+              >
+                {{ build.base_next_cost ? `升级 · 需 ${build.base_next_cost} ✦` : '已满级' }}
+              </n-button>
+            </div>
+            <div v-for="node in nodes" :key="node.key" class="build-row-item">
+              <div class="build-meta">
+                <span class="build-icon">{{ node.icon }}</span>
+                <div>
+                  <b>
+                    {{ node.name }}
+                    <template v-if="build.buildings[node.key]?.built">Lv.{{ build.buildings[node.key].level }}</template>
+                  </b>
+                  <div class="muted">
+                    <template v-if="!build.buildings[node.key]?.built">
+                      尚未建成 · 首次通关本站任意一关自动建成（+10 ✦）
+                    </template>
+                    <template v-else>
+                      产出 {{ build.buildings[node.key].rate }} ✦/时 · 待收 {{ build.buildings[node.key].pending }} ✦（最多累计 {{ build.buildings[node.key].cap }}）
+                    </template>
+                  </div>
+                </div>
+              </div>
+              <n-space size="small" align="center" :wrap="false">
+                <n-button
+                  size="tiny" type="success"
+                  :disabled="!build.buildings[node.key]?.pending"
+                  :loading="buildBusy === `harvest:${node.key}`"
+                  @click="harvest(node)"
+                >
+                  收取 {{ build.buildings[node.key]?.pending || 0 }}
+                </n-button>
+                <n-button
+                  size="tiny"
+                  :disabled="!build.buildings[node.key]?.built || !build.buildings[node.key]?.next_cost || build.dust < (build.buildings[node.key]?.next_cost || 0)"
+                  :loading="buildBusy === `upgrade:${node.key}`"
+                  @click="upgradeBuilding(node)"
+                >
+                  {{ build.buildings[node.key]?.built ? (build.buildings[node.key]?.next_cost ? `升级 · ${build.buildings[node.key].next_cost} ✦` : '已满级') : '未建成' }}
+                </n-button>
+              </n-space>
+            </div>
+          </n-card>
+        </n-gi>
+        <n-gi :span="isMobile ? 1 : 2">
+          <n-card title="📖 元素图鉴" :bordered="false">
+            <template #header-extra>
+              <n-tag size="small" type="success">
+                {{ collectedCount }} / {{ codexTotal }}
+              </n-tag>
+            </template>
+            <div class="codex-grid">
+              <div
+                v-for="cell in codexCells" :key="cell.key"
+                class="codex-cell" :class="{ got: cell.got }"
+                :title="cell.title"
+              >
+                <span class="codex-icon">{{ cell.got ? cell.icon : '❔' }}</span>
+                <span class="codex-name">{{ cell.label }}</span>
+              </div>
+            </div>
+            <div class="muted" style="margin-top:10px">
+              每通关某站的一关点亮一枚标本（6 站 × 3 关 = 18 枚）。首次通关还会奖励 +10 ✦ 星尘并建成该站 1 级建筑，用星尘升级站点与研究基地，挂机产出更多星尘。
+            </div>
+          </n-card>
+        </n-gi>
+      </n-grid>
 
       <n-card :bordered="false" class="daily-card">
         <n-space align="center" justify="space-between" wrap>
@@ -438,6 +527,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
+import IslandScene from './components/IslandScene.vue'
 
 /* ============================================================
  * 题目配置：六站 × 三关，共 90 道化学题
@@ -693,6 +783,86 @@ const dailyLoading = ref(false)
 const daily = reactive({ today: '', record: null, points_per_clear: 10, streak: 0 })
 const dailyBoard = reactive({ show: false, loading: false, items: [], myRank: 0, myStreak: 0 })
 
+/* 岛屿建设：星尘 / 研究基地 / 站点等级（bootstrap.build，所有建设操作回包同构） */
+const build = reactive({
+  dust: 0,
+  base_level: 1,
+  base_max_level: 5,
+  base_next_cost: 40,
+  bonus_percent: 0,
+  gift_available: false,
+  gift_min: 6,
+  gift_max: 12,
+  buildings: {},
+  total_level: 1,
+})
+const buildBusy = ref('')
+const isNight = (() => {
+  const h = new Date().getHours()
+  return h >= 19 || h < 6
+})()
+
+function applyBuild(next) {
+  if (!next || typeof next !== 'object')
+    return
+  build.dust = Number(next.dust ?? build.dust)
+  build.base_level = Number(next.base_level ?? build.base_level)
+  build.base_max_level = Number(next.base_max_level ?? build.base_max_level)
+  build.base_next_cost = next.base_next_cost == null ? null : Number(next.base_next_cost)
+  build.bonus_percent = Number(next.bonus_percent ?? build.bonus_percent)
+  build.gift_available = Boolean(next.gift_available)
+  build.gift_min = Number(next.gift_min ?? build.gift_min)
+  build.gift_max = Number(next.gift_max ?? build.gift_max)
+  build.total_level = Number(next.total_level ?? build.total_level)
+  if (next.buildings && typeof next.buildings === 'object')
+    build.buildings = next.buildings
+}
+
+const collectedCount = computed(() => nodes.value.reduce((sum, n) => sum + (Number(n.stars) || 0), 0))
+const codexTotal = computed(() => nodes.value.length * 3 || 18)
+const codexCells = computed(() => nodes.value.flatMap(node => [1, 2, 3].map(lv => ({
+  key: `${node.key}:${lv}`,
+  got: lv <= (Number(node.stars) || 0),
+  icon: node.icon,
+  label: `${node.name.slice(0, 2)}·${lv}关`,
+  title: `${node.name} · ${levelName(lv)}${lv <= (Number(node.stars) || 0) ? '（已点亮）' : '（通关点亮）'}`,
+}))))
+
+async function runBuildAction(kind, action) {
+  if (buildBusy.value)
+    return
+  buildBusy.value = kind
+  try {
+    const res = await action()
+    applyBuild(res?.data?.build)
+    if (res?.message)
+      $message.success(res.message)
+  }
+  catch (e) {
+    $message.error(e?.message || '操作失败，请稍后再试')
+  }
+  finally {
+    buildBusy.value = ''
+  }
+}
+function upgradeBase() {
+  return runBuildAction('base', () => gameApi.islandBuildUpgrade({ target: 'base' }))
+}
+function upgradeBuilding(node) {
+  return runBuildAction(`upgrade:${node.key}`, () => gameApi.islandBuildUpgrade({ target: node.key }))
+}
+function harvest(node) {
+  return runBuildAction(`harvest:${node.key}`, () => gameApi.islandHarvest({ node_key: node.key }))
+}
+function collectGift() {
+  return runBuildAction('gift', () => gameApi.islandGift())
+}
+function scrollToBuild() {
+  const el = document.getElementById('island-build-card')
+  if (el && el.scrollIntoView)
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
 /* 错题本：答错自动收录、重练答对自动移出；本机 localStorage 缓存 + 账号云端同步 */
 const WRONG_KEY = 'ss-island-wrong-v1'
 const wrongList = ref([])
@@ -740,7 +910,6 @@ function confettiStyle(n) {
 }
 
 const selected = computed(() => nodes.value.find(n => n.key === selectedKey.value) || null)
-const routePoints = computed(() => nodes.value.map(n => `${n.x},${n.y}`).join(' '))
 
 /* 每局开始前的完整状态：任何开局路径（题库 / 本地 / 每日 / 错题）都从这里重置，避免残留上一局的道具与类型 */
 function baseQuizState(overrides = {}) {
@@ -823,6 +992,7 @@ async function load() {
       daily.record = data.daily.record || null
       daily.streak = Number(data.daily.streak ?? daily.streak)
     }
+    applyBuild(data.build)
     if (!selectedKey.value && nodes.value.length)
       selectedKey.value = nodes.value[0].key
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
@@ -1432,6 +1602,7 @@ async function persistQuizResult() {
     if (quiz.kind === 'daily') {
       const res = await gameApi.islandDailySubmit({ score: quiz.score, correct_count: quiz.correctCount })
       quiz.award = Number(res.data?.points_awarded || 0)
+      applyBuild(res.data?.build)
       Object.assign(daily, {
         record: res.data?.record || daily.record,
         streak: Number(res.data?.streak ?? daily.streak),
@@ -1445,14 +1616,17 @@ async function persistQuizResult() {
     }
     else {
       // completed=1 表示本局结束，服务端据此累计 1 次挑战次数
-      await gameApi.islandSaveProgress({
+      const res = await gameApi.islandSaveProgress({
         node_key: quiz.nodeKey,
         level: quiz.level,
         status: quiz.cleared ? 'cleared' : 'playing',
         score: quiz.score,
         completed: 1,
       })
-      $message.success(quiz.cleared ? '关卡通过，进度已保存' : '成绩已保存')
+      const saved = res?.data || {}
+      applyBuild(saved.build)
+      const dustBonus = Number(saved.dust_awarded || 0)
+      $message.success(`${quiz.cleared ? '关卡通过，进度已保存' : '成绩已保存'}${dustBonus > 0 ? ` · +${dustBonus} ✦ 星尘${saved.site_built ? '，站点建成' : ''}` : ''}`)
       await load()
     }
     saveFailed.value = false
@@ -1578,131 +1752,90 @@ onUnmounted(() => {
 .island-map-hint {
   display: none;
 }
-.island-map {
-  position: relative;
-  height: 420px;
-  border-radius: 16px;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 55%, #1f6f7a 0%, #14505f 45%, #0d3140 100%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-.sun {
-  position: absolute;
-  right: 8%;
-  top: 8%;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffe58a, #f5c542 70%);
-  box-shadow: 0 0 40px rgba(245, 197, 66, 0.65);
-}
-.cloud {
-  position: absolute;
-  font-size: 30px;
-  opacity: 0.75;
-  animation: drift 26s linear infinite;
-}
-.cloud.c1 {
-  top: 12%;
-  left: 8%;
-}
-.cloud.c2 {
-  top: 22%;
-  left: 55%;
-  animation-duration: 34s;
-  animation-delay: -8s;
-}
-@keyframes drift {
-  0% {
-    transform: translateX(-10px);
-  }
-  50% {
-    transform: translateX(18px);
-  }
-  100% {
-    transform: translateX(-10px);
-  }
-}
-.island-shape {
-  position: absolute;
-  inset: 12% 10% 10%;
-  background: radial-gradient(ellipse at 50% 45%, #6fbf73 0%, #4a9a58 42%, #2f6f45 70%, #235237 100%);
-  border-radius: 48% 52% 44% 56% / 46% 44% 56% 54%;
-  box-shadow:
-    inset 0 -18px 40px rgba(0, 0, 0, 0.25),
-    0 18px 40px rgba(0, 0, 0, 0.25);
-  opacity: 0.92;
-}
-.route {
-  position: absolute;
-  inset: 0;
+.island-scene-shell {
   width: 100%;
-  height: 100%;
-  pointer-events: none;
 }
-.route polyline {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.55);
-  stroke-width: 0.6;
-  stroke-dasharray: 2 1.6;
-  stroke-linecap: round;
+.island-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--app-text-3);
 }
-.node {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  border: none;
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
+.island-legend b {
+  color: rgb(var(--primary-color, 49, 108, 114));
+  font-variant-numeric: tabular-nums;
+}
+.build-base {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 10px;
+  background: var(--app-fill-soft, rgba(127, 127, 127, 0.06));
+}
+.build-row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 4px;
+  border-bottom: 1px dashed var(--n-border-color);
+}
+.build-row-item:last-child {
+  border-bottom: none;
+}
+.build-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 180px;
+  flex: 1;
+}
+.build-icon {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.codex-cell {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 0;
-  width: 96px;
-}
-.node-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--node-color) 85%, #fff), var(--node-color));
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s;
-}
-.node:hover .node-icon {
-  transform: translateY(-3px) scale(1.05);
-}
-.node.selected .node-icon {
-  box-shadow:
-    0 0 0 4px rgba(255, 255, 255, 0.35),
-    0 10px 24px rgba(0, 0, 0, 0.45);
-}
-.node.locked {
-  opacity: 0.65;
-}
-.node.locked .node-icon {
-  filter: grayscale(0.7);
-}
-.node-name {
+  padding: 8px 4px;
+  border: 1px dashed var(--n-border-color);
+  border-radius: 10px;
   font-size: 12px;
-  font-weight: 700;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  color: var(--app-text-3);
+  opacity: 0.6;
+  text-align: center;
+}
+.codex-cell.got {
+  opacity: 1;
+  border-style: solid;
+  border-color: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 42%, var(--n-border-color));
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 7%, transparent);
+  color: var(--n-text-color);
+}
+.codex-icon {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.codex-name {
+  max-width: 100%;
   white-space: nowrap;
-}
-.node-stars {
-  font-size: 11px;
-  color: #f5c542;
-  letter-spacing: 1px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-}
-.node-stars .dim {
-  color: rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .selected-icon {
   width: 44px;
@@ -1907,28 +2040,14 @@ onUnmounted(() => {
 }
 
 @media (max-width: 900px) {
-  .island-map {
-    height: 330px;
-  }
-  .node {
-    width: 74px;
-  }
-  .node-icon {
-    width: 42px;
-    height: 42px;
-    font-size: 21px;
-  }
-  .node-name {
-    font-size: 12px;
-  }
-  .node-stars {
-    font-size: 12px;
+  .codex-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 /* 窄屏手机：小岛保持最小可读宽度，在卡片内横向滑动，避免六个站点文字互相压叠 */
 @media (max-width: 767px) {
-  .island-map {
-    min-width: 480px;
+  .island-scene-shell {
+    min-width: 640px;
   }
   .island-map-hint {
     display: block;
@@ -1937,9 +2056,8 @@ onUnmounted(() => {
     font-size: 12px;
     color: var(--app-text-3, #777);
   }
-  .node {
-    width: 80px;
-    padding: 2px 0;
+  .build-row-item {
+    padding: 8px 0;
   }
 }
 .achievement {

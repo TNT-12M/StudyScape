@@ -77,6 +77,7 @@ function gameAction($db, string $action): void {
                 'achievements' => gameIslandAchievements($db, $uid),
                 'checkin_days' => gameIslandCheckinDays($db, $uid),
                 'recommendation' => $recommendation,
+                'build' => gameIslandBuildState($db, $uid),
                 'daily' => [
                     'today' => $today,
                     'record' => dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]),
@@ -238,6 +239,8 @@ function gameAction($db, string $action): void {
             $level = max(1, min(3, platformReqInt('level', 1)));
             $status = platformReq('status') === 'cleared' ? 'cleared' : 'playing';
             $score = max(0, min(100, platformReqInt('score', 0)));
+            $prevRow = dbFetchOne($db, "SELECT status FROM game_progress WHERE user_id=? AND game_key='island' AND node_key=? AND level=?", [$uid, $nodeKey, $level]);
+            $firstClear = $status === 'cleared' && (!$prevRow || $prevRow['status'] !== 'cleared');
 
             // 解锁校验：上一站至少通过 1 关
             $nodes = gameIslandNodes();
@@ -271,9 +274,25 @@ function gameAction($db, string $action): void {
             if ($status === 'cleared') platformStatsBump('game_island_cleared');
             $row = dbFetchOne($db, "SELECT * FROM game_progress WHERE user_id=? AND game_key='island' AND node_key=? AND level=?", [$uid, $nodeKey, $level]);
             $row['cleared_at'] = platformUtcToChina($row['cleared_at'] ?? null);
+            $dustAwarded = 0;
+            $siteBuilt = false;
+            if ($firstClear) {
+                // 首次通关：+10 星尘；并自动建成该站点的 Lv1 建筑（仅首次）
+                gameIslandStateEnsure($db, $uid);
+                $built = dbFetchOne($db, 'SELECT level FROM game_island_buildings WHERE user_id=? AND node_key=?', [$uid, $nodeKey]);
+                if (!$built) {
+                    dbQuery($db, 'INSERT OR IGNORE INTO game_island_buildings(user_id, node_key, level, last_harvest_at) VALUES(?, ?, 1, CURRENT_TIMESTAMP)', [$uid, $nodeKey]);
+                    $siteBuilt = true;
+                }
+                $dustAwarded = gameIslandFirstClearDust();
+                gameIslandAddDust($db, $uid, $dustAwarded);
+            }
             jsonOut(true, $status === 'cleared' ? '关卡通过' : '进度已保存', [
                 'progress' => $row,
                 'aggregate' => gameIslandAggregate($db, $uid),
+                'dust_awarded' => $dustAwarded,
+                'site_built' => $siteBuilt,
+                'build' => gameIslandBuildState($db, $uid),
             ]);
             break;
         }
@@ -302,12 +321,101 @@ function gameAction($db, string $action): void {
                 }
             }
             platformStatsBump('game_island_checkin');
+            $dustAwarded = gameIslandCheckinDust();
+            gameIslandAddDust($db, $uid, $dustAwarded);
             jsonOut(true, "打卡成功，获得 {$points} 积分", [
                 'checked_today' => true,
                 'points_awarded' => $points,
                 'points' => $balance,
                 'streak' => gameIslandStreak($db, $uid),
                 'aggregate' => gameIslandAggregate($db, $uid),
+                'dust_awarded' => $dustAwarded,
+                'build' => gameIslandBuildState($db, $uid),
+            ]);
+            break;
+        }
+
+        case 'game_island_build_upgrade': {
+            // 岛屿建设：用星尘升级站点建筑（target=node_key）或研究基地（target=base）
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_build_upgrade_' . $uid, 30, 60)) jsonOut(false, '操作过于频繁，请稍后再试');
+            $target = trim((string)platformReq('target'));
+            gameIslandStateEnsure($db, $uid);
+            if ($target === 'base') {
+                $state = dbFetchOne($db, 'SELECT dust, base_level FROM game_island_state WHERE user_id=?', [$uid]) ?: [];
+                $level = (int)($state['base_level'] ?? 1);
+                $max = gameIslandBaseMaxLevel();
+                if ($level >= $max) jsonOut(false, '研究基地已经满级');
+                $costs = gameIslandBaseCosts();
+                $cost = (int)($costs[$level + 1] ?? 0);
+                if ((int)($state['dust'] ?? 0) < $cost) jsonOut(false, '星尘不足，升级需要 ' . $cost . ' 星尘');
+                dbQuery($db, 'UPDATE game_island_state SET dust=dust-?, base_level=base_level+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND dust>=? AND base_level=?', [$cost, $uid, $cost, $level]);
+                if ($db->changes() < 1) jsonOut(false, '星尘不足或状态已变化，请刷新后重试');
+                jsonOut(true, '研究基地升到 Lv.' . ($level + 1) . '，全岛星尘产出 +' . ($level * 10) . '%', [
+                    'target' => 'base',
+                    'level' => $level + 1,
+                    'cost' => $cost,
+                    'build' => gameIslandBuildState($db, $uid),
+                ]);
+            }
+            $node = gameIslandNodeByKey($target);
+            if (!$node) jsonOut(false, '站点不存在');
+            gameIslandSyncBuildings($db, $uid);
+            $row = dbFetchOne($db, 'SELECT level FROM game_island_buildings WHERE user_id=? AND node_key=?', [$uid, $target]) ?: [];
+            $level = (int)($row['level'] ?? 0);
+            if ($level <= 0) jsonOut(false, '先通关本站任意一关，建成站点后才能升级');
+            $costs = gameIslandBuildCosts();
+            if (!isset($costs[$level + 1])) jsonOut(false, '这处站点已经满级');
+            $cost = (int)$costs[$level + 1];
+            $dust = (int)(dbFetchOne($db, 'SELECT dust FROM game_island_state WHERE user_id=?', [$uid])['dust'] ?? 0);
+            if ($dust < $cost) jsonOut(false, '星尘不足，升级需要 ' . $cost . ' 星尘');
+            dbQuery($db, 'UPDATE game_island_state SET dust=dust-?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND dust>=?', [$cost, $uid, $cost]);
+            if ($db->changes() < 1) jsonOut(false, '星尘不足，请刷新后重试');
+            dbQuery($db, 'UPDATE game_island_buildings SET level=level+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND node_key=?', [$uid, $target]);
+            jsonOut(true, $node['name'] . ' 升到 Lv.' . ($level + 1), [
+                'target' => $target,
+                'level' => $level + 1,
+                'cost' => $cost,
+                'build' => gameIslandBuildState($db, $uid),
+            ]);
+            break;
+        }
+
+        case 'game_island_harvest': {
+            // 收取站点挂机产出的星尘（最多累计 24 小时，基地等级提供加成）
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_island_harvest_' . $uid, 60, 60)) jsonOut(false, '操作过于频繁，请稍后再试');
+            $nodeKey = trim((string)platformReq('node_key'));
+            if (!gameIslandNodeByKey($nodeKey)) jsonOut(false, '站点不存在');
+            $build = gameIslandBuildState($db, $uid);
+            $pending = (int)($build['buildings'][$nodeKey]['pending'] ?? 0);
+            if ($pending <= 0) jsonOut(false, '这座站点的星尘还在凝聚中，稍后再来收取');
+            gameIslandAddDust($db, $uid, $pending);
+            dbQuery($db, 'UPDATE game_island_buildings SET last_harvest_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND node_key=?', [$uid, $nodeKey]);
+            jsonOut(true, '收取了 ' . $pending . ' 星尘', [
+                'node_key' => $nodeKey,
+                'gained' => $pending,
+                'build' => gameIslandBuildState($db, $uid),
+            ]);
+            break;
+        }
+
+        case 'game_island_gift': {
+            // 每日漂流瓶：每天首次登岛可领取 6–12 星尘
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            if (!siteRateAllowed('game_island_gift_' . $uid, 10, 60)) jsonOut(false, '操作过于频繁，请稍后再试');
+            gameIslandStateEnsure($db, $uid);
+            $today = platformChinaDate();
+            $row = dbFetchOne($db, 'SELECT last_gift_date FROM game_island_state WHERE user_id=?', [$uid]) ?: [];
+            if (($row['last_gift_date'] ?? '') === $today) jsonOut(false, '今天的漂流瓶已经捡过啦，明天再来');
+            $gain = random_int(6, 12);
+            dbQuery($db, 'UPDATE game_island_state SET dust=dust+?, last_gift_date=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$gain, $today, $uid]);
+            jsonOut(true, '捡到漂流瓶，获得 ' . $gain . ' 星尘！', [
+                'gained' => $gain,
+                'build' => gameIslandBuildState($db, $uid),
             ]);
             break;
         }
@@ -359,6 +467,11 @@ function gameAction($db, string $action): void {
                     $award = 0;
                 }
             }
+            $dustAwarded = 0;
+            if ($award > 0) {
+                $dustAwarded = gameIslandDailyDust();
+                gameIslandAddDust($db, $uid, $dustAwarded);
+            }
             $record = dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]);
             jsonOut(true, $award > 0 ? "试炼达标，获得 {$award} 积分" : '成绩已记录', [
                 'record' => $record,
@@ -367,6 +480,8 @@ function gameAction($db, string $action): void {
                 'points' => $balance,
                 'streak' => gameIslandDailyStreak($db, $uid),
                 'aggregate' => gameIslandAggregate($db, $uid),
+                'dust_awarded' => $dustAwarded,
+                'build' => gameIslandBuildState($db, $uid),
             ]);
             break;
         }
@@ -622,11 +737,17 @@ function gameAction($db, string $action): void {
             ];
             $json = json_encode($clean, JSON_UNESCAPED_UNICODE);
             if ($json === false || strlen($json) > 262144) jsonOut(false, '挑战内容过大，请减少题目');
-            $token = bin2hex(random_bytes(12));
+            // 8 位 base62 短码（去掉易混字符），冲突时重试；旧链接的 24 位十六进制 token 仍可正常读取
+            $token = '';
+            for ($i = 0; $i < 5; $i++) {
+                $candidate = gamePkShortToken();
+                if (!dbFetchOne($db, 'SELECT 1 AS x FROM game_pk_challenges WHERE token=?', [$candidate])) { $token = $candidate; break; }
+            }
+            if ($token === '') jsonOut(false, '生成挑战短码失败，请重试');
             dbQuery($db, 'DELETE FROM game_pk_challenge_results WHERE challenge_token IN (SELECT token FROM game_pk_challenges WHERE expires_at<CURRENT_TIMESTAMP)');
             dbQuery($db, 'DELETE FROM game_pk_challenges WHERE expires_at<CURRENT_TIMESTAMP');
             dbQuery($db, "INSERT INTO game_pk_challenges(token,user_id,payload,expires_at) VALUES(?,?,?,datetime('now','+24 hours'))", [$token, $uid, $json]);
-            jsonOut(true, '', ['token' => $token, 'expires_in' => 86400]);
+            jsonOut(true, '', ['token' => $token, 'expires_in' => 86400, 'code_length' => 8]);
             break;
         }
 
@@ -635,8 +756,8 @@ function gameAction($db, string $action): void {
             $uid = (int)getUid();
             if (!siteRateAllowed('game_pk_challenge_get_' . $uid, 60, 60)) jsonOut(false, '访问过于频繁');
             $token = platformReq('token');
-            if (!preg_match('/^[a-f0-9]{24}$/', $token)) jsonOut(false, '挑战链接无效');
-            $row = dbFetchOne($db, 'SELECT payload FROM game_pk_challenges WHERE token=? AND expires_at>=CURRENT_TIMESTAMP', [$token]);
+            if (!gamePkChallengeTokenValid($token)) jsonOut(false, '挑战链接无效');
+            $row = dbFetchOne($db, 'SELECT payload, expires_at FROM game_pk_challenges WHERE token=? AND expires_at>=CURRENT_TIMESTAMP', [$token]);
             if (!$row) jsonOut(false, '挑战链接已过期或不存在');
             $data = json_decode((string)$row['payload'], true);
             if (!is_array($data) || empty($data['questions'])) jsonOut(false, '挑战内容无效');
@@ -649,6 +770,7 @@ function gameAction($db, string $action): void {
             }
             jsonOut(true, '', [
                 'challenge' => $data,
+                'expires_at' => platformUtcToChina((string)($row['expires_at'] ?? '')),
                 'stats' => [
                     'attempts' => (int)($agg['attempts'] ?? 0),
                     'best_score' => (int)($agg['best_score'] ?? 0),
@@ -664,7 +786,7 @@ function gameAction($db, string $action): void {
             $uid = (int)getUid();
             if (!siteRateAllowed('game_pk_challenge_submit_' . $uid, 30, 60)) jsonOut(false, '提交过于频繁，请稍后再试');
             $token = platformReq('token');
-            if (!preg_match('/^[a-f0-9]{24}$/', $token)) jsonOut(false, '挑战链接无效');
+            if (!gamePkChallengeTokenValid($token)) jsonOut(false, '挑战链接无效');
             $row = dbFetchOne($db, 'SELECT payload FROM game_pk_challenges WHERE token=? AND expires_at>=CURRENT_TIMESTAMP', [$token]);
             if (!$row) jsonOut(false, '挑战链接已过期或不存在');
             $data = json_decode((string)$row['payload'], true);

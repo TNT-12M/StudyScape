@@ -46,7 +46,18 @@
         <n-tag v-if="challengeResult" size="small" type="success">
           {{ challengeResult }}
         </n-tag>
+        <n-tag v-if="challengeExpiresAt" size="small" type="info">
+          ⏳ 截止 {{ challengeExpiresAt }}
+        </n-tag>
       </n-space>
+
+      <div v-if="shareLink" class="share-box">
+        <span class="share-label">短链已复制 · {{ shareLink.length }} 字符（只带 8 位挑战码，不含题目与答案）：</span>
+        <code class="share-link">{{ shareLink }}</code>
+        <n-button size="tiny" tertiary @click="copyShareLink">
+          再复制
+        </n-button>
+      </div>
 
       <n-space wrap align="center" class="pk-filter-bar" style="margin-bottom:12px">
         <n-select v-model:value="filters.education_level" :options="levelOptions" aria-label="学段" style="width:120px" @update:value="loadSubjects" />
@@ -68,7 +79,7 @@
       <div class="muted">
         内置 176 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
         快捷键：Q/P 抢答、数字 1–8 或字母 A–H 选项、Esc 暂停（暂停会遮住题目，切出页面也会自动暂停）。
-        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK。
+        点「复制挑战链接」会生成一条 8 位短码短链（24 小时内有效，链接只带挑战码、不含题目与答案），好友打开后与你同题 PK；旧版长链接仍可正常打开。
       </div>
     </n-card>
 
@@ -216,6 +227,8 @@ const pkBoard = ref([])
 const pkRange = ref('all')
 const challengeToken = ref('')
 const challengeResult = ref('')
+const challengeExpiresAt = ref('')
+const shareLink = ref('')
 const challengeStats = reactive({ attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
 const stats = reactive({ games: 0, wins: 0, draws: 0, losses: 0, best_score: 0, avg_score: 0, sprint_best: 0, recent: [] })
 const achievements = reactive({ items: [], earned: 0, total: 0 })
@@ -342,8 +355,17 @@ async function copyChallenge() {
     window.$message.error('复制失败，请手动复制地址栏内容')
     return
   }
+  shareLink.value = link
   challengeInfo.value = questionCount ? `已复制 · ${questionCount} 题 · 挑战分 ${score}` : `已复制 · 题库同题 · 挑战分 ${score}`
-  window.$message.success('挑战链接已复制，发给好友即可同题 PK')
+  window.$message.success(`短链已复制（${link.length} 字符），发给好友即可同题 PK`)
+}
+
+async function copyShareLink() {
+  if (!shareLink.value)
+    return
+  const ok = await copyText(shareLink.value)
+  if (ok)
+    window.$message.success('短链已复制')
 }
 
 async function loadStats() {
@@ -519,6 +541,7 @@ onMounted(async () => {
       pendingChallenge.value = data
       mode.value = 'challenge'
       challengeToken.value = shortToken
+      challengeExpiresAt.value = String(res.data?.expires_at || '')
       Object.assign(challengeStats, res.data?.stats || { attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
       challengeResult.value = ''
       challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
@@ -535,6 +558,7 @@ onMounted(async () => {
         throw new Error('empty')
       pendingChallenge.value = data
       mode.value = 'challenge'
+      challengeExpiresAt.value = ''
       challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
     }
     catch {
@@ -569,6 +593,29 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   margin-top: 10px;
   color: var(--app-text-3);
   font-size: 12px;
+}
+.share-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px dashed var(--n-border-color);
+  border-radius: 10px;
+  background: var(--app-fill-soft, rgba(127, 127, 127, 0.06));
+  font-size: 12px;
+}
+.share-label {
+  color: var(--app-text-3);
+}
+.share-link {
+  flex: 1;
+  min-width: 200px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: rgb(var(--primary-color, 49, 108, 114));
+  user-select: all;
 }
 .stat-box {
   display: flex;

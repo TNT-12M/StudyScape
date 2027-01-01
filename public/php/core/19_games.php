@@ -121,6 +121,25 @@ _runOnce($db, 49, '化学小岛：错题本云端同步', function () use ($db) 
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_wrong_user ON game_island_wrong_book(user_id, updated_at DESC)');
 });
 
+_runOnce($db, 52, '化学小岛：星尘建设与站点产出', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_state (
+        user_id INTEGER PRIMARY KEY,
+        dust INTEGER NOT NULL DEFAULT 0,
+        base_level INTEGER NOT NULL DEFAULT 1,
+        last_gift_date TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_buildings (
+        user_id INTEGER NOT NULL,
+        node_key TEXT NOT NULL,
+        level INTEGER NOT NULL DEFAULT 0,
+        last_harvest_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, node_key)
+    )");
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
@@ -138,6 +157,116 @@ function gameIslandNodeByKey(string $key): ?array {
         if ($node['key'] === $key) return $node;
     }
     return null;
+}
+
+// ===================== 化学小岛 · 星尘与岛屿建设 =====================
+// 站点每小时星尘产出（Lv1..Lv3）；建成 Lv1 免费（首次通关该站任意一关自动建成），Lv2/Lv3 用星尘升级
+function gameIslandBuildRates(): array { return [1 => 2, 2 => 5, 3 => 10]; }
+// 升到该等级所需星尘
+function gameIslandBuildCosts(): array { return [2 => 30, 3 => 60]; }
+// 研究基地 Lv2..Lv5 升级所需星尘
+function gameIslandBaseCosts(): array { return [2 => 40, 3 => 80, 4 => 150, 5 => 260]; }
+function gameIslandBaseMaxLevel(): int { return 5; }
+function gameIslandFirstClearDust(): int { return 10; }
+function gameIslandCheckinDust(): int { return 5; }
+function gameIslandDailyDust(): int { return 15; }
+
+// 确保状态行存在；老用户首次进入按历史已通关关卡数一次性补发星尘（每关 10，与首通奖励同额），新用户为 0
+function gameIslandStateEnsure($db, int $uid): void {
+    $exists = dbFetchOne($db, 'SELECT 1 AS x FROM game_island_state WHERE user_id=?', [$uid]);
+    if ($exists) return;
+    $cleared = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared'", [$uid])['c'] ?? 0);
+    dbQuery($db, 'INSERT OR IGNORE INTO game_island_state(user_id, dust, base_level) VALUES(?, ?, 1)', [$uid, $cleared * gameIslandFirstClearDust()]);
+}
+
+// 老用户已通关的站点在首次进入时自动建成 Lv1（新通关由 save_progress 当场建成）
+function gameIslandSyncBuildings($db, int $uid): void {
+    $rows = dbFetchAll($db, "SELECT DISTINCT node_key FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared'", [$uid]);
+    foreach ($rows as $r) {
+        $key = (string)$r['node_key'];
+        if (!gameIslandNodeByKey($key)) continue;
+        $has = dbFetchOne($db, 'SELECT 1 AS x FROM game_island_buildings WHERE user_id=? AND node_key=?', [$uid, $key]);
+        if ($has) continue;
+        dbQuery($db, 'INSERT OR IGNORE INTO game_island_buildings(user_id, node_key, level, last_harvest_at) VALUES(?, ?, 1, CURRENT_TIMESTAMP)', [$uid, $key]);
+    }
+}
+
+function gameIslandAddDust($db, int $uid, int $amount): int {
+    gameIslandStateEnsure($db, $uid);
+    if ($amount > 0) {
+        dbQuery($db, 'UPDATE game_island_state SET dust=dust+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$amount, $uid]);
+    }
+    return (int)(dbFetchOne($db, 'SELECT dust FROM game_island_state WHERE user_id=?', [$uid])['dust'] ?? 0);
+}
+
+// 站点当前可收取星尘：距上次收取的时长 × 每小时产出 × 基地加成，最多累计 24 小时产量
+function gameIslandPendingDust(int $rate, int $bonusPct, ?string $lastHarvestUtc): int {
+    if ($rate <= 0) return 0;
+    $last = $lastHarvestUtc ? strtotime($lastHarvestUtc . ' UTC') : false;
+    if ($last === false) return 0;
+    $elapsed = max(0, time() - $last);
+    $raw = (int)floor($elapsed * $rate / 3600);
+    $out = (int)floor($raw * (100 + $bonusPct) / 100);
+    $cap = (int)floor($rate * 24 * (100 + $bonusPct) / 100);
+    return max(0, min($cap, $out));
+}
+
+// 小岛建设状态（随 bootstrap 一起下发，也用于各操作后的回包）
+function gameIslandBuildState($db, int $uid): array {
+    gameIslandStateEnsure($db, $uid);
+    gameIslandSyncBuildings($db, $uid);
+    $state = dbFetchOne($db, 'SELECT dust, base_level, last_gift_date FROM game_island_state WHERE user_id=?', [$uid]) ?: [];
+    $dust = (int)($state['dust'] ?? 0);
+    $baseLevel = max(1, min(gameIslandBaseMaxLevel(), (int)($state['base_level'] ?? 1)));
+    // 研究基地每升一级，所有站点星尘产出 +10%
+    $bonusPct = ($baseLevel - 1) * 10;
+    $rates = gameIslandBuildRates();
+    $costs = gameIslandBuildCosts();
+    $baseCosts = gameIslandBaseCosts();
+    $rows = dbFetchAll($db, 'SELECT node_key, level, last_harvest_at FROM game_island_buildings WHERE user_id=?', [$uid]);
+    $byKey = [];
+    foreach ($rows as $r) $byKey[(string)$r['node_key']] = $r;
+    $buildings = [];
+    foreach (gameIslandNodes() as $node) {
+        $key = $node['key'];
+        $row = $byKey[$key] ?? null;
+        $level = $row ? max(0, min(3, (int)$row['level'])) : 0;
+        $rate = (int)($rates[$level] ?? 0);
+        $cap = (int)floor($rate * 24 * (100 + $bonusPct) / 100);
+        $pending = $level > 0 ? gameIslandPendingDust($rate, $bonusPct, $row['last_harvest_at'] ?? null) : 0;
+        $buildings[$key] = [
+            'level' => $level,
+            'rate' => $rate,
+            'cap' => $cap,
+            'pending' => $pending,
+            'next_cost' => $level > 0 && isset($costs[$level + 1]) ? $costs[$level + 1] : null,
+            'built' => $level > 0,
+        ];
+    }
+    return [
+        'dust' => $dust,
+        'base_level' => $baseLevel,
+        'base_max_level' => gameIslandBaseMaxLevel(),
+        'base_next_cost' => $baseCosts[$baseLevel + 1] ?? null,
+        'bonus_percent' => $bonusPct,
+        'gift_available' => ($state['last_gift_date'] ?? '') !== platformChinaDate(),
+        'gift_min' => 6,
+        'gift_max' => 12,
+        'buildings' => $buildings,
+        'total_level' => $baseLevel + array_sum(array_map(static fn($b) => $b['level'], $buildings)),
+    ];
+}
+
+// PK 好友挑战短码：8 位 base62（去掉易混的 0/O/1/I/l），旧 24 位十六进制 token 继续可用
+function gamePkShortToken(): string {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    $max = strlen($alphabet) - 1;
+    $out = '';
+    for ($i = 0; $i < 8; $i++) $out .= $alphabet[random_int(0, $max)];
+    return $out;
+}
+function gamePkChallengeTokenValid(string $token): bool {
+    return (bool)preg_match('/^(?:[A-Za-z0-9]{8}|[a-f0-9]{24})$/', $token);
 }
 
 // 关卡星级：60 分 1 星，80 分 2 星，100 分 3 星

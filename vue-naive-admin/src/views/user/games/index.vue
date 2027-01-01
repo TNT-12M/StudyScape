@@ -8,7 +8,7 @@
           </div>
           <div class="hub-hero-body">
             <h2>学习小游戏</h2>
-            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 176 道题随时开打，化学小岛 18 关边闯边记。</p>
+            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 176 道题随时开打，化学小岛 18 关边闯边记、还能收集星尘建设自己的小岛。</p>
             <n-space class="hub-quick" wrap>
               <n-button size="small" type="primary" @click="$router.push('/app/games/chemistry-island?daily=1')">
                 ⚡ 今日岛主试炼
@@ -36,7 +36,7 @@
             </div>
             <h3>做题 PK 擂台赛</h3>
             <p class="muted">
-              176 道九大学科精选题，支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
+              176 道九大学科精选题，支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；8 位短码挑战链接一复制就能发给好友，排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
             </p>
             <n-space align="center" justify="space-between" wrap>
               <n-tag size="small" type="info">
@@ -61,7 +61,7 @@
             </div>
             <h3>化学小岛</h3>
             <p class="muted">
-              六站 18 关共 184 道递进题，另有每日岛主试炼、闯关道具、知识速览、打卡日历与全站榜单。
+              六站 18 关共 184 道递进题，通关得星尘、建成站点并升级研究基地，收集 18 枚元素图鉴；另有每日岛主试炼、闯关道具、每日漂流瓶、打卡日历与全站榜单。
             </p>
             <n-space align="center" justify="space-between" wrap>
               <n-space align="center" size="small" wrap>
@@ -131,8 +131,8 @@ function goRecommend() {
 
 const highlights = computed(() => [
   { icon: '⚔️', title: '四种对战模式', text: '双人同屏抢答、人机对战、好友挑战与 60 秒限时冲刺，每 5 回合触发双倍得分。' },
-  { icon: '🔗', title: '好友挑战', text: '复制挑战链接（24 小时内有效），好友打开即与你同题 PK，还能看到挑战人数与名次。' },
-  { icon: '🏝️', title: '每日岛主试炼', text: '每天一套固定跨站 5 题，达标 60 分可得积分并累计连胜，试炼榜按连胜排名。' },
+  { icon: '🔗', title: '好友挑战短链接', text: '挑战内容存在服务端，链接只带 8 位短码（24 小时内有效），不含题目与答案；好友打开即与你同题 PK，还能看到挑战人数与名次。' },
+  { icon: '🏝️', title: '小岛建设与每日试炼', text: '通关与打卡得星尘：自动建成站点、用星尘升级建筑与研究基地，挂机产出星尘、每天还能捡一次漂流瓶。每天一套固定跨站 5 题，达标 60 分累计连胜。' },
   {
     icon: '📕',
     title: '错题重练',
