@@ -17,7 +17,7 @@
         :key="item.id"
         :ref="el => setLabelRef(el, idx)"
         class="s3d-label"
-        :class="{ selected: item.key === selectedKey, dim: item.kind === 'site' && !item.node.unlocked, base: item.kind === 'base', gift: item.kind === 'gift' }"
+        :class="{ selected: item.key === selectedKey, dim: item.kind === 'site' && !item.node.unlocked, base: item.kind === 'base', gift: item.kind === 'gift', boss: item.kind === 'boss' }"
       >
         <template v-if="item.kind === 'site'">
           <span class="sl-name">{{ item.node.unlocked ? '' : '🔒 ' }}{{ item.node.name }}</span>
@@ -27,6 +27,9 @@
         </template>
         <template v-else-if="item.kind === 'base'">
           <span class="sl-name">🏛️ 研究基地 Lv.{{ baseLevel }}</span>
+        </template>
+        <template v-else-if="item.kind === 'boss'">
+          <span class="sl-name">🐉 {{ bossName || '元素领主' }} · 讨伐</span>
         </template>
         <template v-else>
           <span class="sl-name">🍾 漂流瓶 · 可领取</span>
@@ -73,6 +76,10 @@
         <span class="q-icon">🍾</span>
         <span class="q-name">领漂流瓶</span>
       </button>
+      <button v-if="bossAvailable" type="button" class="q-btn q-boss" :aria-label="`讨伐今日元素领主${bossName ? `：${bossName}` : ''}`" @click="emit('boss')">
+        <span class="q-icon">🐉</span>
+        <span class="q-name">领主</span>
+      </button>
     </div>
 
     <div v-if="loading" class="scene3d-loading" aria-live="polite">
@@ -91,8 +98,11 @@ const props = defineProps({
   selectedKey: { type: String, default: '' },
   giftAvailable: { type: Boolean, default: false },
   night: { type: Boolean, default: false },
+  bossAvailable: { type: Boolean, default: false },
+  bossColor: { type: String, default: '#22d3ee' },
+  bossName: { type: String, default: '' },
 })
-const emit = defineEmits(['select', 'gift', 'base', 'fallback'])
+const emit = defineEmits(['select', 'gift', 'base', 'boss', 'fallback'])
 
 const hostRef = ref(null)
 const loading = ref(true)
@@ -105,6 +115,8 @@ const labelItems = computed(() => {
   out.push({ id: 'base', key: '__base__', kind: 'base' })
   if (props.giftAvailable)
     out.push({ id: 'gift', key: '__gift__', kind: 'gift' })
+  if (props.bossAvailable)
+    out.push({ id: 'boss', key: '__boss__', kind: 'boss' })
   return out
 })
 const labelRefs = []
@@ -285,6 +297,9 @@ function onPointerUp(e) {
     else if (hit.key === 'base') {
       emit('base')
     }
+    else if (hit.key === 'boss') {
+      emit('boss')
+    }
   }
 }
 function onPointerMove(e) {
@@ -340,6 +355,9 @@ watch(() => props.selectedKey, (key) => {
 watch(() => props.giftAvailable, () => {
   buildGiftBottle()
   updateSelectionRing(props.selectedKey)
+})
+watch(() => [props.bossAvailable, props.bossColor, props.bossName].join('|'), () => {
+  buildBossPortal()
 })
 watch(
   () => JSON.stringify([props.buildings, props.baseLevel, props.nodes.map(n => `${n.key}:${n.unlocked}:${n.stars}`).join(',')]),
@@ -1337,6 +1355,8 @@ function buildResearchBase(site, level) {
 let contentRoot = null
 let staticEnvRoot = null
 let giftGroup = null
+let bossGroup = null
+const bossUpdaters = []
 
 function buildEnvironment() {
   staticEnvRoot = new T.Group()
@@ -1796,6 +1816,9 @@ function buildEnvironment() {
 
 function buildGiftBottle() {
   giftUpdaters.length = 0
+  // three 为动态 import：数据先于 3D 引擎就绪时跳过，init3D -> rebuildIslandContent 会按最新 props 重建
+  if (!scene || !T)
+    return
   if (giftGroup) {
     scene.remove(giftGroup)
     giftGroup.traverse((o) => {
@@ -1841,6 +1864,91 @@ function buildGiftBottle() {
     giftGroup.position.y = Math.sin(t * 1.6) * 0.35
     giftGroup.rotation.z = Math.sin(t * 1.1) * 0.15
     halo.rotation.z = t * 0.6
+  })
+}
+
+/* 今日元素领主：海面深渊漩涡 + 悬浮领主水晶（可点击讨伐；击败后自动隐藏） */
+function buildBossPortal() {
+  bossUpdaters.length = 0
+  // 子组件（元素领主面板）可能早于 three 动态加载完成就上报状态：此时 scene/T 尚未就绪，等 init3D 内 rebuild 时再建
+  if (!scene || !T)
+    return
+  if (bossGroup) {
+    scene.remove(bossGroup)
+    bossGroup.traverse((o) => {
+      if (o.isMesh) {
+        if (o.geometry)
+          o.geometry.dispose()
+        if (o.material && o.material.dispose)
+          o.material.dispose()
+      }
+    })
+    bossGroup = null
+  }
+  const anchorKey = '__boss__'
+  delete labelAnchors[anchorKey]
+  if (!props.bossAvailable)
+    return
+  let colorHex = 0x22d3ee
+  try {
+    const c = new T.Color()
+    c.setStyle(props.bossColor || '#22d3ee')
+    colorHex = c.getHex()
+  }
+  catch {
+    colorHex = 0x22d3ee
+  }
+  const bx = 43
+  const bz = 33
+  bossGroup = new T.Group()
+  bossGroup.position.set(bx, 0.25, bz)
+  bossGroup.userData.dynamic = true
+  bossGroup.userData.action = 'boss'
+  // 深渊底盘
+  put(bossGroup, cyl(7.4, 6.6, 0.6, 32), new T.MeshStandardMaterial({ color: 0x0b1d36, roughness: 0.5, metalness: 0.25 }), 0, 0.15, 0)
+  // 旋转漩涡光环
+  const ringMat = new T.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.4 })
+  const ring1 = new T.Mesh(torus(6.3, 0.24, 8, 48), ringMat)
+  ring1.rotation.x = Math.PI / 2
+  ring1.position.y = 0.55
+  bossGroup.add(ring1)
+  const ring2 = new T.Mesh(torus(4.2, 0.18, 8, 40), new T.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.55 }))
+  ring2.rotation.x = Math.PI / 2
+  ring2.position.y = 0.82
+  bossGroup.add(ring2)
+  // 悬浮领主水晶
+  const crystal = new T.Mesh(new T.OctahedronGeometry(2.1, 0), new T.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.8, roughness: 0.15, metalness: 0.3 }))
+  crystal.position.y = 5.2
+  crystal.scale.set(1, 1.5, 1)
+  crystal.castShadow = true
+  bossGroup.add(crystal)
+  // 三颗环绕元素卫星
+  const satellites = []
+  for (let i = 0; i < 3; i++) {
+    const s = new T.Mesh(sph(0.42, 10, 8), new T.MeshBasicMaterial({ color: colorHex }))
+    bossGroup.add(s)
+    satellites.push(s)
+  }
+  // 光柱提示
+  const beam = new T.Mesh(new T.CylinderGeometry(1.4, 2.8, 14, 20, 1, true), new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }))
+  beam.position.y = 7
+  bossGroup.add(beam)
+  scene.add(bossGroup)
+  clickable.push(bossGroup)
+  labelAnchors[anchorKey] = new T.Vector3(bx, 10.4, bz)
+  labelAnchors[anchorKey].userDataGroundY = 0.3
+  bossUpdaters.push((t) => {
+    if (!bossGroup)
+      return
+    crystal.rotation.y = t * 1.1
+    crystal.position.y = 5.2 + Math.sin(t * 1.8) * 0.45
+    ring1.rotation.z = t * 0.5
+    ring2.rotation.z = -t * 0.8
+    satellites.forEach((s, i) => {
+      const a = t * 1.4 + (i * Math.PI * 2) / 3
+      s.position.set(Math.cos(a) * 4.6, 3.2 + Math.sin(t * 2 + i) * 0.5, Math.sin(a) * 2.2)
+    })
+    ringMat.emissiveIntensity = 0.65 + Math.sin(t * 3) * 0.3
   })
 }
 
@@ -1912,10 +2020,12 @@ function rebuildIslandContent() {
 
   // 清理不在当前 labelItems 里的标签引用位置
   delete labelAnchors.__gift__
-  const others = clickable.filter(o => o !== giftGroup)
+  delete labelAnchors.__boss__
+  const others = clickable.filter(o => o !== giftGroup && o !== bossGroup)
   clickable.length = 0
   clickable.push(...others)
   buildGiftBottle()
+  buildBossPortal()
 
   updateSelectionRing(props.selectedKey)
 }
@@ -2062,6 +2172,7 @@ async function init3D() {
 
       for (const fn of dynamicUpdaters) fn(t, dt, nightFactor)
       for (const fn of giftUpdaters) fn(t, dt, nightFactor)
+      for (const fn of bossUpdaters) fn(t, dt, nightFactor)
 
       // 选中环脉动
       if (selectionRing && selectionRing.visible) {
@@ -2094,7 +2205,7 @@ async function init3D() {
         const el = labelRefs[idx]
         if (!el)
           return
-        const key = item.kind === 'site' ? item.node.key : item.kind === 'base' ? '__base__' : '__gift__'
+        const key = item.kind === 'site' ? item.node.key : item.kind === 'base' ? '__base__' : item.kind === 'boss' ? '__boss__' : '__gift__'
         const anchor = labelAnchors[key]
         if (!anchor) {
           el.style.display = 'none'
@@ -2252,6 +2363,11 @@ onBeforeUnmount(() => {
   background: rgba(176, 112, 14, 0.9);
   font-weight: 700;
 }
+.s3d-label.boss {
+  background: rgba(88, 28, 135, 0.92);
+  font-weight: 700;
+  color: #f5f3ff;
+}
 .sl-top {
   display: flex;
   gap: 6px;
@@ -2343,6 +2459,11 @@ onBeforeUnmount(() => {
 .q-btn.q-gift {
   background: rgba(214, 146, 30, 0.3);
   border-color: #f5c542;
+}
+.q-btn.q-boss {
+  background: rgba(126, 34, 206, 0.42);
+  border-color: #c084fc;
+  color: #f5f3ff;
 }
 .scene3d-loading {
   position: absolute;

@@ -140,6 +140,108 @@ _runOnce($db, 52, '化学小岛：星尘建设与站点产出', function () use 
     )");
 });
 
+_runOnce($db, 53, '化学小岛 3.0：关卡星级列与服务端权威战局表', function () use ($db) {
+    // 1) game_progress 增加 stars（每关 0..3 星），并按历史 best_score 回填
+    $cols = [];
+    $res = $db->query('PRAGMA table_info(game_progress)');
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $cols[] = (string)$row['name'];
+    }
+    if (!in_array('stars', $cols, true)) {
+        $db->exec('ALTER TABLE game_progress ADD COLUMN stars INTEGER NOT NULL DEFAULT 0');
+    }
+    $db->exec("UPDATE game_progress SET stars = CASE WHEN best_score>=100 THEN 3 WHEN best_score>=80 THEN 2 WHEN best_score>=60 THEN 1 ELSE 0 END WHERE game_key='island' AND status='cleared' AND stars=0");
+
+    // 2) 小岛专属战局表：题目/答案/作答/爱心/道具次数/连击/伤害全在服务端记录（不复用 PK 会话表）
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_runs (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'level',
+        node_key TEXT NOT NULL DEFAULT '',
+        level INTEGER NOT NULL DEFAULT 0,
+        boss_id TEXT NOT NULL DEFAULT '',
+        questions TEXT NOT NULL,
+        meta TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'playing',
+        result TEXT,
+        expires_at DATETIME NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_runs_user ON game_island_runs(user_id, status)');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_runs_expires ON game_island_runs(expires_at)');
+});
+
+_runOnce($db, 54, '化学小岛 3.0：元素卡牌/炼金工坊/每日领主/好友互访', function () use ($db) {
+    // game_island_state 增列（幂等检查 PRAGMA）
+    $cols = [];
+    $res = $db->query('PRAGMA table_info(game_island_state)');
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $cols[] = (string)$row['name'];
+    }
+    $add = [
+        'essence' => 'INTEGER NOT NULL DEFAULT 0',
+        'pity' => 'INTEGER NOT NULL DEFAULT 0',
+        'free_pull_date' => 'TEXT',
+        'squad' => "TEXT NOT NULL DEFAULT '[]'",
+        'boss_kills' => 'INTEGER NOT NULL DEFAULT 0',
+    ];
+    foreach ($add as $col => $def) {
+        if (!in_array($col, $cols, true)) $db->exec("ALTER TABLE game_island_state ADD COLUMN {$col} {$def}");
+    }
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_cards (
+        user_id INTEGER NOT NULL,
+        element_no INTEGER NOT NULL,
+        level INTEGER NOT NULL DEFAULT 1,
+        copies INTEGER NOT NULL DEFAULT 1,
+        unlocked_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, element_no)
+    )");
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_alchemy (
+        user_id INTEGER NOT NULL,
+        pair_key TEXT NOT NULL,
+        product_id TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, pair_key)
+    )");
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_alchemy_hints (
+        user_id INTEGER NOT NULL,
+        pair_key TEXT NOT NULL,
+        hint_text TEXT NOT NULL DEFAULT '',
+        a_id TEXT NOT NULL DEFAULT '',
+        b_id TEXT NOT NULL DEFAULT '',
+        product_id TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, pair_key)
+    )");
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_boss_daily (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        boss_date TEXT NOT NULL,
+        boss_id TEXT NOT NULL,
+        hp_left INTEGER NOT NULL,
+        max_hp INTEGER NOT NULL,
+        best_damage INTEGER NOT NULL DEFAULT 0,
+        total_damage INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        cleared INTEGER NOT NULL DEFAULT 0,
+        reward_claimed INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, boss_date)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_boss_date ON game_island_boss_daily(boss_date, cleared, hp_left, best_damage)');
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_visits (
+        user_id INTEGER NOT NULL,
+        target_id INTEGER NOT NULL,
+        visit_date TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, target_id, visit_date)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_visits_target ON game_island_visits(target_id, visit_date)');
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
@@ -170,6 +272,13 @@ function gameIslandBaseMaxLevel(): int { return 5; }
 function gameIslandFirstClearDust(): int { return 10; }
 function gameIslandCheckinDust(): int { return 5; }
 function gameIslandDailyDust(): int { return 15; }
+// 关卡星级：60 分 1 星，80 分 2 星，100 分 3 星
+function gameIslandStarsForScore(int $score): int {
+    if ($score >= 100) return 3;
+    if ($score >= 80) return 2;
+    if ($score >= 60) return 1;
+    return 0;
+}
 
 // 确保状态行存在；老用户首次进入按历史已通关关卡数一次性补发星尘（每关 10，与首通奖励同额），新用户为 0
 function gameIslandStateEnsure($db, int $uid): void {
@@ -218,8 +327,10 @@ function gameIslandBuildState($db, int $uid): array {
     $state = dbFetchOne($db, 'SELECT dust, base_level, last_gift_date FROM game_island_state WHERE user_id=?', [$uid]) ?: [];
     $dust = (int)($state['dust'] ?? 0);
     $baseLevel = max(1, min(gameIslandBaseMaxLevel(), (int)($state['base_level'] ?? 1)));
-    // 研究基地每升一级，所有站点星尘产出 +10%
-    $bonusPct = ($baseLevel - 1) * 10;
+    // 研究基地每升一级，所有站点星尘产出 +10%；元素战队与炼金祝福的「星尘收益」也计入产出加成
+    $baseBonusPct = ($baseLevel - 1) * 10;
+    $dustBonusPct = function_exists('gameIslandDustBonusPercent') ? gameIslandDustBonusPercent($db, $uid) : 0;
+    $bonusPct = $baseBonusPct + $dustBonusPct;
     $rates = gameIslandBuildRates();
     $costs = gameIslandBuildCosts();
     $baseCosts = gameIslandBaseCosts();
@@ -249,6 +360,8 @@ function gameIslandBuildState($db, int $uid): array {
         'base_max_level' => gameIslandBaseMaxLevel(),
         'base_next_cost' => $baseCosts[$baseLevel + 1] ?? null,
         'bonus_percent' => $bonusPct,
+        'base_bonus_percent' => $baseBonusPct,
+        'dust_bonus_percent' => $dustBonusPct,
         'gift_available' => ($state['last_gift_date'] ?? '') !== platformChinaDate(),
         'gift_min' => 6,
         'gift_max' => 12,
@@ -474,6 +587,13 @@ function gameIslandAchievements($db, int $uid): array {
     $perNode = dbFetchAll($db, "SELECT node_key, COUNT(*) AS c FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared' GROUP BY node_key", [$uid]);
     $threeStarNodes = 0;
     foreach ($perNode as $row) { if ((int)$row['c'] >= 3) $threeStarNodes++; }
+    $cardsOwned = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_island_cards WHERE user_id=?', [$uid])['c'] ?? 0);
+    $alchemyFound = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_island_alchemy WHERE user_id=?', [$uid])['c'] ?? 0);
+    $stateRow = dbFetchOne($db, 'SELECT squad, boss_kills FROM game_island_state WHERE user_id=?', [$uid]) ?: [];
+    $squad = json_decode((string)($stateRow['squad'] ?? '[]'), true);
+    $squadCount = is_array($squad) ? count($squad) : 0;
+    $bossKills = (int)($stateRow['boss_kills'] ?? 0);
+    $threeStarLevels = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared' AND stars>=3", [$uid])['c'] ?? 0);
     $defs = [
         ['key' => 'first_step',  'name' => '登岛第一步', 'desc' => '通关任意 1 关',      'icon' => '🌱', 'done' => $agg['cleared'] >= 1],
         ['key' => 'three_star',  'name' => '三星旅人',   'desc' => '任意一站 3 关全通',  'icon' => '⭐', 'done' => $threeStarNodes >= 1],
@@ -482,6 +602,12 @@ function gameIslandAchievements($db, int $uid): array {
         ['key' => 'streak3',     'name' => '三日不断更', 'desc' => '连续打卡 3 天',      'icon' => '🔥', 'done' => $streak >= 3],
         ['key' => 'streak7',     'name' => '七日守岛人', 'desc' => '连续打卡 7 天',      'icon' => '💎', 'done' => $streak >= 7],
         ['key' => 'score240',    'name' => '高分探索者', 'desc' => '小岛积分 ≥ 240',     'icon' => '🚀', 'done' => $agg['score'] >= 240],
+        ['key' => 'three_star_levels', 'name' => '三星收藏家', 'desc' => '任意 3 个关卡拿到 3 星', 'icon' => '🌟', 'done' => $threeStarLevels >= 3],
+        ['key' => 'cards8',      'name' => '元素收藏家', 'desc' => '收集 8 张不同元素卡',   'icon' => '🃏', 'done' => $cardsOwned >= 8],
+        ['key' => 'squad_full',  'name' => '战队集结',   'desc' => '编队 3 张元素卡出战',   'icon' => '🛡️', 'done' => $squadCount >= 3],
+        ['key' => 'alchemy5',    'name' => '炼金学徒',   'desc' => '发现 5 条炼金配方',     'icon' => '⚗️', 'done' => $alchemyFound >= 5],
+        ['key' => 'alchemy15',   'name' => '炼金大师',   'desc' => '发现 15 条炼金配方',    'icon' => '🧫', 'done' => $alchemyFound >= 15],
+        ['key' => 'boss_slayer', 'name' => '屠龙勇士',   'desc' => '讨伐 1 次元素领主',     'icon' => '🐉', 'done' => $bossKills >= 1],
     ];
     $earned = 0;
     foreach ($defs as $d) { if ($d['done']) $earned++; }

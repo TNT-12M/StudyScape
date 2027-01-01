@@ -7,9 +7,13 @@
     :selected-key="selectedKey"
     :gift-available="giftAvailable"
     :night="night"
+    :boss-available="bossAvailable"
+    :boss-color="bossColor"
+    :boss-name="bossName"
     @select="v => emit('select', v)"
     @gift="emit('gift')"
     @base="emit('base')"
+    @boss="emit('boss')"
     @fallback="fallback = true"
   />
   <IslandSceneSvg
@@ -20,9 +24,13 @@
     :selected-key="selectedKey"
     :gift-available="giftAvailable"
     :night="night"
+    :boss-available="bossAvailable"
+    :boss-color="bossColor"
+    :boss-name="bossName"
     @select="v => emit('select', v)"
     @gift="emit('gift')"
     @base="emit('base')"
+    @boss="emit('boss')"
   />
 </template>
 
@@ -38,8 +46,11 @@ const props = defineProps({
   selectedKey: { type: String, default: '' },
   giftAvailable: { type: Boolean, default: false },
   night: { type: Boolean, default: false },
+  bossAvailable: { type: Boolean, default: false },
+  bossColor: { type: String, default: '#22d3ee' },
+  bossName: { type: String, default: '' },
   forceSvg: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select', 'gift', 'base'])
+const emit = defineEmits(['select', 'gift', 'base', 'boss'])
 const fallback = ref(props.forceSvg)
 </script>

@@ -317,6 +317,28 @@
       </g>
 
       <!-- 飞鸟 -->
+      <!-- 今日元素领主漩涡（可点击讨伐） -->
+      <g
+        v-if="bossAvailable"
+        class="boss-portal"
+        transform="translate(668 452)"
+        role="button"
+        tabindex="0"
+        :aria-label="`今日元素领主 ${bossName || '元素领主'}，点击讨伐`"
+        @click="emit('boss')"
+        @keydown="onKey($event, { emitBoss: true })"
+      >
+        <ellipse cx="0" cy="0" rx="58" ry="24" fill="#05203a" opacity="0.55" />
+        <ellipse cx="0" cy="0" rx="46" ry="18" fill="none" :stroke="bossColor" stroke-width="5" stroke-dasharray="16 12" opacity="0.85" class="boss-ring" />
+        <ellipse cx="0" cy="0" rx="28" ry="11" fill="none" :stroke="bossColor" stroke-width="3.5" stroke-dasharray="9 8" opacity="0.9" class="boss-ring r2" />
+        <ellipse cx="0" cy="0" rx="13" ry="6" fill="#0b1d36" opacity="0.9" />
+        <circle cx="0" cy="-14" r="26" :fill="bossColor" opacity="0.18" />
+        <polygon points="0,-34 13,-14 0,4 -13,-14" :fill="bossColor" opacity="0.95" class="boss-crystal" />
+        <polygon points="0,-34 13,-14 0,-10" fill="#ffffff" opacity="0.42" />
+        <text x="0" y="32" text-anchor="middle" class="site-name boss-portal-label">
+          🐉 {{ bossName || '元素领主' }} · 讨伐
+        </text>
+      </g>
       <g aria-hidden="true" class="bird">
         <path d="M0 0 q6 -6 12 0 q6 -6 12 0" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
       </g>
@@ -338,8 +360,11 @@ const props = defineProps({
   selectedKey: { type: String, default: '' },
   giftAvailable: { type: Boolean, default: false },
   night: { type: Boolean, default: false },
+  bossAvailable: { type: Boolean, default: false },
+  bossColor: { type: String, default: '#22d3ee' },
+  bossName: { type: String, default: '' },
 })
-const emit = defineEmits(['select', 'gift', 'base'])
+const emit = defineEmits(['select', 'gift', 'base', 'boss'])
 
 // 六站坐标落在草地椭圆内（viewBox 800×560）
 const SITES = {
@@ -387,6 +412,8 @@ function onKey(event, node) {
     emit('base')
   else if (node && node.emitGift)
     emit('gift')
+  else if (node && node.emitBoss)
+    emit('boss')
 }
 </script>
 
@@ -409,9 +436,51 @@ function onKey(event, node) {
 }
 .site,
 .base-node,
-.bottle {
+.bottle,
+.boss-portal {
   cursor: pointer;
   outline: none;
+}
+.boss-portal {
+  transform-box: fill-box;
+}
+.boss-portal .boss-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bossRingSpin 7s linear infinite;
+}
+.boss-portal .boss-ring.r2 {
+  animation-duration: 4.5s;
+  animation-direction: reverse;
+}
+.boss-portal .boss-crystal {
+  animation: bossCrystalFloat 2.6s ease-in-out infinite alternate;
+}
+.boss-portal:focus-visible .boss-portal-label,
+.boss-portal:hover .boss-portal-label {
+  text-decoration: underline;
+}
+@keyframes bossRingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes bossCrystalFloat {
+  from {
+    transform: translateY(2px);
+  }
+  to {
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-portal .boss-ring,
+  .boss-portal .boss-crystal {
+    animation: none;
+  }
 }
 .site:focus-visible .site-name,
 .base-node:focus-visible .base-name,

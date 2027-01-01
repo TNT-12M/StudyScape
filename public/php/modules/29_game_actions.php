@@ -11,13 +11,18 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get', 'game_island_cards_bootstrap', 'game_island_alchemy_bootstrap', 'game_island_boss_bootstrap', 'game_island_boss_leaderboard', 'game_island_visit'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
 
 function gameAction($db, string $action): void {
     gameRequirePostForWrite($action);
+    // 化学小岛 3.0（元素祈愿/炼金工坊/领主讨伐/好友互访/权威结算）由独立模块分发，不进入下方既有 switch
+    if (function_exists('islandPlusActionHandles') && islandPlusActionHandles($action)) {
+        islandPlusAction($db, $action);
+        return;
+    }
     switch ($action) {
         case 'game_island_bootstrap': {
             if (!isLoggedIn()) jsonOut(false, '请先登录');
@@ -30,20 +35,29 @@ function gameAction($db, string $action): void {
             foreach (gameIslandNodes() as $node) {
                 $levels = [];
                 $stars = 0;
+                $starTotal = 0;
                 for ($l = 1; $l <= 3; $l++) {
                     $row = $map[$node['key']][$l] ?? null;
                     $cleared = $row && $row['status'] === 'cleared';
                     if ($cleared) $stars++;
+                    $lvStars = 0;
+                    if ($row) {
+                        $lvStars = (int)($row['stars'] ?? 0);
+                        if ($cleared && $lvStars <= 0) $lvStars = max(1, gameIslandStarsForScore((int)($row['best_score'] ?? 0)));
+                    }
+                    if (!$cleared) $lvStars = 0;
+                    $starTotal += $lvStars;
                     $levels[] = [
                         'level' => $l,
                         'status' => $row['status'] ?? '',
                         'best_score' => (int)($row['best_score'] ?? 0),
+                        'stars' => $lvStars,
                         'attempts' => (int)($row['attempts'] ?? 0),
                         'cleared_at' => $row ? platformUtcToChina($row['cleared_at'] ?? null) : null,
                     ];
                 }
                 $unlocked = $prevStars >= 1;
-                $nodes[] = array_merge($node, ['levels' => $levels, 'stars' => $stars, 'unlocked' => $unlocked]);
+                $nodes[] = array_merge($node, ['levels' => $levels, 'stars' => $stars, 'star_total' => $starTotal, 'unlocked' => $unlocked]);
                 $prevStars = $stars;
             }
             $today = platformChinaDate();
@@ -88,35 +102,68 @@ function gameAction($db, string $action): void {
         }
 
         case 'game_island_questions': {
-            // 小岛关卡从题库取题（服务端判题，不下发答案）。node 关键词按站点主题过滤。
+            // 小岛取题（服务端权威战局，不下发答案）：mode=level 关卡 / daily 每日试炼 / boss 元素领主
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             if (!siteRateAllowed('game_island_questions_' . $uid, 20, 60)) jsonOut(false, '取题过于频繁，请稍后再试');
-            $nodeKey = trim((string)platformReq('node', ''));
-            $level = max(1, min(3, platformReqInt('level', 1)));
-            $count = max(3, min(10, platformReqInt('count', 6)));
-            if (!gameIslandNodeByKey($nodeKey)) jsonOut(false, '站点不存在');
-            // 关卡越难取题难度越高：level1→难度≤2，level2→难度≥2，level3→难度≥3（题量不足时自动放宽）
-            $keyword = gameIslandNodeKeyword($nodeKey);
-            $pick = gameIslandPickQuestions($db, $keyword, $level, $count);
-            if (!$pick['items']) jsonOut(false, '题库暂时没有匹配的题目，稍后再试或使用本地题目');
+            $mode = trim((string)platformReq('mode', 'level'));
+            if (!in_array($mode, ['level', 'daily', 'boss'], true)) $mode = 'level';
+            $nodeKey = $mode === 'level' ? trim((string)platformReq('node', '')) : '';
+            $level = $mode === 'level' ? max(1, min(3, platformReqInt('level', 1))) : 1;
+            $count = max(3, min(10, platformReqInt('count', $mode === 'boss' ? 10 : 5)));
+            $bossId = '';
 
-            $token = bin2hex(random_bytes(24));
-            dbQuery($db, 'DELETE FROM game_pk_sessions WHERE expires_at<CURRENT_TIMESTAMP AND user_id=?', [$uid]);
-            dbQuery($db, "INSERT INTO game_pk_sessions(token,user_id,questions,expires_at) VALUES(?,?,?,datetime('now','+2 hours'))",
-                [$token, $uid, json_encode($pick['answers'], JSON_UNESCAPED_UNICODE)]);
-            jsonOut(true, '', ['session' => $token, 'items' => $pick['items'], 'count' => count($pick['items']), 'source' => $pick['source']]);
+            if ($mode === 'level') {
+                if (!gameIslandNodeByKey($nodeKey)) jsonOut(false, '站点不存在');
+                // 解锁校验：上一站至少通过 1 关（第一站默认解锁）
+                $nodeList = gameIslandNodes();
+                $nodeIndex = 0;
+                foreach ($nodeList as $i => $n) { if ($n['key'] === $nodeKey) { $nodeIndex = $i; break; } }
+                if ($nodeIndex > 0) {
+                    $prevKey = $nodeList[$nodeIndex - 1]['key'];
+                    $prevCleared = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM game_progress WHERE user_id=? AND game_key='island' AND node_key=? AND status='cleared'", [$uid, $prevKey])['c'] ?? 0);
+                    if ($prevCleared < 1) jsonOut(false, '请先完成上一站至少一个关卡');
+                }
+                // 关卡越难取题难度越高：level1→难度 1-2，level2→2-3，level3→3（题量不足自动放宽）
+                $pick = gameIslandPickQuestions($db, gameIslandNodeKeywords($nodeKey), $level, $count);
+                if (!$pick['items']) jsonOut(false, '题库暂时没有匹配的题目，稍后再试或使用本地题目');
+            }
+            elseif ($mode === 'daily') {
+                $pick = gameIslandPickDailyQuestions($db, $count, platformChinaDate());
+                if (!$pick['items']) jsonOut(false, '题库暂时没有可用的每日试炼题，请稍后再试');
+            }
+            else {
+                $boss = islandPlusTodayBoss(platformChinaDate());
+                $bossId = (string)$boss['id'];
+                $pick = gameIslandPickQuestions($db, [], [1, 2, 3], $count);
+                if (!$pick['items']) jsonOut(false, '题库暂时没有可用的领主挑战题，请稍后再试');
+                $today = platformChinaDate();
+                gameIslandBossEnsureDaily($db, $uid, $today, $boss);
+                dbQuery($db, 'UPDATE game_island_boss_daily SET attempts=attempts+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=?', [$uid, $today]);
+            }
+
+            $created = gameIslandRunCreate($db, $uid, $mode, $nodeKey, $level, $bossId, $pick);
+            jsonOut(true, '', [
+                'session' => $created['token'], 'run_token' => $created['token'], 'mode' => $mode,
+                'items' => $pick['items'], 'count' => count($pick['items']), 'source' => $pick['source'],
+                'state' => $created['state'],
+            ]);
             break;
         }
 
         case 'game_island_answer': {
-            // 小岛服务端判题：复用 PK 会话表，单次作答判定（小岛无补答，attempt 固定 0）
+            // 小岛服务端判题：优先走小岛专属战局表（记录爱心/连击/伤害，幂等回放）；旧 PK 会话 token 兼容保留
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             if (!siteRateAllowed('game_island_answer_' . $uid, 120, 60)) jsonOut(false, '作答过于频繁');
             $token = platformReq('session');
             $questionId = platformReqInt('question_id', -1);
             $picked = platformReqInt('answer', -1);
+            $runRow = function_exists('gameIslandRunRow') ? gameIslandRunRow($db, $uid, (string)$token) : null;
+            if ($runRow) {
+                $resp = gameIslandRunAnswer($db, $uid, $runRow, $questionId, $picked, platformReqInt('elapsed_ms', 0));
+                jsonOut(true, '', $resp);
+            }
             $session = dbFetchOne($db, 'SELECT questions,answered FROM game_pk_sessions WHERE token=? AND user_id=? AND expires_at>=CURRENT_TIMESTAMP', [$token, $uid]);
             if (!$session) jsonOut(false, '本局已过期，请重新开始');
             $questions = json_decode((string)$session['questions'], true) ?: [];
@@ -147,12 +194,19 @@ function gameAction($db, string $action): void {
 
         case 'game_island_power':
         case 'game_pk_power': {
-            // 题库题道具「排除两项」：答案不下发前端，由服务端按会话 + 题号确定性排除两个错误选项
+            // 小岛题库题道具：答案不下发前端，由服务端校验并扣减次数（排除两项/护心盾/换一题）；旧 PK 会话 token 兼容保留
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             if (!siteRateAllowed('game_power_' . $uid, 60, 60)) jsonOut(false, '操作过于频繁');
-            if (platformReq('power') !== 'eliminate') jsonOut(false, '不支持的道具');
-            [$ok, $msg, $data] = gameSessionEliminate($db, $uid, (string)platformReq('session'), platformReqInt('question_id', -1));
+            $power = (string)platformReq('power');
+            $token = (string)platformReq('session');
+            if ($action === 'game_island_power' && function_exists('gameIslandRunRow') && ($runRow = gameIslandRunRow($db, $uid, $token))) {
+                if (!in_array($power, ['eliminate', 'shield', 'swap'], true)) jsonOut(false, '不支持的道具');
+                $resp = gameIslandRunPower($db, $uid, $runRow, $power);
+                jsonOut(true, '', $resp);
+            }
+            if ($power !== 'eliminate') jsonOut(false, '不支持的道具');
+            [$ok, $msg, $data] = gameSessionEliminate($db, $uid, $token, platformReqInt('question_id', -1));
             jsonOut($ok, $msg, $data);
             break;
         }
@@ -261,16 +315,18 @@ function gameAction($db, string $action): void {
             } else {
                 $attemptInc = $status === 'cleared' ? 1 : 0;
             }
-            dbQuery($db, "INSERT INTO game_progress(user_id, game_key, node_key, level, status, score, best_score, attempts, cleared_at)
-                VALUES(?, 'island', ?, ?, ?, ?, ?, ?, ?)
+            $starsVal = $status === 'cleared' ? gameIslandStarsForScore($score) : 0;
+            dbQuery($db, "INSERT INTO game_progress(user_id, game_key, node_key, level, status, score, best_score, stars, attempts, cleared_at)
+                VALUES(?, 'island', ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, game_key, node_key, level) DO UPDATE SET
                     status=CASE WHEN excluded.status='cleared' THEN 'cleared' ELSE game_progress.status END,
                     score=excluded.score,
                     best_score=MAX(game_progress.best_score, excluded.best_score),
+                    stars=MAX(game_progress.stars, excluded.stars),
                     attempts=game_progress.attempts + ?,
                     cleared_at=COALESCE(game_progress.cleared_at, excluded.cleared_at),
                     updated_at=CURRENT_TIMESTAMP",
-                [$uid, $nodeKey, $level, $status, $score, $score, $attemptInc, $clearedAt, $attemptInc]);
+                [$uid, $nodeKey, $level, $status, $score, $score, $starsVal, $attemptInc, $clearedAt, $attemptInc]);
             if ($status === 'cleared') platformStatsBump('game_island_cleared');
             $row = dbFetchOne($db, "SELECT * FROM game_progress WHERE user_id=? AND game_key='island' AND node_key=? AND level=?", [$uid, $nodeKey, $level]);
             $row['cleared_at'] = platformUtcToChina($row['cleared_at'] ?? null);
@@ -284,7 +340,7 @@ function gameAction($db, string $action): void {
                     dbQuery($db, 'INSERT OR IGNORE INTO game_island_buildings(user_id, node_key, level, last_harvest_at) VALUES(?, ?, 1, CURRENT_TIMESTAMP)', [$uid, $nodeKey]);
                     $siteBuilt = true;
                 }
-                $dustAwarded = gameIslandFirstClearDust();
+                $dustAwarded = gameIslandBonusDust(gameIslandFirstClearDust(), gameIslandDustBonusPercent($db, $uid));
                 gameIslandAddDust($db, $uid, $dustAwarded);
             }
             jsonOut(true, $status === 'cleared' ? '关卡通过' : '进度已保存', [
@@ -321,7 +377,7 @@ function gameAction($db, string $action): void {
                 }
             }
             platformStatsBump('game_island_checkin');
-            $dustAwarded = gameIslandCheckinDust();
+            $dustAwarded = gameIslandBonusDust(gameIslandCheckinDust(), gameIslandDustBonusPercent($db, $uid));
             gameIslandAddDust($db, $uid, $dustAwarded);
             jsonOut(true, "打卡成功，获得 {$points} 积分", [
                 'checked_today' => true,
@@ -439,6 +495,13 @@ function gameAction($db, string $action): void {
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             if (!siteRateAllowed('game_daily_submit_' . $uid, 30, 60)) jsonOut(false, '提交过于频繁');
+            // 新客户端传入服务端战局 session：以服务端判题记录结算，不采信客户端 score
+            $runToken = (string)platformReq('session', '');
+            if ($runToken !== '' && function_exists('gameIslandRunSettle')) {
+                $payload = gameIslandRunSettle($db, $uid, $runToken);
+                $award = (int)($payload['award'] ?? 0);
+                jsonOut(true, $award > 0 ? "试炼达标，获得 {$award} 积分" : '成绩已记录', $payload);
+            }
             $score = max(0, min(100, platformReqInt('score', 0)));
             $correct = max(0, min(5, platformReqInt('correct_count', 0)));
             $today = platformChinaDate();
@@ -469,7 +532,7 @@ function gameAction($db, string $action): void {
             }
             $dustAwarded = 0;
             if ($award > 0) {
-                $dustAwarded = gameIslandDailyDust();
+                $dustAwarded = gameIslandBonusDust(gameIslandDailyDust(), gameIslandDustBonusPercent($db, $uid));
                 gameIslandAddDust($db, $uid, $dustAwarded);
             }
             $record = dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]);
@@ -877,40 +940,56 @@ function gameWrongSanitize($raw): ?array {
     ];
 }
 
-/** 小岛站点 → 题库关键词（按站点主题过滤化学题） */
-function gameIslandNodeKeyword(string $nodeKey): string {
+/** 小岛站点 → 题库主题多关键词（OR 过滤，让六站题目更贴合各自知识点） */
+function gameIslandNodeKeywords(string $nodeKey): array {
     $map = [
-        'element_forest' => '元素',
-        'periodic_lighthouse' => '原子',
-        'reaction_canyon' => '化学变化',
-        'lab_dock' => '实验',
-        'mole_beach' => '物质的量',
-        'atom_peak' => '原子',
+        'element_forest' => ['元素', '符号', '化合价', '氧化物', '单质', '纯净物'],
+        'periodic_lighthouse' => ['周期', '电子层', '最外层', '核外电子', '原子结构'],
+        'reaction_canyon' => ['反应', '化学方程式', '燃烧', '氧化', '配平', '质量守恒'],
+        'lab_dock' => ['实验', '仪器', '过滤', '蒸馏', '操作', '安全', '溶液配制'],
+        'mole_beach' => ['物质的量', '摩尔', '阿伏伽德罗', '气体摩尔体积', '物质的量浓度'],
+        'atom_peak' => ['原子', '质子', '中子', '同位素', '原子核', '核电荷数'],
     ];
-    return $map[$nodeKey] ?? '';
+    return $map[$nodeKey] ?? [];
+}
+
+function gameIslandNodeKeyword(string $nodeKey): string {
+    $list = gameIslandNodeKeywords($nodeKey);
+    return $list ? (string)$list[0] : '';
 }
 
 /**
- * 小岛取题：按关键词过滤 + 难度分层随机抽取。
- * level1 → 难度≤2（入门），level2 → 难度 2-3，level3 → 难度 3；
- * 候选不足时逐步放宽关键词与难度（关键词 → 无关键词 → 返回任何可用题）。
+ * 小岛取题：按主题多关键词 OR 过滤 + 难度分层随机抽取，并对真实题目 id 与题干去重（同一局不出现重复题）。
+ * $keyword 支持字符串或字符串数组；$level 支持关卡 1/2/3，或直接传难度数组（如 [1,2,3] 供 Boss 用）。
+ * 候选不足时逐步放宽（主题+难度 → 仅难度 → 任意难度任意化学题）。
  * 返回 ['items' => 不含答案的题目列表, 'answers' => 会话判题用, 'source' => 来源说明]。
  */
-function gameIslandPickQuestions($db, string $keyword, int $level, int $count): array {
+function gameIslandPickQuestions($db, $keyword, $level, $count): array {
+    $keywords = is_array($keyword)
+        ? array_values(array_filter(array_map('strval', $keyword), static fn($k) => $k !== ''))
+        : ($keyword !== '' ? [(string)$keyword] : []);
     $levelsByStage = [1 => [1, 2], 2 => [2, 3], 3 => [3]];
-    $stage = $levelsByStage[$level] ?? [2, 3];
-    // 三轮放宽：关键词+难度 → 无关键词 → 任意难度
+    if (is_array($level)) {
+        $stage = array_values(array_map('intval', $level));
+    } else {
+        $stage = $levelsByStage[(int)$level] ?? [2, 3];
+    }
     $attempts = [];
-    $attempts[] = [$keyword, $stage];
-    $attempts[] = ['', $stage];
-    $attempts[] = ['', [1, 2, 3]];
-    foreach ($attempts as [$kw, $diffs]) {
+    if ($keywords) $attempts[] = [$keywords, $stage];
+    $attempts[] = [[], $stage];
+    $attempts[] = [[], [1, 2, 3]];
+    $seenIds = [];
+    foreach ($attempts as [$kws, $diffs]) {
         $where = ["question_type='single'", "options IS NOT NULL", "options<>''", "is_html=0", "subject LIKE '%化学%'"];
         $args = [];
-        if ($kw !== '') {
-            $where[] = '(content LIKE ? OR explanation LIKE ?)';
-            $args[] = "%{$kw}%";
-            $args[] = "%{$kw}%";
+        if ($kws) {
+            $kwParts = [];
+            foreach ($kws as $kw) {
+                $kwParts[] = '(content LIKE ? OR explanation LIKE ?)';
+                $args[] = "%{$kw}%";
+                $args[] = "%{$kw}%";
+            }
+            $where[] = '(' . implode(' OR ', $kwParts) . ')';
         }
         $diffWhere = [];
         foreach ($diffs as $d) { $diffWhere[] = 'difficulty=?'; $args[] = $d; }
@@ -923,16 +1002,14 @@ function gameIslandPickQuestions($db, string $keyword, int $level, int $count): 
         $range = dbFetchOne($db, "SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM questions WHERE {$whereSql}", $args);
         $minId = (int)($range['min_id'] ?? 0);
         $maxId = (int)($range['max_id'] ?? 0);
-        $batchSize = min($total, max($count * 6, 30));
+        $batchSize = min($total, max($count * 8, 60));
         $rows = [];
         if ($minId > 0 && $maxId >= $minId) {
             $startId = random_int($minId, $maxId);
             $rows = dbFetchAll($db, $selectSql . ' AND id>=? ORDER BY id LIMIT ?', array_merge($args, [$startId, $batchSize]));
-            shuffle($rows);
             if (count($rows) < $count) {
                 $extra = dbFetchAll($db, $selectSql . ' ORDER BY id LIMIT ?', array_merge($args, [$batchSize]));
                 $rows = array_merge($rows, $extra);
-                shuffle($rows);
             }
         }
         else {
@@ -944,28 +1021,37 @@ function gameIslandPickQuestions($db, string $keyword, int $level, int $count): 
                 if ($row) $rows[] = $row;
             }
         }
+        shuffle($rows);
 
         $items = [];
         $answers = [];
+        $seenContent = [];
         foreach ($rows as $row) {
+            $rid = (int)($row['id'] ?? 0);
+            if ($rid > 0 && isset($seenIds[$rid])) continue;
             $options = json_decode((string)$row['options'], true);
             if (!is_array($options) || count($options) < 2) continue;
             $options = array_values(array_map(static fn($o) => (string)$o, array_slice($options, 0, 6)));
             $answer = gamePkAnswerIndex($options, (string)$row['correct_answer']);
             if ($answer < 0) continue;
+            $content = (string)$row['content'];
+            $ck = md5($content);
+            if (isset($seenContent[$ck])) continue;
+            $seenContent[$ck] = true;
+            if ($rid > 0) $seenIds[$rid] = true;
             $index = count($items);
             $items[] = [
                 'question_id' => $index,
                 'subject' => (string)$row['subject'],
                 'difficulty' => (int)$row['difficulty'],
-                'content' => (string)$row['content'],
+                'content' => $content,
                 'options' => $options,
             ];
             $answers[(string)$index] = [
                 'answer' => $answer,
                 'explanation' => (string)($row['explanation'] ?? ''),
                 'option_count' => count($options),
-                'content' => (string)$row['content'],
+                'content' => $content,
                 'options' => $options,
                 'subject' => (string)$row['subject'],
                 'difficulty' => (int)$row['difficulty'],
@@ -973,11 +1059,69 @@ function gameIslandPickQuestions($db, string $keyword, int $level, int $count): 
             if (count($items) >= $count) break;
         }
         if ($items) {
-            $source = $kw !== '' ? "StudyScape 题库 · {$kw}主题" : 'StudyScape 题库';
+            $source = $kws ? ('StudyScape 题库 · ' . $kws[0] . '主题') : 'StudyScape 题库';
             return ['items' => $items, 'answers' => $answers, 'source' => $source];
         }
     }
     return ['items' => [], 'answers' => [], 'source' => ''];
+}
+
+/** 每日试炼固定题：按日期做确定性排序，所有用户每天同一套跨站混编题（答案仍只在服务端） */
+function gameIslandPickDailyQuestions($db, $count, string $seedDate): array {
+    $where = "question_type='single' AND options IS NOT NULL AND options<>'' AND is_html=0 AND subject LIKE '%化学%'";
+    $rows = dbFetchAll($db, "SELECT id, subject, content, options, correct_answer, explanation, difficulty FROM questions WHERE {$where} ORDER BY id LIMIT 4000");
+    if (!$rows) return ['items' => [], 'answers' => [], 'source' => ''];
+    usort($rows, static function ($a, $b) use ($seedDate) {
+        $ha = sprintf('%u', crc32($seedDate . '|daily|' . $a['id'] . '|' . md5((string)$a['content'])));
+        $hb = sprintf('%u', crc32($seedDate . '|daily|' . $b['id'] . '|' . md5((string)$b['content'])));
+        return $ha <=> $hb;
+    });
+    $items = [];
+    $answers = [];
+    $seen = [];
+    foreach ($rows as $row) {
+        if (count($items) >= $count) break;
+        $options = json_decode((string)$row['options'], true);
+        if (!is_array($options) || count($options) < 2) continue;
+        $options = array_values(array_map(static fn($o) => (string)$o, array_slice($options, 0, 6)));
+        $answer = gamePkAnswerIndex($options, (string)$row['correct_answer']);
+        if ($answer < 0) continue;
+        $content = (string)$row['content'];
+        $ck = md5($content);
+        if (isset($seen[$ck])) continue;
+        $seen[$ck] = true;
+        $index = count($items);
+        $items[] = [
+            'question_id' => $index, 'subject' => (string)$row['subject'],
+            'difficulty' => (int)$row['difficulty'], 'content' => $content, 'options' => $options,
+        ];
+        $answers[(string)$index] = [
+            'answer' => $answer, 'explanation' => (string)($row['explanation'] ?? ''),
+            'option_count' => count($options), 'content' => $content, 'options' => $options,
+            'subject' => (string)$row['subject'], 'difficulty' => (int)$row['difficulty'],
+        ];
+    }
+    return ['items' => $items, 'answers' => $answers, 'source' => 'StudyScape 题库 · 每日试炼'];
+}
+
+/** 换一题：从同主题难度（或全化学）里找一道本局还没出现过的新题 */
+function gameIslandFindReplacement($db, string $mode, string $nodeKey, int $level, array $usedContents): ?array {
+    if ($mode === 'level') {
+        $keywords = gameIslandNodeKeywords($nodeKey);
+        $diffs = [1 => [1, 2], 2 => [2, 3], 3 => [3]][$level] ?? [2, 3];
+    } else {
+        $keywords = [];
+        $diffs = [1, 2, 3];
+    }
+    foreach ([[$keywords, $diffs], [[], [1, 2, 3]]] as [$kws, $diffList]) {
+        $pick = gameIslandPickQuestions($db, $kws, $diffList, 12);
+        foreach ($pick['items'] as $it) {
+            if (!isset($usedContents[md5((string)$it['content'])])) {
+                return ['item' => $it, 'answer' => $pick['answers'][(string)$it['question_id']]];
+            }
+        }
+    }
+    return null;
 }
 
 function gamePkAnswerIndex(array $options, string $answer): int {    $answer = trim($answer);
