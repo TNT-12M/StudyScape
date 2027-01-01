@@ -84,7 +84,9 @@ function adminUserAction($db, string $action): void {
                 $username = sanitizeInput($_POST['username'] ?? '');
                 $email = sanitizeInput($_POST['email'] ?? '');
                 $password = (string)($_POST['password'] ?? '');
-                if ($username === '' || $email === '' || $password === '' || !validateEmail($email) || strlen($password) < 4) jsonOut(false, '创建信息无效');
+                if ($username === '' || $email === '' || $password === '' || !validateEmail($email)) jsonOut(false, '创建信息无效');
+                $passwordError = passwordPolicyError($password, $username, $email);
+                if ($passwordError !== null) jsonOut(false, $passwordError);
                 if (dbFetchOne($db, "SELECT id FROM users WHERE username=? OR email=?", [$username, $email])) jsonOut(false, '用户名或邮箱已存在');
                 dbQuery($db, "INSERT INTO users(username,email,password,role,is_initial_root,is_admin,is_approved,is_active) VALUES(?,?,?,'root',0,1,1,1)", [$username, $email, encryptPassword($password)]);
                 $newRootId = (int)$db->lastInsertRowID();
@@ -102,7 +104,8 @@ function adminUserAction($db, string $action): void {
                 $role = (string)($_POST['role'] ?? 'user');
                 if ($username === '' || $email === '' || $password === '') jsonOut(false, '请完整填写用户名、邮箱和初始密码');
                 if (!validateEmail($email)) jsonOut(false, '邮箱格式不正确');
-                if (strlen($password) < 6) jsonOut(false, '初始密码至少 6 位');
+                $passwordError = passwordPolicyError($password, $username, $email);
+                if ($passwordError !== null) jsonOut(false, $passwordError);
                 if (!in_array($role, ['user', 'content_admin', 'root'], true)) jsonOut(false, '角色无效');
                 if ($role === 'root' && !isInitialRoot()) jsonOut(false, '仅初始 root 可以创建 root 账号');
                 if (dbFetchOne($db, "SELECT id FROM users WHERE username=? OR email=?", [$username, $email])) jsonOut(false, '用户名或邮箱已存在');

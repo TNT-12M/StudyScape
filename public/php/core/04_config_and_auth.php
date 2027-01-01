@@ -385,3 +385,55 @@ function passwordNeedsRehash(string $stored): bool {
     if (!str_starts_with($stored, '$')) return true;
     return password_needs_rehash($stored, PASSWORD_DEFAULT);
 }
+
+/**
+ * 新口令强度策略：注册 / 重置密码 / 修改密码 / 后台建号共用。
+ * 只约束"设置新口令"，登录不校验，已有账号的旧口令照常可用。
+ * 规则：
+ *  - 8–128 位（按 UTF-8 字符数计）；
+ *  - 不得是常见弱口令、纯重复字符（aaaaaaaa）或纯连续序列（abcdefgh）；
+ *  - 不得与用户名 / 邮箱相同，用户名 ≥ 4 位时也不得包含用户名；
+ *  - 少于 12 位时需同时含两类以上字符（字母 / 数字 / 符号），12 位以上视为口令短语不强制组合。
+ * 返回 null 表示通过，否则返回直接展示给用户的提示文案。
+ */
+function passwordPolicyError(string $password, string $username = '', string $email = ''): ?string {
+    $length = mb_strlen($password, 'UTF-8');
+    if ($length < 8) return '密码至少 8 位';
+    if ($length > 128) return '密码过长（最多 128 位）';
+    $lower = mb_strtolower($password, 'UTF-8');
+    static $weak = [
+        '12345678', '123456789', '1234567890', '87654321', '88888888', '00000000', '11111111',
+        'password', 'password1', 'password123', 'p@ssw0rd', 'passw0rd', 'qwerty123', 'qwertyuiop',
+        '1q2w3e4r', 'q1w2e3r4', '1qaz2wsx', 'abc12345', 'abcd1234', 'a1234567', 'a12345678',
+        'iloveyou', 'admin123', 'admin888', 'welcome1', 'letmein1', 'woaini520', 'woaini1314',
+        'studyscape', 'xuejing123', 'xuebu123',
+    ];
+    if (in_array($lower, $weak, true)) return '密码过于简单，请换一个更难猜的密码';
+    // 纯重复字符（aaaaaaaa）或整串是递增序列（abcdefgh / 12345678 等）
+    if (preg_match('/^(.)\1+$/us', $password)) return '密码过于简单，请换一个更难猜的密码';
+    if (preg_match('/^[a-z0-9]{8,}$/', $lower) && str_contains('0123456789abcdefghijklmnopqrstuvwxyz', $lower)) {
+        return '密码过于简单，请换一个更难猜的密码';
+    }
+    // 不能与用户名相同，也不能包含用户名（用户名 ≥ 4 位时）
+    $name = mb_strtolower(trim($username), 'UTF-8');
+    if ($name !== '' && ($lower === $name || (mb_strlen($name, 'UTF-8') >= 4 && mb_strpos($lower, $name) !== false))) {
+        return '密码不能与用户名相同或包含用户名';
+    }
+    // 不能与邮箱（或其 @ 前的部分）相同
+    $mail = mb_strtolower(trim($email), 'UTF-8');
+    if ($mail !== '') {
+        $mailLocal = strstr($mail, '@', true);
+        if ($lower === $mail || ($mailLocal !== false && $mailLocal !== '' && $lower === $mailLocal)) {
+            return '密码不能与邮箱相同';
+        }
+    }
+    // 至少两类字符（字母 / 数字 / 符号）；12 位以上的口令短语不强制组合
+    if ($length < 12) {
+        $classes = 0;
+        if (preg_match('/\p{L}/u', $password)) $classes++;
+        if (preg_match('/\d/', $password)) $classes++;
+        if (preg_match('/[^\p{L}\d]/u', $password)) $classes++;
+        if ($classes < 2) return '密码需包含字母、数字、符号中的至少两类';
+    }
+    return null;
+}

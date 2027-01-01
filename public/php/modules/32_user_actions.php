@@ -213,16 +213,17 @@ function userAction($db, string $action): void {
                 if ($newPassword !== $confirmPassword) {
                     jsonOut(false, '两次输入的新密码不一致');
                 }
-                if (strlen($newPassword) < 6) {
-                    jsonOut(false, '新密码至少 6 位');
-                }
                 if ($newPassword === $oldPassword) {
                     jsonOut(false, '新密码不能与旧密码相同');
                 }
 
-                // 验证旧密码
-                $userRow = dbFetchOne($db, 'SELECT password, username FROM users WHERE id=?', [$uid]);
+                // 新口令强度（与注册 / 重置 / 后台建号同一套策略）
+                $userRow = dbFetchOne($db, 'SELECT password, username, email FROM users WHERE id=?', [$uid]);
                 if (!$userRow) jsonOut(false, '用户不存在');
+                $passwordError = passwordPolicyError($newPassword, (string)($userRow['username'] ?? ''), (string)($userRow['email'] ?? ''));
+                if ($passwordError !== null) jsonOut(false, $passwordError);
+
+                // 验证旧密码
                 $storedPwd = $userRow['password'] ?? '';
                 if (!passwordMatches((string)$storedPwd, $oldPassword)) {
                     jsonOut(false, '旧密码不正确');

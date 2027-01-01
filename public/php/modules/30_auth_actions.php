@@ -191,6 +191,9 @@ function authAction($db, string $action): void {
                 if (empty($username) || empty($email) || empty($password) || empty($emailCode)) {
                     jsonOut(false, "请完整填写注册信息+验证码");
                 }
+                // 口令强度校验放在最前：不通过时不要消耗滑动验证与邮箱验证码
+                $passwordError = passwordPolicyError($password, $username, $email);
+                if ($passwordError !== null) jsonOut(false, $passwordError);
                 // 滑动验证码最终校验（一次性消费；send_email_code 只校验不消耗）
                 if (!checkCaptchaPassed('register')) jsonOut(false, '请先完成滑动验证');
 
@@ -327,6 +330,9 @@ function authAction($db, string $action): void {
                 if (empty($email) || empty($emailCode) || empty($newPassword)) {
                     jsonOut(false, '请完整填写所有信息');
                 }
+                // 口令强度校验放在最前：不通过时不要消耗滑动验证与邮箱验证码
+                $passwordError = passwordPolicyError($newPassword, '', $email);
+                if ($passwordError !== null) jsonOut(false, $passwordError);
 
                 // 滑动验证码校验（reset purpose，与 lookup 的 forgot_email 隔离）
                 if (!checkCaptchaPassed('reset')) jsonOut(false, '请先完成滑动验证');
@@ -345,11 +351,6 @@ function authAction($db, string $action): void {
                 // 校验邮箱验证码（一次性）
                 if (!verifyEmailCode($email, $emailCode, 'reset')) {
                     jsonOut(false, '邮箱验证码错误或已过期');
-                }
-
-                // 密码强度校验（至少6位）
-                if (strlen($newPassword) < 6) {
-                    jsonOut(false, '密码长度不能少于 6 位');
                 }
 
                 // 更新密码
