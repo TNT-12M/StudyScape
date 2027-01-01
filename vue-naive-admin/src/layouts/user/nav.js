@@ -6,6 +6,8 @@ export const userNavGroups = [
       { to: '/app', label: '学习首页', icon: '🏠', exact: true },
       { to: '/app/study-today', label: '今日学习台', icon: '🧭' },
       { to: '/app/practice', label: '在线刷题', icon: '✏️' },
+      { to: '/app/free-paper', label: '自由组卷', icon: '📋' },
+      { to: '/app/crazy', label: '疯狂刷题', icon: '⚡' },
       { to: '/app/knowledge', label: '知识点学习', icon: '🧠' },
       { to: '/app/courses', label: '课程中心', icon: '🎓' },
       { to: '/app/papers', label: '在线考试', icon: '📝' },

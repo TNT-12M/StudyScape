@@ -114,7 +114,7 @@ import { useIsMobile } from '@/composables/useIsMobile'
 import MessageCards from './MessageCards.vue'
 import { useAgent } from './useAgent'
 
-const isMobile = useIsMobile()
+const { isMobile } = useIsMobile()
 const agent = useAgent()
 const open = ref(false)
 const draft = ref('')
@@ -173,7 +173,7 @@ function actionLabel(action) {
 }
 .ai-ball-root.is-mobile {
   right: 14px;
-  bottom: 84px; /* 避开底部 tab bar */
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px)); /* 避开底部导航与设备安全区 */
 }
 .ai-ball-btn {
   display: flex;

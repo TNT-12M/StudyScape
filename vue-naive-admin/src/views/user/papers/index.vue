@@ -1,67 +1,66 @@
 <template>
-  <AppPage show-footer>
+  <AppPage :class="{ 'student-overview': view === 'list' || view === 'paper' }" show-footer>
     <div v-if="view === 'list'" class="papers-page">
-      <n-card title="组卷考试" :bordered="false">
-        <template #header-extra>
-          <n-button secondary :loading="loading" @click="loadList">
-            刷新
-          </n-button>
-        </template>
+      <section class="papers-hero" aria-labelledby="papers-heading">
+        <div class="papers-hero-copy">
+          <span class="papers-kicker"><i class="i-fe-clipboard" aria-hidden="true" /> 组卷考试</span>
+          <h1 id="papers-heading">
+            用一场考试检验阶段所学
+          </h1>
+          <p>选一套试卷，按考试节奏独立完成，交卷后再对照参考答案与自评。</p>
+        </div>
+        <div class="papers-hero-note" aria-label="可参加的试卷数量">
+          <strong>{{ papers.length }}</strong>
+          <span>套可参加的试卷</span>
+        </div>
+      </section>
+
+      <section class="papers-panel" aria-labelledby="papers-list-heading">
+        <header class="papers-panel-head">
+          <h2 id="papers-list-heading">
+            考试中心
+          </h2>
+          <div class="papers-panel-actions">
+            <n-button secondary size="small" @click="router.push('/app/free-paper')">
+              <template #icon>
+                <i class="i-fe-clipboard" aria-hidden="true" />
+              </template>
+              自由组卷
+            </n-button>
+            <n-button secondary size="small" :loading="loading" @click="loadList">
+              <template #icon>
+                <i class="i-fe-refresh-cw" aria-hidden="true" />
+              </template>
+              刷新
+            </n-button>
+          </div>
+        </header>
         <n-tabs v-model:value="tab" type="line">
           <n-tab-pane name="available" tab="可参加的试卷">
             <n-spin :show="loading">
-              <n-grid
-                :cols="3"
-                :x-gap="16"
-                :y-gap="16"
-                responsive="screen"
-                item-responsive
-              >
-                <n-gi
-                  v-for="paper in papers"
-                  :key="paper.id"
-                  span="3 s:1 m:1 l:1"
-                >
-                  <n-card size="small" class="paper-card">
-                    <template #header>
-                      <div class="paper-title">
-                        {{ paper.name }}
-                        <n-tag
-                          v-if="paper.is_published"
-                          size="small"
-                          type="success"
-                        >
-                          已发布
-                        </n-tag>
-                      </div>
-                    </template>
-                    <p class="paper-description">
-                      {{ paper.description || "暂无介绍" }}
-                    </p>
-                    <n-space size="small">
-                      <n-tag size="small">
-                        {{ paper.question_count || 0 }} 题
-                      </n-tag><n-tag size="small" type="info">
-                        {{ paper.duration_minutes }} 分钟
-                      </n-tag>
-                    </n-space>
-                    <div class="paper-actions">
-                      <n-button
-                        type="primary"
-                        size="small"
-                        @click="showPaper(paper.id)"
-                      >
-                        查看试卷
-                      </n-button>
-                    </div>
-                  </n-card>
-                </n-gi>
-              </n-grid>
-              <n-empty
-                v-if="!loading && !papers.length"
-                description="暂无已发布试卷"
-                class="empty"
-              />
+              <div v-if="papers.length" class="paper-grid">
+                <article v-for="paper in papers" :key="paper.id" class="paper-card">
+                  <div class="paper-card-head">
+                    <h3>{{ paper.name }}</h3>
+                    <n-tag v-if="paper.is_published" size="small" type="success">
+                      已发布
+                    </n-tag>
+                  </div>
+                  <p class="paper-description">
+                    {{ paper.description || '暂无介绍' }}
+                  </p>
+                  <div class="paper-meta">
+                    <span><i class="i-fe-file-text" aria-hidden="true" /> {{ paper.question_count || 0 }} 题</span>
+                    <span><i class="i-fe-clock" aria-hidden="true" /> {{ paper.duration_minutes || 0 }} 分钟</span>
+                  </div>
+                  <div class="paper-card-foot">
+                    <n-button type="primary" size="small" @click="showPaper(paper.id)">
+                      查看试卷
+                    </n-button>
+                  </div>
+                </article>
+              </div>
+              <n-empty v-else-if="!loading" description="暂无已发布试卷" class="empty" />
             </n-spin>
           </n-tab-pane>
           <n-tab-pane name="history" tab="我的考试历史">
@@ -74,57 +73,61 @@
             />
           </n-tab-pane>
         </n-tabs>
-      </n-card>
+      </section>
     </div>
 
-    <n-card
-      v-else-if="view === 'paper'"
-      :title="selectedPaper?.name || '试卷详情'"
-      :bordered="false"
-    >
-      <template #header-extra>
-        <n-button quaternary @click="view = 'list'">
-          返回列表
+    <div v-else-if="view === 'paper'" class="papers-page">
+      <section class="paper-detail-hero" aria-labelledby="paper-detail-heading">
+        <n-button quaternary size="small" class="paper-back" @click="view = 'list'">
+          <template #icon>
+            <i class="i-fe-arrow-left" aria-hidden="true" />
+          </template>
+          返回试卷列表
         </n-button>
-      </template>
-      <n-space vertical size="large" class="paper-info">
-        <div class="muted">
-          {{ selectedPaper?.description || "暂无介绍" }}
+        <span class="papers-kicker"><i class="i-fe-file-text" aria-hidden="true" /> 试卷详情</span>
+        <h1 id="paper-detail-heading">
+          {{ selectedPaper?.name || '试卷详情' }}
+        </h1>
+        <p>{{ selectedPaper?.description || '暂无介绍' }}</p>
+        <div class="paper-meta">
+          <span><i class="i-fe-file-text" aria-hidden="true" /> {{ previewQuestions.length }} 题</span>
+          <span><i class="i-fe-clock" aria-hidden="true" /> {{ selectedPaper?.duration_minutes || 0 }} 分钟</span>
         </div>
-        <n-space>
-          <n-tag>{{ previewQuestions.length }} 题</n-tag><n-tag type="info">
-            {{ selectedPaper?.duration_minutes || 0 }} 分钟
-          </n-tag>
-        </n-space>
-        <n-divider />
-        <div class="muted">
-          题型预览
-        </div>
-        <n-list bordered>
-          <n-list-item
-            v-for="(question, index) in previewQuestions"
-            :key="question.id"
-          >
+      </section>
+
+      <section class="papers-panel" aria-labelledby="paper-preview-heading">
+        <header class="papers-panel-head">
+          <h2 id="paper-preview-heading">
+            题型预览
+          </h2>
+        </header>
+        <div v-if="previewQuestions.length" class="paper-preview-list">
+          <div v-for="(question, index) in previewQuestions" :key="question.id" class="preview-item">
             <div class="preview-row">
-              <span><b>第 {{ index + 1 }} 题</b> ·
-                {{ questionTypeLabel(question.question_type) }}</span><span class="muted">{{ question.paper_points || question.points || 1 }} 分</span>
+              <span><b>第 {{ index + 1 }} 题</b> · {{ questionTypeLabel(question.question_type) }}</span>
+              <span class="muted">{{ question.paper_points || question.points || 1 }} 分</span>
             </div>
-            <div
-              class="preview-content"
-              v-html="renderQuestionContent(question)"
-            />
-          </n-list-item>
-        </n-list>
-        <n-alert type="info" :show-icon="false">
+            <div class="preview-content" v-html="renderQuestionContent(question)" />
+          </div>
+        </div>
+        <n-empty v-else description="这份试卷暂无题目" class="empty" />
+      </section>
+
+      <div class="paper-start-bar">
+        <span class="paper-start-note">
+          <i class="i-fe-info" aria-hidden="true" />
           开始考试后将立即计时，请确认有完整时间完成答卷。
-        </n-alert>
-        <n-space justify="end">
+        </span>
+        <div class="paper-start-actions">
+          <n-button secondary :disabled="!selectedPaper" @click="router.push({ path: '/app/crazy', query: { paper_id: selectedPaper?.id } })">
+            ⚡ 疯狂刷题
+          </n-button>
           <n-button type="primary" :loading="starting" @click="startExam">
             开始考试
           </n-button>
-        </n-space>
-      </n-space>
-    </n-card>
+        </div>
+      </div>
+    </div>
 
     <AttemptRunner
       v-else-if="view === 'doing'"
@@ -151,6 +154,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { phpExamApi, phpPapersApi } from '@/api/php-modules'
 import AttemptRunner from '@/views/user/components/AttemptRunner.vue'
 import AttemptTable from '@/views/user/components/AttemptTable.vue'
@@ -160,6 +164,8 @@ import {
 } from '@/views/user/components/question-utils'
 import ResultPanel from '@/views/user/components/ResultPanel.vue'
 
+const route = useRoute()
+const router = useRouter()
 const view = ref('list')
 const tab = ref('available')
 const loading = ref(false)
@@ -241,7 +247,9 @@ async function doStartExam() {
 async function resumeAttempt(attempt) {
   try {
     const result = await phpExamApi.get(attempt.id)
-    if (result.data?.attempt?.status === 'submitted')
+    if (!result.data?.attempt || !(result.data.attempt.paper_id || result.data.paper?.id))
+      throw new Error('该记录不是考试答卷')
+    if (result.data.attempt.status === 'submitted')
       return showResult(attempt)
     selectedPaper.value = result.data?.paper || { name: attempt.paper_name }
     enterAttempt(result.data)
@@ -342,44 +350,220 @@ function backToList() {
   tab.value = 'history'
   loadList()
 }
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  const attemptId = Number(route.query.attempt)
+  if (Number.isSafeInteger(attemptId) && attemptId > 0) {
+    tab.value = 'history'
+    resumeAttempt({ id: attemptId })
+  }
+})
 </script>
 
 <style scoped>
 .papers-page {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 16px;
+  min-width: 0;
 }
-.paper-card {
-  height: 100%;
+.papers-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(22px, 4vw, 36px);
+  color: var(--ss-hero-ink);
+  border-radius: 18px;
+  background: linear-gradient(115deg, var(--ss-hero), var(--ss-hero-end));
 }
-.paper-title {
+.papers-hero-copy {
+  min-width: 0;
+}
+.papers-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ss-hero-accent);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+.papers-hero h1,
+.paper-detail-hero h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(25px, 4vw, 36px);
+  font-weight: 750;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.papers-hero p {
+  margin: 0;
+  color: var(--ss-hero-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.papers-hero-note {
+  display: grid;
+  gap: 2px;
+  flex: 0 0 auto;
+  min-width: 124px;
+  padding: 12px 14px;
+  border: 1px solid rgb(194 240 217 / 34%);
+  border-radius: 12px;
+  background: rgb(11 47 43 / 30%);
+  text-align: center;
+}
+.papers-hero-note strong {
+  font-size: 24px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.papers-hero-note span {
+  color: var(--ss-hero-muted);
+  font-size: 12px;
+}
+.papers-panel {
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--ss-line);
+  border-radius: 15px;
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow);
+}
+.papers-panel-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  margin-bottom: 4px;
+}
+.papers-panel-head h2 {
+  margin: 0;
+  color: var(--ss-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+.papers-panel-actions,
+.paper-start-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.paper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+.paper-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ss-line);
+  border-radius: 13px;
+  background: var(--ss-surface);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.paper-card:hover {
+  border-color: var(--ss-accent);
+  box-shadow: var(--ss-shadow);
+  transform: translateY(-1px);
+}
+.paper-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.paper-card-head h3 {
+  margin: 0;
+  color: var(--ss-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.paper-card-head :deep(.n-tag) {
+  flex-shrink: 0;
 }
 .paper-description {
+  margin: 8px 0 10px;
   min-height: 44px;
-  color: var(--app-text-2);
+  color: var(--ss-muted);
+  font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.paper-actions {
+.paper-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--ss-muted);
+  font-size: 12px;
+}
+.paper-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.paper-meta i {
+  color: var(--ss-accent);
+  font-size: 14px;
+}
+.paper-card-foot {
   display: flex;
   justify-content: flex-end;
-  margin-top: 18px;
+  margin-top: auto;
+  padding-top: 12px;
 }
-.paper-info {
-  max-width: 960px;
+.paper-detail-hero {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--ss-line);
+  border-radius: 16px;
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow);
+}
+.paper-detail-hero .papers-kicker {
+  color: var(--ss-accent);
+}
+.paper-detail-hero h1 {
+  color: var(--ss-ink);
+  font-size: clamp(22px, 3vw, 30px);
+}
+.paper-detail-hero p {
+  margin: 0 0 12px;
+  color: var(--ss-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.paper-back {
+  margin-bottom: 10px;
+}
+.paper-preview-list {
+  display: grid;
+  gap: 10px;
+}
+.preview-item {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ss-line);
+  border-radius: 11px;
+  background: var(--ss-surface);
 }
 .preview-row {
   display: flex;
   justify-content: space-between;
   gap: 16px;
+  color: var(--ss-ink);
 }
 .preview-content {
   margin-top: 8px;
@@ -393,11 +577,55 @@ onMounted(loadList)
   max-height: 100px;
   object-fit: contain;
 }
+.paper-start-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--ss-line);
+  border-radius: 14px;
+  background: var(--ss-surface);
+  box-shadow: var(--ss-shadow);
+}
+.paper-start-note {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--ss-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.paper-start-note i {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--ss-accent);
+}
 .muted {
-  color: var(--app-text-3);
+  color: var(--ss-muted);
   font-size: 13px;
 }
 .empty {
-  padding: 70px 0;
+  padding: 56px 0;
+}
+@media (max-width: 640px) {
+  .papers-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .papers-hero-note {
+    display: flex;
+    align-items: baseline;
+    align-self: stretch;
+    gap: 8px;
+    text-align: left;
+  }
+  .paper-start-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .paper-start-bar :deep(.n-button) {
+    width: 100%;
+  }
 }
 </style>

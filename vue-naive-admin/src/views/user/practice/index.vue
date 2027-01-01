@@ -1,7 +1,38 @@
 <template>
-  <AppPage show-footer>
+  <AppPage class="student-overview" show-footer>
     <div v-if="view === 'list'" class="practice-page">
-      <n-card title="自由刷题" :bordered="false">
+      <div class="practice-promo">
+        <button type="button" class="practice-promo-card practice-promo-card--crazy" @click="router.push('/app/crazy')">
+          <span class="promo-icon">⚡</span>
+          <span class="promo-copy">
+            <strong>疯狂刷题</strong>
+            <small>逐题即时判分 · 连对打卡 · 错题重练</small>
+          </span>
+          <i>→</i>
+        </button>
+        <button type="button" class="practice-promo-card practice-promo-card--paper" @click="router.push('/app/free-paper')">
+          <span class="promo-icon">🧩</span>
+          <span class="promo-copy">
+            <strong>自由组卷</strong>
+            <small>像逛题库一样挑题，用试题栏组一份自己的试卷</small>
+          </span>
+          <i>→</i>
+        </button>
+      </div>
+      <section class="practice-hero" aria-labelledby="practice-heading">
+        <div>
+          <span class="practice-kicker"><i class="i-fe-edit-2" aria-hidden="true" /> 自主练习</span>
+          <h1 id="practice-heading">
+            把今天的学习交给自己
+          </h1>
+          <p>选择学段和科目，生成一组适合当前状态的练习题。</p>
+        </div>
+        <div class="practice-hero-note">
+          <i class="i-fe-target" aria-hidden="true" />
+          <span><strong>{{ form.count }} 题</strong><small>{{ form.duration_minutes ? `${form.duration_minutes} 分钟` : '不限时' }}</small></span>
+        </div>
+      </section>
+      <n-card v-if="view === 'list'" class="practice-panel" title="自由刷题" :bordered="true">
         <template #header-extra>
           <n-button secondary :loading="loading" @click="loadPage">
             刷新
@@ -46,11 +77,24 @@
                 </n-gi>
                 <n-gi span="2 m:1">
                   <n-form-item label="题目数量" path="count">
-                    <n-input-number
-                      v-model:value="form.count"
-                      :min="1"
-                      :max="50"
-                    />
+                    <div class="count-control">
+                      <n-input-number
+                        v-model:value="form.count"
+                        :min="1"
+                        :max="50"
+                      />
+                      <div class="count-presets" aria-label="常用题量">
+                        <button
+                          v-for="count in countPresets"
+                          :key="count"
+                          type="button"
+                          :aria-pressed="form.count === count"
+                          @click="form.count = count"
+                        >
+                          {{ count }} 题
+                        </button>
+                      </div>
+                    </div>
                   </n-form-item>
                 </n-gi>
                 <n-gi span="2 m:1">
@@ -80,16 +124,23 @@
                 :repeat="3"
                 style="margin: 8px 0 16px"
               />
-              <n-space justify="end">
+              <div class="start-row">
+                <span class="start-hint">
+                  {{ form.subject ? `${form.subject} · ${form.count} 题` : '先选择学段和科目' }}
+                </span>
                 <n-button
                   type="primary"
+                  size="large"
                   :loading="starting"
                   :disabled="!subjectOptions.length"
                   @click="startPractice"
                 >
-                  开始随机抽题
+                  <template #icon>
+                    <i class="i-fe-arrow-right" aria-hidden="true" />
+                  </template>
+                  开始刷题
                 </n-button>
-              </n-space>
+              </div>
             </n-form>
           </n-tab-pane>
           <n-tab-pane name="history" tab="我的刷题历史">
@@ -123,6 +174,7 @@
       :questions="resultData.questions"
       :summary="resultData.summary"
       :saving="savingGrade"
+      can-retry
       @back="backToList"
       @retry="retryPractice"
       @save="saveGrades"
@@ -132,7 +184,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { phpExamApi, phpPracticeApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store/modules/session'
 import AttemptRunner from '@/views/user/components/AttemptRunner.vue'
@@ -141,6 +193,7 @@ import ResultPanel from '@/views/user/components/ResultPanel.vue'
 
 const session = useSessionStore()
 const route = useRoute()
+const router = useRouter()
 const view = ref('list')
 const tab = ref('config')
 const loading = ref(false)
@@ -167,6 +220,7 @@ const levelOptions = [
   { label: '初中', value: 'junior' },
   { label: '高中', value: 'senior' },
 ]
+const countPresets = [5, 10, 20]
 const difficultyOptions = [
   { label: '基础', value: 1 },
   { label: '中等', value: 2 },
@@ -180,7 +234,7 @@ const subjectOptions = computed(() =>
   subjects.value.map(subject => ({ label: subject, value: subject })),
 )
 const practiceAttempts = computed(() =>
-  attempts.value.filter(attempt => !attempt.paper_id),
+  attempts.value.filter(attempt => !attempt.paper_id && attempt.practice_mode !== 'crazy'),
 )
 const draftKey = computed(() =>
   currentAttemptId.value ? `practice-draft-${currentAttemptId.value}` : '',
@@ -239,9 +293,11 @@ async function startPractice() {
 async function resumeAttempt(attempt) {
   try {
     const result = await phpExamApi.get(attempt.id)
-    if (result.data?.attempt?.status === 'submitted')
+    if (!result.data?.attempt || result.data.attempt.paper_id)
+      throw new Error('该记录不是自由刷题答卷')
+    if (result.data.attempt.status === 'submitted')
       return showResult(attempt)
-    enterAttempt(result.data, result.data?.subject || attempt.subject)
+    enterAttempt(result.data, result.data.subject || result.data.attempt.subject || attempt.subject || result.data.questions?.[0]?.subject)
   }
   catch (error) {
     window.$message?.error(error.message || '恢复作答失败')
@@ -362,18 +418,212 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.practice-page {
+.practice-promo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.practice-promo-card {
   display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 16px;
+  font: inherit;
+  text-align: left;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  transition:
+    transform 0.16s,
+    box-shadow 0.16s;
+}
+.practice-promo-card:hover {
+  transform: translateY(-1px);
+}
+.practice-promo-card--crazy {
+  color: #fff;
+  background: linear-gradient(120deg, #2a1a54, #7c2d12 68%, #c2410c);
+  box-shadow: 0 8px 20px rgba(67, 20, 7, 0.19);
+}
+.practice-promo-card--paper {
+  color: #fff;
+  background: linear-gradient(120deg, #0b3b3c, #0f766e 62%, #14b8a6);
+  box-shadow: 0 8px 20px rgba(15, 118, 110, 0.18);
+}
+.promo-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  font-size: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 11px;
+}
+.promo-copy {
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 16px;
+  gap: 2px;
+  min-width: 0;
+}
+.promo-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.promo-copy small {
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.75);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.practice-promo-card > i {
+  font-size: 17px;
+  font-style: normal;
+  opacity: 0.8;
+}
+@media (max-width: 768px) {
+  .practice-promo {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .practice-promo-card {
+    padding: 12px 13px;
+  }
+  .promo-copy small {
+    white-space: normal;
+  }
+}
+.practice-page {
+  display: grid;
+  gap: 18px;
+}
+.practice-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: clamp(22px, 4vw, 36px);
+  color: var(--ss-hero-ink);
+  border-radius: 18px;
+  background: linear-gradient(115deg, var(--ss-hero), var(--ss-hero-end));
+}
+.practice-hero h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(25px, 4vw, 36px);
+}
+.practice-hero p {
+  margin: 0;
+  color: var(--ss-hero-muted);
+  font-size: 14px;
+}
+.practice-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ss-hero-accent);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+.practice-hero-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 116px;
+  padding: 12px 14px;
+  border: 1px solid rgb(194 240 217 / 34%);
+  border-radius: 12px;
+  background: rgb(11 47 43 / 30%);
+}
+.practice-hero-note > i {
+  color: var(--ss-hero-accent);
+  font-size: 21px;
+}
+.practice-hero-note span {
+  display: grid;
+  gap: 2px;
+}
+.practice-hero-note strong {
+  font-size: 18px;
+}
+.practice-hero-note small {
+  color: var(--ss-hero-muted);
+}
+.practice-panel {
+  padding: 0 !important;
+}
+.practice-panel :deep(.n-card-header) {
+  padding: 18px 20px 12px !important;
+}
+.practice-panel :deep(.n-card-content) {
+  padding: 0 20px 20px !important;
 }
 .config-form {
   max-width: 820px;
-  padding: 24px 0 8px;
+  padding: 20px 0 8px;
+}
+.count-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.count-presets {
+  display: flex;
+  gap: 5px;
+}
+.count-presets button {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--ss-line);
+  border-radius: 7px;
+  background: var(--ss-surface);
+  color: var(--ss-muted);
+  cursor: pointer;
+  font-size: 12px;
+}
+.count-presets button[aria-pressed='true'],
+.count-presets button:hover {
+  border-color: var(--ss-accent);
+  background: var(--ss-accent-soft);
+  color: var(--ss-accent);
+  font-weight: 700;
+}
+.form-hint,
+.start-hint {
+  color: var(--ss-muted);
+  font-size: 12px;
 }
 .form-hint {
   margin-left: 10px;
-  color: var(--app-text-3);
-  font-size: 12px;
+}
+.start-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ss-line);
+}
+@media (max-width: 640px) {
+  .practice-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .practice-hero-note {
+    align-self: stretch;
+  }
+  .start-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .start-row :deep(.n-button) {
+    width: 100%;
+  }
 }
 </style>

@@ -336,7 +336,6 @@ html.dark .n-data-table {
 }
 
 /* 标题：极淡的墨色渐变，不用纯黑/纯白 */
-.user-page-title,
 .page-title {
   /* 同上：--n-* 变量只在 naive 组件根上注入，普通标题元素取不到；
      旧写法一旦 background 失效，文字就被 fill-color: transparent 抹掉。
@@ -344,7 +343,6 @@ html.dark .n-data-table {
   color: var(--n-text-color, inherit);
 }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .user-page-title,
   .page-title {
     background: linear-gradient(135deg, var(--n-text-color, currentColor), rgb(var(--primary-color, 49, 108, 114)));
     -webkit-background-clip: text;

@@ -108,6 +108,24 @@ export const phpPracticeApi = {
   selfGrade: data => phpAction('practice_self_grade', data),
 }
 
+// 自由组卷（学生自建试卷）与疯狂刷题（逐题即时判分）
+export const phpFreePaperApi = {
+  // 试题栏选题：仅返回题面与元信息，不返回答案/解析
+  bank: data => phpAction('paper_bank_list', data, { bypassCsrf: true }),
+  // 我的试卷
+  mine: () => phpAction('free_paper_list', {}, { bypassCsrf: true }),
+  get: id => phpAction('free_paper_get', { id }, { bypassCsrf: true }),
+  save: data => phpAction('free_paper_save', data),
+  remove: paper_id => phpAction('free_paper_delete', { paper_id }),
+  start: paper_id => phpAction('free_paper_start', { paper_id }),
+  // 疯狂刷题
+  crazyStart: data => phpAction('crazy_start', data),
+  crazyGet: attempt_id => phpAction('crazy_get', { attempt_id }, { bypassCsrf: true }),
+  crazyCheck: data => phpAction('crazy_check', data),
+  crazyMark: data => phpAction('crazy_mark', data),
+  crazyFinish: attempt_id => phpAction('crazy_finish', { attempt_id }),
+}
+
 // 知识点学习（学生端）：读接口走 CSRF 白名单，写接口仍带 CSRF
 export const phpKnowledgeApi = {
   filterOptions: data => phpAction('knowledge_filter_options', data, { bypassCsrf: true }),

@@ -46,6 +46,7 @@ require_once __DIR__ . '/php/core/22_island_plus_catalog.php'; // 化学小岛 3
 
 // ===== 业务模块 =====
 require_once __DIR__ . '/php/modules/21_import_helpers.php'; // importExtractQuestions, pcvl*, examB*
+require_once __DIR__ . '/php/modules/23_free_paper_helpers.php'; // 自由组卷 / 疯狂刷题辅助函数
 require_once __DIR__ . '/php/modules/23_question_api.php';    // 外部题库 API + root 密钥管理
 require_once __DIR__ . '/php/modules/24_ai_actions.php';     // AI 答疑 actions
 require_once __DIR__ . '/php/modules/25_platform_user_actions.php';  // 平台运营 · 用户端
@@ -65,6 +66,7 @@ require_once __DIR__ . '/php/modules/37_practice_actions.php';       // 组卷�
 require_once __DIR__ . '/php/modules/38_material_actions.php';       // 资料中心、下载与需求接口
 require_once __DIR__ . '/php/modules/39_study_actions.php';          // 今日学习台 · study_*（只读聚合）
 require_once __DIR__ . '/php/modules/41_book_actions.php';           // 学科工具书 · book_*（立体书进度云同步）
+require_once __DIR__ . '/php/modules/41_free_paper_actions.php';      // 自由组卷 / 疯狂刷题接口
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();

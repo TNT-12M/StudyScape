@@ -635,6 +635,10 @@ function examB_autoGrade(string $qtype, string $studentAnswer, ?string $correctA
  */
 function examB_runAutoGrade($db, int $aid): array {
     $ansRows = dbFetchAll($db, "SELECT ea.id, ea.question_id, ea.student_answer, q.question_type, q.correct_answer, COALESCE(q.points, 1.0) AS points FROM exam_answers ea JOIN questions q ON q.id=ea.question_id WHERE ea.attempt_id=?", [$aid]);
+    // 组卷考试必须按 paper_questions.points（本次试卷设定的分值）判分，
+    // 而不是题库默认分值；自由刷题/疯狂刷题没有试卷，examB_attemptQuestionPoints 会回退到题库分值。
+    $attempt = dbFetchOne($db, "SELECT * FROM exam_attempts WHERE id=?", [$aid]);
+    $attemptPoints = $attempt ? examB_attemptQuestionPoints($db, $attempt) : [];
     $nowDT = gmdate('Y-m-d H:i:s');
     $totalGraded = 0;
     $totalCorrect = 0;
@@ -644,7 +648,7 @@ function examB_runAutoGrade($db, int $aid): array {
         $sa = (string)($row['student_answer'] ?? '');
         $qtype = $row['question_type'];
         $ca = $row['correct_answer'];
-        $points = (float)$row['points'];
+        $points = array_key_exists($qid, $attemptPoints) ? (float)$attemptPoints[$qid] : (float)$row['points'];
         [$autoCorrect, $autoScore, $status] = examB_autoGrade($qtype, $sa, $ca, $points);
         dbQuery($db, "UPDATE exam_answers SET auto_correct=?, auto_score=?, judged_at=? WHERE id=?",
             [$autoCorrect !== null ? (int)$autoCorrect : null,
@@ -668,9 +672,20 @@ function examB_attemptQuestionPoints($db, array $attempt): array {
         foreach ($rows as $row) $points[(int)$row['question_id']] = max(0.0, (float)$row['points']);
         return $points;
     }
+    // 疯狂刷题从「我的试卷」启动时，用 point_overrides 保存该试卷的自定义分值；
+    // 普通自由刷题没有覆盖值，继续使用题库默认分值。
+    $overrides = [];
+    if (!empty($attempt['point_overrides'])) {
+        $decoded = json_decode((string)$attempt['point_overrides'], true);
+        if (is_array($decoded)) $overrides = $decoded;
+    }
     $rows = dbFetchAll($db, "SELECT ea.question_id, COALESCE(q.points, 1.0) AS points FROM exam_answers ea LEFT JOIN questions q ON q.id=ea.question_id WHERE ea.attempt_id=?", [(int)$attempt['id']]);
     $points = [];
-    foreach ($rows as $row) $points[(int)$row['question_id']] = max(0.0, (float)$row['points']);
+    foreach ($rows as $row) {
+        $qid = (int)$row['question_id'];
+        $raw = array_key_exists($qid, $overrides) ? (float)$overrides[$qid] : (float)$row['points'];
+        $points[$qid] = max(0.0, $raw);
+    }
     return $points;
 }
 
@@ -701,13 +716,25 @@ function examB_buildResult($db, int $aid, int $uid, bool $isExam): array {
         }
     } else {
         // practice：按 exam_answers 写入顺序
+        $pointOverrides = [];
+        if (!empty($attempt['point_overrides'])) {
+            $decodedOverrides = json_decode((string)$attempt['point_overrides'], true);
+            if (is_array($decodedOverrides)) $pointOverrides = $decodedOverrides;
+        }
         $ans = dbFetchAll($db, "SELECT id, question_id FROM exam_answers WHERE attempt_id=? ORDER BY id ASC", [$aid]);
         $ids = array_column($ans, 'question_id');
         $questionsById = [];
         foreach (examB_loadQuestionsWithAnswer($db, $ids) as $q) { $questionsById[(int)$q['id']] = $q; }
         foreach ($ans as $row) {
             $qid = (int)$row['question_id'];
-            if (isset($questionsById[$qid])) $questionsOrdered[] = $questionsById[$qid];
+            if (isset($questionsById[$qid])) {
+                $item = $questionsById[$qid];
+                // 沿用来源试卷自定义分值（仅当有覆盖时设置 paper_points，后续 max_points 会优先取它）。
+                if (array_key_exists($qid, $pointOverrides)) {
+                    $item['paper_points'] = max(0.0, (float)$pointOverrides[$qid]);
+                }
+                $questionsOrdered[] = $item;
+            }
         }
     }
 

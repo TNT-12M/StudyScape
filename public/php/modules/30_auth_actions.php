@@ -381,7 +381,7 @@ function authAction($db, string $action): void {
                 ];
                 // 1) 统计
                 $question_count = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM questions")['c'] ?? 0);
-                $row = dbFetchOne($db, "SELECT COUNT(*) AS c FROM papers WHERE is_published=1");
+                $row = dbFetchOne($db, "SELECT COUNT(*) AS c FROM papers WHERE is_published=1 AND COALESCE(is_personal,0)=0");
                 $published_paper_count = (int)($row['c'] ?? 0);
                 $row = dbFetchOne($db, "SELECT COUNT(*) AS c FROM materials");
                 $material_count = (int)($row['c'] ?? 0);
@@ -423,7 +423,7 @@ function authAction($db, string $action): void {
                                                    WHERE pq2.paper_id=p.id
                                                    GROUP BY q2.subject ORDER BY COUNT(*) DESC, q2.subject ASC LIMIT 1) AS subject
                                           FROM papers p LEFT JOIN paper_questions pq ON pq.paper_id=p.id
-                                          WHERE p.is_published=1
+                                          WHERE p.is_published=1 AND COALESCE(p.is_personal,0)=0
                                           GROUP BY p.id, p.name, p.description, p.duration_minutes, p.created_at
                                           ORDER BY p.id DESC LIMIT 6");
                 $papers = array_map(static function($r) {

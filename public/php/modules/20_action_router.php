@@ -76,6 +76,10 @@ if ($action) {
             practiceAction($db, (string)$action);
             exit;
         }
+        if (freePaperActionHandles((string)$action)) {
+            freePaperAction($db, (string)$action);
+            exit;
+        }
         if (materialActionHandles((string)$action)) {
             materialAction($db, (string)$action);
             exit;
