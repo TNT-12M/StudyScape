@@ -8,6 +8,7 @@
  * - 炼金工坊：32 条配平真实反应、多路线发现、工坊永久祝福、灵感线索
  * - 每日元素领主：跨局累计 HP、弱点克制、击杀奖励、讨伐榜
  * - 好友小岛互访与每日祝福
+ * - 第 10 轮：断点续玩/放弃战局、元素能量与主动战技、Boss 狂暴护甲与回合技能、每日委托与成长手册、祈愿券
  */
 
 // ===================== 通用小工具 =====================
@@ -18,6 +19,8 @@ function islandPlusActionHandles(string $action): bool {
         'game_island_alchemy_bootstrap', 'game_island_alchemy_mix', 'game_island_alchemy_hint',
         'game_island_boss_bootstrap', 'game_island_boss_leaderboard',
         'game_island_visit', 'game_island_bless', 'game_island_settle',
+        'game_island_quests', 'game_island_quest_claim', 'game_island_skill',
+        'game_island_runs_active', 'game_island_run_abandon',
     ];
     return in_array($action, $list, true);
 }
@@ -229,6 +232,7 @@ function islandPlusStatePublic(array $stateRow): array {
         'pity' => (int)($stateRow['pity'] ?? 0),
         'free_pull_available' => ((string)($stateRow['free_pull_date'] ?? '') !== platformChinaDate()),
         'squad' => islandPlusSquadNos($stateRow),
+        'tickets' => (int)($stateRow['pull_tickets'] ?? 0),
     ];
 }
 
@@ -245,6 +249,7 @@ function islandPlusCardsBootstrap($db, int $uid): array {
         'pity' => (int)($state['pity'] ?? 0),
         'pity_ssr' => 30,
         'free_pull_available' => ((string)($state['free_pull_date'] ?? '') !== platformChinaDate()),
+        'tickets' => (int)($state['pull_tickets'] ?? 0),
         'prices' => ['single' => 20, 'ten' => 180],
         'rates' => ['SSR' => 6, 'SR' => 24, 'R' => 70],
         'max_level' => 10,
@@ -271,6 +276,29 @@ function islandPlusRunInitialState($db, int $uid): array {
 
 function gameIslandRunCreate($db, int $uid, string $mode, string $nodeKey, int $level, string $bossId, array $pick): array {
     $init = islandPlusRunInitialState($db, $uid);
+    $maxEnergy = islandPlusMaxEnergy();
+    $energy = islandPlusInitialEnergy();
+    $armorMax = 0;
+    $armorLeft = 0;
+    $armorBreakBonus = 40;
+    $boss = null;
+    $isPractice = false;
+    $bossHpInit = 0;
+    $bossMaxHpInit = 0;
+    if ($mode === 'boss') {
+        $today = platformChinaDate();
+        $boss = islandPlusBossById($bossId) ?: islandPlusTodayBoss($today);
+        $daily = gameIslandBossEnsureDaily($db, $uid, $today, $boss);
+        $bossMaxHpInit = (int)($daily['max_hp'] ?? $boss['max_hp']);
+        $isPractice = ((int)($daily['cleared'] ?? 0) === 1);
+        $bossHpInit = $isPractice ? $bossMaxHpInit : max(0, (int)$daily['hp_left']);
+        $armorMax = max(0, (int)($boss['armor_max'] ?? 120));
+        $armorBreakBonus = (int)($boss['armor_break_bonus'] ?? 40);
+        // 跨局进入时若 Boss 已处于狂暴且仍有足够血量（≥护甲值），本局一开始即带护甲；残血 Boss 不再额外加甲
+        if ($bossHpInit > 0 && $bossHpInit <= $bossMaxHpInit * 0.5 && $bossHpInit >= $armorMax && $armorMax > 0) {
+            $armorLeft = $armorMax;
+        }
+    }
     $token = bin2hex(random_bytes(24));
     $meta = [
         'power_left' => $init['power_left'],
@@ -287,6 +315,15 @@ function gameIslandRunCreate($db, int $uid, string $mode, string $nodeKey, int $
         'boss_id' => $bossId,
         'boss_defeated' => false,
         'game_over' => false,
+        'energy' => $energy,
+        'max_energy' => $maxEnergy,
+        'armor_left' => $armorLeft,
+        'armor_max' => $armorMax,
+        'armor_awarded' => $armorLeft > 0,
+        'skill_reqs' => [],
+        'boss_practice' => $isPractice,
+        'boss_hp_left' => $bossHpInit,
+        'boss_max_hp' => $bossMaxHpInit,
     ];
     dbQuery($db, 'DELETE FROM game_island_runs WHERE expires_at<CURRENT_TIMESTAMP', []);
     dbQuery($db,
@@ -299,7 +336,14 @@ function gameIslandRunCreate($db, int $uid, string $mode, string $nodeKey, int $
         'hearts_left' => $init['hearts_left'],
         'power_left' => $init['power_left'],
         'shield_on' => 0,
-    ]];
+    ], 'combat' => [
+        'energy' => $energy, 'max_energy' => $maxEnergy,
+        'armor_left' => $armorLeft, 'armor_max' => $armorMax,
+        'armor_break_bonus' => $armorBreakBonus,
+        'boss_hp_left' => $bossHpInit,
+        'boss_max_hp' => $bossMaxHpInit,
+        'boss_practice' => $isPractice,
+    ], 'boss_skills' => $mode === 'boss' ? islandPlusBossSkillMap((string)($boss['id'] ?? $bossId), count($pick['answers'])) : []];
 }
 
 function gameIslandRunRow($db, int $uid, string $token): ?array {
@@ -308,10 +352,9 @@ function gameIslandRunRow($db, int $uid, string $token): ?array {
     return $row ?: null;
 }
 
-/** 星级：60 分 1 星，80 分 2 星，100 分 3 星 */
+/** 星级：60 分 1 星，80 分 2 星，100 分 3 星；第 10 轮加入能量、领主回合技能与狂暴护甲 */
 function gameIslandRunAnswer($db, int $uid, array $row, int $questionId, int $picked, int $elapsedMs): array {
     $mode = (string)$row['mode'];
-    $name = $mode === 'boss' ? '领主战' : ($mode === 'daily' ? '每日试炼' : '关卡');
     if ($row['status'] !== 'playing') jsonOut(false, '本局已结算，请重新开始');
     if (!empty($row['expires_at']) && strtotime($row['expires_at'] . ' UTC') < time() - 60) jsonOut(false, '本局已过期，请重新开始');
     $questions = json_decode((string)$row['questions'], true) ?: [];
@@ -323,8 +366,11 @@ function gameIslandRunAnswer($db, int $uid, array $row, int $questionId, int $pi
     $q = $questions[$key];
     $answer = (int)$q['answer'];
     $optionCount = (int)($q['option_count'] ?? count($q['options'] ?? []));
+    $bossIdForSkill = (string)($row['boss_id'] ?? '') !== '' ? (string)$row['boss_id'] : (string)($meta['boss_id'] ?? '');
+    $skill = $mode === 'boss' ? islandPlusBossSkillForQuestion($bossIdForSkill, $questionId) : null;
+    $skillJamLocked = (bool)($skill && $skill['effect'] === 'thunder_jam');
 
-    // 幂等回放：同一题重复提交（网络重试）直接返回首次判题结果，不重复扣血/计伤
+    // 幂等回放：同一题重复提交（网络重试）直接返回首次判题结果，不重复扣血/计伤/扣能量
     if (isset($results[$key])) {
         $prev = $results[$key];
         $replay = [
@@ -334,12 +380,25 @@ function gameIslandRunAnswer($db, int $uid, array $row, int $questionId, int $pi
             'hearts_left' => (int)$prev['hearts_left'], 'shield_used' => (bool)($prev['shield_used'] ?? false),
             'reaction' => (string)($prev['reaction'] ?? ''), 'power_left' => $meta['power_left'] ?? null,
         ];
+        foreach (['energy', 'max_energy', 'energy_gain', 'armor_left', 'armor_max', 'armor_damage', 'armor_gained'] as $f) {
+            if (isset($prev[$f])) $replay[$f] = (int)$prev[$f];
+        }
+        foreach (['armor_broken', 'skill_triggered'] as $f) {
+            if (isset($prev[$f])) $replay[$f] = (bool)$prev[$f];
+        }
+        foreach (['skill_note', 'boss_skill'] as $f) {
+            if (isset($prev[$f])) $replay[$f] = $prev[$f];
+        }
         if ($mode === 'boss') {
             foreach (['damage', 'boss_hp_left', 'boss_max_hp', 'boss_phase'] as $f) { if (isset($prev[$f])) $replay[$f] = (int)$prev[$f]; }
             $replay['boss_defeated'] = (bool)($prev['boss_defeated'] ?? false);
             $replay['boss_killed_now'] = (bool)($prev['boss_killed_now'] ?? false);
             if (!empty($prev['boss_reward'])) $replay['boss_reward'] = $prev['boss_reward'];
         }
+        $replay['skill_jam_locked'] = $skillJamLocked;
+        $remainingReplay = false;
+        foreach ($questions as $qk => $qq) { if (!isset($results[(string)$qk])) { $remainingReplay = true; break; } }
+        $replay['has_remaining'] = $remainingReplay;
         return $replay;
     }
 
@@ -348,15 +407,32 @@ function gameIslandRunAnswer($db, int $uid, array $row, int $questionId, int $pi
     }
     if ($picked < 0 || $picked >= $optionCount) jsonOut(false, '选项无效');
 
+    $maxEnergy = islandPlusMaxEnergy();
+    $energy = max(0, min($maxEnergy, (int)($meta['energy'] ?? islandPlusInitialEnergy())));
     $correct = ($picked === $answer);
     $hearts = (int)($meta['hearts_left'] ?? 3);
     $shieldUsed = false;
+    $skillTriggered = false;
+    $skillNote = '';
+    $energyBonusGain = 0;
+    $hpDamageForQuest = 0;
+
     if (!$correct) {
         if ((int)($meta['shield_on'] ?? 0) > 0) {
             $shieldUsed = true;
             $meta['shield_on'] = 0;
+            if ($skill && islandPlusBossSkillHeartPenalty($skill) > 0) {
+                $skillNote = '护心盾抵挡了领主技能「' . $skill['badge'] . '」的全部伤害';
+            }
         } else {
-            $hearts = max(0, $hearts - 1);
+            $penalty = islandPlusBossSkillHeartPenalty($skill);
+            $hearts = max(0, $hearts - 1 - $penalty);
+            if ($penalty > 0) {
+                $skillTriggered = true;
+                $skillNote = '领主技能「' . $skill['badge'] . '」额外冲击：多扣 ' . $penalty . ' 颗爱心';
+            } elseif ($skill && $skill['effect'] === 'thunder_jam') {
+                $skillNote = '电磁干扰下答错，节奏被打乱';
+            }
         }
         $meta['combo'] = 0;
     } else {
@@ -376,10 +452,11 @@ function gameIslandRunAnswer($db, int $uid, array $row, int $questionId, int $pi
 
     if ($mode === 'boss') {
         $today = platformChinaDate();
-        $boss = islandPlusBossById((string)$row['boss_id']) ?: islandPlusTodayBoss($today);
+        $boss = islandPlusBossById($bossIdForSkill) ?: islandPlusTodayBoss($today);
         $daily = gameIslandBossEnsureDaily($db, $uid, $today, $boss);
         $bossMaxHp = (int)($daily['max_hp'] ?? $boss['max_hp']);
-        $damage = 0;
+        $armorMax = max(0, (int)($boss['armor_max'] ?? (int)($meta['armor_max'] ?? 120)));
+        $armorBreakBonus = max(0, (int)($boss['armor_break_bonus'] ?? 40));
         if ($correct) {
             $elapsed = max(0, min(120000, $elapsedMs));
             $speedBonus = $elapsed <= 3000 ? 40 : max(0, (int)round(40 - ($elapsed - 3000) / 400));
@@ -391,42 +468,91 @@ function gameIslandRunAnswer($db, int $uid, array $row, int $questionId, int $pi
             $weakPct = gameIslandSquadWeakMatched($db, $uid, $boss) ? 30 : 0;
             $mult = 1 + ((int)$bonuses['boss_pct'] + (int)$alch['boss_pct'] + $weakPct) / 100;
             $damage = max(1, (int)round($baseDmg * $mult));
-            $hpBefore = (int)$daily['hp_left'];
-            $hpAfter = max(0, $hpBefore - $damage);
-            dbQuery($db, 'UPDATE game_island_boss_daily SET hp_left=MAX(0, hp_left-?), total_damage=total_damage+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=?', [$damage, $damage, $uid, $today]);
-            $meta['damage_total'] = (int)($meta['damage_total'] ?? 0) + $damage;
-            $killedNow = ($hpBefore > 0 && $hpAfter <= 0);
-            $resp['damage'] = $damage;
-            $resp['boss_killed_now'] = false;
-            if ($killedNow) {
-                // 首次击败：条件更新保证并发下只发一次奖励
-                dbQuery($db, 'UPDATE game_island_boss_daily SET cleared=1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=? AND cleared=0', [$uid, $today]);
-                $claimed = dbFetchOne($db, 'SELECT reward_claimed FROM game_island_boss_daily WHERE user_id=? AND boss_date=?', [$uid, $today]);
-                if ($claimed && (int)$claimed['reward_claimed'] === 0) {
-                    dbQuery($db, 'UPDATE game_island_boss_daily SET reward_claimed=1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=? AND reward_claimed=0', [$uid, $today]);
-                    if ($db->changes() > 0) {
-                        $reward = gameIslandBossGrantKillReward($db, $uid);
-                        $resp['boss_killed_now'] = true;
-                        $resp['boss_reward'] = $reward;
-                        $meta['boss_defeated'] = true;
-                    }
-                }
-                $resp['boss_defeated'] = true;
+
+            $mod = $skill ? islandPlusBossSkillModifyDamage($skill['effect'], $damage, $elapsed) : ['damage' => $damage, 'true_bonus' => 0, 'energy_bonus' => 0, 'triggered' => false, 'note' => ''];
+            $damageAfterMod = (int)$mod['damage'];
+            $trueBonus = (int)$mod['true_bonus'];
+            $energyBonusGain += (int)$mod['energy_bonus'];
+            $skillTriggered = (bool)$mod['triggered'];
+            $skillNote = (string)$mod['note'];
+
+            // 护甲吸收：先扣护甲再扣生命；击破护甲触发破甲追加伤害与能量奖励
+            $armorBefore = max(0, (int)($meta['armor_left'] ?? 0));
+            $armorDamage = min($armorBefore, $damageAfterMod);
+            $hpDamage = $damageAfterMod - $armorDamage;
+            $meta['armor_left'] = $armorBefore - $armorDamage;
+            $armorBroken = false;
+            if ($armorBefore > 0 && (int)$meta['armor_left'] === 0) {
+                $hpDamage += $armorBreakBonus;
+                $armorBroken = true;
+                $energyBonusGain += 1;
+                $skillNote = trim(($skillNote !== '' ? $skillNote . ' · ' : '') . '破甲成功！追加 ' . $armorBreakBonus . ' 伤害并回复 1⚡ 能量');
             }
-            $resp['boss_hp_left'] = $hpAfter;
+            $hpDamage += $trueBonus;
+
+            $hpTrackNow = !empty($meta['boss_practice'])
+                ? (int)($meta['boss_hp_left'] ?? $bossMaxHp)
+                : max(0, (int)dbFetchOne($db, 'SELECT hp_left FROM game_island_boss_daily WHERE user_id=? AND boss_date=?', [$uid, $today])['hp_left']);
+            $out = gameIslandBossApplyHpDamage($db, $uid, $boss, $hpDamage, $today, $meta, false, $hpTrackNow);
+            $armorGained = 0;
+            // 本击把 Boss 打进狂暴（未击杀）时展开一次元素护甲，后续题目由护甲吸收伤害
+            if (empty($out['boss_defeated']) && (int)$out['hp_left'] > 0 && (int)$out['hp_left'] <= $bossMaxHp * 0.5 && empty($meta['armor_awarded'])) {
+                $meta['armor_left'] = $armorMax;
+                $meta['armor_awarded'] = true;
+                $armorGained = $armorMax;
+            }
+            $hpDamageForQuest = $hpDamage;
+            $resp['damage'] = $hpDamage;
+            $resp['armor_damage'] = $armorDamage;
+            $resp['armor_left'] = (int)$meta['armor_left'];
+            $resp['armor_max'] = $armorMax;
+            $resp['armor_gained'] = $armorGained;
+            $resp['armor_broken'] = $armorBroken;
+            $resp['boss_hp_left'] = (int)$out['hp_left'];
             $resp['boss_max_hp'] = $bossMaxHp;
-            $resp['boss_phase'] = $hpAfter <= 0 ? 3 : ($hpAfter <= $bossMaxHp * 0.5 ? 2 : 1);
+            $resp['boss_phase'] = (int)$out['phase'];
+            $resp['boss_defeated'] = (bool)$out['boss_defeated'];
+            $resp['boss_killed_now'] = (bool)$out['killed_now'];
+            if (!empty($out['reward'])) $resp['boss_reward'] = $out['reward'];
         } else {
-            $meta['boss_defeated'] = (bool)($meta['boss_defeated'] ?? false);
+            $hpLeftNow = !empty($meta['boss_practice'])
+                ? (int)($meta['boss_hp_left'] ?? $bossMaxHp)
+                : max(0, (int)(dbFetchOne($db, 'SELECT hp_left FROM game_island_boss_daily WHERE user_id=? AND boss_date=?', [$uid, $today])['hp_left'] ?? $daily['hp_left']));
+            $bossDefeated = !empty($meta['boss_defeated']) || (!empty($meta['boss_practice']) ? $hpLeftNow <= 0 : ((bool)($daily['cleared'] ?? false) || $hpLeftNow <= 0));
             $resp['damage'] = 0;
-            $resp['boss_hp_left'] = (int)($daily['hp_left'] ?? 0);
+            $resp['armor_damage'] = 0;
+            $resp['armor_left'] = (int)($meta['armor_left'] ?? 0);
+            $resp['armor_max'] = $armorMax;
+            $resp['armor_gained'] = 0;
+            $resp['armor_broken'] = false;
+            $resp['boss_hp_left'] = $hpLeftNow;
             $resp['boss_max_hp'] = $bossMaxHp;
-            $resp['boss_defeated'] = (bool)($daily['cleared'] ?? false) || !empty($meta['boss_defeated']);
-            $resp['boss_phase'] = $resp['boss_hp_left'] <= 0 ? 3 : ($resp['boss_hp_left'] <= $bossMaxHp * 0.5 ? 2 : 1);
+            $resp['boss_defeated'] = $bossDefeated;
+            $resp['boss_phase'] = $hpLeftNow <= 0 ? 3 : ($hpLeftNow <= $bossMaxHp * 0.5 ? 2 : 1);
             $resp['boss_killed_now'] = false;
         }
         if (!empty($meta['boss_defeated']) || !empty($resp['boss_defeated'])) $meta['game_over'] = true;
+        if ($skill) {
+            $resp['boss_skill'] = ['name' => $skill['name'], 'badge' => $skill['badge']];
+            $resp['skill_triggered'] = $skillTriggered;
+            $resp['skill_note'] = $skillNote;
+        }
     }
+
+    if ($correct) {
+        $beforeEnergy = $energy;
+        $energy = min($maxEnergy, $energy + 1 + $energyBonusGain);
+        $resp['energy_gain'] = $energy - $beforeEnergy;
+    } else {
+        $resp['energy_gain'] = 0;
+    }
+    $meta['energy'] = $energy;
+    $resp['energy'] = $energy;
+    $resp['max_energy'] = $maxEnergy;
+    $resp['skill_jam_locked'] = $skillJamLocked && !$correct;
+    $remainingUnanswered = false;
+    foreach ($questions as $qk => $qq) { if (!isset($results[(string)$qk])) { $remainingUnanswered = true; break; } }
+    $resp['has_remaining'] = $remainingUnanswered;
 
     if ($hearts <= 0) $meta['game_over'] = true;
     $results[$key] = array_merge($resp, ['picked' => $picked]);
@@ -434,13 +560,85 @@ function gameIslandRunAnswer($db, int $uid, array $row, int $questionId, int $pi
     $meta['shown_at'] = is_array($meta['shown_at'] ?? null) ? $meta['shown_at'] : [];
     unset($meta['shown_at'][$key]);
     dbQuery($db, 'UPDATE game_island_runs SET meta=?, updated_at=CURRENT_TIMESTAMP WHERE token=? AND user_id=?', [json_encode($meta, JSON_UNESCAPED_UNICODE), $row['token'], $uid]);
+
+    // 第 10 轮委托计数：只统计非幂等回放的新作答
+    if (function_exists('islandQuestBump')) {
+        if ($correct) {
+            islandQuestBump($db, $uid, 'correct', 1);
+            islandQuestBumpMax($db, $uid, 'max_combo', (int)$meta['combo']);
+        }
+        if ($mode === 'boss' && $hpDamageForQuest > 0) islandQuestBump($db, $uid, 'boss_damage', $hpDamageForQuest);
+    }
     return $resp;
+}
+
+/**
+ * 对领主造成生命伤害并处理跨局血量、狂暴、首次击杀原子发奖（普通攻击与元素爆裂共用）。
+ * 会原地更新 $meta['damage_total'] / boss_defeated / game_over。
+ */
+function gameIslandBossApplyHpDamage($db, int $uid, array $boss, int $hpDamage, string $today, array &$meta, bool $inTransaction = false, ?int $trackHp = null): array {
+    $daily = gameIslandBossEnsureDaily($db, $uid, $today, $boss);
+    $bossMaxHp = max(1, (int)($daily['max_hp'] ?? $boss['max_hp']));
+    $practice = !empty($meta['boss_practice']);
+    $hpBefore = $trackHp !== null ? max(0, $trackHp) : max(0, (int)($daily['hp_left'] ?? $bossMaxHp));
+    if ($hpBefore <= 0) {
+        $meta['boss_defeated'] = true;
+        return ['hp_left' => 0, 'max_hp' => $bossMaxHp, 'damage' => 0, 'killed_now' => false, 'boss_defeated' => true, 'reward' => null, 'phase' => 3];
+    }
+    $hpDamage = max(0, $hpDamage);
+    $hpAfter = max(0, $hpBefore - $hpDamage);
+    $meta['damage_total'] = (int)($meta['damage_total'] ?? 0) + $hpDamage;
+
+    $reward = null;
+    $killedGranted = false;
+    if ($practice) {
+        // 切磋演习：今日首杀已领过，打满额虚拟血条以刷新单局最高伤害，不改动真实剩余血量、不重复发首杀奖励
+        $meta['boss_hp_left'] = $hpAfter;
+        $alreadyDefeated = !empty($meta['boss_defeated']);
+        if ($hpAfter <= 0 || $alreadyDefeated) {
+            $meta['boss_defeated'] = true;
+            $meta['game_over'] = true;
+        }
+        $defeatedNow = $hpAfter <= 0 || $alreadyDefeated;
+        return [
+            'hp_left' => $hpAfter, 'max_hp' => $bossMaxHp, 'damage' => $hpDamage,
+            'killed_now' => ($hpAfter <= 0 && !$alreadyDefeated), 'boss_defeated' => $defeatedNow, 'reward' => null,
+            'phase' => $hpAfter <= 0 ? 3 : ($hpAfter <= $bossMaxHp * 0.5 ? 2 : 1),
+        ];
+    }
+
+    dbQuery($db, 'UPDATE game_island_boss_daily SET hp_left=MAX(0, hp_left-?), total_damage=total_damage+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=?', [$hpDamage, $hpDamage, $uid, $today]);
+    if ($hpAfter <= 0) {
+        // 首次击败：条件更新 + reward_claimed 原子占位保证并发下只发一次奖励
+        dbQuery($db, 'UPDATE game_island_boss_daily SET cleared=1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=? AND cleared=0', [$uid, $today]);
+        $claimed = dbFetchOne($db, 'SELECT reward_claimed FROM game_island_boss_daily WHERE user_id=? AND boss_date=?', [$uid, $today]);
+        if ($claimed && (int)$claimed['reward_claimed'] === 0) {
+            dbQuery($db, 'UPDATE game_island_boss_daily SET reward_claimed=1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=? AND reward_claimed=0', [$uid, $today]);
+            if ($db->changes() > 0) {
+                $reward = gameIslandBossGrantKillReward($db, $uid, !$inTransaction);
+                $killedGranted = true;
+            }
+        }
+    }
+    $meta['boss_hp_left'] = $hpAfter;
+    $alreadyDefeated = !empty($meta['boss_defeated']);
+    if ($hpAfter <= 0 || $alreadyDefeated) {
+        $meta['boss_defeated'] = true;
+        $meta['game_over'] = true;
+    }
+    $defeatedNow = $hpAfter <= 0 || $alreadyDefeated;
+    return [
+        'hp_left' => $hpAfter, 'max_hp' => $bossMaxHp, 'damage' => $hpDamage,
+        'killed_now' => $killedGranted, 'boss_defeated' => $defeatedNow, 'reward' => $reward,
+        'phase' => $hpAfter <= 0 ? 3 : ($hpAfter <= $bossMaxHp * 0.5 ? 2 : 1),
+    ];
 }
 
 /** 道具（排除两项 / 护心盾 / 换一题）：次数由服务端记录与扣减 */
 function gameIslandRunPower($db, int $uid, array $row, string $power): array {
     if ($row['status'] !== 'playing') jsonOut(false, '本局已结算，不能使用道具');
     $meta = json_decode((string)$row['meta'], true) ?: [];
+    if (!empty($meta['game_over'])) jsonOut(false, '本局已结束，请结算后重新开始');
     $questions = json_decode((string)$row['questions'], true) ?: [];
     $results = is_array($meta['results'] ?? null) ? $meta['results'] : [];
     $powerLeft = is_array($meta['power_left'] ?? null) ? $meta['power_left'] : ['eliminate' => 0, 'shield' => 0, 'swap' => 0];
@@ -450,6 +648,11 @@ function gameIslandRunPower($db, int $uid, array $row, string $power): array {
     if ($power === 'eliminate') {
         if (!isset($questions[$key])) jsonOut(false, '题目不存在');
         if (isset($results[$key])) jsonOut(false, '本题已作答，不能再使用道具');
+        $skillBossId = (string)($row['boss_id'] ?? '');
+        $pSkill = ($row['mode'] === 'boss' && $skillBossId !== '') ? islandPlusBossSkillForQuestion($skillBossId, $questionId) : null;
+        if ($pSkill && $pSkill['effect'] === 'thunder_jam') {
+            jsonOut(false, '⚡ 电磁干扰中：领主封锁了本题的「排除两项」，突破干扰答对可获 +40% 伤害');
+        }
         $elimCache = is_array($meta['elim_cache'] ?? null) ? $meta['elim_cache'] : [];
         // 同一题重复调用幂等返回同一组排除项（不重复扣次数、不可穷举答案）
         if (isset($elimCache[$key])) {
@@ -534,6 +737,8 @@ function gameIslandRunSettle($db, int $uid, string $token): array {
         }
         jsonOut(false, '本局已处理，请稍后查看成绩');
     }
+    // 每场战局只计 1 次完成结算（上方原子占用 status='settled' 成功才会走到这里，回放不会重复计数）
+    if (function_exists('islandQuestBump')) islandQuestBump($db, $uid, 'settle', 1);
 
     $questions = json_decode((string)$row['questions'], true) ?: [];
     $meta = json_decode((string)$row['meta'], true) ?: [];
@@ -674,9 +879,15 @@ function gameIslandSettleBoss($db, int $uid, string $bossId, array $meta, int $c
     $daily = gameIslandBossEnsureDaily($db, $uid, $today, $boss);
     $runDamage = (int)($meta['damage_total'] ?? 0);
     dbQuery($db, 'UPDATE game_island_boss_daily SET best_damage=MAX(best_damage, ?), updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=?', [$runDamage, $uid, $today]);
-    // 每次结算按答对题数发放小额星尘补给（答对 ≥2 题才发，最多 12）
-    $grindDust = $correct >= 2 ? min(12, $correct * 2) : 0;
-    if ($grindDust > 0) gameIslandAddDust($db, $uid, $grindDust);
+    // 每次结算按答对题数发放小额星尘补给（答对 ≥2 题才发，单局最多 12；每日补给上限 36 星尘防刷经济，首杀大奖与冲榜不受影响）
+    $grindCap = 36;
+    $alreadyGrind = function_exists('islandQuestMetricValue') ? islandQuestMetricValue($db, $uid, 'boss_grind_dust', $today) : 0;
+    $rawGrind = $correct >= 2 ? min(12, $correct * 2) : 0;
+    $grindDust = max(0, min($rawGrind, $grindCap - $alreadyGrind));
+    if ($grindDust > 0) {
+        gameIslandAddDust($db, $uid, $grindDust);
+        if (function_exists('islandQuestBump')) islandQuestBump($db, $uid, 'boss_grind_dust', $grindDust, $today);
+    }
     $row = dbFetchOne($db, 'SELECT * FROM game_island_boss_daily WHERE user_id=? AND boss_date=?', [$uid, $today]);
     return [
         'boss' => [
@@ -686,7 +897,8 @@ function gameIslandSettleBoss($db, int $uid, string $bossId, array $meta, int $c
             'total_damage' => (int)($row['total_damage'] ?? 0), 'best_damage' => (int)($row['best_damage'] ?? 0),
             'attempts' => (int)($row['attempts'] ?? 0),
         ],
-        'dust_awarded' => $grindDust, 'essence_awarded' => 0, 'build' => gameIslandBuildState($db, $uid),
+        'dust_awarded' => $grindDust, 'essence_awarded' => 0, 'grind_dust_left' => max(0, $grindCap - $alreadyGrind - $grindDust),
+        'build' => gameIslandBuildState($db, $uid),
     ];
 }
 
@@ -698,11 +910,12 @@ function gameIslandBossEnsureDaily($db, int $uid, string $today, array $boss): a
 }
 
 /** 首次击败领主的固定奖励（积分调用平台积分系统，星尘/精华/击杀数走小岛账本） */
-function gameIslandBossGrantKillReward($db, int $uid): array {
+function gameIslandBossGrantKillReward($db, int $uid, bool $useTransaction = true): array {
     $pointsSetting = max(0, platformSettingInt('platform.island_boss_points', 20));
     $points = 0;
     try {
-        platformPointChange($uid, $pointsSetting, '化学小岛 · 讨伐元素领主', 'game_island_boss', 'game_island_boss_daily', 0, $uid);
+        // 外层已开事务时传 useTransaction=false 复用外层写锁，避免 SQLite 嵌套 BEGIN IMMEDIATE 失败导致回滚误伤
+        platformPointChange($uid, $pointsSetting, '化学小岛 · 讨伐元素领主', 'game_island_boss', 'game_island_boss_daily', 0, $uid, $useTransaction);
         $points = $pointsSetting;
     } catch (Throwable $e) {
         error_log('island boss points failed: ' . $e->getMessage());
@@ -739,7 +952,10 @@ function islandPlusHandlePull($db, int $uid): void {
     if (!siteRateAllowed('game_island_pull_' . $uid, 30, 60)) jsonOut(false, '召唤过于频繁，请稍后再试');
     $times = platformReqInt('times', 1) === 10 ? 10 : 1;
     $useFree = platformReqInt('use_free', 0) === 1;
+    $useTicket = platformReqInt('use_ticket', 0) === 1;
     if ($useFree && $times !== 1) jsonOut(false, '免费召唤仅限单抽');
+    if ($useTicket && $useFree) jsonOut(false, '免费召唤与祈愿券召唤请选择一种');
+    if ($useTicket && $times !== 1) jsonOut(false, '祈愿券每次用于单抽 1 次（十连请使用星尘）');
     gameIslandStateEnsure($db, $uid);
     $state = islandPlusUserStateRow($db, $uid);
     $today = platformChinaDate();
@@ -748,6 +964,11 @@ function islandPlusHandlePull($db, int $uid): void {
     $cost = 0;
     if ($useFree) {
         if (!$freeAvailable) jsonOut(false, '今天的免费召唤已使用，明天再来');
+    } elseif ($useTicket) {
+        // 祈愿券单抽：原子扣券、不扣星尘、不占用每日免费次数，照常累计保底
+        dbQuery($db, 'UPDATE game_island_state SET pull_tickets=pull_tickets-1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND pull_tickets>=1', [$uid]);
+        if ($db->changes() < 1) jsonOut(false, '祈愿券不足：完成每日委托全勤宝箱或成长任务可获得祈愿券');
+        $cost = 0;
     } else {
         $cost = $times === 10 ? $prices['ten'] : $prices['single'];
         if ((int)$state['dust'] < $cost) jsonOut(false, '星尘不足，召唤需要 ' . $cost . ' 星尘');
@@ -822,10 +1043,14 @@ function islandPlusHandlePull($db, int $uid): void {
     $bonuses = islandPlusSquadBonusesFrom($uid, $squad, islandPlusCardsOwned($db, $uid));
     $hasSsr = false;
     foreach ($results as $r) { if ($r['rarity'] === 'SSR') $hasSsr = true; }
+    if (function_exists('islandQuestBump')) {
+        islandQuestBump($db, $uid, 'pull', $times);
+        islandQuestBump($db, $uid, 'total_pull', $times, 'all');
+    }
     jsonOut(true, $hasSsr ? '星光璀璨！召唤到了 SSR 元素！' : '召唤完成，愿元素之力与你同在', [
         'results' => $results, 'essence_gained' => $essenceTotal,
         'state' => array_merge(islandPlusStatePublic($fresh), ['squad' => array_values($squad)]),
-        'catalog' => $catalog, 'bonuses' => $bonuses, 'cost' => $cost, 'used_free' => $useFree,
+        'catalog' => $catalog, 'bonuses' => $bonuses, 'cost' => $cost, 'used_free' => $useFree, 'used_ticket' => $useTicket,
     ]);
 }
 
@@ -1064,6 +1289,7 @@ function islandPlusHandleAlchemyMix($db, int $uid): void {
     $already = (bool)dbFetchOne($db, 'SELECT 1 AS x FROM game_island_alchemy WHERE user_id=? AND pair_key=?', [$uid, $pairKey]);
     $productId = (string)$recipe['product'];
     if ($already) {
+        if (function_exists('islandQuestBump')) islandQuestBump($db, $uid, 'mix', 1);
         $msg = '这个配方你已经掌握啦，换一组物质继续探索吧！';
         jsonOut(true, $msg, [
             'outcome' => 'known', 'pair_key' => $pairKey, 'product_id' => $productId,
@@ -1083,6 +1309,7 @@ function islandPlusHandleAlchemyMix($db, int $uid): void {
         ? '发现新物质：' . $recipe['product'] . ' ' . $summary['product_name'] . '！'
         : '解锁新合成路线：' . $summary['product_name'] . '！';
     $chainHints = islandPlusAlchemyChainHints($db, $uid, $productId);
+    if (function_exists('islandQuestBump')) islandQuestBump($db, $uid, 'mix', 1);
     jsonOut(true, $msg, [
         'outcome' => $isNewItem ? 'new_item' : 'new_recipe', 'pair_key' => $pairKey, 'product_id' => $productId,
         'item' => islandPlusOneSubstanceView($db, $uid, $productId), 'recipe' => $summary,
@@ -1209,6 +1436,13 @@ function islandPlusHandleBossBootstrap($db, int $uid): void {
     $state = islandPlusUserStateRow($db, $uid);
     $weakCount = 0;
     foreach (islandPlusSquadNos($state) as $no) { if (in_array($no, $boss['weak_elements'], true)) $weakCount++; }
+    $skillRules = [];
+    $combatSkills = islandPlusBossCombatSkills()[(string)$boss['id']] ?? null;
+    if ($combatSkills) {
+        foreach ($combatSkills['steps'] as $step) {
+            $skillRules[] = ['question_no' => (int)$step, 'badge' => $combatSkills['badge']];
+        }
+    }
     jsonOut(true, '', [
         'today' => $today,
         'boss' => [
@@ -1216,12 +1450,17 @@ function islandPlusHandleBossBootstrap($db, int $uid): void {
             'color' => $boss['color'], 'icon' => $boss['icon'], 'max_hp' => (int)$boss['max_hp'],
             'weak_elements' => $boss['weak_elements'], 'weak_label' => $boss['weak_label'],
             'desc' => $boss['desc'], 'skill_name' => $boss['skill_name'], 'lore' => $boss['lore'],
+            'armor_max' => (int)($boss['armor_max'] ?? 120), 'armor_break_bonus' => (int)($boss['armor_break_bonus'] ?? 40),
+            'skill_badge' => $combatSkills['badge'] ?? $boss['skill_name'], 'skill_desc' => $combatSkills['desc'] ?? '',
+            'skill_rules' => $skillRules,
             'questions_per_run' => 10,
         ],
         'state' => [
             'hp_left' => (int)$daily['hp_left'], 'max_hp' => (int)$daily['max_hp'],
             'total_damage' => (int)$daily['total_damage'], 'attempts' => (int)$daily['attempts'],
             'cleared' => ((int)$daily['cleared']) > 0 ? 1 : 0, 'best_damage' => (int)$daily['best_damage'],
+            'grind_dust_cap' => 36,
+            'grind_dust_left' => max(0, 36 - (function_exists('islandQuestMetricValue') ? islandQuestMetricValue($db, $uid, 'boss_grind_dust', $today) : 0)),
         ],
         'my' => ['boss_kills' => (int)($state['boss_kills'] ?? 0), 'weak_matched' => $weakCount > 0, 'weak_count' => $weakCount],
         'reward' => ['points' => max(0, platformSettingInt('platform.island_boss_points', 20)), 'dust' => 40, 'essence' => 30],
@@ -1329,19 +1568,49 @@ function islandPlusHandleVisit($db, int $uid): void {
     $targetId = platformReqInt('target_id', 0);
     $today = platformChinaDate();
     if ($targetId <= 0) {
-        // 候选列表：优先小岛活跃玩家，排除自己，最多 12 位
-        $rows = dbFetchAll($db, "SELECT DISTINCT s.user_id FROM game_island_state s JOIN users u ON u.id=s.user_id WHERE s.user_id<>? AND u.is_active=1 AND u.is_approved=1 ORDER BY s.updated_at DESC LIMIT 20", [$uid]);
-        if (count($rows) < 8) {
-            $more = dbFetchAll($db, "SELECT DISTINCT user_id FROM game_progress WHERE game_key='island' AND user_id<>? AND user_id NOT IN (SELECT user_id FROM game_island_state) LIMIT 10", [$uid]);
-            $rows = array_merge($rows, $more);
+        $keyword = trim((string)platformReq('keyword', ''));
+        if (mb_strlen($keyword) > 40) $keyword = mb_substr($keyword, 0, 40);
+        $rows = [];
+        if ($keyword !== '') {
+            // 按昵称/用户名模糊搜索或按数字 ID 精确查找其他岛主
+            if (ctype_digit($keyword)) {
+                $rows = dbFetchAll($db, 'SELECT id AS user_id FROM users WHERE (id=? OR username LIKE ? OR nickname LIKE ?) AND id<>? AND is_active=1 AND is_approved=1 LIMIT 20', [(int)$keyword, '%' . $keyword . '%', '%' . $keyword . '%', $uid]);
+            } else {
+                $like = '%' . $keyword . '%';
+                $rows = dbFetchAll($db, 'SELECT id AS user_id FROM users WHERE (username LIKE ? OR nickname LIKE ?) AND id<>? AND is_active=1 AND is_approved=1 ORDER BY id ASC LIMIT 20', [$like, $like, $uid]);
+            }
+        } else {
+            // 默认候选：最近互访过的岛主优先固定排前，再取近期活跃岛主前几位 + 随机补位，兼顾回访与偶遇新鲜感
+            $recent = dbFetchAll($db, 'SELECT other_id, MAX(last_ts) AS mt FROM (
+                SELECT target_id AS other_id, MAX(created_at) AS last_ts FROM game_island_visits WHERE user_id=? GROUP BY target_id
+                UNION ALL
+                SELECT user_id AS other_id, MAX(created_at) AS last_ts FROM game_island_visits WHERE target_id=? GROUP BY user_id
+                ) GROUP BY other_id ORDER BY mt DESC LIMIT 4', [$uid, $uid]);
+            $recentIds = [];
+            foreach ($recent as $r) {
+                $tid = (int)$r['other_id'];
+                if ($tid === $uid) continue;
+                $uRow = dbFetchOne($db, 'SELECT is_active, is_approved FROM users WHERE id=?', [$tid]);
+                if ($uRow && (int)$uRow['is_active'] === 1 && (int)$uRow['is_approved'] === 1) $recentIds[] = $tid;
+            }
+            $recentIds = array_values(array_unique($recentIds));
+            $excludeSql = $recentIds ? (' AND s.user_id NOT IN (' . implode(',', array_map('intval', $recentIds)) . ')') : '';
+            $pool = dbFetchAll($db, "SELECT DISTINCT s.user_id FROM game_island_state s JOIN users u ON u.id=s.user_id WHERE s.user_id<>? AND u.is_active=1 AND u.is_approved=1{$excludeSql} ORDER BY s.updated_at DESC LIMIT 40", [$uid]);
+            $poolIds = array_values(array_unique(array_map('intval', array_column($pool, 'user_id'))));
+            $headPool = array_slice($poolIds, 0, 4);
+            $tailPool = array_slice($poolIds, 4);
+            shuffle($tailPool);
+            $mergedIds = array_values(array_unique(array_merge($recentIds, $headPool, $tailPool)));
+            if (count($mergedIds) < 8) {
+                $more = dbFetchAll($db, "SELECT DISTINCT user_id FROM game_progress WHERE game_key='island' AND user_id<>? LIMIT 20", [$uid]);
+                foreach ($more as $m) $mergedIds[] = (int)$m['user_id'];
+            }
+            $mergedIds = array_values(array_unique($mergedIds));
+            $rows = array_map(static fn($id) => ['user_id' => $id], $mergedIds);
         }
-        shuffle($rows);
-        $rows = array_slice($rows, 0, 8);
-        // 把榜首玩家也放进推荐
-        $top = dbFetchOne($db, "SELECT user_id FROM game_progress WHERE game_key='island' AND status='cleared' AND user_id<>? GROUP BY user_id ORDER BY COUNT(*) DESC LIMIT 1", [$uid]);
-        if ($top) $rows[] = ['user_id' => (int)$top['user_id']];
         $seen = [];
         $candidates = [];
+        $cap = $keyword !== '' ? 20 : 9;
         foreach ($rows as $r) {
             $tid = (int)$r['user_id'];
             if ($tid === $uid || isset($seen[$tid])) continue;
@@ -1354,11 +1623,12 @@ function islandPlusHandleVisit($db, int $uid): void {
                 'cards_owned' => $snap['stats']['cards_owned'],
                 'prosperity' => $snap['stats']['prosperity'], 'blessed_today' => $blessed,
             ]);
-            if (count($candidates) >= 9) break;
+            if (count($candidates) >= $cap) break;
         }
         $received = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_island_visits WHERE target_id=? AND visit_date=?', [$uid, $today])['c'] ?? 0);
         jsonOut(true, '', [
             'today' => $today, 'candidates' => $candidates,
+            'keyword' => $keyword,
             'my_received_today' => min(5, $received), 'daily_cap' => 5,
             'rules' => ['visitor_dust' => 3, 'host_dust' => 5, 'daily_cap' => 5],
         ]);
@@ -1412,11 +1682,491 @@ function islandPlusHandleBless($db, int $uid): void {
         gameIslandStateEnsure($db, $targetId);
         gameIslandAddDust($db, $targetId, $hostGain);
     }
+    if (function_exists('islandQuestBump')) islandQuestBump($db, $uid, 'active', 1);
     jsonOut(true, $hostGain > 0
         ? '祝福已送达！你获得 ' . $visitorGain . ' ✦ 星尘，岛主获得 ' . $hostGain . ' ✦ 星尘'
         : '祝福已送达！你今天已给足 TA 星尘祝福，岛主今日额外星尘已达上限', [
         'visitor_dust' => $visitorGain, 'host_dust' => $hostGain, 'state' => ['dust' => gameIslandAddDust($db, $uid, 0)],
     ]);
+}
+
+// ===================== 第 10 轮：委托指标、一次性领奖、断点续玩与主动战技 =====================
+
+/** 按日累计计数（quest_date 默认北京时间今日；传 'all' 表示跨天累计指标） */
+function islandQuestBump($db, int $uid, string $metric, int $amount = 1, ?string $date = null): void {
+    $metric = preg_replace('/[^a-z0-9_]/', '', strtolower($metric));
+    if ($metric === '' || $amount <= 0) return;
+    $date = $date ?: platformChinaDate();
+    dbQuery($db,
+        'INSERT INTO game_island_quest_progress(user_id, quest_date, metric, value, updated_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)
+         ON CONFLICT(user_id, quest_date, metric) DO UPDATE SET value=value+excluded.value, updated_at=CURRENT_TIMESTAMP',
+        [$uid, $date, $metric, $amount]
+    );
+}
+
+/** 按日最大值计数（如今日最高连对） */
+function islandQuestBumpMax($db, int $uid, string $metric, int $value, ?string $date = null): void {
+    $metric = preg_replace('/[^a-z0-9_]/', '', strtolower($metric));
+    if ($metric === '') return;
+    $date = $date ?: platformChinaDate();
+    dbQuery($db,
+        'INSERT INTO game_island_quest_progress(user_id, quest_date, metric, value, updated_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)
+         ON CONFLICT(user_id, quest_date, metric) DO UPDATE SET value=MAX(value, excluded.value), updated_at=CURRENT_TIMESTAMP',
+        [$uid, $date, $metric, max(0, $value)]
+    );
+}
+
+function islandQuestMetricValue($db, int $uid, string $metric, ?string $date = null): int {
+    $date = $date ?: platformChinaDate();
+    $row = dbFetchOne($db, 'SELECT value FROM game_island_quest_progress WHERE user_id=? AND quest_date=? AND metric=?', [$uid, $date, $metric]);
+    return $row ? (int)$row['value'] : 0;
+}
+
+/** 岛屿日常活跃行为计数（kind: checkin / gift / harvest / build / bless） */
+function islandQuestRecordActivity($db, int $uid, string $kind): void {
+    islandQuestBump($db, $uid, 'active', 1);
+    if ($kind === 'gift' || $kind === 'harvest') islandQuestBump($db, $uid, 'gift_harvest', 1);
+}
+
+function islandQuestRewardNormalize(array $reward): array {
+    return [
+        'dust' => max(0, (int)($reward['dust'] ?? 0)),
+        'essence' => max(0, (int)($reward['essence'] ?? 0)),
+        'tickets' => max(0, (int)($reward['tickets'] ?? 0)),
+    ];
+}
+
+/** 台账占位 + 发奖：只有成功插入 claim_key 的请求才发奖励（不可重复领取） */
+function islandClaimOnce($db, int $uid, string $claimKey, array $reward): bool {
+    $reward = islandQuestRewardNormalize($reward);
+    dbQuery($db, 'INSERT OR IGNORE INTO game_island_claims(user_id, claim_key, reward) VALUES(?,?,?)', [$uid, $claimKey, json_encode($reward, JSON_UNESCAPED_UNICODE)]);
+    if ($db->changes() < 1) return false;
+    gameIslandStateEnsure($db, $uid);
+    dbQuery($db, 'UPDATE game_island_state SET dust=dust+?, essence=essence+?, pull_tickets=pull_tickets+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?',
+        [$reward['dust'], $reward['essence'], $reward['tickets'], $uid]);
+    return true;
+}
+
+function islandPlusQuestsPayload($db, int $uid): array {
+    $today = platformChinaDate();
+    $metrics = [];
+    foreach (dbFetchAll($db, 'SELECT metric, value FROM game_island_quest_progress WHERE user_id=? AND quest_date=?', [$uid, $today]) as $r) {
+        $metrics[(string)$r['metric']] = (int)$r['value'];
+    }
+    $allMetrics = [];
+    foreach (dbFetchAll($db, 'SELECT metric, value FROM game_island_quest_progress WHERE user_id=? AND quest_date=\'all\'', [$uid]) as $r) {
+        $allMetrics[(string)$r['metric']] = (int)$r['value'];
+    }
+    $claimed = [];
+    foreach (dbFetchAll($db, 'SELECT claim_key FROM game_island_claims WHERE user_id=?', [$uid]) as $r) {
+        $claimed[(string)$r['claim_key']] = true;
+    }
+
+    $quests = [];
+    $completed = 0;
+    $questClaimable = 0;
+    foreach (islandPlusDailyQuestsForDate($today) as $q) {
+        $target = max(1, (int)$q['target']);
+        $raw = max(0, (int)($metrics[$q['metric']] ?? 0));
+        $done = $raw >= $target;
+        $claimKey = 'dq:' . $today . ':' . $q['key'];
+        $isClaimed = !empty($claimed[$claimKey]);
+        $canClaim = $done && !$isClaimed;
+        if ($done) $completed++;
+        if ($canClaim) $questClaimable++;
+        $reward = islandQuestRewardNormalize($q['reward']);
+        $quests[] = [
+            'key' => $q['key'], 'group' => $q['group'], 'metric' => $q['metric'], 'icon' => $q['icon'],
+            'title' => $q['title'], 'desc' => $q['desc'], 'target' => $target,
+            'progress' => min($target, $raw), 'done' => $done, 'claimed' => $isClaimed, 'can_claim' => $canClaim,
+            'reward' => $reward, 'reward_text' => islandPlusRewardText($reward),
+        ];
+    }
+
+    $totalQ = count($quests);
+    $allDone = $totalQ > 0 && $completed >= $totalQ;
+    $chestReward = islandPlusDailyChestReward();
+    $chestClaimed = !empty($claimed['dc:' . $today]);
+    $chestReady = $allDone && !$chestClaimed;
+
+    // 成长手册进度：全部直接读取真实存档/指标，老用户无需重打即可补领
+    $agg = gameIslandAggregate($db, $uid);
+    $build = gameIslandBuildState($db, $uid);
+    $stateRow = islandPlusUserStateRow($db, $uid);
+    $rawGuide = [
+        'g1_clear' => (int)($agg['cleared'] ?? 0),
+        'g2_pull' => (int)($allMetrics['total_pull'] ?? 0),
+        'g3_squad' => count(islandPlusSquadNos($stateRow)),
+        'g4_alchemy' => (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_island_alchemy WHERE user_id=?', [$uid])['c'] ?? 0),
+        'g5_build' => (int)($build['total_level'] ?? 1),
+        'g6_boss' => (int)(dbFetchOne($db, 'SELECT COALESCE(MAX(total_damage),0) AS m FROM game_island_boss_daily WHERE user_id=?', [$uid])['m'] ?? 0),
+    ];
+    $stages = [];
+    $guideClaimedCount = 0;
+    $guideClaimable = 0;
+    foreach (islandPlusGuideStageDefs() as $g) {
+        $target = max(1, (int)$g['target']);
+        $raw = max(0, (int)($rawGuide[$g['key']] ?? 0));
+        $done = $raw >= $target;
+        $claimKey = 'guide:' . $g['key'];
+        $isClaimed = !empty($claimed[$claimKey]);
+        $canClaim = $done && !$isClaimed;
+        if ($isClaimed) $guideClaimedCount++;
+        if ($canClaim) $guideClaimable++;
+        $reward = islandQuestRewardNormalize($g['reward']);
+        $stages[] = [
+            'key' => $g['key'], 'icon' => $g['icon'], 'title' => $g['title'], 'desc' => $g['desc'],
+            'target' => $target, 'unit' => $g['unit'], 'progress' => min($target, $raw),
+            'done' => $done, 'claimed' => $isClaimed, 'can_claim' => $canClaim,
+            'cta' => $g['cta'], 'cta_label' => $g['cta_label'],
+            'reward' => $reward, 'reward_text' => islandPlusRewardText($reward),
+        ];
+    }
+    $guideTotal = count($stages);
+    $claimableCount = $questClaimable + ($chestReady ? 1 : 0) + $guideClaimable;
+
+    return [
+        'today' => $today,
+        'quests' => $quests, 'completed' => $completed, 'total' => $totalQ,
+        'all_done' => $allDone,
+        'chest_ready' => $chestReady, 'chest_claimed' => $chestClaimed,
+        'chest_reward' => $chestReward, 'chest_reward_text' => islandPlusRewardText($chestReward),
+        'guide' => [
+            'stages' => $stages, 'claimed_count' => $guideClaimedCount, 'total' => $guideTotal,
+            'all_claimed' => $guideTotal > 0 && $guideClaimedCount >= $guideTotal,
+        ],
+        'claimable_count' => $claimableCount,
+        'dust' => (int)($stateRow['dust'] ?? 0), 'essence' => (int)($stateRow['essence'] ?? 0),
+        'tickets' => (int)($stateRow['pull_tickets'] ?? 0),
+    ];
+}
+
+function islandPlusHandleQuests($db, int $uid): void {
+    jsonOut(true, '', islandPlusQuestsPayload($db, $uid));
+}
+
+function islandPlusHandleQuestClaim($db, int $uid): void {
+    if (!siteRateAllowed('game_island_qclaim_' . $uid, 40, 60)) jsonOut(false, '领取过于频繁，请稍后再试');
+    $type = trim((string)platformReq('type', 'quest'));
+    $key = trim((string)platformReq('key', ''));
+    if (!in_array($type, ['quest', 'chest', 'guide', 'all'], true)) jsonOut(false, '不支持的领取类型');
+    $today = platformChinaDate();
+    $p = islandPlusQuestsPayload($db, $uid);
+
+    $gained = ['dust' => 0, 'essence' => 0, 'tickets' => 0];
+    $labels = [];
+    $collect = static function (array $rw) use (&$gained): void {
+        $gained['dust'] += (int)($rw['dust'] ?? 0);
+        $gained['essence'] += (int)($rw['essence'] ?? 0);
+        $gained['tickets'] += (int)($rw['tickets'] ?? 0);
+    };
+
+    if ($type === 'all') {
+        foreach ($p['quests'] as $q) {
+            if (!empty($q['can_claim']) && islandClaimOnce($db, $uid, 'dq:' . $today . ':' . $q['key'], $q['reward'])) {
+                $collect($q['reward']);
+                $labels[] = '委托·' . $q['title'];
+            }
+        }
+        if (!empty($p['chest_ready']) && islandClaimOnce($db, $uid, 'dc:' . $today, $p['chest_reward'])) {
+            $collect($p['chest_reward']);
+            $labels[] = '全勤宝箱';
+        }
+        foreach ($p['guide']['stages'] as $g) {
+            if (!empty($g['can_claim']) && islandClaimOnce($db, $uid, 'guide:' . $g['key'], $g['reward'])) {
+                $collect($g['reward']);
+                $labels[] = '成长·' . $g['title'];
+            }
+        }
+        if (!$labels) {
+            $fresh = islandPlusQuestsPayload($db, $uid);
+            jsonOut(true, '当前没有新的可领取奖励', [
+                'claimed_count' => 0, 'labels' => [], 'gained' => $gained, 'quests' => $fresh,
+                'state' => ['dust' => $fresh['dust'], 'essence' => $fresh['essence'], 'tickets' => $fresh['tickets']],
+                'build' => gameIslandBuildState($db, $uid),
+            ]);
+        }
+    } elseif ($type === 'quest') {
+        $found = null;
+        foreach ($p['quests'] as $q) { if ($q['key'] === $key) { $found = $q; break; } }
+        if (!$found) jsonOut(false, '该委托不在今日委托列表中');
+        if (!empty($found['claimed'])) jsonOut(false, '这条委托的奖励已经领取过啦');
+        if (empty($found['done'])) jsonOut(false, '委托尚未达成：当前进度 ' . $found['progress'] . ' / ' . $found['target']);
+        if (!islandClaimOnce($db, $uid, 'dq:' . $today . ':' . $found['key'], $found['reward'])) jsonOut(false, '该奖励刚刚已被领取，请刷新查看');
+        $collect($found['reward']);
+        $labels[] = '委托·' . $found['title'];
+    } elseif ($type === 'chest') {
+        if (!empty($p['chest_claimed'])) jsonOut(false, '今天的全勤宝箱已经开过啦');
+        if (empty($p['chest_ready'])) jsonOut(false, '完成全部 ' . $p['total'] . ' 条每日委托即可开启宝箱（当前 ' . $p['completed'] . '/' . $p['total'] . '）');
+        if (!islandClaimOnce($db, $uid, 'dc:' . $today, $p['chest_reward'])) jsonOut(false, '宝箱刚刚已被开启，请刷新查看');
+        $collect($p['chest_reward']);
+        $labels[] = '全勤宝箱';
+    } else {
+        $found = null;
+        foreach ($p['guide']['stages'] as $g) { if ($g['key'] === $key) { $found = $g; break; } }
+        if (!$found) jsonOut(false, '成长任务不存在');
+        if (!empty($found['claimed'])) jsonOut(false, '该成长奖励已经领取过啦');
+        if (empty($found['done'])) jsonOut(false, '成长任务尚未达成：当前进度 ' . $found['progress'] . ' / ' . $found['target']);
+        if (!islandClaimOnce($db, $uid, 'guide:' . $found['key'], $found['reward'])) jsonOut(false, '该奖励刚刚已被领取，请刷新查看');
+        $collect($found['reward']);
+        $labels[] = '成长·' . $found['title'];
+    }
+
+    $fresh = islandPlusQuestsPayload($db, $uid);
+    $msg = ($type === 'all' ? '一键领取成功：' : '领取成功：') . islandPlusLabelSummary($labels) . '（' . islandPlusRewardText($gained) . '）';
+    jsonOut(true, $msg, [
+        'claimed_count' => count($labels), 'labels' => $labels, 'gained' => $gained, 'quests' => $fresh,
+        'state' => ['dust' => $fresh['dust'], 'essence' => $fresh['essence'], 'tickets' => $fresh['tickets']],
+        'build' => gameIslandBuildState($db, $uid),
+    ]);
+}
+
+/** 把领奖标签列表压缩成简短说明 */
+function islandPlusLabelSummary(array $labels): string {
+    $slice = array_slice($labels, 0, 3);
+    return implode('、', $slice) . (count($labels) > 3 ? ' 等 ' . count($labels) . ' 项' : '');
+}
+
+/** 进行中的权威战局公开快照：未答题绝不下发答案，已答题回带答案/解析与当次作答 */
+function gameIslandRunPublicResume($db, array $row): array {
+    $mode = (string)$row['mode'];
+    $nodeKey = (string)$row['node_key'];
+    $level = (int)$row['level'];
+    $questions = json_decode((string)$row['questions'], true) ?: [];
+    $indexed = [];
+    foreach ($questions as $k => $q) { if (is_array($q)) $indexed[(int)$k] = $q; }
+    ksort($indexed, SORT_NUMERIC);
+    $meta = json_decode((string)$row['meta'], true) ?: [];
+    $results = is_array($meta['results'] ?? null) ? $meta['results'] : [];
+
+    $items = [];
+    $firstUnanswered = null;
+    $lastQid = 0;
+    foreach ($indexed as $qid => $q) {
+        $qid = (int)$qid;
+        $lastQid = $qid;
+        $k = (string)$qid;
+        $opts = array_values(is_array($q['options'] ?? null) ? $q['options'] : []);
+        $item = ['question_id' => $qid, 'content' => (string)($q['content'] ?? ''), 'options' => $opts];
+        $r = isset($results[$k]) && is_array($results[$k]) ? $results[$k] : null;
+        if ($r !== null) {
+            $item['answered'] = true;
+            $item['answer'] = (int)$q['answer'];
+            $item['explanation'] = (string)($q['explanation'] ?? '');
+            $item['picked'] = (int)($r['picked'] ?? -1);
+            $item['correct'] = (bool)($r['correct'] ?? false);
+        } else {
+            $item['answered'] = false;
+            if ($firstUnanswered === null) $firstUnanswered = $qid;
+        }
+        $items[] = $item;
+    }
+    if ($firstUnanswered === null) $firstUnanswered = $lastQid;
+    $total = count($items);
+    $answeredCount = count($results);
+    $hearts = (int)($meta['hearts_left'] ?? 3);
+    $bossDefeated = !empty($meta['boss_defeated']);
+    $gameOver = !empty($meta['game_over']) || $hearts <= 0 || $bossDefeated;
+
+    $elimCache = is_array($meta['elim_cache'] ?? null) ? $meta['elim_cache'] : [];
+    $elimNow = isset($elimCache[(string)$firstUnanswered]) && is_array($elimCache[(string)$firstUnanswered]) ? array_map('intval', $elimCache[(string)$firstUnanswered]) : [];
+    sort($elimNow);
+
+    $nodeName = '';
+    if ($mode === 'level') {
+        $node = gameIslandNodeByKey($nodeKey);
+        $nodeName = (string)($node['name'] ?? $nodeKey);
+        $title = $nodeName . ' · 第' . $level . '关';
+    } elseif ($mode === 'daily') {
+        $title = '每日岛主试炼';
+    } else {
+        $boss = islandPlusBossById((string)$row['boss_id']) ?: islandPlusTodayBoss(platformChinaDate());
+        $nodeName = (string)($boss['name'] ?? '元素领主');
+        $title = '讨伐领主 · ' . $nodeName;
+    }
+
+    $out = [
+        'session' => (string)$row['token'], 'mode' => $mode, 'node_key' => $nodeKey, 'node_name' => $nodeName,
+        'level' => $level, 'boss_id' => (string)$row['boss_id'], 'title' => $title,
+        'game_over' => $gameOver, 'all_answered' => ($total > 0 && $answeredCount >= $total),
+        'index' => $firstUnanswered, 'answered_count' => $answeredCount, 'total' => $total,
+        'progress_text' => $gameOver ? '待结算' : ('已答 ' . $answeredCount . '/' . $total . ' 题'),
+        'updated_at' => (string)($row['updated_at'] ?? ''), 'items' => $items,
+        'skills' => [],
+        'state' => [
+            'max_hearts' => (int)($meta['max_hearts'] ?? 3), 'hearts_left' => max(0, $hearts),
+            'power_left' => $meta['power_left'] ?? ['eliminate' => 0, 'shield' => 0, 'swap' => 0],
+            'shield_on' => (int)($meta['shield_on'] ?? 0),
+            'combo' => (int)($meta['combo'] ?? 0), 'max_combo' => (int)($meta['max_combo'] ?? 0),
+            'correct_count' => (int)($meta['correct_count'] ?? 0),
+            'eliminated' => $elimNow,
+            'energy' => max(0, (int)($meta['energy'] ?? 0)), 'max_energy' => (int)($meta['max_energy'] ?? islandPlusMaxEnergy()),
+            'armor_left' => max(0, (int)($meta['armor_left'] ?? 0)), 'armor_max' => max(0, (int)($meta['armor_max'] ?? 0)),
+            'armor_break_bonus' => 40,
+        ],
+        'boss_hp_left' => 0, 'boss_max_hp' => 1, 'boss_phase' => 1, 'boss_defeated' => $bossDefeated,
+        'boss_name' => '', 'boss_color' => '#22d3ee',
+    ];
+
+    if ($mode === 'boss') {
+        $today = platformChinaDate();
+        $boss = islandPlusBossById((string)$row['boss_id']) ?: islandPlusTodayBoss($today);
+        $daily = gameIslandBossEnsureDaily($db, (int)$row['user_id'], $today, $boss);
+        $hp = max(0, (int)$daily['hp_left']);
+        $maxHp = max(1, (int)$daily['max_hp']);
+        $out['skills'] = islandPlusBossSkillMap((string)$boss['id'], $total);
+    $out['boss_hp_left'] = !empty($meta['boss_practice']) ? max(0, (int)($meta['boss_hp_left'] ?? $hp)) : $hp;
+    $out['boss_max_hp'] = $maxHp;
+    $hpForPhase = (int)$out['boss_hp_left'];
+    $out['boss_phase'] = $hpForPhase <= 0 ? 3 : ($hpForPhase <= $maxHp * 0.5 ? 2 : 1);
+    $out['boss_defeated'] = $bossDefeated || (!empty($meta['boss_practice']) ? $hpForPhase <= 0 : ((int)($daily['cleared'] ?? 0) > 0 || $hpForPhase <= 0));
+    $out['boss_name'] = (string)$boss['name'];
+    $out['boss_color'] = (string)$boss['color'];
+    $out['boss_practice'] = !empty($meta['boss_practice']);
+        $out['state']['armor_break_bonus'] = (int)($boss['armor_break_bonus'] ?? 40);
+    }
+    return $out;
+}
+
+function gameIslandRunsActiveList($db, int $uid): array {
+    $rows = dbFetchAll($db, "SELECT * FROM game_island_runs WHERE user_id=? AND status='playing' AND expires_at>=datetime('now','-1 minute') ORDER BY updated_at DESC, rowid DESC LIMIT 40", [$uid]);
+    $seen = [];
+    $out = [];
+    foreach ($rows as $row) {
+        if ((string)$row['mode'] === 'level' && !gameIslandNodeByKey((string)$row['node_key'])) continue;
+        $k = (string)$row['mode'] . '|' . (string)$row['node_key'] . '|' . (int)$row['level'];
+        if (isset($seen[$k])) continue;
+        $seen[$k] = true;
+        $out[] = gameIslandRunPublicResume($db, $row);
+        if (count($out) >= 5) break;
+    }
+    return $out;
+}
+
+function islandPlusHandleRunsActive($db, int $uid): void {
+    jsonOut(true, '', ['runs' => gameIslandRunsActiveList($db, $uid)]);
+}
+
+function islandPlusHandleRunAbandon($db, int $uid): void {
+    $token = trim((string)platformReq('session', ''));
+    if ($token === '') jsonOut(false, '缺少本局会话');
+    $row = gameIslandRunRow($db, $uid, $token);
+    if (!$row) jsonOut(false, '本局不存在或已被清理');
+    if ($row['status'] !== 'playing') {
+        jsonOut(true, '该战局已不在进行中', ['changed' => false, 'runs' => gameIslandRunsActiveList($db, $uid)]);
+    }
+    dbQuery($db, "UPDATE game_island_runs SET status='abandoned', updated_at=CURRENT_TIMESTAMP WHERE token=? AND user_id=? AND status='playing'", [$token, $uid]);
+    jsonOut(true, '已放弃该未完成战局，可重新发起挑战', ['changed' => $db->changes() > 0, 'runs' => gameIslandRunsActiveList($db, $uid)]);
+}
+
+function islandPlusHandleSkill($db, int $uid): void {
+    if (!siteRateAllowed('game_island_skill_' . $uid, 60, 60)) jsonOut(false, '战技释放过于频繁，请稍后再试');
+    $token = trim((string)platformReq('session', ''));
+    $skillKey = trim((string)platformReq('skill', ''));
+    $reqId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)platformReq('request_id', ''));
+    if (strlen($reqId) > 64) $reqId = substr($reqId, 0, 64);
+    if ($token === '') jsonOut(false, '缺少本局会话');
+    $defs = islandPlusSkillDefs();
+    if (!isset($defs[$skillKey])) jsonOut(false, '未知的元素战技');
+    $def = $defs[$skillKey];
+
+    $row0 = gameIslandRunRow($db, $uid, $token);
+    if (!$row0) jsonOut(false, '本局不存在或已过期');
+    if (!in_array((string)$row0['mode'], $def['modes'], true)) jsonOut(false, '「' . $def['name'] . '」只能在领主战（Boss 战）中使用');
+
+    if (!$db->exec('BEGIN IMMEDIATE')) jsonOut(false, '战局繁忙，请稍后再试');
+    try {
+        $row = gameIslandRunRow($db, $uid, $token);
+        if (!$row || $row['status'] !== 'playing') throw new RuntimeException('本局已结束或已结算，无法释放战技');
+        if (!empty($row['expires_at']) && strtotime($row['expires_at'] . ' UTC') < time() - 60) throw new RuntimeException('本局已过期，请重新开始');
+        $meta = json_decode((string)$row['meta'], true) ?: [];
+        $reqs = is_array($meta['skill_reqs'] ?? null) ? $meta['skill_reqs'] : [];
+
+        // 相同 request_id 直接回放首次结果，不重复扣能量/扣 Boss 血
+        if ($reqId !== '' && isset($reqs[$reqId]) && is_array($reqs[$reqId])) {
+            $replay = $reqs[$reqId];
+            $replay['replayed'] = true;
+            $db->exec('COMMIT');
+            jsonOut(true, '已回放上次战技结果（不重复消耗能量）', $replay);
+        }
+
+        if (!empty($meta['game_over'])) throw new RuntimeException(!empty($meta['boss_defeated']) ? '领主已被击败，请结算本局' : '爱心已用完，请结算本局');
+        if (!in_array((string)$row['mode'], $def['modes'], true)) throw new RuntimeException('当前模式不支持该战技');
+
+        $maxEnergy = islandPlusMaxEnergy();
+        $energy = max(0, min($maxEnergy, (int)($meta['energy'] ?? 0)));
+        $cost = (int)$def['cost'];
+
+        // 先做状态前置校验再查能量，让玩家看到真正原因（护盾已生效 / 爱心已满优先于能量不足提示）
+        if ($skillKey === 'catalyst') {
+            if ((int)($meta['shield_on'] ?? 0) > 0) throw new RuntimeException('护心盾已生效中，无需重复展开');
+        } elseif ($skillKey === 'heal') {
+            $maxHearts0 = max(1, (int)($meta['max_hearts'] ?? 3));
+            $hearts0 = (int)($meta['hearts_left'] ?? 0);
+            if ($hearts0 <= 0) throw new RuntimeException('爱心已归零，本局请直接结算');
+            if ($hearts0 >= $maxHearts0) throw new RuntimeException('爱心已满，无需使用生命药剂');
+        }
+        if ($energy < $cost) throw new RuntimeException('元素能量不足：' . $def['name'] . ' 需要 ' . $cost . '⚡（当前 ' . $energy . '⚡，答对题目可充能）');
+
+        $msg = '战技已释放';
+        $payload = ['skill' => $skillKey, 'cost' => $cost, 'replayed' => false];
+
+        if ($skillKey === 'catalyst') {
+            $meta['shield_on'] = 1;
+            $energy -= $cost;
+            $msg = '🧪 催化护盾已展开：抵挡下一次答错扣心（不消耗道具次数）';
+            $payload['shield_on'] = true;
+        } elseif ($skillKey === 'heal') {
+            $maxHearts = max(1, (int)($meta['max_hearts'] ?? 3));
+            $hearts = (int)($meta['hearts_left'] ?? 0);
+            if ($hearts <= 0) throw new RuntimeException('爱心已归零，本局请直接结算');
+            if ($hearts >= $maxHearts) throw new RuntimeException('爱心已满，无需使用生命药剂');
+            $hearts = min($maxHearts, $hearts + 1);
+            $meta['hearts_left'] = $hearts;
+            $energy -= $cost;
+            $msg = '❤️ 生命药剂生效：回复 1 颗爱心（当前 ' . $hearts . '/' . $maxHearts . '）';
+            $payload['hearts_left'] = $hearts;
+            $payload['max_hearts'] = $maxHearts;
+        } elseif ($skillKey === 'burst') {
+            $today = platformChinaDate();
+            $bid = (string)($row['boss_id'] ?? '') !== '' ? (string)$row['boss_id'] : (string)($meta['boss_id'] ?? '');
+            $boss = islandPlusBossById($bid) ?: islandPlusTodayBoss($today);
+            $energy -= $cost;
+            $burstDmg = max(1, (int)($def['damage'] ?? 220));
+            $out = gameIslandBossApplyHpDamage($db, $uid, $boss, $burstDmg, $today, $meta, true);
+            $dmg = (int)$out['damage'];
+            if ($dmg > 0) islandQuestBump($db, $uid, 'boss_damage', $dmg, $today);
+            $msg = '⚡ 元素爆裂命中领主，造成 ' . $dmg . ' 点真实伤害！' . (!empty($out['killed_now']) ? ' 🎉 成功讨伐领主！' : '');
+            $payload['damage'] = $dmg;
+            $payload['boss_hp_left'] = (int)$out['hp_left'];
+            $payload['boss_max_hp'] = (int)$out['max_hp'];
+            $payload['boss_phase'] = (int)$out['phase'];
+            $payload['boss_defeated'] = (bool)$out['boss_defeated'];
+            $payload['boss_killed_now'] = (bool)$out['killed_now'];
+            if (!empty($out['reward'])) $payload['boss_reward'] = $out['reward'];
+        }
+
+        $meta['energy'] = $energy;
+        $payload['energy'] = $energy;
+        $payload['max_energy'] = $maxEnergy;
+        $payload['shield_on'] = (int)($meta['shield_on'] ?? 0) > 0;
+        $payload['hearts_left'] = (int)($meta['hearts_left'] ?? 0);
+        $payload['max_hearts'] = (int)($meta['max_hearts'] ?? 3);
+        $payload['power_left'] = $meta['power_left'] ?? null;
+        $payload['boss_defeated'] = $payload['boss_defeated'] ?? !empty($meta['boss_defeated']);
+
+        if ($reqId !== '') {
+            $reqs[$reqId] = $payload;
+            if (count($reqs) > 20) $reqs = array_slice($reqs, -20, null, true);
+            $meta['skill_reqs'] = $reqs;
+        }
+        dbQuery($db, 'UPDATE game_island_runs SET meta=?, updated_at=CURRENT_TIMESTAMP WHERE token=? AND user_id=?', [json_encode($meta, JSON_UNESCAPED_UNICODE), $token, $uid]);
+        $db->exec('COMMIT');
+        jsonOut(true, $msg, $payload);
+    } catch (Throwable $e) {
+        try { $db->exec('ROLLBACK'); } catch (Throwable $_) {}
+        jsonOut(false, $e->getMessage());
+    }
 }
 
 // ===================== 新 action 统一分发 =====================
@@ -1463,6 +2213,26 @@ function islandPlusAction($db, string $action): void {
         }
         case 'game_island_bless': {
             islandPlusHandleBless($db, $uid);
+            break;
+        }
+        case 'game_island_quests': {
+            islandPlusHandleQuests($db, $uid);
+            break;
+        }
+        case 'game_island_quest_claim': {
+            islandPlusHandleQuestClaim($db, $uid);
+            break;
+        }
+        case 'game_island_skill': {
+            islandPlusHandleSkill($db, $uid);
+            break;
+        }
+        case 'game_island_runs_active': {
+            islandPlusHandleRunsActive($db, $uid);
+            break;
+        }
+        case 'game_island_run_abandon': {
+            islandPlusHandleRunAbandon($db, $uid);
             break;
         }
         case 'game_island_settle': {

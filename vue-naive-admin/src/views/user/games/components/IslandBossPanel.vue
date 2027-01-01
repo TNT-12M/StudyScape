@@ -58,6 +58,17 @@
         <div class="boss-skill">
           ⚡ 领主技能：{{ boss.skill_name }} · 每局 {{ boss.questions_per_run || 10 }} 题 · 答对按连击与速度造成伤害
         </div>
+        <div class="boss-mechanics">
+          <div class="bm-line">
+            🛡️ 狂暴护甲：生命降至 ≤50% 时展开 <b>{{ boss.armor_max || 120 }}</b> 点元素护甲（先扣护甲再扣血），击破护甲追加 <b>+{{ boss.armor_break_bonus || 40 }}</b> 伤害并回复 1⚡ 能量
+          </div>
+          <div v-if="boss.skill_desc" class="bm-line bm-skill">
+            🔥 {{ boss.skill_badge || boss.skill_name }}：{{ boss.skill_desc }}
+          </div>
+          <div v-if="boss.skill_rules?.length" class="bm-steps muted">
+            触发题号（第 {{ boss.skill_rules.map(r => r.question_no).join(' / ') }} 题）· 开局有 2⚡ 能量，答对 +1⚡，可在战局中释放「🧪 催化护盾（2⚡）」「❤️ 生命药剂（3⚡）」「⚡ 元素爆裂（3⚡，220 真实伤害无视护甲）」
+          </div>
+        </div>
 
         <div class="boss-hp-wrap">
           <div class="boss-hp-head">
@@ -104,7 +115,7 @@
               <span class="reward-chip">+{{ reward.essence }} ✨ 精华</span>
             </div>
             <div class="muted reward-note">
-              每次挑战结算按答对题数再发星尘补给 · HP 当天跨局保留，随时回来补刀！
+              每次挑战结算按答对题数再发星尘补给（今日剩余 {{ state.grind_dust_left ?? 36 }} / {{ state.grind_dust_cap || 36 }} ✦）· HP 当天跨局保留，随时回来补刀！
             </div>
           </template>
         </div>
@@ -333,6 +344,32 @@ onMounted(() => reload())
 }
 .boss-desc {
   font-size: 13px;
+  line-height: 1.6;
+}
+.boss-mechanics {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(var(--primary-color, 49, 108, 114), 0.08);
+  border: 1px solid rgba(128, 128, 128, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bm-line {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.bm-skill {
+  color: #d97706;
+}
+@media (prefers-color-scheme: dark) {
+  .bm-skill {
+    color: #fbbf24;
+  }
+}
+.bm-steps {
+  font-size: 11px;
   line-height: 1.6;
 }
 .boss-skill {

@@ -406,7 +406,7 @@ const props = defineProps({
     default: 0,
   },
 })
-const emit = defineEmits(['dust-change', 'discovered'])
+const emit = defineEmits(['dust-change', 'discovered', 'mixed'])
 
 const DUST_CHANGE_EVENT = 'dust-change'
 
@@ -880,6 +880,8 @@ async function startMix() {
       emit('discovered', data)
       await reload(true)
     }
+    if (outcome !== 'fail')
+      emit('mixed', data)
   }
   catch (error) {
     window.$message?.error(error?.message || '合成失败，请稍后再试')

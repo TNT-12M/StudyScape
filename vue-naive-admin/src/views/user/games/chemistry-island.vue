@@ -36,6 +36,11 @@
             <n-tag v-if="daily.streak" size="small" type="info">
               ⚡ 试炼连胜 {{ daily.streak }} 天
             </n-tag>
+            <n-button size="small" quaternary class="quest-top-btn" title="查看今日委托与成长手册" @click="scrollToQuests">
+              📋 委托<n-tag v-if="questBadge > 0" size="tiny" type="error" class="quest-top-badge" style="margin-left:4px">
+                {{ questBadge }}
+              </n-tag>
+            </n-button>
             <n-button size="small" quaternary :aria-pressed="soundOn" :title="soundOn ? '关闭音效' : '开启音效'" @click="toggleSound">
               {{ soundOn ? '🔊 音效' : '🔇 静音' }}
             </n-button>
@@ -107,6 +112,28 @@
             <span v-if="bossName">🐉 今日领主：{{ bossName }} · {{ bossCleared ? '已讨伐 ✅' : '盘踞海面，点击漩涡讨伐' }}</span>
           </template>
         </div>
+        <div v-if="!visiting && activeRuns.length" class="resume-strip" data-testid="resume-strip">
+          <div class="resume-head">
+            <span class="resume-title">▶️ 继续冒险 · 未完成的战局（{{ activeRuns.length }}）</span>
+            <span class="muted resume-hint">战局自动保存在云端，中途退出也不会丢题</span>
+          </div>
+          <div class="resume-list">
+            <div v-for="run in activeRuns" :key="run.session" class="resume-card" :data-mode="run.mode" :data-session="run.session">
+              <button type="button" class="resume-go" :disabled="resumeBusy" @click="resumeRun(run)">
+                <span class="resume-name">{{ run.title }}</span>
+                <span class="resume-meta">{{ run.progress_text }}<template v-if="!run.game_over"> · 剩 {{ run.state.hearts_left }} ❤️</template></span>
+              </button>
+              <n-popconfirm positive-text="放弃" negative-text="取消" @positive-click="abandonRun(run)">
+                <template #trigger>
+                  <button type="button" class="resume-drop" title="放弃这局未完成战局" aria-label="放弃未完成战局">
+                    ×
+                  </button>
+                </template>
+                放弃「{{ run.title }}」这局进度？（不影响已结算的关卡星级与奖励）
+              </n-popconfirm>
+            </div>
+          </div>
+        </div>
       </n-card>
 
       <!-- 元素图鉴战队 + 元素领主 -->
@@ -126,7 +153,10 @@
       </n-grid>
 
       <!-- 炼金工坊 -->
-      <IslandAlchemy :dust="build.dust" @dust-change="onDustChange" @discovered="onAlchemyDiscovered" />
+      <IslandAlchemy :dust="build.dust" @dust-change="onDustChange" @discovered="onAlchemyDiscovered" @mixed="onAlchemyMixed" />
+
+      <!-- 每日委托与成长手册（第 10 轮） -->
+      <IslandQuestsPanel ref="questsRef" :initial="questsInitial" @change="onQuestChange" @cta="onGuideCta" />
 
       <n-grid :cols="1" :x-gap="16" :y-gap="16">
         <n-gi>
@@ -412,7 +442,12 @@
     </n-space>
 
     <!-- 答题弹窗 -->
-    <n-modal v-model:show="quiz.show" preset="card" :title="quiz.title" style="width:min(640px,94vw)" :mask-closable="false">
+    <n-modal v-model:show="quiz.show" preset="card" :title="quiz.title" style="width:min(640px,94vw)" :mask-closable="false" @update:show="onQuizModalShow">
+      <template #header-extra>
+        <n-button v-if="!quiz.done && quiz.session" size="tiny" quaternary class="quiz-park-btn" title="保留进度并暂时返回小岛" @click="parkQuiz">
+          💾 暂存退出
+        </n-button>
+      </template>
       <template v-if="!quiz.done">
         <n-space align="center" justify="space-between" style="margin-bottom:12px" wrap>
           <n-tag size="small" type="info">
@@ -438,6 +473,9 @@
             <div class="boss-hud-meta">
               <div class="boss-hud-name">
                 <b>🐉 {{ quiz.bossName }}</b>
+                <n-tag v-if="quiz.bossPractice" size="tiny" type="warning">
+                  切磋模式
+                </n-tag>
                 <n-tag v-if="quiz.bossDefeated" size="tiny" type="success">
                   已讨伐 🎉
                 </n-tag>
@@ -453,6 +491,12 @@
                 <div class="boss-hud-hp-fill" :style="{ width: `${bossHudPercent}%`, background: `linear-gradient(90deg, ${quiz.bossColor || '#22d3ee'}, #fde68a)` }" />
                 <span v-for="pop in damagePops" :key="pop.id" class="damage-pop">-{{ pop.amount }}</span>
               </div>
+              <div v-if="quiz.armorLeft > 0" class="armor-bar-wrap" data-testid="boss-armor">
+                <span class="armor-label">🛡️ 元素护甲 {{ quiz.armorLeft }} / {{ quiz.armorMax }}</span>
+                <div class="armor-bar-track">
+                  <div class="armor-bar-fill" :style="{ width: `${armorBarPercent}%` }" />
+                </div>
+              </div>
             </div>
           </div>
           <div v-if="!quiz.answered && !quiz.bossDefeated" class="speed-bar-wrap">
@@ -460,6 +504,29 @@
             <div class="speed-bar">
               <div class="speed-fill" :style="{ width: `${speedBarPercent}%` }" />
             </div>
+          </div>
+        </div>
+        <div v-if="quiz.kind === 'boss' && currentBossSkill && !quiz.bossDefeated" class="boss-skill-banner" :data-effect="currentBossSkill.effect">
+          <b>⚠️ 领主技能 · {{ currentBossSkill.badge }}</b>
+          <span>{{ currentBossSkill.desc }}</span>
+        </div>
+        <div v-if="quiz.session && quiz.kind !== 'review'" class="energy-panel" data-testid="energy-panel">
+          <div class="energy-head">
+            <span class="energy-title">⚡ 元素能量 <b class="energy-num">{{ quiz.energy }} / {{ quiz.maxEnergy }}</b></span>
+            <span class="energy-orbs" aria-hidden="true">
+              <i v-for="n in quiz.maxEnergy" :key="n" class="energy-orb" :class="{ active: n <= quiz.energy }" />
+            </span>
+            <span class="muted energy-tip">答对 +1⚡ · 战技不耗道具次数</span>
+          </div>
+          <div class="skill-btns">
+            <n-button
+              v-for="sk in availableSkills" :key="sk.key" size="tiny" class="skill-btn"
+              :data-skill="sk.key" :type="canCastSkill(sk) ? 'warning' : 'default'" ghost
+              :disabled="!canCastSkill(sk)" :loading="skillBusy === sk.key"
+              :title="sk.desc" @click="useSkill(sk.key)"
+            >
+              {{ sk.icon }} {{ sk.name }}（{{ sk.cost }}⚡）
+            </n-button>
           </div>
         </div>
         <div v-if="quiz.kind !== 'boss' && passHint" class="pass-hint">
@@ -472,9 +539,10 @@
           {{ currentQuestion?.content }}
         </div>
         <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap>
-          <n-button size="tiny" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0 || powerBusy" :loading="powerBusy" @click="useIslandPower('eliminate')">
+          <n-button size="tiny" class="power-eliminate-btn" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0 || powerBusy || currentJamLocked" :loading="powerBusy" @click="useIslandPower('eliminate')">
             🔍 排除两项 ×{{ quiz.eliminate }}
           </n-button>
+          <span v-if="currentJamLocked && quiz.eliminate > 0" class="jam-lock-tip">⚡ 本题电磁干扰封锁排除</span>
           <n-button size="tiny" :disabled="quiz.shield <= 0 || quiz.shieldOn || powerBusy" :loading="powerBusy" @click="useIslandPower('shield')">
             🛡️ 护心盾 ×{{ quiz.shield }}
           </n-button>
@@ -500,7 +568,13 @@
         </n-alert>
         <n-alert v-else-if="quiz.answered && quiz.judged" :type="quiz.lastCorrect ? 'success' : 'error'" :show-icon="false" style="margin-top:12px">
           {{ quiz.lastCorrect ? '答对了！' : '答错了。' }}<template v-if="quiz.kind === 'boss' && quiz.lastCorrect && quiz.lastDamage">
-            造成 <b>{{ quiz.lastDamage }}</b> 点伤害！
+            造成 <b>{{ quiz.lastDamage }}</b> 点生命伤害<template v-if="quiz.lastArmorDamage > 0">
+              （另破甲 {{ quiz.lastArmorDamage }}）
+            </template>！
+          </template><template v-if="quiz.lastSkillNote">
+            <div class="skill-note-line">
+              ⚔️ {{ quiz.lastSkillNote }}
+            </div>
           </template>
           <template v-if="currentQuestion?.explanation">
             {{ currentQuestion.explanation }}
@@ -515,6 +589,9 @@
           </template>
         </div>
         <n-space justify="end" style="margin-top:10px">
+          <n-button v-if="quiz.kind === 'boss' && quiz.bossDefeated && !(quiz.answered && quiz.judged)" class="quiz-skill-settle-btn" type="primary" :disabled="savingResult" @click="nextQuestion">
+            查看结算与奖励
+          </n-button>
           <n-button v-if="quiz.answered && quiz.judged" class="quiz-next-btn" type="primary" :disabled="savingResult" @click="nextQuestion">
             {{ (quiz.kind === 'boss' && quiz.bossDefeated) ? '查看结算' : (quiz.hearts <= 0 ? '查看结果（爱心用完）' : quiz.index + 1 >= quiz.questions.length ? '查看结果' : '下一题') }}
           </n-button>
@@ -560,11 +637,15 @@
             ⚡ +{{ quiz.settle.dust_awarded || 0 }} ✦ 星尘 · +{{ quiz.settle.essence_awarded || 0 }} ✨ 精华 · 连续达标 {{ quiz.settle.streak ?? daily.streak }} 天
           </p>
           <p v-if="quiz.kind === 'boss' && quiz.settle?.boss" class="result-gains">
-            ⚔️ 本局对 {{ quiz.bossName }} 造成 <b>{{ quiz.settle.boss.run_damage }}</b> 点伤害 · 领主剩余 {{ quiz.settle.boss.hp_left }} HP<template v-if="quiz.settle.boss.cleared">
-              · 🎉 今日已讨伐！
+            ⚔️ 本局对 {{ quiz.bossName }} 造成 <b>{{ quiz.settle.boss.run_damage }}</b> 点伤害 · <template v-if="quiz.bossPractice">
+              切磋虚拟血量剩 {{ quiz.bossHp }} HP（今日首杀奖励已领过）
+            </template><template v-else>
+              领主剩余 {{ quiz.settle.boss.hp_left }} HP<template v-if="quiz.settle.boss.cleared">
+                · 🎉 今日已讨伐！
+              </template>
             </template><template v-if="quiz.settle.dust_awarded">
               · +{{ quiz.settle.dust_awarded }} ✦ 补给
-            </template>
+            </template><span v-if="quiz.settle.grind_dust_left != null" class="muted">（今日补给剩余 {{ quiz.settle.grind_dust_left }} ✦）</span>
           </p>
           <n-alert v-if="quiz.kind === 'daily' && quiz.award > 0" type="success" :show-icon="false">
             ⚡ 每日试炼达标，获得 +{{ quiz.award }} 积分！
@@ -593,8 +674,11 @@
             <div>本局成绩暂时没有保存到云端{{ quiz.saveError ? `（${quiz.saveError}）` : '' }}。网络恢复后可重试保存，本地已答记录不会重复计分。</div>
           </n-alert>
           <n-space justify="center" wrap>
-            <n-button class="quiz-back-btn" @click="quiz.show = false">
+            <n-button class="quiz-back-btn" @click="closeQuiz()">
               返回小岛
+            </n-button>
+            <n-button v-if="quiz.kind !== 'review'" class="quiz-go-quests-btn" secondary type="info" @click="closeQuizToQuests">
+              🎯 看今日委托
             </n-button>
             <n-button v-if="saveFailed" type="warning" :loading="savingResult" @click="persistQuizResult">
               重试保存
@@ -636,6 +720,16 @@
       <div class="muted visit-rules">
         参观好友真实建设进度的小岛，为 TA 送祝福：你 +{{ visitMeta.rules.visitor_dust }} ✦ 星尘，岛主 +{{ visitMeta.rules.host_dust }} ✦（岛主每日最多收 {{ visitMeta.dailyCap }} 份星尘祝福）。今日你已收到 {{ visitMeta.myReceivedToday }} / {{ visitMeta.dailyCap }} 份祝福。
       </div>
+      <n-space align="center" size="small" class="visit-search-row">
+        <n-input
+          v-model:value="visitKeyword" size="small" clearable class="visit-search-input"
+          placeholder="搜索好友昵称 / 用户名 / 数字 ID 串门" :maxlength="40"
+          @keyup.enter="searchVisitList" @clear="openVisitCandidates"
+        />
+        <n-button size="small" type="primary" secondary :loading="visitSearchBusy" @click="searchVisitList">
+          🔍 查找岛主
+        </n-button>
+      </n-space>
       <n-list v-if="visitList.length" size="small">
         <n-list-item v-for="row in visitList" :key="row.user_id">
           <div class="visit-row">
@@ -670,6 +764,7 @@ import BossAvatar from './components/boss/BossAvatar.vue'
 import IslandAlchemy from './components/IslandAlchemy.vue'
 import IslandBossPanel from './components/IslandBossPanel.vue'
 import IslandElementCards from './components/IslandElementCards.vue'
+import IslandQuestsPanel from './components/IslandQuestsPanel.vue'
 import IslandScene from './components/IslandScene.vue'
 import IslandSummonModal from './components/IslandSummonModal.vue'
 
@@ -942,6 +1037,7 @@ const build = reactive({
   total_level: 1,
 })
 const buildBusy = ref('')
+const questsRef = ref(null)
 const isNight = (() => {
   const h = new Date().getHours()
   return h >= 19 || h < 6
@@ -972,6 +1068,7 @@ async function runBuildAction(kind, action) {
     applyBuild(res?.data?.build)
     if (res?.message)
       $message.success(res.message)
+    questsRef.value?.reload(true)
   }
   catch (e) {
     $message.error(e?.message || '操作失败，请稍后再试')
@@ -1088,6 +1185,18 @@ function baseQuizState(overrides = {}) {
     settle: null,
     reaction: '',
     lastDamage: 0,
+    lastArmorDamage: 0,
+    lastSkillNote: '',
+    lastSkillTriggered: false,
+    lastHasRemaining: true,
+    energy: 2,
+    maxEnergy: 5,
+    armorLeft: 0,
+    armorMax: 0,
+    armorBreakBonus: 40,
+    jamLocked: false,
+    bossPractice: false,
+    bossSkillMap: {},
     bossId: '',
     bossName: '',
     bossColor: '#22d3ee',
@@ -1112,6 +1221,12 @@ const currentQuestion = computed(() => quiz.questions[quiz.index] || null)
 /* ==================== 化学小岛 3.0：元素图鉴 / 领主 / 串门 / 动态 HUD ==================== */
 const cardsRef = ref(null)
 const bossRef = ref(null)
+const questsInitial = ref(null)
+const questBadge = ref(0)
+const activeRuns = ref([])
+const activeRunsLoading = ref(false)
+const resumeBusy = ref(false)
+const skillBusy = ref('')
 const summonShow = ref(false)
 const bossInfo = ref(null)
 const bossCleared = ref(false)
@@ -1144,12 +1259,292 @@ const speedBonusNow = computed(() => {
   return Math.max(0, Math.round(40 - (e - 3000) / 400))
 })
 const bossHudPercent = computed(() => quiz.bossMaxHp ? Math.max(0, Math.min(100, Math.round((Number(quiz.bossHp) * 100) / Number(quiz.bossMaxHp)))) : 0)
+const armorBarPercent = computed(() => quiz.armorMax > 0 ? Math.max(0, Math.min(100, Math.round((Number(quiz.armorLeft) * 100) / Number(quiz.armorMax)))) : 0)
+const currentBossSkill = computed(() => {
+  if (quiz.kind !== 'boss' || !quiz.bossSkillMap)
+    return null
+  const qid = currentQuestion.value?.question_id
+  return quiz.bossSkillMap[String(qid ?? quiz.index)] || null
+})
+const currentJamLocked = computed(() => !quiz.answered && !quiz.judged && currentBossSkill.value?.effect === 'thunder_jam')
+const ALL_SKILL_DEFS = [
+  { key: 'catalyst', icon: '🧪', name: '催化护盾', cost: 2, desc: '消耗 2⚡ 能量展开 1 层护心盾（不消耗道具次数），抵挡下一次答错扣心' },
+  { key: 'heal', icon: '❤️', name: '生命药剂', cost: 3, desc: '消耗 3⚡ 能量立即回复 1 颗爱心（不超过上限）' },
+  { key: 'burst', icon: '⚡', name: '元素爆裂', cost: 3, desc: '消耗 3⚡ 能量对领主造成 220 点真实伤害，无视护甲直接扣生命！' },
+]
+const availableSkills = computed(() => ALL_SKILL_DEFS.filter(sk => sk.key !== 'burst' || quiz.kind === 'boss'))
+
+function canCastSkill(sk) {
+  if (!quiz.session || quiz.done || quiz.answered || quiz.judging || skillBusy.value || savingResult.value)
+    return false
+  if (quiz.energy < sk.cost || quiz.hearts <= 0)
+    return false
+  if (sk.key === 'catalyst' && quiz.shieldOn)
+    return false
+  if (sk.key === 'heal' && quiz.hearts >= quiz.maxHearts)
+    return false
+  return true
+}
 
 function onDustChange(dust) {
   build.dust = Math.max(0, Number(dust) || 0)
 }
+function onQuestChange(payload) {
+  if (payload?.dust != null)
+    build.dust = Math.max(0, Number(payload.dust))
+  if (payload?.claimable_count != null)
+    questBadge.value = Number(payload.claimable_count) || 0
+  cardsRef.value?.reload(true)
+}
+function onGuideCta(kind) {
+  if (kind === 'summon') {
+    summonShow.value = true
+  }
+  else if (kind === 'cards') {
+    scrollToCards()
+  }
+  else if (kind === 'build') {
+    scrollToBuild()
+  }
+  else if (kind === 'boss') {
+    startBoss()
+  }
+  else if (kind === 'alchemy') {
+    const el = document.querySelector('.alchemy-card')
+    if (el && el.scrollIntoView)
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+  else {
+    openRecommendation()
+  }
+}
+function scrollToQuests() {
+  questsRef.value?.reload(true)
+  nextTick(() => {
+    const el = document.getElementById('island-quests-card')
+    if (el && el.scrollIntoView)
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+function closeQuizToQuests() {
+  closeQuiz()
+  setTimeout(scrollToQuests, 120)
+}
+function closeQuiz() {
+  quiz.show = false
+  loadActiveRuns()
+}
+function onQuizModalShow(val) {
+  if (!val && !quiz.done && quiz.session) {
+    // 点右上角 × 关闭也视作暂存退出：服务端战局保留，顶部出现「继续冒险」
+    quiz.show = false
+    loadActiveRuns()
+  }
+}
+function parkQuiz() {
+  if (!quiz.session) {
+    quiz.show = false
+    return
+  }
+  quiz.show = false
+  loadActiveRuns()
+  $message.success('💾 战局已自动保留！点击小岛上方「继续冒险」可随时接着答')
+}
+function applyCombatToQuiz(data) {
+  const combat = data?.combat || {}
+  return {
+    energy: Number(combat.energy ?? 2),
+    maxEnergy: Number(combat.max_energy ?? 5),
+    armorLeft: Number(combat.armor_left ?? 0),
+    armorMax: Number(combat.armor_max ?? 0),
+    armorBreakBonus: Number(combat.armor_break_bonus ?? 40),
+    bossPractice: Boolean(combat.boss_practice),
+    bossHp: combat.boss_hp_left != null ? Number(combat.boss_hp_left) : Number(bossStateInfo.hp_left || 0),
+    bossMaxHp: combat.boss_max_hp ? Math.max(1, Number(combat.boss_max_hp)) : Math.max(1, Number(bossStateInfo.max_hp || 1)),
+    bossSkillMap: data?.boss_skills && typeof data.boss_skills === 'object' ? data.boss_skills : {},
+  }
+}
+async function loadActiveRuns() {
+  if (activeRunsLoading.value)
+    return
+  activeRunsLoading.value = true
+  try {
+    const res = await gameApi.islandRunsActive()
+    const list = res?.data?.runs
+    activeRuns.value = Array.isArray(list) ? list : []
+  }
+  catch { /* 续玩列表加载失败不影响主流程 */ }
+  finally {
+    activeRunsLoading.value = false
+  }
+}
+async function resumeRun(run) {
+  if (!run || resumeBusy.value)
+    return
+  resumeBusy.value = true
+  try {
+    const st = run.state || {}
+    const items = Array.isArray(run.items) ? run.items.slice().sort((a, b) => Number(a.question_id) - Number(b.question_id)) : []
+    const questions = items.map(it => ({
+      question_id: it.question_id,
+      content: it.content,
+      options: Array.isArray(it.options) ? it.options.slice() : [],
+      answer: it.answered ? Number(it.answer) : -1,
+      explanation: it.answered ? (it.explanation || '') : '',
+      _done: Boolean(it.answered),
+    }))
+    const review = items.filter(it => it.answered).map(it => ({
+      content: it.content || '',
+      options: it.options || [],
+      answer: Number.isInteger(Number(it.answer)) ? Number(it.answer) : -1,
+      picked: Number.isInteger(Number(it.picked)) ? Number(it.picked) : -1,
+      correct: Boolean(it.correct),
+      explanation: it.explanation || '',
+    }))
+    const hp = Math.max(0, Number(run.boss_hp_left || 0))
+    const maxHp = Math.max(1, Number(run.boss_max_hp || 1))
+    const idxRaw = Number(run.index || 0)
+    Object.assign(quiz, baseQuizState({
+      kind: run.mode || 'level',
+      title: `${run.title || '冒险挑战'}（继续冒险）`,
+      nodeKey: run.node_key || '',
+      level: Number(run.level || 1),
+      questions,
+      session: run.session || '',
+      index: Math.max(0, Math.min(Math.max(0, questions.length - 1), idxRaw)),
+      eliminate: Number(st.power_left?.eliminate ?? 0),
+      shield: Number(st.power_left?.shield ?? 0),
+      swaps: Number(st.power_left?.swap ?? 0),
+      shieldOn: Boolean(st.shield_on),
+      eliminated: Array.isArray(st.eliminated) ? st.eliminated.map(Number) : [],
+      correctCount: Number(st.correct_count || 0),
+      combo: Number(st.combo || 0),
+      maxCombo: Number(st.max_combo || 0),
+      hearts: Number(st.hearts_left ?? 3),
+      maxHearts: Number(st.max_hearts ?? 3),
+      energy: Number(st.energy ?? 2),
+      maxEnergy: Number(st.max_energy ?? 5),
+      armorLeft: Number(st.armor_left ?? 0),
+      armorMax: Number(st.armor_max ?? 0),
+      armorBreakBonus: Number(st.armor_break_bonus ?? 40),
+      review,
+      bossId: run.boss_id || '',
+      bossName: run.boss_name || (run.boss_id ? (bossInfo.value?.name || '元素领主') : ''),
+      bossColor: run.boss_color || bossInfo.value?.color || '#22d3ee',
+      bossHp: hp,
+      bossMaxHp: maxHp,
+      bossPhase: Number(run.boss_phase || 1),
+      bossDefeated: Boolean(run.boss_defeated),
+      bossPractice: Boolean(run.boss_practice),
+      bossSkillMap: run.skills && typeof run.skills === 'object' ? run.skills : {},
+      questionStartedAt: Date.now(),
+    }))
+    // 若恢复的 index 恰好是已答题（乱序作答），顺移到下一个未答的题
+    if (questions.length && questions[quiz.index]?._done) {
+      const nextFree = questions.findIndex(q => !q._done)
+      if (nextFree >= 0) {
+        quiz.index = nextFree
+        quiz.eliminated = []
+      }
+    }
+    if (run.game_over || run.all_answered || (questions.length && questions.every(q => q._done))) {
+      quiz.done = false
+      await nextTick()
+      await finishQuiz()
+      return
+    }
+    quiz.done = false
+    $message.success(`已恢复「${run.title}」进度：从第 ${quiz.index + 1} 题继续`)
+  }
+  finally {
+    resumeBusy.value = false
+  }
+}
+async function abandonRun(run) {
+  if (!run?.session || resumeBusy.value)
+    return
+  resumeBusy.value = true
+  try {
+    await gameApi.islandRunAbandon({ session: run.session })
+    activeRuns.value = activeRuns.value.filter(r => r.session !== run.session)
+    $message.success('已放弃该未完成战局')
+  }
+  catch (e) {
+    $message.warning(e.message || '操作失败，请稍后再试')
+  }
+  finally {
+    resumeBusy.value = false
+  }
+}
+function grantBossRewardLocal(rw) {
+  if (!rw)
+    return
+  points.value += Number(rw.points || 0)
+  build.dust = Number((build.dust || 0) + Number(rw.dust || 0))
+  quiz.bossReward = rw
+  quiz.bossKilledShown = true
+  cardsRef.value?.reload(true)
+}
+async function useSkill(skillKey) {
+  if (!quiz.session || quiz.done || quiz.answered || skillBusy.value)
+    return
+  const sk = ALL_SKILL_DEFS.find(s => s.key === skillKey)
+  if (!sk)
+    return
+  skillBusy.value = skillKey
+  const requestId = `sk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  try {
+    const res = await gameApi.islandSkill({ session: quiz.session, skill: skillKey, request_id: requestId })
+    const d = res?.data || {}
+    if (quiz.done)
+      return
+    quiz.energy = Number(d.energy ?? quiz.energy)
+    if (typeof d.shield_on === 'boolean')
+      quiz.shieldOn = d.shield_on
+    if (d.power_left)
+      applyPowerLeft(d.power_left)
+    if (skillKey === 'heal' && d.hearts_left != null)
+      quiz.hearts = Number(d.hearts_left)
+    if (skillKey === 'catalyst') {
+      playTone(520, 0.1, 'sine', 0.045)
+      setTimeout(playTone, 90, 780, 0.1, 'triangle', 0.035)
+    }
+    if (skillKey === 'burst') {
+      quiz.bossHp = Math.max(0, Number(d.boss_hp_left ?? quiz.bossHp))
+      quiz.bossMaxHp = Math.max(1, Number(d.boss_max_hp ?? quiz.bossMaxHp))
+      quiz.bossPhase = Number(d.boss_phase ?? quiz.bossPhase)
+      quiz.bossDefeated = Boolean(d.boss_defeated)
+      quiz.lastDamage = Number(d.damage || 0)
+      if (quiz.lastDamage > 0) {
+        pushDamagePop(quiz.lastDamage)
+        playBossHit()
+      }
+      if (d.boss_reward) {
+        grantBossRewardLocal(d.boss_reward)
+        const rw = d.boss_reward
+        $message.success(`🎉 讨伐成功！+${rw.points || 0} 积分 · +${rw.dust || 0} ✦ 星尘 · +${rw.essence || 0} ✨ 精华`)
+      }
+      else if (d.boss_killed_now) {
+        quiz.bossKilledShown = true
+        $message.success('🎖️ 元素爆裂击倒领主！切磋胜利，本局伤害已计入统计')
+      }
+    }
+    $message.success(res.message || `${sk.name} 释放成功`)
+    questsRef.value?.reload(true)
+  }
+  catch (e) {
+    $message.warning(e.message || '战技释放失败，请稍后再试')
+  }
+  finally {
+    skillBusy.value = ''
+  }
+}
 function onAlchemyDiscovered() {
   cardsRef.value?.reload(true)
+  questsRef.value?.reload(true)
+}
+function onAlchemyMixed() {
+  questsRef.value?.reload(true)
 }
 function onBossStatus(payload) {
   if (!payload)
@@ -1190,7 +1585,10 @@ function playBossHit() {
   playTone(196, 0.1, 'sawtooth', 0.045)
   setTimeout(playTone, 60, 392, 0.07, 'triangle', 0.035)
 }
+const visitKeyword = ref('')
+const visitSearchBusy = ref(false)
 async function openVisitCandidates() {
+  visitKeyword.value = ''
   try {
     const res = await gameApi.islandVisit()
     const d = res?.data || {}
@@ -1203,6 +1601,28 @@ async function openVisitCandidates() {
   }
   catch (e) {
     $message.warning(e.message || '串门列表加载失败')
+  }
+}
+async function searchVisitList() {
+  if (visitSearchBusy.value)
+    return
+  const kw = visitKeyword.value.trim()
+  if (!kw) {
+    await openVisitCandidates()
+    return
+  }
+  visitSearchBusy.value = true
+  try {
+    const res = await gameApi.islandVisit({ keyword: kw })
+    visitList.value = res?.data?.candidates || []
+    if (!visitList.value.length)
+      $message.info(`没有找到昵称或 ID 包含「${kw}」的其他岛主`)
+  }
+  catch (e) {
+    $message.warning(e.message || '搜索失败，请稍后再试')
+  }
+  finally {
+    visitSearchBusy.value = false
   }
 }
 async function visitIsland(userId) {
@@ -1255,13 +1675,14 @@ async function startBoss() {
       return
     }
     const st = res?.data?.state || {}
+    const cb = applyCombatToQuiz(res?.data)
     const info = bossInfo.value || {}
-    const hp = Number(bossStateInfo.hp_left || 0)
-    const maxHp = Math.max(1, Number(bossStateInfo.max_hp || 1))
+    const hp = cb.bossHp
+    const maxHp = cb.bossMaxHp
     Object.assign(quiz, baseQuizState({
       kind: 'boss',
-      title: `⚔️ 讨伐元素领主 · ${info.name || '元素领主'}`,
-      questions: items.map(q => ({ ...q, answer: -1 })),
+      title: `⚔️ 讨伐元素领主 · ${info.name || '元素领主'}${cb.bossPractice ? '（切磋）' : ''}`,
+      questions: items.map(q => ({ ...q, answer: -1, _done: false })),
       session: String(res?.data?.session || ''),
       hearts: Number(st.hearts_left ?? 3),
       maxHearts: Number(st.max_hearts ?? 3),
@@ -1269,14 +1690,23 @@ async function startBoss() {
       shield: Number(st.power_left?.shield ?? 1),
       swaps: Number(st.power_left?.swap ?? 1),
       shieldOn: Boolean(st.shield_on),
+      energy: cb.energy,
+      maxEnergy: cb.maxEnergy,
+      armorLeft: cb.armorLeft,
+      armorMax: cb.armorMax,
+      armorBreakBonus: cb.armorBreakBonus,
+      bossPractice: cb.bossPractice,
+      bossSkillMap: cb.bossSkillMap,
       bossId: info.id || '',
       bossName: info.name || '元素领主',
       bossColor: info.color || '#22d3ee',
       bossHp: hp,
       bossMaxHp: maxHp,
       bossPhase: hp <= 0 ? 3 : (hp <= maxHp * 0.5 ? 2 : 1),
+      bossDefeated: false,
       questionStartedAt: Date.now(),
     }))
+    loadActiveRuns()
   }
   catch (e) {
     $message.warning(e.message || '领主挑战开启失败，请稍后再试')
@@ -1338,6 +1768,10 @@ async function load() {
       daily.streak = Number(data.daily.streak ?? daily.streak)
     }
     applyBuild(data.build)
+    if (data.quests) {
+      questsInitial.value = data.quests
+      questBadge.value = Number(data.quests.claimable_count || 0)
+    }
     if (!selectedKey.value && nodes.value.length)
       selectedKey.value = nodes.value[0].key
     if (!nodes.value.some(n => n.key === selectedKey.value) && nodes.value.length)
@@ -1585,13 +2019,16 @@ async function startDaily() {
     let questions = null
     let session = ''
     let st = {}
+    let combatExtra = { energy: 2, maxEnergy: 5 }
     try {
       const res = await gameApi.islandQuestions({ mode: 'daily', count: 5 })
       const items = Array.isArray(res?.data?.items) ? res.data.items : []
       if (items.length) {
-        questions = items.map(q => ({ ...q, answer: -1 }))
+        questions = items.map(q => ({ ...q, answer: -1, _done: false }))
         session = String(res.data.session || '')
         st = res.data.state || {}
+        const cb = applyCombatToQuiz(res?.data)
+        combatExtra = { energy: cb.energy, maxEnergy: cb.maxEnergy }
       }
     }
     catch { /* 题库不可用时降级本地题池 */ }
@@ -1608,8 +2045,11 @@ async function startDaily() {
       shield: Number(st.power_left?.shield ?? 1),
       swaps: Number(st.power_left?.swap ?? 1),
       shieldOn: Boolean(st.shield_on),
+      ...combatExtra,
       questionStartedAt: Date.now(),
     }))
+    if (session)
+      loadActiveRuns()
   }
   finally {
     dailyLoading.value = false
@@ -1645,7 +2085,7 @@ async function useIslandPower(kind) {
       else if (kind === 'swap') {
         if (d.item) {
           const next = quiz.questions.slice()
-          next[quiz.index] = { ...d.item, answer: -1 }
+          next[quiz.index] = { ...d.item, answer: -1, _done: false }
           quiz.questions = next
           quiz.eliminated = []
           quiz.reaction = ''
@@ -1743,6 +2183,7 @@ async function doCheckin() {
     checkin.streak = Number(res.data?.streak || checkin.streak)
     points.value = Number(res.data?.points ?? points.value)
     await load()
+    questsRef.value?.reload(true)
   }
   catch (e) { $message.error(e.message || '打卡失败') }
   finally { checkingIn.value = false }
@@ -1772,13 +2213,16 @@ async function startLevel(level) {
     let questions = null
     let session = ''
     let runState = {}
+    let combatExtra = { energy: 2, maxEnergy: 5 }
     try {
       const res = await gameApi.islandQuestions({ node: node.key, level, count: LEVEL_QUESTION_COUNT, mode: 'level' })
       const items = Array.isArray(res?.data?.items) ? res.data.items : []
       if (items.length) {
-        questions = items.map(q => ({ ...q, answer: -1 }))
+        questions = items.map(q => ({ ...q, answer: -1, _done: false }))
         session = String(res.data.session || '')
         runState = res.data.state || {}
+        const cb = applyCombatToQuiz(res?.data)
+        combatExtra = { energy: cb.energy, maxEnergy: cb.maxEnergy }
       }
     }
     catch { /* 题库不可用时降级本地题目 */ }
@@ -1806,8 +2250,11 @@ async function startLevel(level) {
       shield: Number(runState.power_left?.shield ?? 1),
       swaps: Number(runState.power_left?.swap ?? 1),
       shieldOn: Boolean(runState.shield_on),
+      ...combatExtra,
       questionStartedAt: Date.now(),
     }))
+    if (session)
+      loadActiveRuns()
     if (session)
       $message.success(`已从题库取到 ${questions.length} 题（服务端权威判题）`)
   }
@@ -1934,6 +2381,25 @@ function applyJudgement(correct, serverData = null) {
     quiz.hearts = Math.max(0, Number(serverData.hearts_left ?? quiz.hearts))
     quiz.reaction = String(serverData.reaction || '')
     quiz.lastDamage = Number(serverData.damage || 0)
+    quiz.lastArmorDamage = Number(serverData.armor_damage || 0)
+    quiz.lastSkillNote = String(serverData.skill_note || '')
+    quiz.lastSkillTriggered = Boolean(serverData.skill_triggered)
+    if (serverData.energy != null)
+      quiz.energy = Number(serverData.energy)
+    if (serverData.max_energy != null)
+      quiz.maxEnergy = Number(serverData.max_energy)
+    if (serverData.armor_left != null)
+      quiz.armorLeft = Math.max(0, Number(serverData.armor_left))
+    if (serverData.armor_max != null)
+      quiz.armorMax = Math.max(0, Number(serverData.armor_max))
+    if (serverData.has_remaining != null)
+      quiz.lastHasRemaining = Boolean(serverData.has_remaining)
+    if (Number(serverData.armor_gained) > 0)
+      $message.warning(`🔥 领主进入狂暴阶段，展开 ${serverData.armor_gained} 点元素护甲！先破甲再伤血`)
+    if (serverData.armor_broken) {
+      playTone(240, 0.12, 'square', 0.04)
+      setTimeout(playTone, 100, 520, 0.12, 'triangle', 0.04)
+    }
     if (serverData.power_left)
       applyPowerLeft(serverData.power_left)
     if (!correct && serverData.shield_used) {
@@ -1961,6 +2427,8 @@ function applyJudgement(correct, serverData = null) {
     }
   }
 
+  if (q)
+    q._done = true
   if (correct) {
     quiz.correctCount += 1
     // 连对音效随 combo 升调，最高到 880×1.5，营造「越答越顺」的听感
@@ -1985,12 +2453,12 @@ function applyJudgement(correct, serverData = null) {
     quiz.bossDefeated = Boolean(serverData.boss_defeated)
     if (serverData.boss_killed_now && serverData.boss_reward) {
       const rw = serverData.boss_reward
-      points.value += Number(rw.points || 0)
-      build.dust = Number((build.dust || 0) + Number(rw.dust || 0))
-      quiz.bossReward = rw
-      quiz.bossKilledShown = true
+      grantBossRewardLocal(rw)
       $message.success(`🎉 讨伐成功！+${rw.points || 0} 积分 · +${rw.dust || 0} ✦ 星尘 · +${rw.essence || 0} ✨ 精华`)
-      cardsRef.value?.reload(true)
+    }
+    else if (serverData.boss_killed_now && !serverData.boss_reward) {
+      quiz.bossKilledShown = true
+      $message.success('🎖️ 切磋击倒领主！本次伤害已计入单局统计')
     }
   }
 
@@ -2016,13 +2484,39 @@ function applyJudgement(correct, serverData = null) {
 }
 
 async function nextQuestion() {
-  if (quiz.done || quiz.judging || !quiz.judged || savingResult.value)
+  if (quiz.done || quiz.judging || savingResult.value)
     return
-  if (quiz.hearts <= 0 || quiz.bossDefeated || quiz.index + 1 >= quiz.questions.length) {
+  if (quiz.bossDefeated) {
     await finishQuiz()
     return
   }
-  quiz.index += 1
+  if (!quiz.judged)
+    return
+  if (quiz.hearts <= 0) {
+    await finishQuiz()
+    return
+  }
+  // 优先从当前位置向后找下一个未答题（兼容断点续玩中的题洞/乱序已答题）
+  let nextIdx = -1
+  for (let k = quiz.index + 1; k < quiz.questions.length; k++) {
+    if (!quiz.questions[k]?._done) {
+      nextIdx = k
+      break
+    }
+  }
+  if (nextIdx < 0) {
+    for (let k = 0; k < quiz.index; k++) {
+      if (!quiz.questions[k]?._done) {
+        nextIdx = k
+        break
+      }
+    }
+  }
+  if (nextIdx < 0 || (quiz.session && quiz.lastHasRemaining === false)) {
+    await finishQuiz()
+    return
+  }
+  quiz.index = nextIdx
   quiz.picked = -1
   quiz.answered = false
   quiz.judged = false
@@ -2031,6 +2525,9 @@ async function nextQuestion() {
   quiz.eliminated = []
   quiz.reaction = ''
   quiz.lastDamage = 0
+  quiz.lastArmorDamage = 0
+  quiz.lastSkillNote = ''
+  quiz.jamLocked = false
   quiz.questionStartedAt = Date.now()
 }
 
@@ -2155,6 +2652,10 @@ async function persistQuizResult() {
       }
     }
     saveFailed.value = false
+    loadActiveRuns()
+    if (quiz.kind !== 'review') {
+      questsRef.value?.reload(true)
+    }
   }
   catch (e) {
     saveFailed.value = quiz.kind !== 'review'
@@ -2210,6 +2711,22 @@ const route = useRoute()
 /* 支持外部「快速开始」直达：?daily=1 每日试炼 / ?review=1 错题重练 / ?node=xxx&level=n 指定关卡 */
 async function applyRouteStart() {
   const q = route.query || {}
+  if (q.quests === '1') {
+    questsRef.value?.reload(true)
+    nextTick(() => {
+      const el = document.getElementById('island-quests-card')
+      if (el && el.scrollIntoView)
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return
+  }
+  if (q.resume === '1') {
+    if (activeRuns.value.length)
+      await resumeRun(activeRuns.value[0])
+    else
+      $message.info('当前没有未完成的战局，直接开启新挑战吧')
+    return
+  }
   if (q.daily === '1') {
     startDaily()
     return
@@ -2260,7 +2777,7 @@ onMounted(async () => {
   loadWrong()
   loadDaily()
   syncWrong()
-  await load()
+  await Promise.all([load(), loadActiveRuns()])
   // 注意：本页由 layout 以 route.fullPath 作 key，不要用 router.replace 清 query（会重挂页面并清空当前局）
   applyRouteStart()
 })
@@ -2863,5 +3380,198 @@ onUnmounted(() => {
   .reaction-banner {
     animation: none;
   }
+}
+
+/* ==================== 第 10 轮：委托/续玩/能量战技/狂暴护甲 样式 ==================== */
+.quest-top-btn {
+  display: inline-flex;
+  align-items: center;
+}
+.resume-strip {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.35);
+  background: linear-gradient(135deg, rgba(var(--primary-color, 49, 108, 114), 0.12), rgba(245, 197, 66, 0.08));
+}
+.resume-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.resume-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+.resume-hint {
+  font-size: 12px;
+}
+.resume-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.resume-card {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid rgba(128, 128, 128, 0.24);
+  border-radius: 10px;
+  background: var(--glass-bg, rgba(255, 255, 255, 0.7));
+  overflow: hidden;
+  min-width: min(100%, 215px);
+}
+.resume-go {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 8px 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.resume-go:hover {
+  background: rgba(var(--primary-color, 49, 108, 114), 0.1);
+}
+.resume-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.resume-meta {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.resume-drop {
+  width: 32px;
+  border: 0;
+  border-left: 1px solid rgba(128, 128, 128, 0.2);
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 16px;
+  cursor: pointer;
+}
+.resume-drop:hover {
+  opacity: 1;
+  background: rgba(239, 68, 68, 0.12);
+}
+.armor-bar-wrap {
+  margin-top: 6px;
+}
+.armor-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0284c7;
+}
+.armor-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.18);
+  overflow: hidden;
+  margin-top: 2px;
+}
+.armor-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #2563eb);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.boss-skill-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 11px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.boss-skill-banner[data-effect='thunder_jam'] {
+  background: rgba(168, 85, 247, 0.14);
+  border-color: rgba(168, 85, 247, 0.45);
+}
+.energy-panel {
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(var(--primary-color, 49, 108, 114), 0.09);
+  border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.24);
+}
+.energy-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+.energy-title {
+  font-weight: 600;
+}
+.energy-num {
+  font-variant-numeric: tabular-nums;
+}
+.energy-orbs {
+  display: inline-flex;
+  gap: 4px;
+}
+.energy-orb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(128, 128, 128, 0.25);
+  display: inline-block;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.energy-orb.active {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.65);
+  transform: scale(1.1);
+}
+.energy-tip {
+  font-size: 11px;
+  margin-left: auto;
+}
+.skill-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.jam-lock-tip {
+  font-size: 12px;
+  color: #9333ea;
+  align-self: center;
+}
+.skill-note-line {
+  margin-top: 5px;
+  font-weight: 600;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .resume-card {
+    width: 100%;
+  }
+  .energy-tip {
+    width: 100%;
+    margin-left: 0;
+  }
+  .skill-btns :deep(.n-button) {
+    flex: 1 1 calc(50% - 4px);
+  }
+}
+.visit-search-row {
+  margin: 10px 0 12px;
+}
+.visit-search-input {
+  width: min(360px, 70vw);
 }
 </style>
