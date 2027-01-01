@@ -209,35 +209,35 @@ function islandPlusBosses(): array {
     return [
         [
             'id' => 'acid', 'name' => '盐酸巨兽', 'title' => '酸雾利维坦', 'element' => '酸', 'color' => '#22d3ee', 'icon' => '🧪',
-            'max_hp' => 1500, 'weak_elements' => [11, 19, 12, 20],
-            'weak_label' => '弱碱金属：钠 Na、钾 K、镁 Mg、钙 Ca',
+            'max_hp' => 1500, 'armor_max' => 120, 'armor_break_bonus' => 40, 'weak_elements' => [11, 19, 12, 20],
+            'weak_label' => '活泼金属与碱金属：钠 Na、钾 K、镁 Mg、钙 Ca',
             'skill_name' => '强酸腐蚀', 'desc' => '盘踞在反应峡谷酸雾深渊的巨兽，不断喷吐腐蚀性酸雾。',
             'lore' => '传说它是由一整瓶打翻的浓盐酸与深海章鱼融合而成，碱性的活泼金属卡牌能中和它的酸雾。',
         ],
         [
             'id' => 'rust', 'name' => '锈蚀魔像', 'title' => '铁锈泰坦', 'element' => '氧化物', 'color' => '#f97316', 'icon' => '⚙️',
-            'max_hp' => 1700, 'weak_elements' => [6, 17, 16],
+            'max_hp' => 1700, 'armor_max' => 140, 'armor_break_bonus' => 40, 'weak_elements' => [6, 17, 16],
             'weak_label' => '还原与酸洗：碳 C、氯 Cl、硫 S',
             'skill_name' => '氧化锈蚀', 'desc' => '由千万吨铁锈板甲拼合而成的泰坦，每走一步都抖落漫天锈屑。',
             'lore' => '焦炭可以还原它的氧化铁外壳，而氯与硫的化合物能溶解铁锈——化学就是它的克星。',
         ],
         [
             'id' => 'flame', 'name' => '烈焰魔龙', 'title' => '爆燃龙息', 'element' => '燃烧', 'color' => '#ef4444', 'icon' => '🔥',
-            'max_hp' => 1600, 'weak_elements' => [2, 10, 18],
+            'max_hp' => 1600, 'armor_max' => 120, 'armor_break_bonus' => 40, 'weak_elements' => [2, 10, 18],
             'weak_label' => '惰性气体灭火：氦 He、氖 Ne、氩 Ar',
             'skill_name' => '爆燃龙息', 'desc' => '呼吸间喷出上千度的龙息，把整片海面烤得沸腾。',
             'lore' => '火焰离不开氧气，而最外层已达稳定结构的稀有气体不怕火、也不助燃——带上它们去灭火！',
         ],
         [
             'id' => 'thunder', 'name' => '电离子风暴', 'title' => '钠钾雷霆', 'element' => '等离子', 'color' => '#a855f7', 'icon' => '⚡',
-            'max_hp' => 1500, 'weak_elements' => [9, 17, 8],
+            'max_hp' => 1500, 'armor_max' => 110, 'armor_break_bonus' => 40, 'weak_elements' => [9, 17, 8],
             'weak_label' => '夺电子高手：氟 F、氯 Cl、氧 O',
             'skill_name' => '高压电弧', 'desc' => '由灼热等离子体聚成的雷暴核心，身边环绕着噼啪作响的闪电环。',
             'lore' => '它靠失去电子产生正电风暴，而最强的非金属吸电子元素恰好能中和它的电荷。',
         ],
         [
             'id' => 'mole', 'name' => '摩尔巨鲲', 'title' => '阿伏伽德罗深渊', 'element' => '物质的量', 'color' => '#6366f1', 'icon' => '🐋',
-            'max_hp' => 1800, 'weak_elements' => [1, 6, 7],
+            'max_hp' => 1800, 'armor_max' => 130, 'armor_break_bonus' => 40, 'weak_elements' => [1, 6, 7],
             'weak_label' => '质量守恒锚点：氢 H、碳 C、氮 N',
             'skill_name' => '阿伏伽德罗洪流', 'desc' => '背负元素周期表方块的星云巨鲲，摆尾间闪现 6.02×10²³ 的星光。',
             'lore' => '它由最基础的氢、碳、氮有机生命元素凝聚而成，只有掌握物质的量才能算清它的弱点。',
@@ -399,4 +399,325 @@ function islandPlusRecipeSummary(array $recipe): array {
         'a_name' => $a[0], 'b_name' => $b[0], 'product_name' => $p[0],
         'a_formula' => $a[1], 'b_formula' => $b[1], 'product_formula' => $p[1],
     ];
+}
+
+// ===================== 第 10 轮：主动战技 / Boss 技能与护甲 / 每日委托与成长手册 =====================
+
+/** 元素能量参数：每局初始 2 点，答对 +1，上限 5 点 */
+function islandPlusMaxEnergy(): int { return 5; }
+function islandPlusInitialEnergy(): int { return 2; }
+
+/** 主动元素战技定义 */
+function islandPlusSkillDefs(): array {
+    return [
+        'catalyst' => [
+            'key' => 'catalyst', 'name' => '催化护盾', 'icon' => '🧪', 'cost' => 2,
+            'modes' => ['level', 'daily', 'boss'],
+            'desc' => '立即展开 1 层护心盾（不消耗护心盾道具次数），抵挡下一次答错扣心',
+        ],
+        'heal' => [
+            'key' => 'heal', 'name' => '生命药剂', 'icon' => '❤️', 'cost' => 3,
+            'modes' => ['level', 'daily', 'boss'],
+            'desc' => '立即回复 1 颗爱心（不超过上限，需在爱心归零前使用）',
+        ],
+        'burst' => [
+            'key' => 'burst', 'name' => '元素爆裂', 'icon' => '⚡', 'cost' => 3, 'damage' => 220,
+            'modes' => ['boss'],
+            'desc' => '凝聚元素之力对领主造成 220 点真实伤害（直接扣生命、无视护甲）',
+        ],
+    ];
+}
+
+/** 五位领主各自的回合技能（steps 为 1 起始题号，避开第 1 题保证新手首题节奏稳定） */
+function islandPlusBossCombatSkills(): array {
+    return [
+        'acid' => [
+            'boss_id' => 'acid', 'name' => '强酸腐蚀', 'badge' => '酸雾腐蚀', 'effect' => 'acid_burn',
+            'steps' => [3, 6, 9],
+            'desc' => '酸雾侵蚀：本题答错且未开护心盾时额外多扣 1 颗爱心（护心盾可完全抵挡）',
+        ],
+        'rust' => [
+            'boss_id' => 'rust', 'name' => '氧化锈蚀', 'badge' => '铁锈硬化', 'effect' => 'rust_plate',
+            'steps' => [3, 7],
+            'desc' => '铁锈板甲：本题答对伤害 -30%，但破锈充能额外回复 1⚡ 能量',
+        ],
+        'flame' => [
+            'boss_id' => 'flame', 'name' => '爆燃龙息', 'badge' => '龙息炙烤', 'effect' => 'flame_breath', 'fast_ms' => 12000,
+            'steps' => [6, 9],
+            'desc' => '龙息倒计时：12 秒内答对触发逆鳞反制伤害 +40%；答错额外多扣 1 颗爱心',
+        ],
+        'thunder' => [
+            'boss_id' => 'thunder', 'name' => '高压电弧', 'badge' => '电磁干扰', 'effect' => 'thunder_jam',
+            'steps' => [5, 8],
+            'desc' => '电磁脉冲：本题封锁「排除两项」道具，突破干扰答对伤害 +40%',
+        ],
+        'mole' => [
+            'boss_id' => 'mole', 'name' => '阿伏伽德罗洪流', 'badge' => '摩尔洪流', 'effect' => 'mole_tide', 'bonus_dmg' => 120,
+            'steps' => [6, 10],
+            'desc' => '洪流冲击：答对额外造成 120 点真实伤害（无视护甲）；答错被洪流冲击多扣 1 颗爱心',
+        ],
+    ];
+}
+
+/** 某领主在指定题号（question_id 为 0 起始下标）是否触发技能；触发时返回技能定义 */
+function islandPlusBossSkillForQuestion(string $bossId, int $questionId): ?array {
+    $all = islandPlusBossCombatSkills();
+    $skill = $all[$bossId] ?? null;
+    if (!$skill || $questionId < 0) return null;
+    return in_array($questionId + 1, $skill['steps'], true) ? $skill : null;
+}
+
+/** 前端 HUD 展示用的技能表（按 question_id 字符串键索引，不含任何题目答案） */
+function islandPlusBossSkillMap(string $bossId, int $count): array {
+    $out = [];
+    for ($i = 0; $i < max(0, $count); $i++) {
+        $s = islandPlusBossSkillForQuestion($bossId, $i);
+        if ($s) {
+            $out[(string)$i] = [
+                'name' => $s['name'], 'badge' => $s['badge'], 'effect' => $s['effect'],
+                'desc' => $s['desc'], 'fast_ms' => (int)($s['fast_ms'] ?? 0),
+            ];
+        }
+    }
+    return $out;
+}
+
+/** 领主技能「答错额外扣心」数量（护心盾生效时不扣） */
+function islandPlusBossSkillHeartPenalty(?array $skill): int {
+    if (!$skill) return 0;
+    return in_array($skill['effect'], ['acid_burn', 'flame_breath', 'mole_tide'], true) ? 1 : 0;
+}
+
+/** 领主技能对「答对伤害/能量」的修正（纯函数，便于单测覆盖全部五位领主） */
+function islandPlusBossSkillModifyDamage(string $effect, int $damage, int $elapsedMs): array {
+    $out = ['damage' => max(1, $damage), 'true_bonus' => 0, 'energy_bonus' => 0, 'triggered' => false, 'note' => ''];
+    if ($effect === 'rust_plate') {
+        $out['damage'] = max(1, (int)round($damage * 0.7));
+        $out['energy_bonus'] = 1;
+        $out['triggered'] = true;
+        $out['note'] = '铁锈硬化：伤害 -30%，破锈充能 +1⚡';
+    } elseif ($effect === 'flame_breath') {
+        if ($elapsedMs <= 12000) {
+            $out['damage'] = max(1, (int)round($damage * 1.4));
+            $out['triggered'] = true;
+            $out['note'] = '逆鳞反制：12 秒内破解龙息，伤害 +40%';
+        } else {
+            $out['note'] = '龙息持续：超过 12 秒未触发反制';
+        }
+    } elseif ($effect === 'thunder_jam') {
+        $out['damage'] = max(1, (int)round($damage * 1.4));
+        $out['triggered'] = true;
+        $out['note'] = '突破电磁干扰：伤害 +40%';
+    } elseif ($effect === 'mole_tide') {
+        $out['true_bonus'] = 120;
+        $out['triggered'] = true;
+        $out['note'] = '摩尔洪流：额外 +120 真实伤害（无视护甲）';
+    }
+    return $out;
+}
+
+/** 每日委托候选池：4 个类别各 2 选 1，保证每天覆盖答题、征战、炼金、家园四个维度且全部可单人完成 */
+function islandPlusDailyQuestGroups(): array {
+    return [
+        'answer' => [
+            [
+                'key' => 'correct_8', 'metric' => 'correct', 'target' => 8, 'icon' => '✏️', 'title' => '答题修行',
+                'desc' => '今日在闯关/试炼/领主权威战局中累计答对 8 题',
+                'reward' => ['dust' => 12, 'essence' => 8, 'tickets' => 0],
+            ],
+            [
+                'key' => 'combo_4', 'metric' => 'max_combo', 'target' => 4, 'icon' => '🔥', 'title' => '连击高手',
+                'desc' => '今日在权威战局中达成一次至少 4 连对（最高连对计入进度）',
+                'reward' => ['dust' => 14, 'essence' => 6, 'tickets' => 0],
+            ],
+        ],
+        'battle' => [
+            [
+                'key' => 'settle_2', 'metric' => 'settle', 'target' => 2, 'icon' => '⚔️', 'title' => '冒险征战',
+                'desc' => '今日完成 2 场关卡 / 每日试炼 / 领主战局结算',
+                'reward' => ['dust' => 15, 'essence' => 6, 'tickets' => 0],
+            ],
+            [
+                'key' => 'boss_400', 'metric' => 'boss_damage', 'target' => 400, 'icon' => '🐉', 'title' => '讨伐先锋',
+                'desc' => '今日对元素领主累计造成 400 点生命伤害（元素爆裂也算）',
+                'reward' => ['dust' => 12, 'essence' => 12, 'tickets' => 0],
+            ],
+        ],
+        'alchemy' => [
+            [
+                'key' => 'mix_3', 'metric' => 'mix', 'target' => 3, 'icon' => '⚗️', 'title' => '炼金实验',
+                'desc' => '今日在炼金工坊成功完成 3 次配方反应（含已掌握配方，失败不算）',
+                'reward' => ['dust' => 10, 'essence' => 10, 'tickets' => 0],
+            ],
+            [
+                'key' => 'pull_1', 'metric' => 'pull', 'target' => 1, 'icon' => '🔮', 'title' => '星尘召唤',
+                'desc' => '今日进行 1 次元素祈愿（免费 / 星尘 / 祈愿券均可）',
+                'reward' => ['dust' => 8, 'essence' => 15, 'tickets' => 0],
+            ],
+        ],
+        'life' => [
+            [
+                'key' => 'active_2', 'metric' => 'active', 'target' => 2, 'icon' => '🏝️', 'title' => '小岛日常',
+                'desc' => '今日完成 2 次岛屿日常行为（打卡 / 漂流瓶 / 收取挂机星尘 / 升级建筑 / 送祝福）',
+                'reward' => ['dust' => 12, 'essence' => 8, 'tickets' => 0],
+            ],
+            [
+                'key' => 'gift_harvest', 'metric' => 'gift_harvest', 'target' => 1, 'icon' => '🍾', 'title' => '海岛拾遗',
+                'desc' => '今日拾取漂流瓶或收取一次站点挂机星尘',
+                'reward' => ['dust' => 12, 'essence' => 8, 'tickets' => 0],
+            ],
+        ],
+    ];
+}
+
+/** 按北京时间日期确定性选出今日 4 条委托 */
+function islandPlusDailyQuestsForDate(string $date): array {
+    $out = [];
+    foreach (islandPlusDailyQuestGroups() as $group => $variants) {
+        $idx = (int)(hexdec(substr(md5($date . '|' . $group), 0, 8)) % count($variants));
+        $def = $variants[$idx];
+        $def['group'] = (string)$group;
+        $out[] = $def;
+    }
+    return $out;
+}
+
+function islandPlusDailyChestReward(): array {
+    return ['dust' => 25, 'essence' => 15, 'tickets' => 1];
+}
+
+/** 一次性奖励文本：+25 ✦ · +15 ✨ · +1 🎫 */
+function islandPlusRewardText(array $reward): string {
+    $parts = [];
+    if ((int)($reward['dust'] ?? 0) > 0) $parts[] = '+' . (int)$reward['dust'] . ' ✦ 星尘';
+    if ((int)($reward['essence'] ?? 0) > 0) $parts[] = '+' . (int)$reward['essence'] . ' ✨ 精华';
+    if ((int)($reward['tickets'] ?? 0) > 0) $parts[] = '+' . (int)$reward['tickets'] . ' 🎫 祈愿券';
+    return $parts ? implode(' · ', $parts) : '纪念奖励';
+}
+
+/** 新手/回流成长引导线（进度直接取自真实存档，老玩家达成后可一次性补领） */
+function islandPlusGuideStageDefs(): array {
+    return [
+        [
+            'key' => 'g1_clear', 'icon' => '🧭', 'title' => '初登小岛', 'target' => 1, 'unit' => '关',
+            'desc' => '通关任意 1 个岛屿关卡（答对 3/5 题即 1★ 通关）',
+            'reward' => ['dust' => 20, 'essence' => 15, 'tickets' => 0], 'cta' => 'level', 'cta_label' => '去闯关',
+        ],
+        [
+            'key' => 'g2_pull', 'icon' => '🔮', 'title' => '初次祈愿', 'target' => 1, 'unit' => '次',
+            'desc' => '完成 1 次元素祈愿（每日免费单抽即可，不花星尘）',
+            'reward' => ['dust' => 10, 'essence' => 0, 'tickets' => 1], 'cta' => 'summon', 'cta_label' => '去祈愿',
+        ],
+        [
+            'key' => 'g3_squad', 'icon' => '🃏', 'title' => '编成战队', 'target' => 1, 'unit' => '张',
+            'desc' => '将至少 1 张元素卡编入出战队列（抽到新卡会自动入队）',
+            'reward' => ['dust' => 15, 'essence' => 10, 'tickets' => 0], 'cta' => 'cards', 'cta_label' => '看战队',
+        ],
+        [
+            'key' => 'g4_alchemy', 'icon' => '⚗️', 'title' => '炼金启蒙', 'target' => 3, 'unit' => '个',
+            'desc' => '在炼金工坊累计解锁 3 条不同配方（H₂+O₂ 就是好开头）',
+            'reward' => ['dust' => 20, 'essence' => 20, 'tickets' => 0], 'cta' => 'alchemy', 'cta_label' => '去炼金',
+        ],
+        [
+            'key' => 'g5_build', 'icon' => '🏗️', 'title' => '建设家园', 'target' => 3, 'unit' => '级',
+            'desc' => '岛屿总等级达到 3 级（基地等级 + 各站点建筑等级之和）',
+            'reward' => ['dust' => 25, 'essence' => 0, 'tickets' => 0], 'cta' => 'build', 'cta_label' => '去建设',
+        ],
+        [
+            'key' => 'g6_boss', 'icon' => '🐉', 'title' => '初战领主', 'target' => 200, 'unit' => '伤害',
+            'desc' => '单日对元素领主累计造成 200 点生命伤害（不需击杀）',
+            'reward' => ['dust' => 20, 'essence' => 0, 'tickets' => 1], 'cta' => 'boss', 'cta_label' => '去讨伐',
+        ],
+    ];
+}
+
+// ===================== 第 11 轮 · 元素秘境（3D 晶洞共鸣） =====================
+
+/** 晶洞里的 9 种元素水晶（对应炼金工坊的 9 种单质原料，覆盖全部 35 种物质的化学式） */
+function islandPlusRealmElements(): array {
+    return [
+        ['symbol' => 'H', 'name' => '氢', 'no' => 1, 'color' => '#7dd3fc'],
+        ['symbol' => 'O', 'name' => '氧', 'no' => 8, 'color' => '#38bdf8'],
+        ['symbol' => 'C', 'name' => '碳', 'no' => 6, 'color' => '#94a3b8'],
+        ['symbol' => 'N', 'name' => '氮', 'no' => 7, 'color' => '#818cf8'],
+        ['symbol' => 'S', 'name' => '硫', 'no' => 16, 'color' => '#facc15'],
+        ['symbol' => 'Cl', 'name' => '氯', 'no' => 17, 'color' => '#a3e635'],
+        ['symbol' => 'Na', 'name' => '钠', 'no' => 11, 'color' => '#fb923c'],
+        ['symbol' => 'Fe', 'name' => '铁', 'no' => 26, 'color' => '#f97316'],
+        ['symbol' => 'Ca', 'name' => '钙', 'no' => 20, 'color' => '#e2e8f0'],
+    ];
+}
+
+/**
+ * 把 ASCII 化学式解析成元素原子计数（支持括号，如 Ca(OH)2、Fe3O4、C2H3Cl）。
+ * 返回 ['H' => 2, 'S' => 1, 'O' => 4] 形式；解析失败返回 []。
+ */
+function islandPlusFormulaAtoms(string $formula): array {
+    $formula = trim($formula);
+    if ($formula === '' || !preg_match('/^[A-Za-z0-9()]+$/', $formula)) return [];
+    $len = strlen($formula);
+    $pos = 0;
+    $parseGroup = null;
+    $parseGroup = function () use ($formula, $len, &$pos, &$parseGroup): array {
+        $counts = [];
+        while ($pos < $len) {
+            $ch = $formula[$pos];
+            if ($ch === '(') {
+                $pos++;
+                $inner = $parseGroup();
+                if ($inner === null) return [];
+                if ($pos < $len && $formula[$pos] === ')') $pos++; else return [];
+                $num = '';
+                while ($pos < $len && ctype_digit($formula[$pos])) { $num .= $formula[$pos]; $pos++; }
+                $mult = $num === '' ? 1 : (int)$num;
+                foreach ($inner as $el => $c) $counts[$el] = ($counts[$el] ?? 0) + $c * $mult;
+            } elseif ($ch === ')') {
+                return $counts;
+            } elseif (ctype_upper($ch)) {
+                if (!preg_match('/\G([A-Z][a-z]?)(\d*)/', $formula, $m, 0, $pos)) return [];
+                $el = $m[1];
+                $num = $m[2] === '' ? 1 : (int)$m[2];
+                if ($num <= 0) return [];
+                $counts[$el] = ($counts[$el] ?? 0) + $num;
+                $pos += strlen($m[0]);
+            } else {
+                return [];
+            }
+        }
+        return $counts;
+    };
+    $out = $parseGroup();
+    if ($out === [] || $pos !== $len) return [];
+    ksort($out);
+    return $out;
+}
+
+/**
+ * 元素秘境可出的目标物质：炼金工坊的化合物（排除单质），
+ * 且所有元素都在 9 种水晶里、总原子数 2~8。
+ * 返回 [id => ['id'=>, 'name'=>, 'formula'=>unicode, 'ascii'=>, 'cat'=>, 'color'=>, 'atoms'=>[el=>n], 'atom_count'=>n, 'fact'=>]]。
+ */
+function islandPlusRealmTargets(): array {
+    $allowed = array_column(islandPlusRealmElements(), 'symbol');
+    $base = islandPlusAlchemyBaseIds();
+    $out = [];
+    foreach (islandPlusSubstances() as $id => $row) {
+        if (in_array($id, $base, true)) continue; // 跳过单质，只合成化合物
+        $ascii = (string)($row[2] ?? '');
+        $atoms = islandPlusFormulaAtoms($ascii);
+        if (!$atoms) continue;
+        $ok = true;
+        $total = 0;
+        foreach ($atoms as $el => $c) {
+            if (!in_array($el, $allowed, true)) { $ok = false; break; }
+            $total += $c;
+        }
+        if (!$ok || $total < 2 || $total > 8) continue;
+        $out[$id] = [
+            'id' => (string)$id, 'name' => (string)$row[0], 'formula' => (string)$row[1], 'ascii' => $ascii,
+            'cat' => (string)$row[3], 'color' => (string)$row[4], 'atoms' => $atoms, 'atom_count' => $total,
+            'fact' => (string)$row[5],
+        ];
+    }
+    return $out;
 }

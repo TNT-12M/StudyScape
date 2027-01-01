@@ -101,8 +101,9 @@ const props = defineProps({
   bossAvailable: { type: Boolean, default: false },
   bossColor: { type: String, default: '#22d3ee' },
   bossName: { type: String, default: '' },
+  squad: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['select', 'gift', 'base', 'boss', 'fallback'])
+const emit = defineEmits(['select', 'gift', 'base', 'boss', 'cards', 'fallback'])
 
 const hostRef = ref(null)
 const loading = ref(true)
@@ -300,6 +301,9 @@ function onPointerUp(e) {
     else if (hit.key === 'boss') {
       emit('boss')
     }
+    else if (hit.key === 'cards') {
+      emit('cards')
+    }
   }
 }
 function onPointerMove(e) {
@@ -358,6 +362,10 @@ watch(() => props.giftAvailable, () => {
 })
 watch(() => [props.bossAvailable, props.bossColor, props.bossName].join('|'), () => {
   buildBossPortal()
+})
+watch(() => (props.squad || []).map(c => `${c?.symbol || ''}:${c?.color || ''}`).join('|'), () => {
+  buildSquadSpirits()
+  updateSelectionRing(props.selectedKey)
 })
 watch(
   () => JSON.stringify([props.buildings, props.baseLevel, props.nodes.map(n => `${n.key}:${n.unlocked}:${n.stars}`).join(',')]),
@@ -1357,6 +1365,8 @@ let staticEnvRoot = null
 let giftGroup = null
 let bossGroup = null
 const bossUpdaters = []
+let squadGroup = null
+const squadUpdaters = []
 
 function buildEnvironment() {
   staticEnvRoot = new T.Group()
@@ -1952,6 +1962,115 @@ function buildBossPortal() {
   })
 }
 
+/* 第 11 轮：我方出战元素精灵——3 张出战卡化成发光水晶精灵环绕研究基地上空飞行（点击可跳转到元素图鉴） */
+function makeSpiritSymbolSprite(text, colorCss) {
+  const cvs = document.createElement('canvas')
+  cvs.width = 192
+  cvs.height = 112
+  const ctx = cvs.getContext('2d')
+  ctx.clearRect(0, 0, 192, 112)
+  ctx.font = 'bold 64px "Segoe UI", "Microsoft YaHei", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.shadowColor = colorCss
+  ctx.shadowBlur = 26
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(String(text || '?'), 96, 58)
+  const tex = new T.CanvasTexture(cvs)
+  tex.colorSpace = T.SRGBColorSpace
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }))
+  sprite.scale.set(4.6, 2.68, 1)
+  return sprite
+}
+function buildSquadSpirits() {
+  squadUpdaters.length = 0
+  if (!scene || !T)
+    return
+  if (squadGroup) {
+    scene.remove(squadGroup)
+    squadGroup.traverse((o) => {
+      if (o.geometry)
+        o.geometry.dispose()
+      if (o.material) {
+        if (o.material.map)
+          o.material.map.dispose()
+        o.material.dispose()
+      }
+    })
+    squadGroup = null
+  }
+  const list = (props.squad || []).filter(Boolean).slice(0, 3)
+  if (!list.length)
+    return
+  const baseY = heightAt(0, -1) - 0.15
+  squadGroup = new T.Group()
+  squadGroup.userData.dynamic = true
+  squadGroup.userData.action = 'cards'
+  const spirits = []
+  list.forEach((card, i) => {
+    let colorHex = 0x7dd3fc
+    let colorCss = '#7dd3fc'
+    try {
+      const c = new T.Color()
+      c.setStyle(card.color || '#7dd3fc')
+      colorHex = c.getHex()
+      colorCss = `#${c.getHexString()}`
+    }
+    catch { /* 无效颜色用默认 */ }
+    const orb = new T.Group()
+    const crystalMat = new T.MeshStandardMaterial({
+      color: colorHex,
+      emissive: colorHex,
+      emissiveIntensity: 0.95,
+      roughness: 0.16,
+      metalness: 0.3,
+      transparent: true,
+      opacity: 0.94,
+    })
+    const crystal = new T.Mesh(new T.OctahedronGeometry(1.45, 0), crystalMat)
+    crystal.scale.set(1, 1.75, 1)
+    orb.add(crystal)
+    const core = new T.Mesh(new T.SphereGeometry(0.52, 14, 10), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }))
+    orb.add(core)
+    const haloMat = new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.72, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })
+    const halo = new T.Mesh(new T.TorusGeometry(2.35, 0.1, 6, 44), haloMat)
+    halo.rotation.x = Math.PI / 2.3
+    orb.add(halo)
+    const halo2 = new T.Mesh(new T.TorusGeometry(1.85, 0.06, 6, 40), haloMat)
+    halo2.rotation.x = Math.PI / 1.7
+    halo2.rotation.y = 0.5
+    orb.add(halo2)
+    // 光柱尾迹
+    const beam = new T.Mesh(new T.CylinderGeometry(1.5, 0.25, 9, 18, 1, true), new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.13, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }))
+    beam.position.y = -5.2
+    orb.add(beam)
+    const sprite = makeSpiritSymbolSprite(card.symbol, colorCss)
+    sprite.position.y = 3.5
+    orb.add(sprite)
+    squadGroup.add(orb)
+    spirits.push({ orb, crystal, halo, halo2, crystalMat, haloMat, seed: i * 2.1 + 0.4, phase: (i / Math.max(1, list.length)) * Math.PI * 2 })
+  })
+  scene.add(squadGroup)
+  const idx = clickable.indexOf(squadGroup)
+  if (idx < 0)
+    clickable.push(squadGroup)
+  squadUpdaters.push((t) => {
+    if (!squadGroup)
+      return
+    spirits.forEach((sp, i) => {
+      const ang = t * 0.22 + sp.phase
+      const r = 13.5 + i * 1.6
+      sp.orb.position.set(Math.cos(ang) * r, baseY + 17.5 + Math.sin(t * 0.9 + sp.seed) * 1.1 + i * 2.6, -1 + Math.sin(ang) * r)
+      sp.crystal.rotation.y = t * 0.9 + sp.seed
+      sp.crystal.position.y = Math.sin(t * 1.6 + sp.seed) * 0.3
+      sp.halo.rotation.z = t * 1.1 + sp.seed
+      sp.halo.rotation.y = Math.sin(t * 0.6 + sp.seed) * 0.3
+      sp.halo2.rotation.z = -t * 1.4 + sp.seed
+      sp.crystalMat.emissiveIntensity = 0.8 + Math.sin(t * 2.2 + sp.seed) * 0.3
+    })
+  })
+}
+
 function rebuildIslandContent() {
   if (!scene || !T || !contentRoot)
     return
@@ -2021,11 +2140,12 @@ function rebuildIslandContent() {
   // 清理不在当前 labelItems 里的标签引用位置
   delete labelAnchors.__gift__
   delete labelAnchors.__boss__
-  const others = clickable.filter(o => o !== giftGroup && o !== bossGroup)
+  const others = clickable.filter(o => o !== giftGroup && o !== bossGroup && o !== squadGroup)
   clickable.length = 0
   clickable.push(...others)
   buildGiftBottle()
   buildBossPortal()
+  buildSquadSpirits()
 
   updateSelectionRing(props.selectedKey)
 }
@@ -2173,6 +2293,7 @@ async function init3D() {
       for (const fn of dynamicUpdaters) fn(t, dt, nightFactor)
       for (const fn of giftUpdaters) fn(t, dt, nightFactor)
       for (const fn of bossUpdaters) fn(t, dt, nightFactor)
+      for (const fn of squadUpdaters) fn(t, dt, nightFactor)
 
       // 选中环脉动
       if (selectionRing && selectionRing.visible) {
