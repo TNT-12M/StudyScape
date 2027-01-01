@@ -10,6 +10,21 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-01
+
+### 新增
+
+- 有机化学 3D 立体书升级至 **v1.2.0**（学习闭环首批 + 进度与桥接加固）：概念驱动核心题库 **20 概念 × 4 题 = 80 题**（单选/判断/填空，解析、常见误解、错因跳转；AI 起草 + 规则复核，标注 `provisional` 待教师人工确认）；概念掌握口径（间隔 ≥24h 再答对或应用层迁移答对才标「已掌握」，答错即撤销，概念/页面/章节三口径对账）。进度存储 schema **v3**（尝试、概念掌握、复习、历史、阅读位置、重置墓碑），支持导出/导入、多端按条目 newest-wins 合并与撤销；桥接协议 **v2**（requestId 幂等、ack、过期 revision 拒绝、schema 校验、origin 白名单、超时重试），**v1 宿主全兼容**。无障碍：文字阅读版 DOM、3D 模型文字等价说明与键盘旋转、弹窗 inert + 焦点圈定 + Esc 还原、跳转链接。学习闭环：错题本、Leitner 间隔复习（1/3/7/14 天）、化工材料 7 个微单元专业学习路径、检索规范化（上下标/全半角/同义词/相关性排序）。
+- 立体书在线运行改为 **HTML 轻壳 + 外置 defer 脚本（vendor/app 内容哈希）+ 外置 meta/structures(.gz) + 内容哈希 PDF 分片**：学境内置部署沿用 4 个 7 MiB 分片（内容不变，文件名换成内容哈希），由 nginx 的 HTTP Range 206 按需渐进读取（本地等价 Range 服务实测首屏约 2.2 MB）；服务器不支持 Range 时自动整片缓存并本地切片，Range 失败回退整片拼接。Service Worker 仅在 https/localhost 的独立页注册（嵌入 iframe 不注册）。
+
+### 变更
+
+- 学境侧立体书静态资产由 5.02 MB 内联 HTML + 4 分片改为 0.09 MB 轻壳 + 外置资源（app / vendor / pdf.worker / meta / structures）；无后端接口或数据库迁移，宿主 `organic-chemistry.vue` 仍按桥接 v1（book:ready / book:spread / book:progress ↔ book:progress:set / book:goto / book:ping）通信。独立发布站 xuebu-3d-book.pages.dev 仍使用按章预切的 111 个 PDF 单元（首屏只拉当前跨页所在单元；Cloudflare Pages 不支持 HTTP Range）——两套产物同源同版本 1.2.0，仅在线加载通道不同。
+
+### 修复
+
+- 手机端单页阅读的 3.4 秒长提示在宿主（StudyScape iframe）内不再弹出，避免遮挡首屏书页；仅在独立页显示（合并并行会话的嵌入提示修复；同时把验收脚本等待「跨页两页都就绪」而非固定 1.8 秒，兼容 Range 分片加载）。
+
 ## [0.9.0] - 2027-01-01
 
 ### 新增
