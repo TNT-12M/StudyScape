@@ -40,11 +40,12 @@ import { useRoute } from 'vue-router'
 import { bookApi } from '@/api/books'
 import { useIsMobile } from '@/composables/useIsMobile'
 
-// 立体书（public/apps/organic-book/index.html）在 iframe 内以 ?embed=1 运行，
-// 通过 postMessage 与宿主交换进度；协议 v1 见 organic-3d-book/docs/XUEBU-INTEGRATION.md。
+// 立体书（public/apps/organic-book/index.html，Clayden 1298 页全书）在 iframe 内以 ?embed=1 运行，
+// 通过 postMessage 与宿主交换进度；协议 v1（book:ready / book:spread / book:progress ↔
+// book:progress:set / book:goto / book:ping），spread 形如 pdf-16，correct 为 3894 题 qid 字典。
 const BOOK_SOURCE = 'organic-book'
 const HOST_SOURCE = 'xuebu'
-const SPREAD_PATTERN = /^[a-z0-9-]{1,32}$/i
+const SPREAD_PATTERN = /^(?:pdf-\d{1,3}|[a-z0-9-]{1,32})$/i
 const SAVE_DEBOUNCE = 1200
 
 const route = useRoute()
@@ -62,6 +63,7 @@ const syncFailed = ref(false)
 
 let saveTimer = 0
 let hydrating = false
+let readyHandled = false
 let lastCorrect = {}
 let lastSpread = ''
 
@@ -147,6 +149,7 @@ function onFrameLoad() {
   if (saveTimer)
     flushSave()
   hydrated.value = false
+  readyHandled = false
   chapterTitle.value = ''
   // 立体书 init() 是同步执行的，book:ready 可能早于 iframe 的 load 事件到达；
   // 这里主动 ping 一次：已就绪的立体书立刻回 book:ready，未就绪的会在初始化完成后自行上报。
@@ -154,8 +157,9 @@ function onFrameLoad() {
 }
 
 function handleReady(payload) {
-  if (hydrating)
+  if (hydrating || readyHandled)
     return // 同一次初始化只做一次云端同步（ping 应答与主动上报可能各来一条）
+  readyHandled = true
   hydrate(payload)
 }
 
