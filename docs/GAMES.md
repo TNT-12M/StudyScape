@@ -43,14 +43,14 @@
   - `game_island_wrong_book(user_id, content_key, payload, created_at, updated_at)`（迁移 v49），唯一键 `(user_id, content_key)`（`content_key = md5(题干)`），存错题本条目 JSON（题干/选项/答案/解析/来源站点/关卡），每人最多保留最近 200 题
 - 六个节点（元素森林、周期表灯塔、反应峡谷、实验码头、摩尔海滩、原子山峰），每站 3 关；上一站至少通关 1 关才解锁下一站。
 - 题目配置：双通道。优先从 StudyScape 题库后端取题（`game_island_questions` 按站点主题关键词过滤 + 难度分层随机抽取，答案不下发、服务端 `game_island_answer` 判题，防作弊）；题库不可用时降级本地 `NODE_QUESTIONS` 题池（18 关共 184 题，每关随机抽 6 题）。题库取题在拿到题目后才打开答题弹窗（按钮显示 loading），不会先闪一屏空题。
-- 服务端判题闭环：`game_island_answer` 在判题后回传 `answer` 与 `explanation`（本题已判过分且不可再答，回传不构成泄露），前端回填到题目上，选项正确项高亮、解析展示、逐题回顾与本地错题本收录对题库题同样生效；判题后同一题重复作答会被服务端拒绝。
+- 服务端判题闭环：`game_island_answer` 在判题后回传 `answer` 与 `explanation`（本题已判过分且不可再答，回传不构成泄露），前端回填到题目上，选项正确项高亮、解析展示、逐题回顾与本地错题本收录对题库题同样生效；**判题接口幂等**：同一题重复提交（如网络抖动导致重试）不报错也不改判，直接回放上次结果并带 `replayed: true`（PK 的 `game_pk_answer` 同理；PK 首答答错的重试仍不返回答案，避免向补答方泄题）。前端在判题失败时不扣心、不计分、不进错题本，保留本次选择并给出「重试判题」。
 - 玩法扩展：
   - **每日岛主试炼**：按北京时间日期种子从本地题池中确定性抽取 5 道跨站题，全天题目固定；达标 60 分奖励 `platform.island_daily_points`（默认 10）积分，每日只发一次，并统计连续达标天数。`game_island_bootstrap` 返回当日 `daily` 摘要，`game_island_daily_leaderboard` 提供试炼榜（连续达标天数 → 累计达标天数 → 最好成绩），前端每日试炼卡内可打开「🏆 试炼榜」。
   - **闯关道具**：每关「🔍 排除两项 ×2」「🛡️ 护心盾 ×1（抵消一次答错扣心）」「⏭️ 换一题 ×1（从本站未用题中替换）」；每日试炼为排除两项 ×1 / 护心盾 ×1 / 换一题 ×1。护心盾需点击激活（顶部显示「生效中」），下一次答错不扣爱心；排除两项对题库题走 `game_island_power`，由服务端按「会话 + 题号」确定性给出两个错误选项（重复调用结果一致，不能穷举答案），本地题仍在前端计算。
   - **站点知识速览**：`NODE_TIPS` 为六站各配一段考点提示，闯关前展示。
   - **错题重练（本机缓存 + 云端同步）**：关卡、每日试炼中答错的题自动收进错题本（浏览器 `localStorage` 键 `ss-island-wrong-v1` 作缓存，按题干去重，记录来源站点与关卡），同时写入账号云端（`game_island_wrong_add`，单次最多 50 题）；首页「📕 错题重练 · 云端同步错题本」卡片可开始重练（一次最多 20 题，可用排除两项 ×2 / 护心盾 ×1，不可换题），重练答对即自动移出并同步删除，也支持一键清空（同时清云端）。进入页面时 `syncWrong()` 取云端列表与本机合并（并集，最多 200 题），把仅本机有的错题分批补传；未登录或离线时保持本机错题本可用。
 - 玩法细节：每局 3 颗爱心，答错扣 1 颗；连对显示 combo；关卡按成绩给星（60/80/100 → 1/2/3 星），结算页有最高连对与逐题回顾。
-- 实时进度：每答一题就调用 `game_island_save_progress`（状态 `playing`），结算时按得分 ≥60 记为 `cleared`；`best_score` 只升不降。
+- 实时进度：每答一题就调用 `game_island_save_progress`（状态 `playing`，`completed=0` 心跳），结算时按得分 ≥60 记为 `cleared` 并传 `completed=1`；`attempts` 只在该参数为 1 时 +1（旧客户端未传时退化为「通关时 +1」的兼容口径），`best_score` 只升不降。结算保存失败时结算页提供「重试保存」按钮。
 - 打卡：每天一次，奖励积分来自 `platform.island_checkin_points`（默认 5），写入 `point_logs`。
 - 榜单：按通关关卡数 → 最好成绩之和 → 打卡次数排序，返回前 20 与我的排名；支持「总榜 / 本周」切换（`game_island_leaderboard?range=week`，本周榜只统计近 7 天内的通关进度与打卡记录）。
 - 成就：登岛第一步、三星旅人、半岛之主、满星岛主、连续打卡 3/7 天、高分探索者，全部由现有进度实时计算，不额外存状态。
@@ -58,6 +58,19 @@
 - 今日推荐：自动定位第一个未通关的已解锁关卡，一键跳转。
 - 接口：`game_island_bootstrap`、`game_island_leaderboard`（支持 `range=all|week`）、`game_island_daily_bootstrap`、`game_island_daily_leaderboard`、`game_island_questions`、`game_island_wrong_list`、`game_pk_questions`、`game_pk_stats`（支持 `range=all|week`，返回 `achievements`）、`game_pk_challenge_get`（GET），`game_island_save_progress`、`game_island_checkin`、`game_island_daily_submit`、`game_island_answer`、`game_island_power`、`game_island_wrong_add`、`game_island_wrong_remove`、`game_island_wrong_clear`、`game_pk_result_submit`（返回 `achievements`）、`game_pk_answer`、`game_pk_power`、`game_pk_finish`、`game_pk_challenge_create`（支持 `payload.session`）、`game_pk_challenge_submit`（POST）。
 - 榜单与性能：`gameIslandDailyLeaderboard` 的连续达标天数改为 `gameIslandDailyStreaks` 一次查询批量计算（原为每位上榜用户各查一次）；榜单内部上限提升到 1000 名（接口层 `limit` 仍限制 50），100 名之后也能拿到真实名次；小岛页面 `load()` 在总榜下直接复用 `bootstrap` 的榜单与名次，不再重复请求 `game_island_leaderboard`。
+
+### 第 7 轮：整体体验与操作细节
+
+- **PK 暂停/继续**：对局中（抢答 / 作答 / 补答 / 冲刺）按 `Esc` 或点工具栏「⏸ 暂停」进入暂停：阶段置 `paused`，停止计时与 AI 调度，`#pauseOverlay` 遮罩盖住整块舞台（题目不可见，防暂停偷看），选项与抢答按钮禁用；再按 `Esc` 或点「▶ 继续」按剩余毫秒恢复倒计时并重新调度 AI（`buzzing → scheduleAiBuzz`；AI 抢到后的作答/补答 → `scheduleAiAnswer`）。切到其他标签页/最小化时 `visibilitychange` 自动暂停并显示「页面切出已自动暂停」。揭晓、结算、判题中、道具请求中不可暂停；重新开局/切换模式自动收起遮罩。
+- **PK 选项与键盘**：选项字母扩到 A–H（前后端一致，最多 8 项），数字键 1–8 / 字母 A–H 按本题实际选项数生效；`#flash` 为 `role="status" aria-live="polite"` 状态区；道具按钮触控高度 ≥40px；音效按钮带 `aria-pressed`。注入题源（`setQuestions`）时禁用内置学科/难度下拉并提示「当前题源来自 StudyScape 题库」。
+- **答案隔离与串局防护**：运行时把题库题判题结果只写入本局 `state.answerCache`（key 为会话内 `question_id`），不再写回题目对象（`getQuestions()` / `buildChallenge()` / `window.SS_PK_QUESTIONS` 均不带题库答案）；`setQuestions` 深拷贝传入的题目与选项；`buildChallenge` 只导出原生带答案且无 `question_id` 的内置题，题库题一律由父页面走 `payload.session` 服务端快照。`state.runId` 在 `startGame` / `setMode` 递增，异步判题、结算回顾与 2.2 秒揭晓倒计时在 await 后校验 runId，重开/换模式后上一局的迟到响应被丢弃。同一道题库题在同一局再次出现（回合数大于题池）时直接用本局缓存本地判，不再请求服务端重复判题。
+- **冲刺结算**：60 秒内把题池答空时由 `nextRound` 直接进入 `endSprint`（此前会误调 `endGame` 落到双人结算屏）。
+- **小岛判题状态机**：`quiz.answered`（已选）与 `quiz.judged`（已判分）分离；服务端判题失败时 `judgeFailed=true`，不扣爱心/不计分/不进错题本，显示「重试判题」按钮，重试复用后端幂等回放。`nextQuestion` 仅在 `judged` 且未结算时可前进，连点不会跳题；`finishQuiz`/`persistQuizResult` 有防重入锁。答题弹窗顶部显示本局通过线所需答对题数（`ceil(总题数×0.6)`）。
+- **小岛键盘与音效**：弹窗打开且未结算时数字 1–8 / A–H 选选项（跳过已排除项）、已判分后 Enter 进入下一题；标题栏「🔊/🔇」按钮切换音效并持久化到 `localStorage['ss-island-sound']`。
+- **小岛错题本**：清空按钮改为 `n-popconfirm` 二次确认（同时清本机与云端）；同步状态（同步中 / 离线时已存本机）显示在错题卡说明下方；错题同步失败保持本机可用。
+- **游戏大厅快速开始**：顶部按钮直达「今日岛主试炼」（`/app/games/chemistry-island?daily=1`）、「继续闯关」（`?node=KEY&level=N`，取 `bootstrap.recommendation`）、「60 秒冲刺」（`/app/games/pk?mode=sprint`）、「重练 N 道错题」（`?review=1`）。小岛页面在首屏数据加载后按 query 自动开局（`applyRouteStart`，只执行一次；不改写 URL，避免 route.fullPath 作为 key 触发重挂）；PK 页面 `?mode=local|ai|sprint` 直达对应模式（好友挑战链接 `?c=` 优先）。
+- **PK 页面体验**：`pk.vue` 仅接受本页 iframe（`event.source === iframe.contentWindow`）发来的 `ss-pk-*` 消息；好友挑战数据到达与 iframe `load` 乱序时任一方就绪后 `applyChallengeIfReady()` 幂等应用一次，挑战不再丢失；`refreshBankForNext`、`loadFromBank`、`loadSubjects`、`loadStats` 增加请求序号防旧响应覆盖；对局结束自动续取新会话时若用户切换了题源/示例题，迟到响应不再覆盖当前银行；提示文案补充快捷键与暂停说明。
+- **整体体验**：`router.scrollBehavior` 支持 `savedPosition`（浏览器前进/后退恢复滚动位置，同路径不重置）；用户端布局新增「跳到主要内容」skip link（`@click.prevent` 聚焦 `#user-main-content`，不改 hash 路由）与滚动超过 600px 显示的「回到顶部」按钮（移动端上移避开底部 tab 栏，尊重 `prefers-reduced-motion`）；桌面通知 popover 改为受控 `desktopNotifyShow`，点击通知跳转与任意路由切换后自动收起；每次路由切换与每小时轮询都刷新私信未读（带序号防旧响应覆盖）。
 
 ## 3. 验证
 
@@ -69,6 +82,8 @@
 
 第 5 轮（判题回填 / 排除两项 / 全题库抽题）验证：`_tmp/game-test/run_round5.py`（隔离库 CLI）22 项全过——小岛取题不下发答案、排除两项返回 2 个合法且不重复的错误下标、重复调用结果一致、他人会话/非法道具名/GET 调用被拒、排除项作答判错且回传正确答案与解析、正确答案不在排除项中、重复判题与已作答后再用道具被拒；PK 首答答错不泄露答案、补答与首答答对回传答案与解析、结算回顾含答案与解析且不含 `option_count`、结算后会话失效。第 4 轮脚本回归仍全部通过。前端 ESLint 0 error、`npm run build` 通过；jsdom 冒烟两份：`pk_smoke_r5.mjs` 14 项（176 题池、整池洗牌抽题、排除道具、注入重开、冲刺 +10、挑战链接题源、好友挑战答错直接揭晓并高亮、`start:false` 不打断结算）、`pk_smoke_server_r5.mjs` 12 项（模拟父页面判题：本地/冲刺模式题库题服务端判对、回填答案并高亮、5 回合打完后 `ss-pk-end.usesServer=true` 且结算页展示逐题解析）。
 
+第 7 轮（判题幂等 / 尝试次数 / 暂停 / 键盘 / 整体体验）验证：`_tmp/r7-test/run_round7.py`（隔离库 CLI，复用 `_tmp/game-test` 沙盒库）20 项全过——小岛心跳 `completed=0` 不累计尝试、失败结算 +1、通关 +1、重复通关继续 +1 且 best_score 只升不降、未传 completed 的旧客户端兼容；`bootstrap` 返回累计 attempts；小岛与 PK 重复判题幂等回放（`replayed=true`、不改写已记录选择、PK 首答错仍不返回答案、补答重复提交带答案解析、已答对后补答仍被拒、他人会话不可判题）。第 5/6 轮脚本回归（更新「重复判题」断言为幂等回放后）22/22、31/31 全过。前端 ESLint 0 error、`npm run build` 通过；jsdom 冒烟 `pk_smoke_r7.mjs` 34 项（6 选项字母 E/F 与键盘 5、冲刺题池耗尽进冲刺结算、Esc 暂停/继续与遮罩/阶段限制、切出页面自动暂停、注入题源禁用内置筛选、题库题答案不写回共享对象、buildChallenge 不导出题库题、在途响应重开后丢弃、同题再遇走缓存不再请求服务端等）连跑 4 次全过；第 5/6 轮三份冒烟（14 + 8 + 12 项）回归通过。
+
 ## 4. 已知边界
 
 - 目前都是单机/本地玩法，没有实时对战房间、匹配或 WebSocket；题库 PK 由服务端会话判题，但本地示例题仍在浏览器端判定。
@@ -76,7 +91,7 @@
 - PK 擂台赛结果由客户端上报（`game_pk_result_submit` 仅做范围校验与胜平负推导），服务端不重放对局，榜单适合娱乐激励而非严格竞赛；题库模式判题仍由服务端会话完成，答案不会随取题响应下发。
 - 好友挑战回执（`game_pk_challenge_submit`）同样由客户端上报分数，仅做范围与限流校验，不能防止刷分；`attempts` 为去重挑战人数，回执次数不设上限（每用户 30 次/分钟）。
 - 周榜窗口：PK 周榜按 `created_at` 最近 7×24 小时计算（UTC 截止时间）；小岛周榜按北京时间最近 7 天（含今日）的通关更新时间与打卡日期计算，两者口径略有差异。
-- 补答/连击等规则在前端判定，刷新页面会丢当前局；小岛中途退出会保留已答进度但不会保留当前题目。
+- 补答/连击等规则在前端判定，刷新页面会丢当前局；小岛中途退出会保留已答进度但不会保留当前题目。PK 暂停只在当前页面内有效，刷新/关闭后不保留；暂停遮罩只防屏幕偷看，不阻止离开页面后的其他操作。
 - 小岛榜单是站内全站榜，暂未做赛季/班级维度。
 - 小岛关卡与每日试炼成绩仍由客户端上报（`game_island_save_progress` / `game_island_daily_submit` 只做范围校验），题库判题本身由服务端会话完成；本地题池与每日试炼题仍在前端判定。
 - 冲刺模式的题库题每局会消耗一次判题会话，结束后由父页面续取新题；题库题生成的挑战链接是创建时的题目快照（含答案，与内置题一致）。

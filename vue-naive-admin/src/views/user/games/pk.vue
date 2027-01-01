@@ -49,10 +49,10 @@
       </n-space>
 
       <n-space wrap align="center" class="pk-filter-bar" style="margin-bottom:12px">
-        <n-select v-model:value="filters.education_level" :options="levelOptions" style="width:120px" @update:value="loadSubjects" />
-        <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" clearable style="width:140px" />
-        <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" clearable style="width:130px" />
-        <n-input-number v-model:value="filters.count" :min="1" :max="30" style="width:150px" />
+        <n-select v-model:value="filters.education_level" :options="levelOptions" aria-label="学段" style="width:120px" @update:value="loadSubjects" />
+        <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" aria-label="科目" clearable style="width:140px" />
+        <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" aria-label="难度" clearable style="width:130px" />
+        <n-input-number v-model:value="filters.count" :min="1" :max="30" aria-label="取题数量" placeholder="题数" style="width:150px" />
         <n-button type="primary" :loading="loadingBank" :disabled="!iframeReady" @click="loadFromBank">
           从题库取题
         </n-button>
@@ -67,7 +67,8 @@
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
       <div class="muted">
         内置 176 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
-        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK；也支持 <code>window.SS_PK.setQuestions([...])</code> 注入自定义题目。
+        快捷键：Q/P 抢答、数字 1–8 或字母 A–H 选项、Esc 暂停（暂停会遮住题目，切出页面也会自动暂停）。
+        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK。
       </div>
     </n-card>
 
@@ -199,6 +200,8 @@ const iframeReady = ref(false)
 const loadingBank = ref(false)
 const bankInfo = ref('')
 const bankSession = ref('')
+let bankLoadSeq = 0
+let subjectLoadSeq = 0
 const subjects = ref([])
 const filters = reactive({ education_level: 'junior', subject: null, difficulty: null, count: 10 })
 
@@ -248,32 +251,49 @@ function applyAiLevel(value) {
 
 async function loadSubjects() {
   filters.subject = null
+  const seq = ++subjectLoadSeq
   try {
     const res = await phpQuestionsApi.subjects({ education_level: filters.education_level })
+    if (seq !== subjectLoadSeq)
+      return
     subjects.value = res.data?.subjects || []
   }
-  catch { subjects.value = [] }
+  catch {
+    if (seq === subjectLoadSeq)
+      subjects.value = []
+  }
 }
 
 async function loadFromBank() {
+  const seq = ++bankLoadSeq
   loadingBank.value = true
   try {
     const res = await gameApi.pkQuestions({ ...filters })
+    if (seq !== bankLoadSeq)
+      return
     const items = res.data?.items || []
-    bankSession.value = res.data?.session || ''
     if (!items.length) {
       window.$message.warning('没有取到可用题目，换个科目或难度试试')
       return
     }
+    bankSession.value = res.data?.session || ''
     iframeApi()?.setQuestions(items)
     bankInfo.value = `已载入 ${items.length} 道题库单选题`
     window.$message.success(bankInfo.value)
   }
-  catch (e) { window.$message.error(e.message || '取题失败') }
-  finally { loadingBank.value = false }
+  catch (e) {
+    if (seq === bankLoadSeq)
+      window.$message.error(e.message || '取题失败')
+  }
+  finally {
+    if (seq === bankLoadSeq)
+      loadingBank.value = false
+  }
 }
 
 function useDemo() {
+  bankLoadSeq += 1
+  loadingBank.value = false
   bankSession.value = ''
   iframeApi()?.setQuestions([])
   bankInfo.value = '使用内置示例题'
@@ -377,12 +397,16 @@ async function submitPkResult(data) {
 }
 
 async function onMessage(event) {
+  // 只接受当前擂台 iframe 发来的消息：避免其他窗口/iframe 冒充答题请求触发判题接口
+  if (event.source && event.source !== iframeRef.value?.contentWindow)
+    return
   const data = event.data
   if (!data)
     return
   if (data.type === 'ss-pk-answer') {
+    const sessionAtRequest = bankSession.value
     try {
-      const res = await gameApi.pkAnswer({ session: bankSession.value, question_id: data.questionId, answer: data.answer, attempt: data.attempt })
+      const res = await gameApi.pkAnswer({ session: sessionAtRequest, question_id: data.questionId, answer: data.answer, attempt: data.attempt })
       iframeApi()?.resolveAnswer(data.requestId, res.data)
     }
     catch (e) {
@@ -391,8 +415,9 @@ async function onMessage(event) {
     return
   }
   if (data.type === 'ss-pk-power') {
+    const sessionAtRequest = bankSession.value
     try {
-      const res = await gameApi.pkPower({ session: bankSession.value, question_id: data.questionId, power: data.power || 'eliminate' })
+      const res = await gameApi.pkPower({ session: sessionAtRequest, question_id: data.questionId, power: data.power || 'eliminate' })
       iframeApi()?.resolvePower(data.requestId, res.data || {})
     }
     catch (e) {
@@ -401,10 +426,13 @@ async function onMessage(event) {
     return
   }
   if (data.type === 'ss-pk-finish') {
+    const sessionAtRequest = bankSession.value
     try {
-      const res = await gameApi.pkFinish({ session: bankSession.value })
+      const res = await gameApi.pkFinish({ session: sessionAtRequest })
       iframeApi()?.resolveFinish(data.requestId, res.data?.review || {})
-      bankSession.value = ''
+      // 只清理本次请求使用的会话：若期间用户已另取新题（新会话），不要误清
+      if (bankSession.value === sessionAtRequest)
+        bankSession.value = ''
     }
     catch (e) {
       iframeApi()?.rejectFinish(data.requestId, e.message || '获取回顾失败')
@@ -423,20 +451,42 @@ async function onMessage(event) {
 
 /* 题库题对局结束后原判题会话已被消费：后台取一组新题并换新会话，保证「再来一局」仍可判题 */
 async function refreshBankForNext() {
+  const seq = ++bankLoadSeq
   try {
     const res = await gameApi.pkQuestions({ ...filters })
     const items = res.data?.items || []
     if (!items.length)
       throw new Error('empty')
+    if (seq !== bankLoadSeq)
+      return
     bankSession.value = res.data?.session || ''
     iframeApi()?.setQuestions(items, { start: false })
     bankInfo.value = `已载入 ${items.length} 道题库单选题`
   }
   catch {
+    if (seq !== bankLoadSeq)
+      return
     bankSession.value = ''
     iframeApi()?.setQuestions([], { start: false })
     bankInfo.value = '题库暂时不可用，下一局改用内置题库'
   }
+}
+
+/* 好友挑战可能与 iframe 加载乱序完成：两边就绪后同步一次（只应用一次） */
+const challengeApplied = ref(false)
+function applyChallengeIfReady() {
+  if (!pendingChallenge.value || challengeApplied.value)
+    return
+  if (!iframeReady.value)
+    return
+  const api = iframeApi()
+  if (!api)
+    return
+  challengeApplied.value = true
+  if (api.setChallenge(pendingChallenge.value))
+    mode.value = 'challenge'
+  else
+    window.$message.error('挑战链接内容无效')
 }
 
 function onIframeLoad() {
@@ -446,12 +496,7 @@ function onIframeLoad() {
     return
   api.setAiLevel(aiLevel.value)
   if (pendingChallenge.value) {
-    if (api.setChallenge(pendingChallenge.value)) {
-      mode.value = 'challenge'
-    }
-    else {
-      window.$message.error('挑战链接内容无效')
-    }
+    applyChallengeIfReady()
   }
   else {
     api.setMode(mode.value)
@@ -494,6 +539,16 @@ onMounted(async () => {
     }
     catch {
       window.$message.error('挑战链接无效或已损坏')
+    }
+  }
+  // iframe 可能早于接口返回加载完成：在这里补一次同步
+  applyChallengeIfReady()
+  // 支持外部直达指定模式（?mode=sprint / ai / local），好友挑战链接优先
+  if (!shortToken && !legacy) {
+    const m = Array.isArray(route.query.mode) ? route.query.mode[0] : route.query.mode
+    if (['local', 'ai', 'challenge', 'sprint'].includes(m) && m !== 'challenge') {
+      mode.value = m
+      applyMode(m)
     }
   }
 })

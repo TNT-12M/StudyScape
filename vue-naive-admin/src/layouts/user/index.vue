@@ -6,6 +6,8 @@
   >
     <!-- 全屏不透明全局壁纸：固定 cover 铺满视口，内容浮于其上 -->
     <div class="ss-wallpaper-layer" aria-hidden="true" />
+    <!-- 键盘用户跳过整段侧栏/顶栏，直接到主要内容（用 click.prevent 避免改动 hash 路由） -->
+    <a class="skip-link" href="#user-main-content" @click.prevent="jumpToMain">跳到主要内容</a>
     <!-- ============ DESKTOP: 侧边栏 ============ -->
     <aside v-if="!isMobile" class="user-sidebar">
       <div class="user-brand">
@@ -39,10 +41,15 @@
           {{ currentTitle }}
         </div>
         <div class="user-actions">
-          <n-popover trigger="click" placement="bottom-end" @update:show="v => v && loadNotifications(true)">
+          <n-popover
+            :show="desktopNotifyShow"
+            trigger="click"
+            placement="bottom-end"
+            @update:show="onDesktopNotifyToggle"
+          >
             <template #trigger>
               <n-badge :value="unreadCount" :max="99" :show="unreadCount > 0">
-                <n-button quaternary size="small">
+                <n-button quaternary size="small" :aria-label="unreadCount > 0 ? `通知，${unreadCount} 条未读` : '通知'" aria-haspopup="true" :aria-expanded="desktopNotifyShow">
                   通知
                 </n-button>
               </n-badge>
@@ -84,7 +91,7 @@
         </button>
       </header>
 
-      <main class="user-content" :class="{ 'user-content--mobile': isMobile }">
+      <main id="user-main-content" class="user-content" :class="{ 'user-content--mobile': isMobile }" tabindex="-1">
         <RouterView v-slot="{ Component }">
           <transition name="page-fade" mode="out-in">
             <component :is="Component" :key="$route.fullPath" />
@@ -180,6 +187,19 @@
         />
       </n-drawer-content>
     </n-drawer>
+
+    <!-- 回到顶部：长页面（题库、榜单、课程）快速回顶，移动端避开底部 tab bar -->
+    <button
+      v-show="showBackTop"
+      type="button"
+      class="back-top-btn"
+      :class="{ 'back-top-btn--mobile': isMobile }"
+      aria-label="回到顶部"
+      title="回到顶部"
+      @click="backToTop"
+    >
+      ↑
+    </button>
   </div>
 </template>
 
@@ -215,8 +235,36 @@ const notificationHasMore = ref(false)
 const notificationLoading = ref(false)
 const mobileDrawerShow = ref(false)
 const mobileShowNotifications = ref(false)
+const desktopNotifyShow = ref(false)
+const showBackTop = ref(false)
 const pmUnread = ref(0)
 let pmTimer
+let pmUnreadSeq = 0
+
+/* 通知弹窗改为受控：点击通知跳转后自动收起；打开时才拉第一页 */
+function onDesktopNotifyToggle(show) {
+  desktopNotifyShow.value = show
+  if (show)
+    loadNotifications(true)
+}
+
+/* 跳过导航：把焦点交给主内容区（hash 路由下不能改 location.hash） */
+function jumpToMain() {
+  const el = document.getElementById('user-main-content')
+  if (!el)
+    return
+  el.focus({ preventScroll: true })
+  window.scrollTo({ top: 0, behavior: 'auto' })
+}
+
+function backToTop() {
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+}
+
+function onWindowScroll() {
+  showBackTop.value = window.scrollY > 600
+}
 
 const navGroups = computed(() => visibleNavGroups(platform, session))
 const tabIconPaths = {
@@ -231,9 +279,12 @@ const tabIconPaths = {
 async function loadPmUnread() {
   if (!session.isAuthenticated)
     return
+  const seq = ++pmUnreadSeq
   try {
     const res = await communityApi.pmUnread()
-    pmUnread.value = Number(res.data?.unread || 0)
+    // 旧请求晚到不覆盖新读数（切换页面/定时器并发时）
+    if (seq === pmUnreadSeq)
+      pmUnread.value = Number(res.data?.unread || 0)
   }
   catch { /* 未登录或网络失败时忽略 */ }
 }
@@ -286,6 +337,7 @@ async function readNotifications(item) {
       const path = notificationRoute(item)
       if (path) {
         mobileShowNotifications.value = false
+        desktopNotifyShow.value = false
         router.push(path)
       }
     }
@@ -307,13 +359,23 @@ onMounted(() => {
   platform.load()
   loadPmUnread()
   pmTimer = window.setInterval(loadPmUnread, 60000)
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
+  onWindowScroll()
 })
 
-onUnmounted(() => clearInterval(pmTimer))
+onUnmounted(() => {
+  clearInterval(pmTimer)
+  window.removeEventListener('scroll', onWindowScroll)
+})
 
-watch(() => route.path, (path) => {
-  if (!path.startsWith('/app/community/messages'))
-    loadPmUnread()
+watch(() => route.path, () => {
+  // 切换页面（包括离开/进入私信页）都刷新一次未读，私信读完后角标及时归零
+  loadPmUnread()
+})
+
+watch(() => route.fullPath, () => {
+  // 路由跳转后收起桌面通知弹窗，避免遮挡新页面
+  desktopNotifyShow.value = false
 })
 
 async function logout() {
@@ -332,6 +394,69 @@ async function logout() {
   position: relative;
   isolation: isolate;
   background: transparent;
+}
+/* 跳过导航链接：默认不可见，Tab 聚焦时显示在左上角 */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -64px;
+  z-index: 999;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #123b3a;
+  color: #fff;
+  font-size: 14px;
+  text-decoration: none;
+  transition: top 0.15s;
+}
+.skip-link:focus {
+  top: 12px;
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.user-content:focus {
+  outline: none;
+}
+.back-top-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 28px;
+  z-index: 90;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--n-border-color);
+  background: color-mix(in srgb, var(--n-color) 88%, transparent);
+  color: rgb(var(--primary-color, 49, 108, 114));
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(10px);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.back-top-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.2);
+}
+.back-top-btn:focus-visible {
+  outline: 2px solid rgb(var(--primary-color, 49, 108, 114));
+  outline-offset: 2px;
+}
+.back-top-btn--mobile {
+  right: 14px;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  width: 42px;
+  height: 42px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skip-link,
+  .back-top-btn {
+    transition: none;
+  }
 }
 /* 全局壁纸层：固定、cover 铺满视口，不拦截点击 */
 .ss-wallpaper-layer {

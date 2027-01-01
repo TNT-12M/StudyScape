@@ -123,7 +123,15 @@ function gameAction($db, string $action): void {
             if (!isset($questions[$key])) jsonOut(false, '题目不存在');
             $answered = json_decode((string)$session['answered'], true) ?: [];
             $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
-            if (array_key_exists('0', $attempts)) jsonOut(false, '本题已判过分');
+            if (array_key_exists('0', $attempts)) {
+                // 幂等重试：网络抖动未收到响应时客户端可安全重发，直接回放上次判题结果，不重复落库
+                jsonOut(true, '', [
+                    'correct' => ((int)$attempts['0']) === (int)$questions[$key]['answer'],
+                    'answer' => (int)$questions[$key]['answer'],
+                    'explanation' => (string)($questions[$key]['explanation'] ?? ''),
+                    'replayed' => true,
+                ]);
+            }
             $attempts['0'] = $picked;
             $answered[$key] = $attempts;
             dbQuery($db, 'UPDATE game_pk_sessions SET answered=? WHERE token=? AND user_id=?', [json_encode($answered), $token, $uid]);
@@ -242,16 +250,24 @@ function gameAction($db, string $action): void {
             }
 
             $clearedAt = $status === 'cleared' ? platformNowUtc() : null;
+            // attempts 只在一局结算（completed=1）时递增；每题的心跳上报（completed=0）不计次数。
+            // 兼容未传 completed 的旧客户端：退化为「通关时记 1 次」的旧口径。
+            $completedRaw = $_POST['completed'] ?? $_GET['completed'] ?? null;
+            if ($completedRaw !== null && $completedRaw !== '') {
+                $attemptInc = (int)$completedRaw === 1 ? 1 : 0;
+            } else {
+                $attemptInc = $status === 'cleared' ? 1 : 0;
+            }
             dbQuery($db, "INSERT INTO game_progress(user_id, game_key, node_key, level, status, score, best_score, attempts, cleared_at)
-                VALUES(?, 'island', ?, ?, ?, ?, ?, 1, ?)
+                VALUES(?, 'island', ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, game_key, node_key, level) DO UPDATE SET
                     status=CASE WHEN excluded.status='cleared' THEN 'cleared' ELSE game_progress.status END,
                     score=excluded.score,
                     best_score=MAX(game_progress.best_score, excluded.best_score),
-                    attempts=game_progress.attempts + CASE WHEN excluded.status='cleared' AND game_progress.status<>'cleared' THEN 1 ELSE 0 END,
+                    attempts=game_progress.attempts + ?,
                     cleared_at=COALESCE(game_progress.cleared_at, excluded.cleared_at),
                     updated_at=CURRENT_TIMESTAMP",
-                [$uid, $nodeKey, $level, $status, $score, $score, $clearedAt]);
+                [$uid, $nodeKey, $level, $status, $score, $score, $attemptInc, $clearedAt, $attemptInc]);
             if ($status === 'cleared') platformStatsBump('game_island_cleared');
             $row = dbFetchOne($db, "SELECT * FROM game_progress WHERE user_id=? AND game_key='island' AND node_key=? AND level=?", [$uid, $nodeKey, $level]);
             $row['cleared_at'] = platformUtcToChina($row['cleared_at'] ?? null);
@@ -517,8 +533,17 @@ function gameAction($db, string $action): void {
             $attempt = max(0, min(1, platformReqInt('attempt', 0)));
             $answered = json_decode((string)$session['answered'], true) ?: [];
             $attempts = is_array($answered[$key] ?? null) ? $answered[$key] : [];
-            if (array_key_exists((string)$attempt, $attempts)) jsonOut(false, '本次作答已经判过分');
             $correctAnswer = (int)$questions[$key]['answer'];
+            if (array_key_exists((string)$attempt, $attempts)) {
+                // 幂等重试：按服务器已记录的首次选择回放判题结果（首答错时不回传答案，避免补答泄题）
+                $replayedCorrect = ((int)$attempts[(string)$attempt]) === $correctAnswer;
+                $replay = ['correct' => $replayedCorrect, 'replayed' => true];
+                if ($replayedCorrect || $attempt === 1) {
+                    $replay['answer'] = $correctAnswer;
+                    $replay['explanation'] = (string)($questions[$key]['explanation'] ?? '');
+                }
+                jsonOut(true, '', $replay);
+            }
             if ($attempt === 1 && (!array_key_exists('0', $attempts) || (int)$attempts['0'] === $correctAnswer)) {
                 jsonOut(false, '当前题目不能补答');
             }

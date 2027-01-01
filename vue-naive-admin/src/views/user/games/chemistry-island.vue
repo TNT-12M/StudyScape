@@ -27,6 +27,9 @@
             <n-tag v-if="daily.streak" size="small" type="info">
               ⚡ 试炼连胜 {{ daily.streak }} 天
             </n-tag>
+            <n-button size="small" quaternary :aria-pressed="soundOn" :title="soundOn ? '关闭音效' : '开启音效'" @click="toggleSound">
+              {{ soundOn ? '🔊 音效' : '🔇 静音' }}
+            </n-button>
             <n-button
               type="primary" size="small"
               :disabled="checkin.checked_today" :loading="checkingIn"
@@ -112,11 +115,19 @@
                 答错的题会自动收进这里并同步到账号，重练答对后自动移出；当前没有待复习错题
               </template>
             </div>
+            <div v-if="wrongSyncState === 'syncing' || wrongSyncState === 'offline'" class="wrong-sync-tip">
+              {{ wrongSyncState === 'syncing' ? '正在同步错题本…' : '暂未连上云端，错题已保存在本机' }}
+            </div>
           </div>
           <n-space align="center" size="small">
-            <n-button v-if="wrongList.length" size="tiny" quaternary @click="clearWrongList">
-              清空
-            </n-button>
+            <n-popconfirm v-if="wrongList.length" positive-text="清空" negative-text="取消" @positive-click="clearWrongList">
+              <template #trigger>
+                <n-button size="tiny" quaternary>
+                  清空
+                </n-button>
+              </template>
+              确认清空全部 {{ wrongList.length }} 道错题？本机和云端会一起清空。
+            </n-popconfirm>
             <n-button type="info" size="small" :disabled="!wrongList.length" @click="startReview">
               开始重练
             </n-button>
@@ -160,6 +171,9 @@
                       </template>
                       <template v-else-if="lv.attempts">
                         已尝试 {{ lv.attempts }} 次 · 最好 {{ lv.best_score }} 分
+                      </template>
+                      <template v-else-if="lv.status === 'playing'">
+                        练习中 · 最好 {{ lv.best_score }} 分
                       </template>
                       <template v-else>
                         尚未挑战
@@ -266,12 +280,12 @@
     <!-- 答题弹窗 -->
     <n-modal v-model:show="quiz.show" preset="card" :title="quiz.title" style="width:min(640px,94vw)" :mask-closable="false">
       <template v-if="!quiz.done">
-        <n-space align="center" justify="space-between" style="margin-bottom:12px">
+        <n-space align="center" justify="space-between" style="margin-bottom:12px" wrap>
           <n-tag size="small" type="info">
             第 {{ quiz.index + 1 }} / {{ quiz.questions.length }} 题
           </n-tag>
-          <n-space size="small" align="center">
-            <span class="hearts">{{ '❤️'.repeat(quiz.hearts) }}{{ '🤍'.repeat(3 - quiz.hearts) }}</span>
+          <n-space size="small" align="center" wrap>
+            <span class="hearts" :aria-label="`剩余爱心 ${quiz.hearts} / 3`">{{ '❤️'.repeat(quiz.hearts) }}{{ '🤍'.repeat(3 - quiz.hearts) }}</span>
             <n-tag v-if="quiz.combo >= 2" size="small" type="warning">
               连对 x{{ quiz.combo }}
             </n-tag>
@@ -284,38 +298,52 @@
             <span class="muted">答对 {{ quiz.correctCount }} 题</span>
           </n-space>
         </n-space>
+        <div v-if="passHint" class="pass-hint">
+          {{ passHint }}
+        </div>
         <div class="quiz-content" :class="{ 'is-wrong-shake': wrongShake }">
           {{ currentQuestion?.content }}
         </div>
         <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap>
-          <n-button size="tiny" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0 || powerBusy" @click="useIslandPower('eliminate')">
+          <n-button size="tiny" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0 || powerBusy" :loading="powerBusy" @click="useIslandPower('eliminate')">
             🔍 排除两项 ×{{ quiz.eliminate }}
           </n-button>
           <n-button size="tiny" :disabled="quiz.shield <= 0 || quiz.shieldOn" @click="useIslandPower('shield')">
             🛡️ 护心盾 ×{{ quiz.shield }}
           </n-button>
-          <n-button size="tiny" :disabled="quiz.swaps <= 0" @click="useIslandPower('swap')">
+          <n-button size="tiny" :disabled="quiz.swaps <= 0 || quiz.kind === 'review'" @click="useIslandPower('swap')">
             ⏭️ 换一题 ×{{ quiz.swaps }}
           </n-button>
         </n-space>
         <n-space vertical style="margin-top:14px">
           <n-button
             v-for="(opt, i) in currentQuestion?.options || []" :key="i"
-            block :disabled="quiz.answered || quiz.eliminated.includes(i)" :type="optionType(i)" :ghost="!quiz.answered"
+            block :disabled="quiz.answered || quiz.eliminated.includes(i)" :type="optionType(i)" :ghost="!quiz.judged"
             @click="choose(i)"
           >
             {{ letter(i) }}. {{ opt }}
           </n-button>
         </n-space>
-        <n-alert v-if="quiz.answered" :type="quiz.lastCorrect ? 'success' : 'error'" :show-icon="false" style="margin-top:12px">
+        <n-alert v-if="quiz.judgeFailed" type="warning" :show-icon="false" style="margin-top:12px">
+          <div>判题服务暂时没响应，本题还没有计分也不会扣爱心。网络恢复后点「重试判题」即可（已答过同一题会直接回放结果，不会重复判分）。</div>
+          <n-button size="tiny" type="warning" style="margin-top:8px" :loading="quiz.judging" @click="retryJudgement">
+            重试判题
+          </n-button>
+        </n-alert>
+        <n-alert v-else-if="quiz.answered && quiz.judged" :type="quiz.lastCorrect ? 'success' : 'error'" :show-icon="false" style="margin-top:12px">
           {{ quiz.lastCorrect ? '答对了！' : '答错了。' }}
           <template v-if="currentQuestion?.explanation">
             {{ currentQuestion.explanation }}
           </template>
         </n-alert>
-        <n-space justify="end" style="margin-top:14px">
-          <n-button v-if="quiz.answered" type="primary" @click="nextQuestion">
-            {{ quiz.index + 1 >= quiz.questions.length ? '查看结果' : '下一题' }}
+        <div class="kbd-hint">
+          快捷键：数字 1–{{ keyHintMax }} 或字母 A–{{ letter(Math.max(0, keyHintMax - 1)) }} 选选项<template v-if="quiz.answered && quiz.judged">
+            ，Enter 下一题
+          </template>
+        </div>
+        <n-space justify="end" style="margin-top:10px">
+          <n-button v-if="quiz.answered && quiz.judged" type="primary" :disabled="savingResult" @click="nextQuestion">
+            {{ quiz.hearts <= 0 ? '查看结果（爱心用完）' : quiz.index + 1 >= quiz.questions.length ? '查看结果' : '下一题' }}
           </n-button>
         </n-space>
       </template>
@@ -361,11 +389,17 @@
               </div>
             </n-collapse-item>
           </n-collapse>
-          <n-space justify="center">
+          <n-alert v-if="saveFailed" type="warning" :show-icon="false">
+            <div>本局成绩暂时没有保存到云端{{ quiz.saveError ? `（${quiz.saveError}）` : '' }}。网络恢复后可重试保存，本地已答记录不会重复计分。</div>
+          </n-alert>
+          <n-space justify="center" wrap>
             <n-button @click="quiz.show = false">
               返回小岛
             </n-button>
-            <n-button type="primary" :disabled="quiz.kind === 'review' && !wrongList.length" @click="retryQuiz">
+            <n-button v-if="saveFailed" type="warning" :loading="savingResult" @click="persistQuizResult">
+              重试保存
+            </n-button>
+            <n-button type="primary" :disabled="savingResult || (quiz.kind === 'review' && !wrongList.length)" @click="retryQuiz">
               {{ quiz.kind === 'review' ? '继续重练' : '再挑战一次' }}
             </n-button>
           </n-space>
@@ -400,7 +434,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
 
@@ -661,6 +696,10 @@ const dailyBoard = reactive({ show: false, loading: false, items: [], myRank: 0,
 /* 错题本：答错自动收录、重练答对自动移出；本机 localStorage 缓存 + 账号云端同步 */
 const WRONG_KEY = 'ss-island-wrong-v1'
 const wrongList = ref([])
+const wrongSyncState = ref('idle') // idle | syncing | synced | offline
+const soundOn = ref(true)
+const savingResult = ref(false)
+const saveFailed = ref(false)
 
 /* 小岛榜单区间：all 总榜 | week 本周榜 */
 const boardRange = ref('all')
@@ -722,6 +761,10 @@ function baseQuizState(overrides = {}) {
     index: 0,
     picked: -1,
     answered: false,
+    judged: false,
+    judging: false,
+    judgeFailed: false,
+    saveError: '',
     lastCorrect: false,
     correctCount: 0,
     score: 0,
@@ -868,6 +911,7 @@ function wrongPayload(item) {
 
 /* 错题本云端同步：本机缓存先用，启动时与账号里的错题合并，并把仅本机有的补传上去 */
 async function syncWrong() {
+  wrongSyncState.value = 'syncing'
   try {
     const res = await gameApi.islandWrongList()
     const remote = sanitizeWrong(res.data?.items || [])
@@ -881,13 +925,14 @@ async function syncWrong() {
     }
     wrongList.value = merged.slice(-MAX_WRONG)
     saveWrong()
+    wrongSyncState.value = 'synced'
     // 以合并前的本机列表判断哪些题云端还没有，保证本机独有错题都能补传上去
     const missing = local.filter(item => !remoteKeys.has(wrongKeyOf(item)))
     for (let i = 0; i < missing.length; i += WRONG_SYNC_CHUNK) {
       gameApi.islandWrongAdd({ items: missing.slice(i, i + WRONG_SYNC_CHUNK).map(wrongPayload) }).catch(() => {})
     }
   }
-  catch { /* 未登录或离线时保持本机错题本 */ }
+  catch { wrongSyncState.value = 'offline' /* 未登录或离线时保持本机错题本 */ }
 }
 
 function addWrong(q) {
@@ -1189,12 +1234,13 @@ async function startLevel(level) {
   }
 }
 
+const ISLAND_LETTERS = 'ABCDEFGH'
 function letter(i) {
-  return 'ABCD'[i] || '?'
+  return Number.isInteger(i) && i >= 0 ? (ISLAND_LETTERS[i] || String(i + 1)) : '?'
 }
 
 function optionType(i) {
-  if (!quiz.answered)
+  if (!quiz.judged || quiz.judgeFailed)
     return 'default'
   if (i === currentQuestion.value?.answer)
     return 'success'
@@ -1203,8 +1249,20 @@ function optionType(i) {
   return 'default'
 }
 
+function toggleSound() {
+  soundOn.value = !soundOn.value
+  try {
+    localStorage.setItem('ss-island-sound', soundOn.value ? '1' : '0')
+  }
+  catch { /* 忽略本地存储异常 */ }
+  if (soundOn.value)
+    playTone(880, 0.08, 'sine', 0.03)
+}
+
 let audioCtx = null
 function playTone(freq = 660, duration = 0.08, type = 'sine', gain = 0.04) {
+  if (!soundOn.value)
+    return
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)()
     const osc = audioCtx.createOscillator()
@@ -1220,40 +1278,77 @@ function playTone(freq = 660, duration = 0.08, type = 'sine', gain = 0.04) {
 }
 
 async function choose(i) {
-  if (quiz.answered)
+  if (quiz.answered || quiz.done || savingResult.value)
+    return
+  const q = currentQuestion.value
+  if (!q || !Array.isArray(q.options) || i < 0 || i >= q.options.length || quiz.eliminated.includes(i))
     return
   quiz.picked = i
   quiz.answered = true
+  await runJudgement()
+}
+
+async function retryJudgement() {
+  if (!quiz.judgeFailed || quiz.judging)
+    return
+  await runJudgement()
+}
+
+async function runJudgement() {
   const q = currentQuestion.value
-  // 服务端判题（后端取题时）：答案不下发前端，防作弊
-  if (quiz.session && Number.isInteger(q?.question_id)) {
+  const idx = quiz.index
+  if (!q || quiz.judging || quiz.judged)
+    return
+  quiz.judging = true
+  quiz.judgeFailed = false
+  let ok = true
+  let lastCorrect = false
+  // 服务端判题（后端取题且本题尚未揭晓答案）：题库题的 answer 初始为 -1（未知），判过后才回填真实答案
+  if (quiz.session && Number.isInteger(q.question_id) && q.answer === -1) {
     try {
-      const res = await gameApi.islandAnswer({ session: quiz.session, question_id: q.question_id, answer: i })
+      const res = await gameApi.islandAnswer({ session: quiz.session, question_id: q.question_id, answer: quiz.picked })
       const data = res?.data || {}
-      quiz.lastCorrect = Boolean(data.correct)
-      // 本题已判过分且不可再答：回填正确答案与解析，供选项高亮、回顾与错题本收录
+      lastCorrect = Boolean(data.correct)
+      // 本题已判过分：回填正确答案与解析，供选项高亮、回顾与错题本收录
       if (Number.isInteger(data.answer))
         q.answer = data.answer
       if (typeof data.explanation === 'string' && data.explanation)
         q.explanation = data.explanation
     }
     catch {
-      quiz.lastCorrect = false
-      $message.warning('判题服务暂不可用，本题按答错处理')
+      ok = false
     }
   }
   else {
-    quiz.lastCorrect = i === q?.answer
+    lastCorrect = quiz.picked === q.answer
   }
-  if (quiz.lastCorrect) {
+  quiz.judging = false
+  if (!ok) {
+    // 判题服务没响应：不扣心、不计分、不进错题本，保留本次作答让用户重试（服务端幂等回放）
+    quiz.judgeFailed = true
+    return
+  }
+  // 判题等待期间已重开新局或切题：丢弃迟到结果
+  if (quiz.done || quiz.index !== idx || currentQuestion.value !== q)
+    return
+  applyJudgement(lastCorrect)
+}
+
+function applyJudgement(correct) {
+  quiz.judged = true
+  quiz.judgeFailed = false
+  quiz.lastCorrect = correct
+  const q = currentQuestion.value
+  const picked = quiz.picked
+  if (correct) {
     quiz.correctCount += 1
     quiz.combo += 1
     quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo)
-    // 连对音效随 combo 升调，最高到 1046×1.5，营造「越答越顺」的听感
+    // 连对音效随 combo 升调，最高到 880×1.5，营造「越答越顺」的听感
     const base = 880 * Math.min(1.5, 1 + quiz.combo * 0.08)
     playTone(base, 0.09, 'triangle', 0.04)
     setTimeout(playTone, 90, base * 1.25, 0.07, 'triangle', 0.03)
-    removeWrong(currentQuestion.value)
+    removeWrong(q)
   }
   else {
     if (quiz.shieldOn) {
@@ -1266,30 +1361,33 @@ async function choose(i) {
       playTone(180, 0.15, 'sawtooth', 0.04)
     }
     quiz.combo = 0
-    addWrong(currentQuestion.value)
+    addWrong(q)
     triggerWrongShake()
   }
   quiz.review.push({
     content: q?.content || '',
     options: q?.options || [],
-    answer: q?.answer ?? -1,
-    picked: i,
-    correct: quiz.lastCorrect,
+    answer: Number.isInteger(q?.answer) ? q.answer : -1,
+    picked,
+    correct,
     explanation: q?.explanation || '',
   })
   if (quiz.kind === 'level') {
-    // 实时保存进度：每答一题就写一次（状态仍是进行中）
+    // 实时保存进度：每答一题就写一次（状态仍是进行中，completed=0 不累计尝试次数）
     const percent = Math.round(quiz.correctCount * 100 / quiz.questions.length)
     gameApi.islandSaveProgress({
       node_key: quiz.nodeKey,
       level: quiz.level,
       status: 'playing',
       score: percent,
+      completed: 0,
     }).catch(() => {})
   }
 }
 
 async function nextQuestion() {
+  if (quiz.done || quiz.judging || !quiz.judged || savingResult.value)
+    return
   if (quiz.hearts <= 0 || quiz.index + 1 >= quiz.questions.length) {
     await finishQuiz()
     return
@@ -1297,12 +1395,16 @@ async function nextQuestion() {
   quiz.index += 1
   quiz.picked = -1
   quiz.answered = false
+  quiz.judged = false
+  quiz.judgeFailed = false
   quiz.lastCorrect = false
   quiz.eliminated = []
 }
 
 async function finishQuiz() {
-  quiz.score = Math.round(quiz.correctCount * 100 / quiz.questions.length)
+  if (quiz.done || savingResult.value)
+    return
+  quiz.score = quiz.questions.length ? Math.round(quiz.correctCount * 100 / quiz.questions.length) : 0
   quiz.cleared = quiz.score >= 60
   quiz.done = true
   // 通关：三连琶音；失败：下行双音
@@ -1317,6 +1419,15 @@ async function finishQuiz() {
     playTone(330, 0.16, 'sine', 0.04)
     setTimeout(playTone, 180, 262, 0.22, 'sine', 0.04)
   }
+  await persistQuizResult()
+}
+
+/* 成绩入库单独抽出：网络失败时可在结算页点「重试保存」补交，不用整局重打 */
+async function persistQuizResult() {
+  if (savingResult.value)
+    return
+  savingResult.value = true
+  quiz.saveError = ''
   try {
     if (quiz.kind === 'daily') {
       const res = await gameApi.islandDailySubmit({ score: quiz.score, correct_count: quiz.correctCount })
@@ -1333,24 +1444,114 @@ async function finishQuiz() {
         : '错题重练完成，错题本已全部掌握')
     }
     else {
+      // completed=1 表示本局结束，服务端据此累计 1 次挑战次数
       await gameApi.islandSaveProgress({
         node_key: quiz.nodeKey,
         level: quiz.level,
         status: quiz.cleared ? 'cleared' : 'playing',
         score: quiz.score,
+        completed: 1,
       })
       $message.success(quiz.cleared ? '关卡通过，进度已保存' : '成绩已保存')
       await load()
     }
+    saveFailed.value = false
   }
-  catch (e) { $message.error(e.message || '保存失败') }
+  catch (e) {
+    saveFailed.value = quiz.kind !== 'review'
+    quiz.saveError = e?.message || ''
+    $message.error(e.message || '保存失败，可点「重试保存」')
+  }
+  finally {
+    savingResult.value = false
+  }
 }
 
-onMounted(() => {
+const passHint = computed(() => {
+  if (quiz.kind === 'review')
+    return '重练答对会自动移出错题本'
+  const total = quiz.questions.length
+  if (!total)
+    return ''
+  return `通过线 60 分 · 本局 ${total} 题至少答对 ${Math.ceil(total * 0.6)} 题`
+})
+
+const keyHintMax = computed(() => Math.min(8, currentQuestion.value?.options?.length || 4))
+
+function onQuizKeydown(event) {
+  if (!quiz.show || quiz.done || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey)
+    return
+  const tag = event.target && event.target.tagName
+  if (tag && /INPUT|TEXTAREA|SELECT/.test(tag))
+    return
+  if (event.key === 'Enter') {
+    if (quiz.answered && quiz.judged && !savingResult.value) {
+      event.preventDefault()
+      nextQuestion()
+    }
+    return
+  }
+  if (quiz.answered)
+    return
+  const key = String(event.key || '').toLowerCase()
+  const index = /^[1-8]$/.test(key) ? Number(key) - 1 : (/^[a-h]$/.test(key) ? key.charCodeAt(0) - 97 : -1)
+  if (index < 0)
+    return
+  const q = currentQuestion.value
+  if (!q || index >= q.options.length || quiz.eliminated.includes(index))
+    return
+  event.preventDefault()
+  choose(index)
+}
+
+const route = useRoute()
+
+/* 支持外部「快速开始」直达：?daily=1 每日试炼 / ?review=1 错题重练 / ?node=xxx&level=n 指定关卡 */
+async function applyRouteStart() {
+  const q = route.query || {}
+  if (q.daily === '1') {
+    startDaily()
+    return
+  }
+  if (q.review === '1') {
+    if (wrongList.value.length)
+      startReview()
+    else
+      $message.info('错题本还是空的，先闯关吧')
+    return
+  }
+  if (q.node) {
+    const key = Array.isArray(q.node) ? q.node[0] : q.node
+    const node = nodes.value.find(n => n.key === key)
+    if (!node)
+      return
+    selectedKey.value = node.key
+    if (!node.unlocked) {
+      $message.info('先完成上一站至少一个关卡，才能登上这一站')
+      return
+    }
+    const rawLevel = Array.isArray(q.level) ? q.level[0] : q.level
+    const lv = Math.min(3, Math.max(1, Number(rawLevel) || 1))
+    await startLevel(lv)
+  }
+}
+
+onMounted(async () => {
+  try {
+    soundOn.value = localStorage.getItem('ss-island-sound') !== '0'
+  }
+  catch { /* 本地存储不可用时默认开启 */ }
+  window.addEventListener('keydown', onQuizKeydown)
   loadWrong()
-  load()
   loadDaily()
   syncWrong()
+  await load()
+  // 注意：本页由 layout 以 route.fullPath 作 key，不要用 router.replace 清 query（会重挂页面并清空当前局）
+  applyRouteStart()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onQuizKeydown)
 })
 </script>
 
@@ -1568,6 +1769,26 @@ onMounted(() => {
 .muted {
   color: var(--app-text-3);
   font-size: 12px;
+}
+.wrong-sync-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+.pass-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+.kbd-hint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+@media (max-width: 767px) {
+  .kbd-hint {
+    display: none;
+  }
 }
 .quiz-content {
   font-size: 17px;

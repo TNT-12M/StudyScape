@@ -6,9 +6,23 @@
           <div class="hub-badge">
             🎮
           </div>
-          <div>
+          <div class="hub-hero-body">
             <h2>学习小游戏</h2>
             <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 176 道题随时开打，化学小岛 18 关边闯边记。</p>
+            <n-space class="hub-quick" wrap>
+              <n-button size="small" type="primary" @click="$router.push('/app/games/chemistry-island?daily=1')">
+                ⚡ 今日岛主试炼
+              </n-button>
+              <n-button v-if="recommendation" size="small" secondary type="success" @click="goRecommend">
+                🧭 继续闯关：{{ recommendation.node_name }} 第 {{ recommendation.level }} 关
+              </n-button>
+              <n-button size="small" secondary @click="$router.push('/app/games/pk?mode=sprint')">
+                ⏱️ 60 秒冲刺
+              </n-button>
+              <n-button v-if="wrongCount" size="small" tertiary type="warning" @click="$router.push('/app/games/chemistry-island?review=1')">
+                📕 重练 {{ wrongCount }} 道错题
+              </n-button>
+            </n-space>
           </div>
         </div>
       </n-card>
@@ -96,14 +110,24 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
 
 const { isMobile } = useIsMobile()
+const router = useRouter()
 const island = ref(null)
+const recommendation = ref(null)
 const wrongCount = ref(0)
 const pkStats = reactive({ games: 0, best_score: 0 })
 const pkRank = ref(0)
+
+function goRecommend() {
+  const r = recommendation.value
+  if (!r)
+    return
+  router.push({ path: '/app/games/chemistry-island', query: { node: r.node_key, level: String(r.level) } })
+}
 
 const highlights = computed(() => [
   { icon: '⚔️', title: '四种对战模式', text: '双人同屏抢答、人机对战、好友挑战与 60 秒限时冲刺，每 5 回合触发双倍得分。' },
@@ -135,6 +159,7 @@ onMounted(async () => {
       dailyStreak: Number(res.data?.daily?.streak || 0),
       dailyCleared: Boolean(res.data?.daily?.record?.points_awarded),
     }
+    recommendation.value = res.data?.recommendation || null
   }
   catch { /* 未登录或接口失败时保持默认 */ }
   try {
@@ -161,6 +186,12 @@ onMounted(async () => {
 .hub-badge {
   font-size: 52px;
   line-height: 1;
+}
+.hub-hero-body {
+  min-width: 0;
+}
+.hub-quick {
+  margin-top: 12px;
 }
 .hub-hero h2 {
   margin: 0 0 6px;
