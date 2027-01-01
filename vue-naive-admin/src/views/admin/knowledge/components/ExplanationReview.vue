@@ -88,7 +88,7 @@
 import { NButton, NSpace, NTag } from 'naive-ui'
 import { h, onMounted, reactive, ref } from 'vue'
 import { phpAdminKnowledgeApi } from '@/api/php-modules'
-import { isInternalMediaUrl, knowledgeExplanationStatusLabel, knowledgeExplanationTypeLabel } from '@/utils/knowledge'
+import { isPlayableMediaUrl, knowledgeExplanationStatusLabel, knowledgeExplanationTypeLabel } from '@/utils/knowledge'
 import { formatDate, plainTextSummary, renderRichText } from '@/views/user/components/question-utils'
 import HybridVideoPlayer from '@/views/user/knowledge/components/HybridVideoPlayer.vue'
 
@@ -184,14 +184,6 @@ function handlePageChange(page) {
   loadList()
 }
 
-function isPlayableMediaUrl(value) {
-  const url = String(value || '').trim()
-  return isInternalMediaUrl(url)
-    || /\.m3u8(?:[?#]|$)/i.test(url)
-    || /[?&](?:format|type)=hls(?:&|$)/i.test(url)
-    || /\.(?:mp4|webm|ogv|mov|m4v|mp3|m4a|aac|wav|ogg|flac|opus)(?:[?#]|$)/i.test(url)
-}
-
 function openReview(row) {
   current.value = row
   reviewNote.value = row.review_note || ''
@@ -255,7 +247,7 @@ onMounted(loadList)
 }
 .detail-label {
   width: 72px;
-  color: var(--app-text-3);
+  color: var(--n-text-color-3);
   flex-shrink: 0;
 }
 .detail-content {

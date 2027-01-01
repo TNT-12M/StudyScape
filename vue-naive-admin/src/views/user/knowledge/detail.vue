@@ -263,7 +263,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { phpKnowledgeApi } from '@/api/php-modules'
-import { knowledgeSubjectTagType } from '@/utils/knowledge'
+import { formatStudyTime, knowledgeSubjectTagType } from '@/utils/knowledge'
 import { renderRichText } from '@/views/user/components/question-utils'
 import ExplanationPanel from './components/ExplanationPanel.vue'
 import KnowledgeMaterialList from './components/KnowledgeMaterialList.vue'
@@ -307,17 +307,6 @@ const learningStatusType = computed(() => {
     return 'info'
   return 'default'
 })
-
-function formatStudyTime(value) {
-  const raw = String(value || '').trim()
-  if (!raw)
-    return ''
-  const date = new Date(`${raw.replace(' ', 'T')}Z`)
-  if (Number.isNaN(date.getTime()))
-    return raw.slice(0, 16)
-  const pad = number => String(number).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
 
 const progress = computed(() => {
   let answered = 0
