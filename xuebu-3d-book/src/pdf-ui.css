@@ -1,0 +1,227 @@
+/* ===== Clayden 全书增强模式 ===== */
+.rail { max-height: calc(100vh - 150px); display: flex; flex-direction: column; overflow: hidden; }
+@media (max-width: 1219px) { .rail { display: none !important; } }
+.rail-list { overflow-y: auto; flex: 1 1 auto; min-height: 0; padding-right: 2px; scrollbar-width: thin; }
+.rail-item { padding: 8px 8px; }
+.rail-text b { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 118px; display: block; }
+.rail-progress { font-size: 8.5px; padding: 2px 4px; }
+.rail-title small { font-size: 8px; letter-spacing: .5px; }
+.view-btn.on { background: #0e5f57; color: #fff7e5; border-color: transparent; }
+.view-tools { z-index: 22; }
+
+/* 目录 / 全文搜索 */
+#tocModal .toc-card { width: min(720px, 94vw); }
+.pdf-search-row { display: flex; gap: 8px; margin-top: 14px; }
+.pdf-search-input { flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(30,75,66,.22); background: #fffdf8; font: 500 13px "Microsoft YaHei","PingFang SC",sans-serif; color: #213c35; outline: none; }
+.pdf-search-input:focus { border-color: #16806f; box-shadow: 0 0 0 3px rgba(22,128,111,.14); }
+.pdf-search-btn { height: 42px; padding: 0 16px; border-radius: 12px; font-size: 13px; flex: 0 0 auto; }
+.pdf-search-info { margin-top: 8px; font-size: 11px; color: #7a8a7e; }
+.pdf-search-results { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; max-height: 34vh; overflow-y: auto; }
+.pdf-search-item { display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 10px; border-radius: 10px; background: #fffdf7; border: 1px solid rgba(30,75,66,.1); }
+.pdf-search-item:hover { background: #eef7f3; border-color: rgba(22,128,111,.35); }
+.ps-tag { flex: 0 0 auto; font-size: 9px; font-weight: 800; color: #fff; background: #2a8b7c; padding: 2px 6px; border-radius: 5px; }
+.ps-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ps-main b { font-size: 12px; color: #173b34; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-main small { font-size: 10.5px; color: #77877c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-go { flex: 0 0 auto; font-size: 11px; color: #1b7a6b; font-weight: 700; }
+.pdf-no-result { padding: 14px; text-align: center; font-size: 12px; color: #8a978d; }
+#pdfTocTree { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+#pdfTocTree .toc-chapter { background: #fffdf7; border: 1px solid rgba(30,75,66,.08); border-radius: 12px; padding: 6px 8px; }
+.pdf-ch-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 7px 8px; border-radius: 8px; background: transparent; }
+.pdf-ch-link:hover { background: #eef7f3; }
+.pdf-ch-link span { font-size: 12.5px; font-weight: 800; color: #174a40; }
+.pdf-ch-link small { font-size: 10px; color: #8a978d; flex: 0 0 auto; }
+.pdf-toc-tree .toc-sub-list { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 2px 4px 4px; }
+.pdf-toc-tree .pdf-toc-sub { padding: 5px 6px; border-radius: 7px; }
+.pdf-toc-tree .pdf-toc-sub .toc-info b { font-size: 11px; font-weight: 600; white-space: normal; }
+.pdf-toc-tree .pdf-toc-sub .toc-info small { display: none; }
+.pdf-toc-tree .toc-num { font-size: 10px; width: 34px; }
+.toc-more { grid-column: 1 / -1; font-size: 10px; color: #9aa59c; padding: 4px 6px; }
+.toc-foot { margin-top: 12px; }
+@media (max-width: 820px) {
+  .pdf-toc-tree .toc-sub-list { grid-template-columns: 1fr; }
+  .pdf-search-results { max-height: 26dvh; }
+  .pdf-search-input { font-size: 12px; }
+}
+
+/* 模型面板内：本页 3D 模型与插图 */
+.pdf-page-models { margin-bottom: 12px; padding: 8px 9px 10px; border-radius: 15px; background: linear-gradient(135deg, #f6fbf8 0%, #eef7f2 100%); border: 1px solid rgba(22,128,111,.16); }
+.pdf-page-models .section-label { margin-top: 2px; margin-bottom: 6px; }
+.pdf-page-models .section-label span { font-size: 11px; }
+.pdf-chip-row { display: flex; flex-wrap: wrap; gap: 5px; max-height: 154px; overflow-y: auto; padding-right: 2px; }
+.pdf-model-chip, .pdf-fig-chip, .pdf-page-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 9px; font-size: 10.5px; line-height: 1.35; background: #fffdf8; border: 1px solid rgba(30,75,66,.16); color: #21483f; transition: all .15s; text-align: left; }
+.pdf-model-chip:hover, .pdf-fig-chip:hover, .pdf-page-chip:hover { border-color: #16806f; background: #eef9f4; }
+.pdf-model-chip.active, .pdf-fig-chip.active { background: #0e5f57; color: #fff9eb; border-color: transparent; box-shadow: 0 5px 12px rgba(14,95,87,.25); }
+.pdf-fig-chip b { font-size: 8.5px; padding: 1px 4px; border-radius: 4px; background: #cdebe2; color: #0c564d; }
+.pdf-fig-chip.active b { background: rgba(255,255,255,.22); color: #fff; }
+.pdf-fig-chip i { font-style: normal; font-size: 8.5px; padding: 0 3px; border-radius: 4px; background: rgba(20,100,88,.1); color: #2c776b; }
+.pdf-fig-chip.active i { background: rgba(255,255,255,.2); color: #fff3d6; }
+.pdf-fig-chip.pinned:not(.active) { border-style: dashed; }
+.pdf-no-model { font-size: 11px; color: #839186; line-height: 1.6; }
+.pdf-related-pages { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+.pdf-page-chip { flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 8px; max-width: 100%; }
+.pdf-page-chip b { font-size: 10px; font-weight: 700; color: inherit; }
+.pdf-page-chip small { font-size: 8.5px; color: #77887c; }
+.graph-list, .graph-head, .kg-svg { max-width: 100%; }
+
+/* ---------- 原子实测面板（模型页签） ---------- */
+.atom-picked .atom-measures { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(154, 107, 38, .35); display: flex; flex-direction: column; gap: 6px; }
+.atom-picked .am-row { display: flex; align-items: flex-start; gap: 6px; }
+.atom-picked .am-row em { flex: 0 0 auto; font-style: normal; font-weight: 800; font-size: 10.5px; color: #8a5a12; background: rgba(255, 179, 71, .22); border-radius: 6px; padding: 2px 5px; margin-top: 1px; }
+.atom-picked .am-row > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.atom-picked .am-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 7px; background: rgba(255, 252, 244, .82); border: 1px solid rgba(154, 107, 38, .18); font-size: 10.5px; color: #3d4b44; white-space: nowrap; }
+.atom-picked .am-chip strong { color: #0e5e55; font-weight: 800; }
+.atom-picked .atom-picked i { font-style: normal; opacity: .7; font-weight: 600; }
+
+/* ---------- 放大检视台：原子测量 HUD ---------- */
+.inspect-measure { position: absolute; right: 16px; top: 16px; z-index: 6; max-width: min(360px, calc(100% - 32px)); padding: 10px 12px 9px; border-radius: 12px; background: rgba(7, 37, 33, .86); color: #fff7e6; border: 1px solid rgba(255, 209, 127, .28); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); backdrop-filter: blur(8px); font-size: 12px; line-height: 1.55; }
+.inspect-measure .im-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 2px; font-weight: 800; color: #ffd98f; letter-spacing: .5px; }
+.inspect-measure .im-title button { flex: 0 0 auto; font: inherit; font-size: 11px; color: #fff3d8; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-radius: 7px; padding: 2px 8px; cursor: pointer; }
+.inspect-measure .im-title button:hover:not([disabled]) { background: rgba(255, 179, 71, .25); }
+.inspect-measure .im-title button[disabled] { opacity: .35; cursor: default; }
+.inspect-measure p { margin: 2px 0; }
+.inspect-measure p b { color: #ffd98f; }
+.inspect-measure .im-result { font-size: 14px; }
+.inspect-measure .im-result strong { color: #ffc766; font-size: 18px; letter-spacing: .3px; }
+.inspect-measure .im-hint { opacity: .72; font-size: 11px; }
+.empty-card .btn-primary { margin-top: 7px; }
+
+/* 顶部/底部小屏保护 */
+.panel-sheet-bar { display: none; }
+@media (max-width: 820px) {
+  .rail { display: none !important; }
+  .topbar .top-btn { padding: 0 10px; }
+}
+
+/* 嵌入宿主（学境 StudyScape）iframe 模式：收掉滚动链、压缩顶栏、隐藏占位提示 */
+html.embed, html.embed body { overscroll-behavior: none; }
+html.embed .topbar { min-height: 48px; }
+html.embed .brand-sub { display: none; }
+html.embed .stage-hint { display: none; }
+html.embed .brand-line .brand-edition { display: none; }
+
+/* ==================== 手机端沉浸阅读与底部抽屉升级（html.m-sheet 类驱动，与 JS isMobileSheet 一致） ==================== */
+.panel-sheet-bar { display: none; }
+.panel-sheet-bar .psb-grip { position: absolute; left: 50%; top: 5px; transform: translateX(-50%); width: 34px; height: 4px; border-radius: 999px; background: rgba(24,90,78,.22); }
+.panel-sheet-bar .psb-text { padding-top: 6px; font-size: 10px; color: #65786e; }
+.panel-sheet-bar .psb-arrow { font-size: 14px; color: #1b7a6b; transition: transform .18s; }
+
+html.m-sheet, html.m-sheet body { overflow: hidden; height: 100%; }
+html.m-sheet .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; width: 100%; }
+html.m-sheet .topbar { position: relative; flex: 0 0 auto; inset: auto; height: calc(52px + env(safe-area-inset-top, 0px)); min-height: 0; padding: 0 10px; padding-top: env(safe-area-inset-top, 0px); background: #f4eee2; gap: 6px; box-shadow: 0 2px 10px rgba(60,45,25,.08); }
+html.m-sheet .brand-mark { width: 32px; height: 32px; border-radius: 10px; }
+html.m-sheet .brand-mark svg { width: 20px; height: 20px; }
+html.m-sheet .brand-line strong { font-size: 18px; letter-spacing: 1px; }
+html.m-sheet .brand-sub, html.m-sheet .brand-edition, html.m-sheet .top-center, html.m-sheet .mastery { display: none; }
+html.m-sheet .top-actions { gap: 5px; margin-left: auto; }
+html.m-sheet .top-btn { height: 33px; padding: 0 10px; font-size: 11.5px; }
+html.m-sheet #btnEgg { padding: 0 10px; }
+html.m-sheet #btnToc { display: inline-flex; }
+
+html.m-sheet .stage { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; width: 100%; order: 2; }
+html.m-sheet .stage::after { box-shadow: inset 0 0 80px rgba(75,52,24,.13); }
+html.m-sheet .stage-hint, html.m-sheet .hover-tip { display: none; }
+
+/* 顶部紧凑工具条：单行横滑胶囊，不遮挡书页 */
+html.m-sheet .view-tools { position: absolute; top: 6px; left: 8px; right: 8px; width: auto; display: flex; flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; gap: 5px; overflow-x: auto; overflow-y: hidden; padding: 2px 1px 4px; scrollbar-width: none; z-index: 26; -webkit-overflow-scrolling: touch; }
+html.m-sheet .view-tools::-webkit-scrollbar { display: none; }
+html.m-sheet .view-tools .view-btn { flex: 0 0 auto; width: auto; min-width: 51px; height: 38px; padding: 4px 6px 3px; border-radius: 11px; gap: 1px; background: rgba(255,252,245,.9); box-shadow: 0 4px 12px rgba(62,46,22,.12); }
+html.m-sheet .view-tools .view-btn.on { background: #0e5f57; color: #fff7e5; border-color: transparent; box-shadow: 0 4px 12px rgba(14,95,87,.28); }
+html.m-sheet .view-tools .view-btn svg { width: 16px; height: 16px; }
+html.m-sheet .view-tools .view-btn span { font-size: 9.5px; line-height: 1.1; }
+
+/* 翻页条：绝对定位在 3D 舞台内部底部，不被下方学习面板遮住 */
+html.m-sheet .page-dock { position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); z-index: 26; height: 46px; gap: 6px; padding: 4px 7px; border-radius: 999px; max-width: calc(100% - 16px); background: rgba(255,252,245,.95); box-shadow: 0 8px 22px rgba(62,46,22,.18); }
+html.m-sheet .page-arrow { width: 38px; height: 38px; flex: 0 0 38px; }
+html.m-sheet .page-arrow:disabled { opacity: .38; box-shadow: none; }
+html.m-sheet .page-meta { min-width: 112px; max-width: 54vw; gap: 0; }
+html.m-sheet .page-count { font-size: 11.5px; letter-spacing: .4px; white-space: nowrap; }
+html.m-sheet .page-title { font-size: 9.5px; max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 学习面板：可收起的底部抽屉 */
+html.m-sheet .panel { position: relative; inset: auto; order: 3; z-index: 25; flex: 0 0 44dvh; width: 100%; height: 44dvh; min-height: 248px; max-height: 62dvh; border-radius: 20px 20px 0 0; border-left: none; border-right: none; border-bottom: none; background: rgba(255,252,245,.97); padding-bottom: env(safe-area-inset-bottom, 0px); }
+html.m-sheet .panel-sheet-bar { position: relative; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 24px; padding: 0 14px; border: 0; background: transparent; color: #5d7066; font: 600 11px/1 "Microsoft YaHei","PingFang SC",sans-serif; cursor: pointer; touch-action: manipulation; }
+html.m-sheet .panel:not(.m-collapsed) .panel-sheet-bar .psb-arrow { transform: rotate(180deg); }
+html.m-sheet .panel.m-collapsed { flex: 0 0 auto; height: auto; min-height: 0; max-height: none; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+html.m-sheet .panel.m-collapsed .panel-head, html.m-sheet .panel.m-collapsed .panel-body, html.m-sheet .panel.m-collapsed .panel-foot { display: none; }
+html.m-sheet .panel.m-collapsed .panel-tabs { margin: 2px 10px 2px; }
+html.m-sheet .panel-head { padding: 0 16px 4px; }
+html.m-sheet #panelTitle { font-size: 16px; margin-top: 2px; }
+html.m-sheet .panel-kicker { font-size: 10px; }
+html.m-sheet .panel-tabs { margin: 4px 10px 0; padding: 3px; }
+html.m-sheet .ptab { padding: 8px 4px; font-size: 12px; min-height: 34px; }
+html.m-sheet .panel-body { padding: 10px 14px 12px; }
+html.m-sheet .panel-foot { display: none; }
+html.m-sheet .toast { position: fixed; top: calc(52px + 48px); bottom: auto; z-index: 48; max-width: 92vw; white-space: normal; text-align: center; line-height: 1.5; font-size: 11.5px; }
+
+/* 模型检视台 */
+html.m-sheet .inspect-card { width: 96vw; height: 92dvh; border-radius: 22px; }
+html.m-sheet .inspect-main { grid-template-columns: 1fr; grid-template-rows: 44% 56%; }
+html.m-sheet .inspect-info { border-left: none; border-top: 1px solid rgba(39,63,53,.1); }
+html.m-sheet .inspect-measure { left: 8px; right: 8px; top: 8px; max-width: none; padding: 6px 8px; font-size: 10.5px; line-height: 1.4; border-radius: 10px; }
+html.m-sheet .inspect-measure .im-result strong { font-size: 14px; }
+html.m-sheet .inspect-tip { bottom: 8px; gap: 4px; }
+html.m-sheet .inspect-tip span { padding: 3px 6px; font-size: 9.5px; }
+
+/* 目录弹窗 */
+html.m-sheet .toc-card { width: 94vw; max-height: 88dvh; border-radius: 22px; }
+html.m-sheet .toc-foot span { display: none; }
+
+/* 蛋仔实验室 */
+html.m-sheet .egg-topbar { padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 18px; }
+html.m-sheet .egg-logo { width: 32px; height: 32px; font-size: 15px; }
+html.m-sheet .egg-brand strong { font-size: 15px; }
+html.m-sheet .egg-brand div span { display: none; }
+html.m-sheet .egg-btn { min-height: 32px; padding: 5px 9px; font-size: 11px; }
+html.m-sheet .egg-topbar .egg-close { background: rgba(12,49,44,.9); color: #fff8e8; border: 1px solid rgba(255,255,255,.24); }
+html.m-sheet .egg-task-card { top: 62px; left: 10px; width: 204px; padding: 8px 10px; border-radius: 14px; }
+html.m-sheet .egg-task-card h2 { font-size: 16px; margin: 5px 0 3px; }
+html.m-sheet .egg-task-card p { font-size: 10.5px; line-height: 1.45; margin-bottom: 5px; -webkit-line-clamp: 2; }
+html.m-sheet .egg-step-list { gap: 3px; }
+html.m-sheet .egg-step-list li { font-size: 10px; padding: 3px 5px; }
+html.m-sheet .egg-step-dot { width: 16px; height: 16px; font-size: 9px; }
+html.m-sheet .egg-help { display: none; }
+html.m-sheet .egg-dpad { left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); width: 116px; height: 116px; gap: 3px; }
+html.m-sheet .egg-act-btn { right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); width: 76px; height: 76px; font-size: 11px; }
+html.m-sheet .egg-guide-btn { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 122px); font-size: 11px; padding: 8px 14px; white-space: nowrap; }
+html.m-sheet .egg-toast { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 160px); font-size: 11px; max-width: calc(100% - 20px); }
+
+/* 嵌入 StudyScape 手机模式 */
+html.m-sheet.embed .topbar { height: calc(44px + env(safe-area-inset-top, 0px)); min-height: 44px; }
+html.m-sheet.embed .brand-mark { width: 29px; height: 29px; border-radius: 9px; }
+html.m-sheet.embed .brand-line strong { font-size: 16.5px; }
+html.m-sheet.embed .top-btn { height: 30px; font-size: 11px; padding: 0 9px; }
+html.m-sheet.embed .egg-ico { width: 17px; height: 17px; font-size: 8.5px; }
+
+/* ==================== 手机横屏（m-land）：浮动控件不抢舞台高度、不压顶栏字 ==================== */
+html.m-land .topbar { height: 38px; min-height: 38px; padding: 0 10px; background: rgba(244,238,226,.94); }
+html.m-land .brand-mark { width: 27px; height: 27px; border-radius: 8px; }
+html.m-land .brand-mark svg { width: 18px; height: 18px; }
+html.m-land .brand-text, html.m-land .mastery { display: none; }
+html.m-land .top-btn { height: 28px; font-size: 11px; padding: 0 10px; }
+html.m-land .egg-ico { width: 16px; height: 16px; font-size: 8px; }
+html.m-land .top-actions { position: absolute; right: 8px; top: 3px; }
+html.m-land .view-tools { top: 41px; left: 8px; right: 8px; justify-content: flex-start; padding: 2px 0 4px; }
+html.m-land .view-tools .view-btn { height: 30px; min-width: 42px; flex-direction: row; gap: 3px; padding: 2px 7px; border-radius: 9px; }
+html.m-land .view-tools .view-btn svg { width: 14px; height: 14px; }
+html.m-land .view-tools .view-btn span { font-size: 10px; }
+html.m-land .page-dock { height: 38px; bottom: 6px; padding: 3px 6px; gap: 5px; }
+html.m-land .page-arrow { width: 32px; height: 32px; flex: 0 0 32px; }
+html.m-land .page-meta { min-width: 120px; max-width: 46vw; }
+html.m-land .page-count { font-size: 11px; }
+html.m-land .page-title { display: none; }
+html.m-land .panel.m-collapsed { padding-bottom: 0; }
+html.m-land .panel.m-collapsed .panel-sheet-bar { display: none; }
+html.m-land .panel.m-collapsed .panel-tabs { margin: 3px 8px; padding: 2px; }
+html.m-land .panel.m-collapsed .ptab { min-height: 28px; padding: 4px 2px; font-size: 11px; }
+html.m-land .panel:not(.m-collapsed) { flex: 0 0 56dvh; height: 56dvh; min-height: 150px; max-height: none; }
+html.m-land .panel:not(.m-collapsed) .panel-head { display: none; }
+html.m-land .panel-sheet-bar { height: 20px; }
+html.m-land .egg-task-card { top: 46px; left: 8px; width: 172px; padding: 6px 8px; }
+html.m-land .egg-task-card h2 { font-size: 14px; margin: 3px 0 2px; }
+html.m-land .egg-task-card p { display: none; }
+html.m-land .egg-step-list li { font-size: 9.5px; padding: 2px 4px; }
+html.m-land .egg-dpad { width: 96px; height: 96px; bottom: 8px; left: 8px; }
+html.m-land .egg-act-btn { width: 66px; height: 66px; bottom: 10px; right: 10px; }
+html.m-land .egg-guide-btn { bottom: 10px; left: 50%; transform: translateX(-50%); }
+html.m-land .egg-toast { bottom: 62px; }

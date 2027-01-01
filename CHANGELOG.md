@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 立体书源工程 `xuebu-3d-book/` 纳入仓库（v1.2.0 的 `src/`、`scripts/`、`docs/`、`package.json`、README 与源工程 `.gitignore`）：学境与学补同一仓库维护，构建与验收脚本随源码同批更新（`docs/MOBILE-UX.md` 同步说明）。
+
 ## [0.10.0] - 2027-01-01
 
 ### 新增

@@ -1,0 +1,13 @@
+# build outputs & local-only assets
+dist/
+dist-web/
+shots/
+.tmp-pdfjs/
+.pydeps/
+.wrangler/
+.tmp-pdfjs/
+node_modules/
+build.local.json
+content/
+*.log
+dist-web-parts/
