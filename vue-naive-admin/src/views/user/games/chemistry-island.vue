@@ -1,9 +1,9 @@
 <template>
-  <AppPage>
-    <n-space vertical size="large">
+  <AppPage :class="{ 'is-mobile-island': isMobile }">
+    <div class="island-root">
       <n-card :bordered="false" class="island-card">
         <template #header>
-          <n-space align="center" size="small" wrap>
+          <n-space align="center" size="small" wrap class="island-head-tags">
             <span class="island-title">🏝️ 化学小岛</span>
             <n-tag size="small" type="success">
               已通关 {{ aggregate.cleared }} 关
@@ -14,22 +14,22 @@
             <n-tag size="small" type="info">
               排名 {{ myRank || '未上榜' }}
             </n-tag>
-            <n-tag size="small">
+            <n-tag size="small" class="island-tag-secondary">
               总积分 {{ points }}
             </n-tag>
             <n-tag size="small" type="warning">
               ✦ 星尘 {{ build.dust }}
             </n-tag>
-            <n-tag size="small" type="info">
+            <n-tag size="small" type="info" class="island-tag-secondary">
               🏛️ 基地 Lv.{{ build.base_level }}
             </n-tag>
-            <n-tag size="small" type="warning">
+            <n-tag size="small" type="warning" class="island-tag-secondary">
               ⭐ 星级 {{ totalStars }} / 54
             </n-tag>
           </n-space>
         </template>
         <template #header-extra>
-          <n-space align="center">
+          <n-space align="center" size="small" wrap class="island-head-actions">
             <n-tag v-if="checkin.streak" size="small" type="warning">
               🔥 连续 {{ checkin.streak }} 天
             </n-tag>
@@ -98,8 +98,28 @@
             />
           </div>
         </div>
+        <div v-if="isMobile && selected" class="mobile-level-bar">
+          <div class="mlb-site">
+            <span class="mlb-icon" :style="{ background: `${selected.color}22`, borderColor: selected.color }">{{ selected.icon }}</span>
+            <div class="mlb-text">
+              <b>{{ selected.name }}</b>
+              <small>{{ visiting ? '参观模式 · 返回后可挑战' : (selected.unlocked ? '选一关直接开战' : '先完成上一站任意一关') }}</small>
+            </div>
+          </div>
+          <div class="mlb-levels">
+            <button
+              v-for="lv in selected.levels" :key="lv.level" type="button" class="mlb-btn"
+              :class="{ cleared: lv.status === 'cleared' }"
+              :disabled="!selected.unlocked || !!visiting || startingKey === `${selected.key}:${lv.level}`"
+              @click="startLevel(lv.level)"
+            >
+              <span>{{ levelName(lv.level) }}</span>
+              <small>{{ lv.status === 'cleared' ? `${'★'.repeat(lv.stars || 0) || '已通关'}` : '挑战' }}</small>
+            </button>
+          </div>
+        </div>
         <div class="island-map-hint">
-          ← 左右滑动查看全岛 →
+          {{ isMobile ? '👆 拖动旋转 · 双指缩放 · 点站点或下方标签选站' : '← 左右滑动查看全岛 →' }}
         </div>
         <div class="island-legend">
           <span>✦ 星尘 <b>{{ build.dust }}</b></span>
@@ -139,7 +159,7 @@
       </n-card>
 
       <!-- 元素图鉴战队 + 元素领主 -->
-      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
+      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16" class="island-cards-grid">
         <n-gi>
           <IslandElementCards
             ref="cardsRef"
@@ -164,7 +184,7 @@
       <!-- 每日委托与成长手册（第 10 轮） -->
       <IslandQuestsPanel ref="questsRef" :initial="questsInitial" @change="onQuestChange" @cta="onGuideCta" />
 
-      <n-grid :cols="1" :x-gap="16" :y-gap="16">
+      <n-grid :cols="1" :x-gap="16" :y-gap="16" class="island-build-grid">
         <n-gi>
           <n-card id="island-build-card" title="🏗️ 岛屿建设" :bordered="false">
             <template #header-extra>
@@ -230,7 +250,7 @@
       </n-grid>
 
       <n-card :bordered="false" class="daily-card">
-        <n-space align="center" justify="space-between" wrap>
+        <n-space align="center" justify="space-between" wrap class="quick-row">
           <div>
             <div class="selected-name">
               ⚡ 每日岛主试炼 · 跨站 5 题
@@ -244,7 +264,7 @@
               </template>
             </div>
           </div>
-          <n-space align="center" size="small">
+          <n-space align="center" size="small" class="daily-actions">
             <n-tag v-if="daily.record && daily.record.points_awarded" size="small" type="success">
               ✅ 今日已达标
             </n-tag>
@@ -259,7 +279,7 @@
       </n-card>
 
       <n-card :bordered="false" class="wrong-card">
-        <n-space align="center" justify="space-between" wrap>
+        <n-space align="center" justify="space-between" wrap class="quick-row">
           <div>
             <div class="selected-name">
               📕 错题重练 · 云端同步错题本
@@ -276,7 +296,7 @@
               {{ wrongSyncState === 'syncing' ? '正在同步错题本…' : '暂未连上云端，错题已保存在本机' }}
             </div>
           </div>
-          <n-space align="center" size="small">
+          <n-space align="center" size="small" class="wrong-actions">
             <n-popconfirm v-if="wrongList.length" positive-text="清空" negative-text="取消" @positive-click="clearWrongList">
               <template #trigger>
                 <n-button size="tiny" quaternary>
@@ -292,7 +312,7 @@
         </n-space>
       </n-card>
 
-      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
+      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16" class="island-levels-grid">
         <n-gi>
           <n-card title="关卡挑战" :bordered="false">
             <template #header-extra>
@@ -365,7 +385,7 @@
         </n-gi>
 
         <n-gi>
-          <n-card title="小岛榜单" :bordered="false">
+          <n-card title="小岛榜单" :bordered="false" class="island-board-card">
             <template #header-extra>
               <n-space align="center" size="small">
                 <n-radio-group v-model:value="boardRange" size="small" @update:value="loadBoard">
@@ -414,7 +434,7 @@
         </n-gi>
       </n-grid>
 
-      <n-card :bordered="false" title="小岛成就">
+      <n-card :bordered="false" title="小岛成就" class="island-achievements-card">
         <template #header-extra>
           <n-tag size="small" type="success">
             已获得 {{ achievements.earned }} / {{ achievements.total }}
@@ -445,10 +465,10 @@
           </div>
         </div>
       </n-card>
-    </n-space>
+    </div>
 
     <!-- 答题弹窗 -->
-    <n-modal v-model:show="quiz.show" preset="card" :title="quiz.title" style="width:min(640px,94vw)" :mask-closable="false" @update:show="onQuizModalShow">
+    <n-modal v-model:show="quiz.show" preset="card" class="island-quiz-modal" :title="quiz.title" style="width:min(640px,94vw)" :mask-closable="false" @update:show="onQuizModalShow">
       <template #header-extra>
         <n-button v-if="!quiz.done && quiz.session" size="tiny" quaternary class="quiz-park-btn" title="保留进度并暂时返回小岛" @click="parkQuiz">
           💾 暂存退出
@@ -620,14 +640,6 @@
             ，Enter 下一题
           </template>
         </div>
-        <n-space justify="end" style="margin-top:10px">
-          <n-button v-if="quiz.kind === 'boss' && quiz.bossDefeated && !(quiz.answered && quiz.judged)" class="quiz-skill-settle-btn" type="primary" :disabled="savingResult" @click="nextQuestion">
-            查看结算与奖励
-          </n-button>
-          <n-button v-if="quiz.answered && quiz.judged" class="quiz-next-btn" type="primary" :disabled="savingResult" @click="nextQuestion">
-            {{ (quiz.kind === 'boss' && quiz.bossDefeated) ? '查看结算' : (quiz.hearts <= 0 ? '查看结果（爱心用完）' : quiz.index + 1 >= quiz.questions.length ? '查看结果' : '下一题') }}
-          </n-button>
-        </n-space>
       </template>
       <template v-else>
         <div class="quiz-result">
@@ -720,6 +732,14 @@
             </n-button>
           </n-space>
         </div>
+      </template>
+      <template v-if="!quiz.done && ((quiz.kind === 'boss' && quiz.bossDefeated) || (quiz.answered && quiz.judged))" #footer>
+        <n-button v-if="quiz.kind === 'boss' && quiz.bossDefeated && !(quiz.answered && quiz.judged)" class="quiz-skill-settle-btn" type="primary" :disabled="savingResult" @click="nextQuestion">
+          查看结算与奖励
+        </n-button>
+        <n-button v-if="quiz.answered && quiz.judged" class="quiz-next-btn" type="primary" :disabled="savingResult" @click="nextQuestion">
+          {{ (quiz.kind === 'boss' && quiz.bossDefeated) ? '查看结算' : (quiz.hearts <= 0 ? '查看结果（爱心用完）' : quiz.index + 1 >= quiz.questions.length ? '查看结果' : '下一题') }}
+        </n-button>
       </template>
     </n-modal>
 
@@ -3680,3 +3700,8 @@ onUnmounted(() => {
   width: min(360px, 70vw);
 }
 </style>
+
+<!-- 手机端观感升级：样式独立成文件，避免与玩法分支的 scoped 样式互相覆盖 -->
+<style scoped src="./styles/island-mobile.css"></style>
+
+<style src="./styles/island-mobile-global.css"></style>

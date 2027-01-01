@@ -12,7 +12,7 @@
           </div>
         </div>
         <n-space align="center">
-          <span v-if="savingNow" class="muted save-status" role="status"><i class="i-fe-loader spin" aria-hidden="true" /> 正在保存…</span>
+          <span v-if="savingNow" class="muted save-status" role="status"><i class="spin i-fe-loader" aria-hidden="true" /> 正在保存…</span>
           <span v-else-if="lastSaved && !saveError" class="muted save-status" role="status"><i class="i-fe-check-circle" aria-hidden="true" /> 已保存 {{ lastSaved }}</span>
           <n-tag v-if="saveError" size="small" type="warning">
             自动保存失败，草稿已存本机
@@ -177,7 +177,7 @@ watch(
     const serverDirty = Boolean(props.attemptId) && serverReady && snapshot !== serverSnapshot
     if (!localDirty && !serverDirty)
       return
-    autosaveTimer = setTimeout(() => flushDraft(), AUTOSAVE_DELAY)
+    autosaveTimer = setTimeout(flushDraft, AUTOSAVE_DELAY)
   },
   { deep: true },
 )
@@ -361,7 +361,7 @@ async function loadDraft() {
 
 function scheduleAutosave(delay = AUTOSAVE_DELAY) {
   clearTimeout(autosaveTimer)
-  autosaveTimer = setTimeout(() => flushDraft(), delay)
+  autosaveTimer = setTimeout(flushDraft, delay)
 }
 
 // 把当前作答落盘：总是先写本机（兜底），练习模式再异步同步服务器。

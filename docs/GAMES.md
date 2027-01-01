@@ -152,6 +152,39 @@
   - CSS 3D 立体化：`.arena` 透视容器；`.player` 左右 3D 倾斜（rotateY ±8deg），轮到谁抢答谁向镜头推近 26px 并亮起对应色投影；`.stage` 保留 3D 变换 + 多层内阴影 + 顶部三色霓虹条；`.question-card` 3D 翻入动画；`.option` 悬浮上抬/按下回落 + 正确/错误立体描边发光；`.buzzer` 实体按键厚度与按压回弹；`.final-score` 领奖台立体块；`.trophy` 奖杯 3D 摇摆 + 扫光 + 椭圆投影。桌面端（≥901px）启用倾斜与动画，移动端保持原扁平布局避免溢出；所有关键 class/id 与 `SS_PK` 接口保持不变。
 - **兼容性与降级**：新增组件均用 `import('three')` 动态加载（`three.module` 仍为独立异步分包，无新增 npm 依赖）；WebGL 不可用或加载失败时，领主战回退 2D `BossAvatar` HUD、小岛回退 SVG 场景、元素秘境回退 2D 宝石背景 + 元素按钮仍可完整游玩；移动端 390px 无横向溢出、3D 战场高度 210px、秘境按钮 5 列换行。
 
+### 第 12 轮：手机端观感升级（小岛 / PK / 大厅 × 立体书宿主）
+
+> 目标：不改玩法规则、不新增后端接口/迁移/依赖，只提升手机竖屏、手机横屏的触达效率与视觉完整性，并保证桌面原布局不回退。详细样式断点、DOM 约定与整轮验收见 [`MOBILE-UX.md`](MOBILE-UX.md)。
+
+- **化学小岛（`chemistry-island.vue` + `styles/island-mobile.css` / `island-mobile-global.css`）**：
+  - 头部收为两行：标题 + 已通关/小岛积分/排名/星尘 4 个核心标签；委托/音效/每日打卡单独一行；总积分/基地等级/星级/连胜等次要在手机隐藏。
+  - 3D 场景手机满宽竖屏：`.island-scene-shell` 取消 640px 最小宽度横滑，3D host 用 `clamp(250px,36dvh,320px)`；390px 的实测场景约 360×355、3D host 304px。窄画布或矮画布（w<520 或 h<300）只保留当前站点 + 基地/漂流瓶/领主标签；9 个站点仍从可横滑的 `.scene3d-quickbar` 或直接点 3D 模型选择，隐藏标签不丢功能。
+  - 当前站点直达：3D 场景下方 `.mobile-level-bar` 显示站点名与「基础关/进阶关/挑战关」三个 ≥46px 按钮；未解锁/参观模式自动禁用并说明原因；`startLevel` 沿用服务端权威战局、断点续玩与能量战技流程。
+  - 手机卡片按「先玩后养成」排序：`island-card` → `island-levels-grid` → `daily-card` → `wrong-card` → `realm-card`（第 11 轮新玩法纳入先玩区）→ `island-cards-grid` → `alchemy-card` → `quests-card` → `island-build-grid` → `island-achievements-card`。入园/续玩/任务结算等数据加载后 Vue 可能把晚挂载节点追加在 DOM 末尾，视觉顺序由 CSS `order` 决定（验收按实际 y 坐标，不按 DOM 数组下标）。
+  - **答题弹窗底部抽屉化**：`n-modal.island-quiz-modal` 在手机上 `align-self:flex-end;width:100vw;max-height:min(90dvh,760px);margin:0;border-radius:22px 22px 0 0;background:var(--ss-surface)`；36px 拖拽把手 + 240ms 上滑动画（reduced-motion 关闭）。头部固定，`.n-card-content` 独立滚动，`.n-card__footer` 固定放「下一题/查看结算」或「查看结算与奖励」；46px 主按钮通栏并适配底部安全区。`暂存退出` 与第 11 轮领主战 3D 仍保留。
+  - 弹层适配修正：Naive UI 2.44 的实际内容节点是 `.n-card-content`（不是旧文档常见的 `.n-card__content`）；统一修复所有小岛弹层内容区滚动，长题/长列表不被裁切。祈愿/图鉴详情/领主榜仍为居中卡片，只做限高/加宽/内部滚动。
+- **PK 擂台（`pk.vue` + `public/games/pk-arena.html`）**：
+  - 外层：保留四模式 radio，手机端改一行等宽分段；右侧 3 个图标（⚙️取题设置、🔗复制挑战链接、⛶全屏/退出）。挑战信息、分享短链、学段/科目/难度/数量筛选与「从题库取题/使用示例题」收进 `.pk-advanced`，默认折叠；从题库取题成功自动收起，打开好友挑战链接自动展开。外层 `n-card` 头/长帮助在手机隐藏；全屏模式 `fixed inset:0;z-index:1500`，Esc 退出。
+  - 内嵌擂台（`html.embedded`）：隐藏与宿主重复的品牌行和模式下拉，只保留一行 36px 操作条（⚙️/暂停/音效/重新开局）；点 ⚙️ 展开 2×2 筛题与局数/每题时间设置，桌面端 ⚙️ 隐藏、配置行仍平铺。
+  - 竖屏（390px）：玩家条变成两张并排 52px 紧凑比分条；题卡在 `#stageBody` 内滚动，选项 46px 高单列；`.stage-foot`（状态/道具行）`order:2` 放到抢答上方，`.buzz-row` `position:sticky;bottom:0;order:3;margin-top:auto` 为最底部大按钮（高约 62px）；实测 0 横向溢出、抢答键和四个选项首屏可达，点击抢答后选项解锁。
+  - 横屏（844×390，iframe 约 818×250）：104px 左右比分窄栏 + 居中 584px 舞台 + 两列大选项（约 42px 高），状态/道具/抢答全部留在视口内；桌面 ≥901px 继续三栏 3D 透视舞台（左/中/右 248/602/248px，stage `perspective:1600px`）与原完整模式栏。
+  - 修复合并细节：`@media (prefers-reduced-motion: reduce)` 正确闭合后再进入手机媒体块，手机样式不再受动画偏好开关影响。
+- **小游戏大厅与 AI 悬浮球（`games/index.vue` + `layouts/user/index.vue`）**：
+  - 手机大厅卡片单列满宽、封面改 52px 横条；`.hub-quick` 双列，按钮 42px 高且允许两行正常换行，不再省略截断「继续冒险（1 局未完成）」「继续闯关：元素森林第1关」；玩法速览双列紧凑卡片。桌面维持双列游戏卡 + 原三列速览。
+  - `AiBall` 在手机路由 `/app/games`、`/app/games/chemistry-island`、`/app/games/pk`、`/app/books/*` 不显示（`v-show`，保留内部状态）；其他手机学习页仍可见，桌面端全部可见。之前 390px 大厅绿色球压住「进入擂台」按钮的问题消除，岛屿答题按钮/书页翻页栏也不再被它挡住。
+- **立体书手机阅读 + 宿主沉浸（内置书源 `xuebu-3d-book/src/{book.js,pdfbook.js,pdf-ui.css}`；宿主 `views/user/books/organic-chemistry.vue`）**：
+  - 默认：内宽 ≤820px（或 ≤1024×500 横屏）进入 `html.m-sheet` 单页近读 `focusSinglePage(activePage)`，隐藏左目录；对开总览按钮在手机变「对开总览」，可切回双页摊开后恢复。`html.m-land` 对应横屏：工具条 30px 高、翻页栏 38px 高、学习面板展开 56dvh、抽屉把手收起时不占高度。
+  - 学习面板成底部抽屉：默认只有约 75px 的页签条（模型 / 概念热身 / 知识串联）；点任意页签自动展开，点 `.panel-sheet-bar` 把手收起；内容/模型检视/目录弹窗/蛋仔实验室按手机重排，方向键与互动键保持在屏内。
+  - 顶部 `.view-tools` 单行横滑（放大/俯视/复位/跳页/原图对照/单页切换），不换行。`.page-dock` 固定在 `#stage` 内 absolute 底边，z-index 26；`.panel` 在文档流中位于舞台之后，因此抽屉展开/收起都不会盖住翻页条。按钮点击单页 ±1，章节跳转/搜索远跳/宿主 goto 继续复用 PDF.js 渲染池。
+  - 触控：单指左右滑（阈值 42px、横向为主）翻上一页/下一页并保持单页；双击在适配视距与约 0.62× 之间切换；双指距离变化缩放（外展放大/内捏缩小），中点移动平移；放大状态单指拖动只平移（`focusPanX/focusPanZ` 限位），不翻页。窗口 resize/宿主全屏切换触发 `resize()`，保持当前页并重新按比例计算视距与镜头目标。
+  - 嵌入版不再弹书内「单页阅读已开启…」3.4 秒长提示遮住首屏（独立手机网页保留）；宿主新增 36px `.book-mobilebar`：同步状态点/可截断章节名/刷新/全屏；全屏 `.book-host.is-focus-mobile` 覆盖 `100vw×100dvh`（含安全区），Esc 或「退出全屏」还原。云端进度 postMessage v1 不变。
+  - 静态产物重同步：更新后的 `dist-web/index.html`（5.02MB）+ 4 个哈希 PDF 分片（26.59MB）+ `pdf.worker.38cde531.js` 一起放到 `public/apps/organic-book/{index.html,assets/}`，删除旧的 4 个非哈希 bin；`vue-naive-admin npm run build` 产物在本机复制到 `public/StudyScape/`（gitignored）。
+- **第 12 轮验证**：
+  - `npx eslint src`：0 error / 0 warning；`npm run build`（Vite 8）：7.19s 构建通过；产物 `chemistry-island-*.js` 325.16kB/gzip109.87kB，`chemistry-island-*.css` 103.92kB/gzip18.13kB，three 仍独立异步 chunk。
+  - 立体书源工程 `npm run verify` 34/34 + `npm run verify:embed` 13/13 + `npm run verify:quality` 10/10，合计 57/57；`verify` 覆盖 1298页/3681概念热身、双页/单页近读、原图对照、远页渲染、手机目录、蛋仔，`verify:embed` 覆盖握手/进度/goto/ping/独立打开，`quality` 覆盖题量均衡与模型来源。
+  - 真实生产构建 + PHP/SQLite 全栈 Playwright（SwiftShader WebGL）81/81 PASS：390×844 大厅/小岛/PK/立体书；360×740 全路由无横向溢出与书页翻页条；844×390 小岛紧凑头61px+场景187px+4 标签无重叠、PK 104/584/104三栏且两列选项/抢答在屏内、立体书单页+抽屉+全屏；1720×1000 桌面大厅双列/AI球仍在、小岛桌面(非m-sheet，3D 1144×560)、PK 原三栏3D舞台、立体书双页对开+右panel(342px，非单页/非抽屉)。
+  - 截图目检：最终各端关键态截图逐张查看；修复了测试过程中发现的横屏岛屿标签互相叠压/站点条被导航挡、底抽屉透底与长内容类名不匹配、PK 竖屏抢答键不够靠底、大厅快捷按钮截断等问题后复跑全绿。
+
 ## 3. 验证
 
 `_gh/ss/games-e2e.ps1`（本地 PHP server 8099）：初始化、成就与打卡日历、解锁规则、保存进度、最好成绩不回退、按成绩给星、今日推荐、榜单、打卡发积分、重复打卡拒绝、GET 写操作拒绝、第二关通关、PK 题库取题与答案下标。当前 21/21 通过。

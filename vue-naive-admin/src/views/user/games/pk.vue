@@ -1,6 +1,6 @@
 <template>
-  <AppPage>
-    <n-card :bordered="false">
+  <AppPage class="pk-page" :class="{ 'is-mobile-pk': isMobile }">
+    <n-card :bordered="false" class="pk-main-card" :class="{ 'is-focus': focusMode }">
       <template #header>
         <span>做题 PK 擂台赛</span>
       </template>
@@ -15,8 +15,8 @@
         </n-space>
       </template>
 
-      <n-space wrap align="center" class="pk-mode-bar" style="margin-bottom:12px">
-        <n-radio-group v-model:value="mode" size="small" @update:value="applyMode">
+      <div class="pk-mode-bar">
+        <n-radio-group v-model:value="mode" size="small" class="pk-mode-tabs" @update:value="applyMode">
           <n-radio-button value="local">
             双人同屏
           </n-radio-button>
@@ -30,53 +30,67 @@
             限时冲刺
           </n-radio-button>
         </n-radio-group>
-        <n-select v-if="mode === 'ai'" v-model:value="aiLevel" :options="aiLevelOptions" style="width:130px" @update:value="applyAiLevel" />
-        <n-button size="small" :disabled="!iframeReady" @click="copyChallenge">
+        <n-select v-if="mode === 'ai'" v-model:value="aiLevel" :options="aiLevelOptions" class="pk-ai-select" style="width:130px" @update:value="applyAiLevel" />
+        <div v-if="isMobile" class="pk-mobile-tools">
+          <n-button size="small" quaternary class="pk-settings-btn" :aria-expanded="settingsOpen" aria-label="题库与挑战设置" @click="settingsOpen = !settingsOpen">
+            ⚙️
+          </n-button>
+          <n-button size="small" quaternary :disabled="!iframeReady" aria-label="复制挑战链接" title="复制挑战链接" @click="copyChallenge">
+            🔗
+          </n-button>
+          <n-button size="small" quaternary :aria-label="focusMode ? '退出全屏擂台' : '全屏擂台'" :title="focusMode ? '退出全屏' : '全屏对战'" @click="focusMode = !focusMode">
+            {{ focusMode ? '✕' : '⛶' }}
+          </n-button>
+        </div>
+        <n-button v-if="!isMobile" size="small" :disabled="!iframeReady" @click="copyChallenge">
           🔗 复制挑战链接
-        </n-button>
-        <n-tag v-if="challengeInfo" size="small" type="success">
-          {{ challengeInfo }}
-        </n-tag>
-        <n-tag v-if="challengeStats.attempts" size="small" type="info">
-          已有 {{ challengeStats.attempts }} 人挑战 · 最高 {{ challengeStats.best_score }} 分
-        </n-tag>
-        <n-tag v-if="challengeStats.my_best !== null" size="small" type="warning">
-          我的最佳 {{ challengeStats.my_best }} 分 · 第 {{ challengeStats.my_rank }} 名
-        </n-tag>
-        <n-tag v-if="challengeResult" size="small" type="success">
-          {{ challengeResult }}
-        </n-tag>
-        <n-tag v-if="challengeExpiresAt" size="small" type="info">
-          ⏳ 截止 {{ challengeExpiresAt }}
-        </n-tag>
-      </n-space>
-
-      <div v-if="shareLink" class="share-box">
-        <span class="share-label">短链已复制 · {{ shareLink.length }} 字符（只带 8 位挑战码，不含题目与答案）：</span>
-        <code class="share-link">{{ shareLink }}</code>
-        <n-button size="tiny" tertiary @click="copyShareLink">
-          再复制
         </n-button>
       </div>
 
-      <n-space wrap align="center" class="pk-filter-bar" style="margin-bottom:12px">
-        <n-select v-model:value="filters.education_level" :options="levelOptions" aria-label="学段" style="width:120px" @update:value="loadSubjects" />
-        <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" aria-label="科目" clearable style="width:140px" />
-        <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" aria-label="难度" clearable style="width:130px" />
-        <n-input-number v-model:value="filters.count" :min="1" :max="30" aria-label="取题数量" placeholder="题数" style="width:150px" />
-        <n-button type="primary" :loading="loadingBank" :disabled="!iframeReady" @click="loadFromBank">
-          从题库取题
-        </n-button>
-        <n-button :disabled="!iframeReady" @click="useDemo">
-          使用示例题
-        </n-button>
-        <n-tag v-if="bankInfo" size="small" type="success">
-          {{ bankInfo }}
-        </n-tag>
-      </n-space>
+      <div class="pk-advanced" :class="{ 'is-open': settingsOpen }">
+        <n-space wrap align="center" size="small" class="pk-challenge-tags">
+          <n-tag v-if="challengeInfo" size="small" type="success">
+            {{ challengeInfo }}
+          </n-tag>
+          <n-tag v-if="challengeStats.attempts" size="small" type="info">
+            已有 {{ challengeStats.attempts }} 人挑战 · 最高 {{ challengeStats.best_score }} 分
+          </n-tag>
+          <n-tag v-if="challengeStats.my_best !== null" size="small" type="warning">
+            我的最佳 {{ challengeStats.my_best }} 分 · 第 {{ challengeStats.my_rank }} 名
+          </n-tag>
+          <n-tag v-if="challengeResult" size="small" type="success">
+            {{ challengeResult }}
+          </n-tag>
+          <n-tag v-if="challengeExpiresAt" size="small" type="info">
+            ⏳ 截止 {{ challengeExpiresAt }}
+          </n-tag>
+        </n-space>
+        <div v-if="shareLink" class="share-box">
+          <span class="share-label">短链已复制 · {{ shareLink.length }} 字符（只带 8 位挑战码，不含题目与答案）：</span>
+          <code class="share-link">{{ shareLink }}</code>
+          <n-button size="tiny" tertiary @click="copyShareLink">
+            再复制
+          </n-button>
+        </div>
+        <n-space wrap align="center" class="pk-filter-bar">
+          <n-select v-model:value="filters.education_level" :options="levelOptions" aria-label="学段" style="width:120px" @update:value="loadSubjects" />
+          <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" aria-label="科目" clearable style="width:140px" />
+          <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" aria-label="难度" clearable style="width:130px" />
+          <n-input-number v-model:value="filters.count" :min="1" :max="30" aria-label="取题数量" placeholder="题数" style="width:150px" />
+          <n-button type="primary" :loading="loadingBank" :disabled="!iframeReady" @click="loadFromBank">
+            从题库取题
+          </n-button>
+          <n-button :disabled="!iframeReady" @click="useDemo">
+            使用示例题
+          </n-button>
+          <n-tag v-if="bankInfo" size="small" type="success">
+            {{ bankInfo }}
+          </n-tag>
+        </n-space>
+      </div>
 
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
-      <div class="muted">
+      <div class="muted pk-help-muted">
         内置 176 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
         快捷键：Q/P 抢答、数字 1–8 或字母 A–H 选项、Esc 暂停（暂停会遮住题目，切出页面也会自动暂停）。
         点「复制挑战链接」会生成一条 8 位短码短链（24 小时内有效，链接只带挑战码、不含题目与答案），好友打开后与你同题 PK；旧版长链接仍可正常打开。
@@ -229,6 +243,8 @@ const challengeToken = ref('')
 const challengeResult = ref('')
 const challengeExpiresAt = ref('')
 const shareLink = ref('')
+const settingsOpen = ref(false)
+const focusMode = ref(false)
 const challengeStats = reactive({ attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
 const stats = reactive({ games: 0, wins: 0, draws: 0, losses: 0, best_score: 0, avg_score: 0, sprint_best: 0, recent: [] })
 const achievements = reactive({ items: [], earned: 0, total: 0 })
@@ -293,6 +309,8 @@ async function loadFromBank() {
     iframeApi()?.setQuestions(items)
     bankInfo.value = `已载入 ${items.length} 道题库单选题`
     window.$message.success(bankInfo.value)
+    if (isMobile.value)
+      settingsOpen.value = false
   }
   catch (e) {
     if (seq === bankLoadSeq)
@@ -310,6 +328,8 @@ function useDemo() {
   bankSession.value = ''
   iframeApi()?.setQuestions([])
   bankInfo.value = '使用内置示例题'
+  if (isMobile.value)
+    settingsOpen.value = false
 }
 
 /* ---------------- 好友挑战链接（兼容旧长链接） ---------------- */
@@ -545,6 +565,7 @@ onMounted(async () => {
       Object.assign(challengeStats, res.data?.stats || { attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
       challengeResult.value = ''
       challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
+      settingsOpen.value = true
     }
     catch (e) {
       window.$message.error(e.message || '挑战链接无效或已过期')
@@ -581,6 +602,19 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
 </script>
 
 <style scoped>
+.pk-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pk-challenge-tags {
+  margin-bottom: 8px;
+}
+.pk-filter-bar {
+  margin-bottom: 4px;
+}
 .pk-frame {
   width: 100%;
   height: 78vh;
@@ -696,67 +730,147 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   font-size: 12px;
   margin-top: 2px;
 }
-@media (max-width: 768px) {
-  .pk-frame {
-    height: calc(100vh - 220px);
-    min-height: 420px;
-  }
+/* 手机端：模式切换单排分段，筛选/分享收纳进可折叠面板，擂台本体占据主体屏幕 */
+.is-mobile-pk .pk-main-card {
+  --n-padding-top: 8px !important;
+  --n-padding-bottom: 8px !important;
+  --n-padding-left: 6px !important;
+  --n-padding-right: 6px !important;
 }
-/* 手机端：模式切换可横滑，筛选项两列排布，省出屏幕给擂台本体 */
-@media (max-width: 767px) {
-  .pk-mode-bar {
-    display: flex !important;
-    flex-wrap: wrap;
-    align-items: stretch !important;
-    gap: 8px !important;
-  }
-  .pk-mode-bar :deep(.n-space-item) {
-    max-width: 100%;
-    min-width: 0;
-  }
-  .pk-mode-bar :deep(.n-radio-group) {
-    display: flex;
-    flex-wrap: nowrap;
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .pk-mode-bar :deep(.n-radio-group::-webkit-scrollbar) {
-    display: none;
-  }
-  .pk-mode-bar :deep(.n-radio-button) {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-  .pk-filter-bar {
-    display: flex !important;
-    flex-wrap: wrap;
-    align-items: center !important;
-    gap: 8px !important;
-  }
-  .pk-filter-bar :deep(.n-space-item) {
-    flex: 1 1 calc(50% - 4px);
-    max-width: calc(50% - 4px);
-    min-width: 0;
-  }
-  .pk-filter-bar :deep(.n-select),
-  .pk-filter-bar :deep(.n-input-number) {
-    width: 100% !important;
-    min-width: 0;
-  }
-  .pk-filter-bar :deep(.n-button) {
-    width: 100%;
-  }
-  .pk-frame {
-    height: 70dvh;
-    min-height: 360px;
-  }
+.is-mobile-pk .pk-main-card :deep(.n-card-header) {
+  display: none;
 }
-@media (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
-  .pk-frame {
-    height: 82dvh;
-    min-height: 300px;
+.is-mobile-pk .pk-main-card :deep(.n-card-content) {
+  padding-top: 0 !important;
+}
+.is-mobile-pk .pk-help-muted {
+  display: none;
+}
+.is-mobile-pk .pk-mode-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  min-width: 0;
+}
+.is-mobile-pk .pk-mode-bar :deep(.n-radio-group) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.is-mobile-pk .pk-mode-bar :deep(.n-radio-button) {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 3px !important;
+  padding-right: 3px !important;
+  font-size: 12px;
+  white-space: nowrap;
+  text-align: center;
+}
+.is-mobile-pk .pk-mode-bar :deep(.n-radio-button .n-radio-button__label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.is-mobile-pk .pk-ai-select {
+  flex: 0 0 104px;
+  width: 104px !important;
+  min-width: 0;
+}
+.is-mobile-pk .pk-mobile-tools {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0;
+}
+.is-mobile-pk .pk-mobile-tools :deep(.n-button) {
+  min-width: 30px;
+  width: 30px;
+  padding: 0;
+  font-size: 13px;
+}
+.is-mobile-pk .pk-advanced {
+  display: none;
+  padding: 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 12px;
+  background: var(--app-fill-soft);
+}
+.is-mobile-pk .pk-advanced.is-open {
+  display: block;
+}
+.is-mobile-pk .pk-advanced .pk-challenge-tags {
+  margin-bottom: 6px;
+}
+.is-mobile-pk .pk-filter-bar {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px !important;
+  margin-bottom: 0 !important;
+  align-items: center !important;
+}
+.is-mobile-pk .pk-filter-bar > :deep(div) {
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
+}
+.is-mobile-pk .pk-filter-bar > :deep(div:has(.n-tag)) {
+  grid-column: 1 / -1;
+}
+.is-mobile-pk .pk-filter-bar :deep(.n-select),
+.is-mobile-pk .pk-filter-bar :deep(.n-input-number) {
+  width: 100% !important;
+  min-width: 0;
+}
+.is-mobile-pk .pk-filter-bar :deep(.n-button) {
+  width: 100%;
+  min-height: 34px;
+}
+.is-mobile-pk .pk-frame {
+  height: calc(100dvh - 52px - 58px - 12px - 54px - 12px);
+  min-height: 380px;
+  border-radius: 10px;
+}
+.is-mobile-pk .pk-main-card.is-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  margin: 0 !important;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--n-color);
+}
+.is-mobile-pk .pk-main-card.is-focus :deep(.n-card-content) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: max(4px, env(safe-area-inset-top, 0px)) !important;
+  padding-left: max(4px, env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(4px, env(safe-area-inset-right, 0px)) !important;
+  padding-bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important;
+}
+.is-mobile-pk .pk-main-card.is-focus .pk-advanced {
+  display: none !important;
+}
+.is-mobile-pk .pk-main-card.is-focus .pk-frame {
+  flex: 1;
+  height: auto !important;
+  min-height: 0;
+  border-radius: 0;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .is-mobile-pk .pk-frame {
+    height: calc(100dvh - 44px - 44px - 8px - 44px);
+    min-height: 240px;
+  }
+  .is-mobile-pk .pk-main-card.is-focus .pk-frame {
+    min-height: 0;
   }
 }
 </style>

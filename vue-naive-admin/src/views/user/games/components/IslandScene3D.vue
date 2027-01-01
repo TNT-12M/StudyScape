@@ -17,7 +17,7 @@
         :key="item.id"
         :ref="el => setLabelRef(el, idx)"
         class="s3d-label"
-        :class="{ selected: item.key === selectedKey, dim: item.kind === 'site' && !item.node.unlocked, base: item.kind === 'base', gift: item.kind === 'gift', boss: item.kind === 'boss' }"
+        :class="{ selected: item.key === selectedKey, site: item.kind === 'site', dim: item.kind === 'site' && !item.node.unlocked, base: item.kind === 'base', gift: item.kind === 'gift', boss: item.kind === 'boss' }"
       >
         <template v-if="item.kind === 'site'">
           <span class="sl-name">{{ item.node.unlocked ? '' : '🔒 ' }}{{ item.node.name }}</span>
@@ -2178,7 +2178,8 @@ async function init3D() {
     mats = new Map()
 
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8))
+    const narrowScreen = () => (window.innerWidth || 1200) <= 767
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, narrowScreen() ? 1.5 : 1.8))
     renderer.setSize(host.clientWidth || 800, host.clientHeight || 520)
     renderer.outputColorSpace = T.SRGBColorSpace
     renderer.toneMapping = T.ACESFilmicToneMapping
@@ -2215,7 +2216,7 @@ async function init3D() {
     sunLight = new T.DirectionalLight(0xfff3d6, 2.6)
     sunLight.position.set(70, 105, 58)
     sunLight.castShadow = true
-    sunLight.shadow.mapSize.set(2048, 2048)
+    sunLight.shadow.mapSize.set(narrowScreen() ? 1024 : 2048, narrowScreen() ? 1024 : 2048)
     sunLight.shadow.camera.left = -78
     sunLight.shadow.camera.right = 78
     sunLight.shadow.camera.top = 78
@@ -2322,10 +2323,18 @@ async function init3D() {
       const h = host.clientHeight
       const items = labelItems.value
       const boxes = []
+      // 竖屏窄画布或手机横屏矮画布都进入紧凑标注模式：只保留当前选中站点 + 基地/漂流瓶/领主，
+      // 其余站点由横滑站点条直达，避免缩矮后的横屏场景里气泡互相压叠或盖住底部站点条。
+      const compact = w < 520 || h < 300
       items.forEach((item, idx) => {
         const el = labelRefs[idx]
         if (!el)
           return
+        // 窄屏只保留当前选中站点 + 基地/漂流瓶/领主标签：其余站点由下方横滑站点条选择，避免 9 个气泡挤在一起遮挡海岛
+        if (compact && item.kind === 'site' && item.key !== props.selectedKey) {
+          el.style.display = 'none'
+          return
+        }
         const key = item.kind === 'site' ? item.node.key : item.kind === 'base' ? '__base__' : item.kind === 'boss' ? '__boss__' : '__gift__'
         const anchor = labelAnchors[key]
         if (!anchor) {
@@ -2343,17 +2352,19 @@ async function init3D() {
           el.style.display = 'none'
           return
         }
-        const sx = Math.max(72, Math.min(w - 72, rawX))
-        const sy = Math.max(58, Math.min(h - 16, rawY))
+        const halfW = compact ? 56 : 72
+        const sx = Math.max(halfW, Math.min(w - halfW, rawX))
+        const sy = Math.max(compact ? 60 : 58, Math.min(h - 16, rawY))
         boxes.push({ el, x: sx, y: sy, vis: true })
       })
       boxes.sort((a, b) => a.y - b.y)
-      const minGapY = 34
+      const minGapY = compact ? 27 : 34
+      const minGapX = compact ? 104 : 118
       for (let i = 1; i < boxes.length; i++) {
         for (let j = 0; j < i; j++) {
           const a = boxes[j]
           const b = boxes[i]
-          if (Math.abs(a.x - b.x) < 118 && Math.abs(a.y - b.y) < minGapY)
+          if (Math.abs(a.x - b.x) < minGapX && Math.abs(a.y - b.y) < minGapY)
             b.y = a.y + minGapY
         }
       }
@@ -2376,6 +2387,7 @@ async function init3D() {
       applyResponsiveFov(camera, w, h)
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, narrowScreen() ? 1.5 : 1.8))
     })
     resizeObserver.observe(host)
   }
@@ -2612,12 +2624,67 @@ onBeforeUnmount(() => {
   }
 }
 @media (max-width: 767px) {
+  .scene3d-wrap {
+    border-radius: 14px;
+  }
   .scene3d-host {
-    height: 380px;
+    height: clamp(250px, 36dvh, 320px);
+  }
+  .scene3d-host :deep(canvas) {
+    touch-action: none;
+  }
+  .scene3d-toolbar {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    pointer-events: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scene3d-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .t-btn {
+    flex: 0 0 auto;
+    min-height: 27px;
+    padding: 2px 9px;
+    font-size: 11px;
+    background: rgba(9, 35, 50, 0.74);
+    pointer-events: auto;
+  }
+  .scene3d-quickbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 7px 8px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .scene3d-quickbar::-webkit-scrollbar {
+    display: none;
   }
   .q-btn {
-    min-height: 40px;
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 4px 9px;
     font-size: 12px;
+    gap: 4px;
+  }
+  .s3d-label {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    gap: 4px;
+    border-radius: 8px;
+  }
+  .scene3d-loading {
+    font-size: 12.5px;
+    padding: 0 16px;
+    text-align: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

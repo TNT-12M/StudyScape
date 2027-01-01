@@ -2,6 +2,7 @@
   <n-modal
     :show="show"
     preset="card"
+    class="island-summon-modal"
     title="🔮 元素祈愿 · 星尘召唤"
     style="width:min(860px,95vw)"
     :mask-closable="true"
