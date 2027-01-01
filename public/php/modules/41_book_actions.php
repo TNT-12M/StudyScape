@@ -25,7 +25,7 @@ function bookAction($db, string $action): void {
             $row = dbFetchOne($db, 'SELECT payload, last_spread, updated_at FROM book_progress WHERE user_id=? AND book_key=?', [$uid, bookOrganicKey()]);
             $decoded = $row ? json_decode((string)$row['payload'], true) : [];
             $spread = $row ? (string)$row['last_spread'] : '';
-            if (!in_array($spread, bookOrganicSpreadIds(), true)) $spread = '';
+            if (!bookOrganicSpreadValid($spread)) $spread = '';
             jsonOut(true, '', [
                 'correct' => bookProgressClean($decoded),
                 'last_spread' => $spread,
@@ -40,7 +40,7 @@ function bookAction($db, string $action): void {
             if (!siteRateAllowed('book_progress_save_' . $uid, 120, 60)) jsonOut(false, '操作过于频繁，请稍后再试');
             $correct = bookProgressClean(platformReqJson('correct', []));
             $spread = trim((string)platformReq('last_spread'));
-            if (!in_array($spread, bookOrganicSpreadIds(), true)) $spread = '';
+            if (!bookOrganicSpreadValid($spread)) $spread = '';
             $json = json_encode($correct, JSON_UNESCAPED_UNICODE);
             if ($json === false) $json = '{}';
             // last_spread 传空（例如宿主还没收到过章节切换）时保留原值，不把已记住的阅读位置冲掉
