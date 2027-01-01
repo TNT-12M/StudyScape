@@ -54,6 +54,7 @@ export const basicRoutes = [
       { name: 'AppGames', path: 'games', component: () => import('@/views/user/games/index.vue'), meta: { title: '学习小游戏' } },
       { name: 'AppGamePk', path: 'games/pk', component: () => import('@/views/user/games/pk.vue'), meta: { title: 'PK 擂台赛' } },
       { name: 'AppGameIsland', path: 'games/chemistry-island', component: () => import('@/views/user/games/chemistry-island.vue'), meta: { title: '化学小岛' } },
+      { name: 'AppOrganicBook', path: 'books/organic-chemistry', component: () => import('@/views/user/books/organic-chemistry.vue'), meta: { title: '有机化学 3D 立体书' } },
     ],
   },
   {

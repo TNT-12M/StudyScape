@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 有机化学 3D 立体书接入学生端：新增页面 `/app/books/organic-chemistry`（`views/user/books/organic-chemistry.vue`，`AppPage full` 弹性高度，手机端 iframe 吃满内容区且不产生外层滚动条）与侧栏「学习」分组入口；立体书单文件放在 `public/apps/organic-book/index.html`，以 `?embed=1` 嵌入并通过 `postMessage` 与宿主握手（`book:ready` / `book:spread` / `book:progress` ↔ `book:progress:set` / `book:goto`），宿主页顶栏展示当前章节与云端同步状态；新增迁移 v50 `book_progress` 表与 `book_progress_get`(GET) / `book_progress_save`(POST，走 CSRF，按 27 题白名单清洗并记录上次阅读章节) 接口，实现跨设备进度云同步，接口不可用时自动退回立体书本机进度。立体书侧同步补充：320–360px 顶栏按钮不再被裁切、横屏矮高度压缩顶栏与视角工具、嵌入模式关闭滚动链（`overscroll-behavior: none`），并新增手机端嵌入回归 `organic-3d-book/tests/embed-mobile.mjs`。
+
 ### 变更
 
 - 手机端全站适配：`useIsMobile` 重新区分手机 / 平板 / 桌面并支持手机横屏；新增 320–430px 断点的全局响应式规则（表单、表格、卡片、标签页、弹层、长文本不再溢出，输入框 16px 防 iOS 聚焦放大，动态视口高度避免底部导航被地址栏遮挡）；用户端抽屉与底部导航、横屏紧凑栏、答题卡与选项触控区、学习记录卡片列表、题库筛选、社区筛选、PK 与小岛横滑地图等按小屏重排；手机端降低毛玻璃模糊开销并适配 `prefers-reduced-motion` / `prefers-reduced-transparency`；补回 `/app/ai` 路由，`attempt_get` 加入只读 CSRF 白名单。
