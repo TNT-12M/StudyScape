@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#143f39">
+<title>学补 · 化工材料 3D 立体书</title>
+<meta name="description" content="面向化工材料专业的离线 3D 立体书：可翻页的纸本教材、可交互分子与实验装置、概念热身、知识串联和蛋仔 3D 实验室。">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<a class="skip-link" href="#panel">跳到学习面板</a>
+<a class="skip-link" href="#btnToc">跳到目录与搜索</a>
+<div id="app" class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="28" height="28"><path d="M7 10.5c4.5-1.8 8.5-1 13 1.6 4.5-2.6 8.5-3.4 13-1.6v19c-4.5-1.8-8.5-1-13 1.6-4.5-2.6-8.5-3.4-13-1.6z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 12v19" stroke="currentColor" stroke-width="2.2"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-line"><strong>学补</strong><span class="brand-name">3D 立体书</span><span class="brand-edition">化工材料 · 交互增强版</span></div>
+        <div class="brand-sub">基础化学与实验 · 可旋转 / 可拆解 / 可演示</div>
+      </div>
+    </div>
+    <div class="top-center"><span class="top-chip"><i class="live-dot"></i><span id="topChapter">第一章 / 构型决定性质</span></span></div>
+    <div class="top-actions">
+      <div class="mastery" title="旧版模板题 · 概念热身记录（不计入正式能力评价）">
+        <span id="masteryText">热身答对 0 / 0</span>
+        <div class="mastery-bar"><i id="masteryBarFill"></i></div>
+        <div class="mastery-concept" id="conceptMini">核心概念 0/20</div>
+      </div>
+      <button id="btnPlan" class="top-btn ghost" type="button" aria-label="打开学习路径、错题本、间隔复习与进度管理">学习</button>
+      <button id="btnToc" class="top-btn ghost" aria-label="打开课程目录">目录</button>
+      <button id="btnEgg" class="top-btn egg" aria-label="打开蛋仔实验室"><span class="egg-ico">蛋</span>蛋仔实验室</button>
+    </div>
+  </header>
+
+  <main id="stage" class="stage" aria-label="3D 立体书舞台">
+    <canvas id="sceneCanvas" aria-label="可拖拽旋转和翻页的 3D 立体书"></canvas>
+
+    <aside id="rail" class="rail" aria-label="章节导航">
+      <div class="rail-title"><span>课程目录</span><small>5 SPREADS</small></div>
+      <div id="railList" class="rail-list"></div>
+      <button id="railGraph" class="rail-graph"><span class="rg-ic">◉</span>知识串联图谱</button>
+      <div class="rail-tip"><kbd>←</kbd><kbd>→</kbd> 翻页<br>拖拽页角可手动翻页</div>
+    </aside>
+
+    <div class="view-tools" aria-label="视角快捷操作">
+      <button id="btnZoom" class="view-btn" title="放大书页"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.2 15.2 21 21M10.5 7.6v5.8M7.6 10.5h5.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>放大</span></button>
+      <button id="btnTop" class="view-btn" title="俯视书页"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 7.2 12 3l9 4.2L12 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 12.2 12 17l9-4.8M3 16.6 12 21.2l9-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" opacity=".55"/></svg><span>俯视书页</span></button>
+      <button id="btnReset" class="view-btn" title="复位视角"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12a8 8 0 1 0 2.4-5.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4 4.8v4.4h4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>复位视角</span></button>
+    </div>
+
+    <nav class="page-dock" aria-label="翻页控制">
+      <button id="btnPrev" class="page-arrow" aria-label="上一页"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="page-meta"><span class="page-count" id="pageCounter">02–03 / 11</span><span class="page-title" id="spreadTitle">第一章 · 构型决定性质</span></div>
+      <button id="btnNext" class="page-arrow" aria-label="下一页"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </nav>
+
+    <div class="stage-hint" id="stageHint"><span class="hint-dot"></span>拖拽空白处旋转视角 · 滚轮缩放 · 点击模型或关键词 · 拖右下页角翻页</div>
+    <div id="hoverTip" class="hover-tip" role="tooltip"></div>
+
+    <div id="loading" class="loading">
+      <div class="loading-card">
+        <div class="loading-book" aria-hidden="true"><span></span><span></span><i></i></div>
+        <div class="loading-title">正在装订你的 3D 立体书</div>
+        <div class="loading-sub">渲染纸页纹理 · 搭建分子与实验装置</div>
+        <div class="loading-bar"><i></i></div>
+      </div>
+    </div>
+    <div id="webglError" class="webgl-error hidden" role="alert">
+      <div class="webgl-card"><div class="webgl-ic">!</div><h2>3D 场景初始化未完成</h2><p>请使用支持 WebGL 的新版 Chrome / Edge / Safari，并确认已开启硬件加速后重新打开本文件。</p><code id="webglErrorMsg"></code></div>
+    </div>
+  </main>
+
+  <aside id="panel" class="panel" aria-label="学习助手">
+    <button id="panelSheetBar" class="panel-sheet-bar" type="button" aria-expanded="false" aria-label="展开或收起学习面板">
+      <span class="psb-grip" aria-hidden="true"></span>
+      <span class="psb-text">学习面板</span>
+      <span class="psb-arrow" aria-hidden="true">⌃</span>
+    </button>
+    <div class="panel-head">
+      <div class="panel-kicker"><span id="panelPageNo" class="page-pill">P.02</span><span id="panelChapter">第一章 · 1.1 分子构型</span></div>
+      <h2 id="panelTitle">皇冠形的 S₈</h2>
+    </div>
+    <div class="panel-tabs" role="tablist" aria-label="学习面板">
+      <button class="ptab active" id="tabBtn-model" data-tab="model" role="tab" aria-selected="true" aria-controls="tab-model" tabindex="0">模型</button>
+      <button class="ptab" id="tabBtn-quiz" data-tab="quiz" role="tab" aria-selected="false" aria-controls="tab-quiz" tabindex="-1">概念热身 <span id="quizBadge" class="tab-badge">0/3</span></button>
+      <button class="ptab" id="tabBtn-graph" data-tab="graph" role="tab" aria-selected="false" aria-controls="tab-graph" tabindex="-1">知识串联</button>
+    </div>
+    <div class="panel-body">
+      <section id="tab-model" class="tab-pane active" role="tabpanel" aria-labelledby="tabBtn-model"></section>
+      <section id="tab-quiz" class="tab-pane" role="tabpanel" aria-labelledby="tabBtn-quiz"></section>
+      <section id="tab-graph" class="tab-pane" role="tabpanel" aria-labelledby="tabBtn-graph"></section>
+    </div>
+    <div class="panel-foot"><span class="foot-dot"></span>离线可用 · 所有模型与资源本地加载</div>
+  </aside>
+</div>
+
+<!-- 课程目录（移动端 / 平板） -->
+<div id="tocModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="课程目录">
+  <div class="toc-card">
+    <div class="modal-head">
+      <div><span class="eyebrow">COURSE CONTENTS</span><h2>化工材料 · 3D 立体书</h2></div>
+      <button id="tocClose" class="icon-close" aria-label="关闭目录">✕</button>
+    </div>
+    <div id="tocList" class="toc-list"></div>
+    <div class="toc-foot"><span>1298 页原书 · 精编 3D 模型 · 概念热身（旧版模板题）</span><button id="btnResetProgress" class="text-btn">重置学习进度</button></div>
+  </div>
+</div>
+
+<!-- 重置确认 -->
+<div id="confirmModal" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <div class="confirm-card">
+    <h3 id="confirmTitle">确认操作</h3>
+    <p id="confirmText"></p>
+    <div class="confirm-actions">
+      <button id="confirmCancel" class="btn-ghost" type="button">取消</button>
+      <button id="confirmOk" class="btn-primary confirm-danger" type="button">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- 模型放大检视台 -->
+<div id="inspectModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="模型放大检视台">
+  <div class="inspect-card">
+    <div class="modal-head inspect-head">
+      <div><span class="eyebrow" id="inspectEyebrow">3D 模型检视台</span><h2 id="inspectTitle"></h2></div>
+      <button id="inspectClose" class="icon-close" aria-label="关闭检视台">✕</button>
+    </div>
+    <div class="inspect-main">
+      <div class="inspect-canvas-wrap">
+        <canvas id="inspectCanvas" aria-label="可旋转缩放的3D模型"></canvas>
+        <div class="inspect-tip" id="inspectTip"><span>拖拽旋转</span><span>滚轮缩放</span><span>点击原子测键长 / 键角</span></div>
+        <div class="inspect-aura"></div>
+      </div>
+      <div id="inspectInfo" class="inspect-info"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 蛋仔实验室 -->
+<div id="eggModal" class="egg-modal hidden" role="dialog" aria-modal="true" aria-label="蛋仔实验室">
+  <div id="eggShell" class="egg-shell">
+    <canvas id="eggCanvas" aria-label="蛋仔3D实验室场景"></canvas>
+    <div class="egg-topbar">
+      <div class="egg-brand"><span class="egg-logo">蛋</span><div><strong>蛋仔实验室</strong><span>Zn–Cu 原电池 · 3D 角色任务</span></div></div>
+      <div class="egg-top-actions">
+        <span id="eggRecState" class="egg-rec-state hidden">● REC 00:00</span>
+        <button id="eggRecordBtn" class="egg-btn egg-record"><span class="rec-idle">●</span>录制全过程</button>
+        <button id="eggCloseBtn" class="egg-btn egg-close">退出实验室</button>
+      </div>
+    </div>
+    <div class="egg-task-card">
+      <div class="egg-task-kicker"><span id="eggTaskNum" class="egg-num">01</span><span>当前步骤 · <span id="eggProgress">0 / 4</span></span></div>
+      <h2 id="eggTaskTitle">加入稀硫酸</h2>
+      <p id="eggTaskDesc">走近实验台，按正确顺序完成操作。</p>
+      <ol id="eggStepList" class="egg-step-list"></ol>
+    </div>
+    <div class="egg-help" id="eggHelp"><b>操作方式</b><br>WASD / 方向键移动蛋仔；走近发光圆环后按 <kbd>E</kbd> 互动，也可以直接点击台面上的道具。顺序点错会得到提示，点「前往正确步骤」可自动导航。</div>
+    <div class="egg-toast" id="eggToast"></div>
+    <button id="eggGuideBtn" class="egg-guide-btn hidden">前往正确步骤 →</button>
+    <div id="eggDPad" class="egg-dpad" aria-label="蛋仔移动">
+      <button data-key="up" class="egg-dpad-up" aria-label="向前">▲</button>
+      <button data-key="left" class="egg-dpad-left" aria-label="向左">◀</button>
+      <button data-key="down" class="egg-dpad-down" aria-label="向后">▼</button>
+      <button data-key="right" class="egg-dpad-right" aria-label="向右">▶</button>
+      <div class="egg-dpad-center">蛋仔</div>
+    </div>
+    <button id="eggActBtn" class="egg-act-btn"><span>E</span>互动</button>
+    <div id="eggSuccess" class="egg-success hidden">
+      <div class="egg-success-card">
+        <div class="egg-success-badge">✓ 实验完成</div>
+        <h2>闭合回路，电流产生了！</h2>
+        <div class="egg-equation">Zn − 2e⁻ = Zn²⁺　｜　2H⁺ + 2e⁻ = H₂↑<br><b>总反应：Zn + 2H⁺ = Zn²⁺ + H₂↑</b></div>
+        <p id="eggSuccessSub"></p>
+        <div class="egg-success-actions"><button id="eggRetryBtn" class="egg-btn egg-retry">再次挑战</button><button id="eggSuccessClose" class="egg-btn egg-record">带回立体书 · 完成</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<!--__PDF_DATA__-->
+<script>/*__THREE__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

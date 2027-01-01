@@ -1,0 +1,17 @@
+{
+  "name": "xuebu-3d-book",
+  "version": "1.2.0",
+  "private": true,
+  "description": "学补 · 化工材料专业 3D 立体书（离线单文件网页）",
+  "scripts": {
+    "split": "python scripts/split_pdf_units.py",
+    "build": "node scripts/build.mjs",
+    "build:parts": "node scripts/build.mjs --web-mode=parts --web-out=dist-web-parts",
+    "verify": "node scripts/verify_book.mjs",
+    "verify:embed": "node scripts/verify_embed.mjs",
+    "verify:quality": "node scripts/verify_quality.mjs",
+    "verify:unit": "node scripts/verify_unit.mjs",
+    "verify:v12": "node scripts/verify_v12.mjs",
+    "verify:perf": "node scripts/verify_perf.mjs"
+  }
+}

@@ -123,4 +123,4 @@ Copy-Item dist\* public\StudyScape\ -Recurse -Force   # 仅本地产物，按 .g
 - 立体书手机手势仅绑定 3D `#sceneCanvas`；书页内文字选择/点击热区保留，手势冲突时以放大后拖动平移优先，未放大横向滑动翻页。
 - 宿主全屏是网页视口级的固定覆盖层，不调用浏览器 Fullscreen API（iOS Safari iframe 内不可靠）；系统状态栏/浏览器地址栏仍由浏览器控制。
 - 立体书桌面内容宽度低于 1220px 时不显示左侧章节目录是既有 `pdf-ui.css` 断点；本轮桌面仅回归布局未被手机态替换，未改动此内部阅读器断点。
-- 立体书主副本 `xuebu-3d-book` 的源码位于独立工作目录，交付仓库中只保存构建产物（哈希分片）；下次更新需先重建源工程再同步，不能只改 StudyScape 里的生成文件。
+- 立体书源工程已随仓库维护在 `xuebu-3d-book/`（v1.2.0 起；源码在 `xuebu-3d-book/src/`，构建与验收脚本在 `xuebu-3d-book/scripts/`）；学境内置部署仍只保存构建产物（哈希分片），下次更新需先在 `xuebu-3d-book/` 重建源工程再同步，不能只改 StudyScape 里的生成文件。
