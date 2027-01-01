@@ -22,6 +22,7 @@
           <div class="pool-chips">
             <span class="res-chip summon-dust">✦ 星尘 {{ localDust }}</span>
             <span class="res-chip summon-essence">✨ 精华 {{ essence }}</span>
+            <span class="res-chip summon-tickets">🎫 祈愿券 {{ tickets }}</span>
           </div>
         </div>
 
@@ -48,7 +49,7 @@
             <p>· 单抽概率：SSR 6%（每种 1.5%）、SR 24%（每种 2.4%）、R 70%。</p>
             <p>· 保底：每累计 30 抽必出 1 张 SSR（中途出 SSR 会重置保底计数）；每次十连必含至少 1 张 SR 及以上。</p>
             <p>· 重复卡自动转化为元素精华（R +8 / SR +20 / SSR +50），精华与星尘可在图鉴中升级元素卡，提升出战效果。</p>
-            <p>· 每日首次单抽免费；单抽 20 ✦ 星尘，十连 180 ✦ 星尘（9 折）。星尘可通过闯关首通/升星、打卡、每日试炼、领主讨伐、炼金发现与挂机收取获得。</p>
+            <p>· 每日首次单抽免费；🎫 祈愿券可抵扣 1 次单抽（不扣星尘、不占每日免费，照常累计保底）；单抽 20 ✦ 星尘，十连 180 ✦ 星尘（9 折）。祈愿券可通过每日全勤宝箱与成长手册获得。</p>
           </div>
         </details>
       </div>
@@ -69,9 +70,19 @@
           type="primary"
           ghost
           :disabled="pulling || localDust < prices.single"
-          @click="doPull(1, 0)"
+          @click="doPull(1, 0, 0)"
         >
           召唤 1 次 · {{ prices.single }} ✦
+        </n-button>
+        <n-button
+          class="pull-btn pull-ticket"
+          type="warning"
+          ghost
+          :disabled="pulling || tickets < 1"
+          :loading="pulling && lastUseTicket"
+          @click="doPull(1, 0, 1)"
+        >
+          🎫 祈愿券单抽（剩 {{ tickets }} 张）
         </n-button>
         <n-button
           class="pull-btn pull-ten"
@@ -188,12 +199,14 @@ const GO_CARDS_EVENT = 'go-cards'
 const loading = ref(false)
 const pulling = ref(false)
 const lastUseFree = ref(false)
+const lastUseTicket = ref(false)
 const phase = ref('idle')
 const results = ref([])
 const summary = ref({ newCount: 0, essenceGained: 0, hasSsr: false, hasSrOrUp: false })
 const autoSquadNos = ref([])
 const localDust = ref(Number(props.dust) || 0)
 const essence = ref(0)
+const tickets = ref(0)
 const pity = ref(0)
 const pitySsr = ref(30)
 const freePullAvailable = ref(false)
@@ -267,6 +280,7 @@ async function init() {
     const res = await gameApi.islandCardsBootstrap()
     const d = res.data || {}
     essence.value = Number(d.essence ?? essence.value)
+    tickets.value = Number(d.tickets ?? tickets.value)
     pity.value = Number(d.pity ?? pity.value)
     pitySsr.value = Number(d.pity_ssr ?? 30)
     freePullAvailable.value = Boolean(d.free_pull_available)
@@ -310,22 +324,27 @@ function playChime(kind) {
   catch {}
 }
 
-async function doPull(times, useFree) {
+async function doPull(times, useFree, useTicket = 0) {
   if (pulling.value)
     return
-  if (!useFree && localDust.value < (times === 10 ? prices.value.ten : prices.value.single)) {
+  if (useTicket === 1 && tickets.value < 1) {
+    $message.warning('祈愿券不足：完成每日全勤宝箱或成长手册可获得')
+    return
+  }
+  if (!useFree && !useTicket && localDust.value < (times === 10 ? prices.value.ten : prices.value.single)) {
     $message.warning('星尘不足，先去闯关或炼金赚点星尘吧')
     return
   }
   pulling.value = true
-  lastUseFree.value = useFree === 1
+  lastUseFree.value = useFree === 1 || useTicket === 1
+  lastUseTicket.value = useTicket === 1
   phase.value = 'charging'
   results.value = []
   pendingResult = null
   chargeStartedAt = Date.now()
   clearTimer()
   try {
-    const res = await gameApi.islandPull({ times, use_free: useFree })
+    const res = await gameApi.islandPull({ times, use_free: useFree, use_ticket: useTicket })
     pendingResult = res.data || null
     if (!pendingResult)
       throw new Error('召唤结果为空')
@@ -367,6 +386,7 @@ function reveal() {
   if (st.dust != null)
     localDust.value = Number(st.dust)
   essence.value = Number(st.essence ?? essence.value)
+  tickets.value = Number(st.tickets ?? tickets.value)
   pity.value = Number(st.pity ?? pity.value)
   freePullAvailable.value = Boolean(st.free_pull_available)
   autoSquadNos.value = Array.isArray(st.squad) ? [...st.squad] : []

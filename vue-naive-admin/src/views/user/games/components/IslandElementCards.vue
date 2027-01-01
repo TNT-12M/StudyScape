@@ -14,6 +14,9 @@
         <n-tag size="small" type="warning">
           ✦ 星尘 {{ localDust }}
         </n-tag>
+        <n-tag size="small" type="success">
+          🎫 {{ tickets }} 券
+        </n-tag>
       </n-space>
     </template>
 
@@ -381,15 +384,17 @@ const props = defineProps({
   dust: { type: Number, default: 0 },
   nodes: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['open-summon', 'dust-change', 'squad-change'])
+const emit = defineEmits(['open-summon', 'dust-change', 'squad-change', 'squad-updated'])
 const OPEN_SUMMON_EVENT = 'open-summon'
 const DUST_CHANGE_EVENT = 'dust-change'
 const SQUAD_CHANGE_EVENT = 'squad-change'
+const SQUAD_UPDATED_EVENT = 'squad-updated'
 const loading = ref(false)
 const errorMsg = ref('')
 const busy = ref('')
 const catalog = ref([])
 const essence = ref(0)
+const tickets = ref(0)
 const localDust = ref(Number(props.dust) || 0)
 const squad = ref([])
 const pity = ref(0)
@@ -480,6 +485,15 @@ const specimenCells = computed(() => {
 function isInSquad(no) {
   return squad.value.includes(no)
 }
+function squadShowcaseList() {
+  return squadCards.value.filter(Boolean).map(c => ({
+    no: c.no,
+    symbol: c.symbol,
+    name: c.name,
+    color: c.color,
+    level: Number(c.level || 1),
+  }))
+}
 function symbolOf(no) {
   return catalog.value.find(c => c.no === no)?.symbol || no
 }
@@ -497,6 +511,7 @@ async function reload(silent = false) {
     const d = res.data || {}
     catalog.value = d.catalog || []
     essence.value = Number(d.essence || 0)
+    tickets.value = Number(d.tickets || 0)
     squad.value = Array.isArray(d.squad) ? d.squad : []
     pity.value = Number(d.pity || 0)
     pitySsr.value = Number(d.pity_ssr || 30)
@@ -504,6 +519,7 @@ async function reload(silent = false) {
     if (d.bonuses)
       bonuses.value = d.bonuses
     errorMsg.value = ''
+    emit(SQUAD_UPDATED_EVENT, squadShowcaseList())
   }
   catch (e) {
     if (!silent)
@@ -536,11 +552,13 @@ async function doAction(op, extra = {}) {
     }
     if (d.state) {
       essence.value = Number(d.state.essence ?? essence.value)
+      tickets.value = Number(d.state.tickets ?? tickets.value)
       localDust.value = Number(d.state.dust ?? localDust.value)
       pity.value = Number(d.state.pity ?? pity.value)
       freePullAvailable.value = Boolean(d.state.free_pull_available)
       emit(DUST_CHANGE_EVENT, localDust.value)
     }
+    emit(SQUAD_UPDATED_EVENT, squadShowcaseList())
     if (res.message)
       $message.success(res.message)
   }

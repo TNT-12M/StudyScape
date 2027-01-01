@@ -8,10 +8,21 @@
           </div>
           <div class="hub-hero-body">
             <h2>学习小游戏</h2>
-            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 176 道题随时开打，化学小岛 18 关边闯边记、还能收集星尘建设自己的小岛。</p>
+            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 3D 立体舞台随时开打，化学小岛 3D 领主战场、元素战队与全新「元素秘境 · 3D 晶洞共鸣」等你探秘。</p>
             <n-space class="hub-quick" wrap>
+              <n-button size="small" type="success" @click="$router.push('/app/games/chemistry-island?realm=1')">
+                💎 元素秘境
+              </n-button>
+              <n-button v-if="resumeCount" size="small" type="warning" @click="$router.push('/app/games/chemistry-island?resume=1')">
+                ▶️ 继续冒险（{{ resumeCount }} 局未完成）
+              </n-button>
               <n-button size="small" type="primary" @click="$router.push('/app/games/chemistry-island?daily=1')">
                 ⚡ 今日岛主试炼
+              </n-button>
+              <n-button size="small" secondary type="info" @click="$router.push('/app/games/chemistry-island?quests=1')">
+                📋 今日委托<template v-if="questClaimable">
+                  （{{ questClaimable }} 可领）
+                </template>
               </n-button>
               <n-button v-if="recommendation" size="small" secondary type="success" @click="goRecommend">
                 🧭 继续闯关：{{ recommendation.node_name }} 第 {{ recommendation.level }} 关
@@ -36,7 +47,7 @@
             </div>
             <h3>做题 PK 擂台赛</h3>
             <p class="muted">
-              176 道九大学科精选题，支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；8 位短码挑战链接一复制就能发给好友，排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
+              176 道九大学科精选题，3D 透视擂台舞台 + 立体选手席与 3D 奖杯；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；8 位短码挑战链接一复制就能发给好友，排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
             </p>
             <n-space align="center" justify="space-between" wrap>
               <n-tag size="small" type="info">
@@ -61,7 +72,7 @@
             </div>
             <h3>化学小岛</h3>
             <p class="muted">
-              六站 18 关共 184 道递进题，通关得星尘、建成站点并升级研究基地，收集 18 枚元素图鉴；另有每日岛主试炼、闯关道具、每日漂流瓶、打卡日历与全站榜单。
+              3D 化学小岛 + 元素祈愿战队 + 炼金工坊 + 每日领主讨伐；全新实时 3D 领主战场（元素精灵投射物、护盾泡、龙息/紫电/酸雨演出）与 3D 晶洞新玩法「元素秘境」：按化学式点水晶合成物质，限时 120 秒冲秘境榜拿每日奖励！
             </p>
             <n-space align="center" justify="space-between" wrap>
               <n-space align="center" size="small" wrap>
@@ -81,6 +92,12 @@
                 </n-tag>
                 <n-tag v-if="wrongCount" size="small" type="warning">
                   📕 错题本 {{ wrongCount }} 题
+                </n-tag>
+                <n-tag v-if="questClaimable" size="small" type="error">
+                  🎁 {{ questClaimable }} 份委托奖励待领
+                </n-tag>
+                <n-tag v-if="resumeCount" size="small" type="info">
+                  ▶️ {{ resumeCount }} 局可续玩
                 </n-tag>
               </n-space>
               <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
@@ -121,6 +138,8 @@ const recommendation = ref(null)
 const wrongCount = ref(0)
 const pkStats = reactive({ games: 0, best_score: 0 })
 const pkRank = ref(0)
+const resumeCount = ref(0)
+const questClaimable = ref(0)
 
 function goRecommend() {
   const r = recommendation.value
@@ -131,8 +150,13 @@ function goRecommend() {
 
 const highlights = computed(() => [
   { icon: '⚔️', title: '四种对战模式', text: '双人同屏抢答、人机对战、好友挑战与 60 秒限时冲刺，每 5 回合触发双倍得分。' },
+  { icon: '💎', title: '元素秘境 · 3D 晶洞共鸣', text: '在 3D 晶洞中点击 9 种元素水晶，按化学式原子个数合成 H₂SO₄、Ca(OH)₂ 等 26 种化合物；5 题 120 秒，连击加分、全对拼手速，每日首胜领星尘精华，还能冲总榜/周榜。' },
+  { icon: '🐉', title: '实时 3D 领主战场', text: '五位领主各有程序化 3D 造型与动画：元素精灵按连击发射元素弹、催化护盾泡、爆裂金球，领主狂暴护甲光环与酸雨/龙息/紫电/洪流技能演出，可拖动旋转视角。' },
+  { icon: '🧚', title: '出战元素精灵跟随', text: '编入战队的元素卡会在 3D 小岛上空化作发光水晶精灵环绕基地，点击可跳到元素图鉴；参观好友小岛时还能看到好友的出战队。' },
   { icon: '🔗', title: '好友挑战短链接', text: '挑战内容存在服务端，链接只带 8 位短码（24 小时内有效），不含题目与答案；好友打开即与你同题 PK，还能看到挑战人数与名次。' },
   { icon: '🏝️', title: '小岛建设与每日试炼', text: '通关与打卡得星尘：自动建成站点、用星尘升级建筑与研究基地，挂机产出星尘、每天还能捡一次漂流瓶。每天一套固定跨站 5 题，达标 60 分累计连胜。' },
+  { icon: '🔮', title: '祈愿战队 × 炼金工坊', text: '36 种元素卡抽卡保底与羁绊编队，32 条真实配平反应自由合成；答对攒能量释放催化护盾、生命药剂与元素爆裂战技。' },
+  { icon: '📋', title: '每日委托 × 成长手册', text: '每天 4 条全维度委托送星尘精华，全勤再开宝箱拿祈愿券；六步成长手册带你零门槛上手，中途退出自动保留战局随时续玩。' },
   {
     icon: '📕',
     title: '错题重练',
@@ -168,6 +192,16 @@ onMounted(async () => {
     pkRank.value = Number(res.data?.my_rank || 0)
   }
   catch { /* 未登录或接口失败时保持默认 */ }
+  try {
+    const res = await gameApi.islandRunsActive()
+    resumeCount.value = (res.data?.runs || []).length
+  }
+  catch { /* 忽略 */ }
+  try {
+    const res = await gameApi.islandQuests()
+    questClaimable.value = Number(res.data?.claimable_count || 0)
+  }
+  catch { /* 忽略 */ }
 })
 </script>
 

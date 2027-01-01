@@ -11,7 +11,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get', 'game_island_cards_bootstrap', 'game_island_alchemy_bootstrap', 'game_island_boss_bootstrap', 'game_island_boss_leaderboard', 'game_island_visit'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get', 'game_island_cards_bootstrap', 'game_island_alchemy_bootstrap', 'game_island_boss_bootstrap', 'game_island_boss_leaderboard', 'game_island_visit', 'game_island_quests', 'game_island_runs_active', 'game_island_realm_bootstrap', 'game_island_realm_leaderboard'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -21,6 +21,11 @@ function gameAction($db, string $action): void {
     // 化学小岛 3.0（元素祈愿/炼金工坊/领主讨伐/好友互访/权威结算）由独立模块分发，不进入下方既有 switch
     if (function_exists('islandPlusActionHandles') && islandPlusActionHandles($action)) {
         islandPlusAction($db, $action);
+        return;
+    }
+    // 第 11 轮：元素秘境（3D 晶洞共鸣）独立模块分发
+    if (function_exists('islandRealmActionHandles') && islandRealmActionHandles($action)) {
+        islandRealmAction($db, $action);
         return;
     }
     switch ($action) {
@@ -97,6 +102,7 @@ function gameAction($db, string $action): void {
                     'record' => dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]),
                     'streak' => gameIslandDailyStreak($db, $uid),
                 ],
+                'quests' => function_exists('islandPlusQuestsPayload') ? islandPlusQuestsPayload($db, $uid) : null,
             ]);
             break;
         }
@@ -142,11 +148,16 @@ function gameAction($db, string $action): void {
                 dbQuery($db, 'UPDATE game_island_boss_daily SET attempts=attempts+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND boss_date=?', [$uid, $today]);
             }
 
+            // 同目标新开局自动作废旧的未完成战局（只有成功抽到题后才作废，避免取题失败误伤旧局），保证每个目标最多 1 局可续玩
+            dbQuery($db, "UPDATE game_island_runs SET status='abandoned', updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND status='playing' AND mode=? AND node_key=? AND level=? AND boss_id=?",
+                [$uid, $mode, $nodeKey, $level, $bossId]);
             $created = gameIslandRunCreate($db, $uid, $mode, $nodeKey, $level, $bossId, $pick);
             jsonOut(true, '', [
                 'session' => $created['token'], 'run_token' => $created['token'], 'mode' => $mode,
                 'items' => $pick['items'], 'count' => count($pick['items']), 'source' => $pick['source'],
                 'state' => $created['state'],
+                'combat' => $created['combat'] ?? null,
+                'boss_skills' => $created['boss_skills'] ?? [],
             ]);
             break;
         }
@@ -379,6 +390,7 @@ function gameAction($db, string $action): void {
             platformStatsBump('game_island_checkin');
             $dustAwarded = gameIslandBonusDust(gameIslandCheckinDust(), gameIslandDustBonusPercent($db, $uid));
             gameIslandAddDust($db, $uid, $dustAwarded);
+            if (function_exists('islandQuestRecordActivity')) islandQuestRecordActivity($db, $uid, 'checkin');
             jsonOut(true, "打卡成功，获得 {$points} 积分", [
                 'checked_today' => true,
                 'points_awarded' => $points,
@@ -408,6 +420,7 @@ function gameAction($db, string $action): void {
                 if ((int)($state['dust'] ?? 0) < $cost) jsonOut(false, '星尘不足，升级需要 ' . $cost . ' 星尘');
                 dbQuery($db, 'UPDATE game_island_state SET dust=dust-?, base_level=base_level+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND dust>=? AND base_level=?', [$cost, $uid, $cost, $level]);
                 if ($db->changes() < 1) jsonOut(false, '星尘不足或状态已变化，请刷新后重试');
+                if (function_exists('islandQuestRecordActivity')) islandQuestRecordActivity($db, $uid, 'build');
                 jsonOut(true, '研究基地升到 Lv.' . ($level + 1) . '，全岛星尘产出 +' . ($level * 10) . '%', [
                     'target' => 'base',
                     'level' => $level + 1,
@@ -429,6 +442,7 @@ function gameAction($db, string $action): void {
             dbQuery($db, 'UPDATE game_island_state SET dust=dust-?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND dust>=?', [$cost, $uid, $cost]);
             if ($db->changes() < 1) jsonOut(false, '星尘不足，请刷新后重试');
             dbQuery($db, 'UPDATE game_island_buildings SET level=level+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND node_key=?', [$uid, $target]);
+            if (function_exists('islandQuestRecordActivity')) islandQuestRecordActivity($db, $uid, 'build');
             jsonOut(true, $node['name'] . ' 升到 Lv.' . ($level + 1), [
                 'target' => $target,
                 'level' => $level + 1,
@@ -450,6 +464,7 @@ function gameAction($db, string $action): void {
             if ($pending <= 0) jsonOut(false, '这座站点的星尘还在凝聚中，稍后再来收取');
             gameIslandAddDust($db, $uid, $pending);
             dbQuery($db, 'UPDATE game_island_buildings SET last_harvest_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND node_key=?', [$uid, $nodeKey]);
+            if (function_exists('islandQuestRecordActivity')) islandQuestRecordActivity($db, $uid, 'harvest');
             jsonOut(true, '收取了 ' . $pending . ' 星尘', [
                 'node_key' => $nodeKey,
                 'gained' => $pending,
@@ -469,6 +484,7 @@ function gameAction($db, string $action): void {
             if (($row['last_gift_date'] ?? '') === $today) jsonOut(false, '今天的漂流瓶已经捡过啦，明天再来');
             $gain = random_int(6, 12);
             dbQuery($db, 'UPDATE game_island_state SET dust=dust+?, last_gift_date=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$gain, $today, $uid]);
+            if (function_exists('islandQuestRecordActivity')) islandQuestRecordActivity($db, $uid, 'gift');
             jsonOut(true, '捡到漂流瓶，获得 ' . $gain . ' 星尘！', [
                 'gained' => $gain,
                 'build' => gameIslandBuildState($db, $uid),

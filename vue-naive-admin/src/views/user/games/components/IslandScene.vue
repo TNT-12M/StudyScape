@@ -10,10 +10,12 @@
     :boss-available="bossAvailable"
     :boss-color="bossColor"
     :boss-name="bossName"
+    :squad="squad"
     @select="v => emit('select', v)"
     @gift="emit('gift')"
     @base="emit('base')"
     @boss="emit('boss')"
+    @cards="emit('cards')"
     @fallback="fallback = true"
   />
   <IslandSceneSvg
@@ -49,8 +51,9 @@ const props = defineProps({
   bossAvailable: { type: Boolean, default: false },
   bossColor: { type: String, default: '#22d3ee' },
   bossName: { type: String, default: '' },
+  squad: { type: Array, default: () => [] },
   forceSvg: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select', 'gift', 'base', 'boss'])
+const emit = defineEmits(['select', 'gift', 'base', 'boss', 'cards'])
 const fallback = ref(props.forceSvg)
 </script>

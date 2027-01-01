@@ -242,6 +242,64 @@ _runOnce($db, 54, '化学小岛 3.0：元素卡牌/炼金工坊/每日领主/好
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_visits_target ON game_island_visits(target_id, visit_date)');
 });
 
+// 注意：v55 / v56 已被 05_db_schema.php（自由组卷/疯狂刷题）占用，本轮迁移改用 v57（避开编号碰撞）
+_runOnce($db, 57, '化学小岛第 10 轮：祈愿券、每日委托进度与一次性领奖台账', function () use ($db) {
+    $cols = [];
+    $res = $db->query('PRAGMA table_info(game_island_state)');
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $cols[] = (string)$row['name'];
+    }
+    if (!in_array('pull_tickets', $cols, true)) {
+        $db->exec('ALTER TABLE game_island_state ADD COLUMN pull_tickets INTEGER NOT NULL DEFAULT 0');
+    }
+    // quest_date 为北京时间日期 Y-m-d；累计型指标（如 total_pull）用 quest_date='all' 存一行
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_quest_progress (
+        user_id INTEGER NOT NULL,
+        quest_date TEXT NOT NULL,
+        metric TEXT NOT NULL,
+        value INTEGER NOT NULL DEFAULT 0,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, quest_date, metric)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_qp_user_date ON game_island_quest_progress(user_id, quest_date)');
+    // 一次性奖励台账：主键 (user_id, claim_key) 保证任何并发/重试下同一奖励只发一次
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_claims (
+        user_id INTEGER NOT NULL,
+        claim_key TEXT NOT NULL,
+        reward TEXT NOT NULL DEFAULT '{}',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, claim_key)
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_claims_user ON game_island_claims(user_id, created_at DESC)');
+});
+
+_runOnce($db, 58, '化学小岛第 11 轮：元素秘境 3D 晶洞共鸣战局与排行榜', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_realm_runs (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        targets TEXT NOT NULL,
+        meta TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'playing',
+        result TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NOT NULL
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_realm_runs_user ON game_island_realm_runs(user_id, created_at DESC)');
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_realm_scores (
+        user_id INTEGER PRIMARY KEY,
+        best_score INTEGER NOT NULL DEFAULT 0,
+        best_combo INTEGER NOT NULL DEFAULT 0,
+        best_time_ms INTEGER NOT NULL DEFAULT 0,
+        total_solved INTEGER NOT NULL DEFAULT 0,
+        total_runs INTEGER NOT NULL DEFAULT 0,
+        cleared_runs INTEGER NOT NULL DEFAULT 0,
+        best_at DATETIME,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_realm_scores_board ON game_island_realm_scores(best_score DESC, best_time_ms ASC)');
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
