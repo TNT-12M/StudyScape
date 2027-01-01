@@ -163,7 +163,12 @@ html.dark {
   width: 48%;
   pointer-events: none;
   opacity: 0.22;
-  background: repeating-radial-gradient(ellipse at 95% 88%, transparent 0 20px, var(--ss-hero-accent) 21px, transparent 22px 32px);
+  background: repeating-radial-gradient(
+    ellipse at 95% 88%,
+    transparent 0 20px,
+    var(--ss-hero-accent) 21px,
+    transparent 22px 32px
+  );
   mask-image: linear-gradient(to right, transparent, #000 65%);
 }
 .student-banner-copy {

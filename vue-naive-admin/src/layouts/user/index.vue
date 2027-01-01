@@ -1,7 +1,12 @@
 <template>
   <div
     class="user-shell"
-    :class="{ 'is-mobile': isMobile, 'is-tablet': isTablet }"
+    :class="{
+      'is-mobile': isMobile,
+      'is-tablet': isTablet,
+      'is-immersive': isImmersiveMobile,
+      'is-book-view': route.path.startsWith('/app/books/'),
+    }"
     :style="prefs.wallpaperUrl ? { '--ss-wallpaper': `url(${prefs.wallpaperUrl})` } : undefined"
   >
     <!-- 全屏不透明全局壁纸：固定 cover 铺满视口，内容浮于其上 -->
@@ -118,7 +123,7 @@
     </section>
 
     <FirstLoginGuide />
-    <AiBall />
+    <AiBall v-show="!hideMobileAiBall" />
 
     <!-- ============ MOBILE: 汉堡抽屉（完整导航 + 用户菜单） ============ -->
     <n-drawer v-if="isMobile" v-model:show="mobileDrawerShow" :width="drawerWidth" placement="left" :mask-closable="true">
@@ -227,6 +232,17 @@ const platform = usePlatformStore()
 // 抽屉宽度跟随视口：320px 小屏不再用 340px 的通知抽屉撑出屏幕
 const drawerWidth = computed(() => Math.min(300, Math.max(240, viewportWidth.value - 40)))
 const notifyDrawerWidth = computed(() => Math.min(360, Math.max(260, viewportWidth.value - 16)))
+
+// 沉浸学习页（3D 立体书 / 化学小岛 / PK 擂台）在手机上有大量底部交互控件：
+// 隐藏悬浮 AI 球避免遮挡抢答键、站点按钮与书页控制；同时收紧外层留白把屏幕还给内容。
+const IMMERSIVE_MOBILE_PREFIXES = ['/app/books/']
+const IMMERSIVE_MOBILE_PATHS = ['/app/games/chemistry-island', '/app/games/pk']
+const isImmersiveMobile = computed(() =>
+  isMobile.value
+  && (IMMERSIVE_MOBILE_PATHS.includes(route.path)
+    || IMMERSIVE_MOBILE_PREFIXES.some(p => route.path.startsWith(p))),
+)
+const hideMobileAiBall = computed(() => isImmersiveMobile.value || (isMobile.value && route.path === '/app/games'))
 
 const notifications = ref([])
 const unreadCount = ref(0)
@@ -818,6 +834,30 @@ async function logout() {
   }
   .user-content--mobile :deep(.app-page-body) {
     margin: 8px 12px !important;
+  }
+  .user-shell.is-immersive .user-content--mobile {
+    padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .user-shell.is-immersive .user-content--mobile :deep(.app-page-body) {
+    margin: 4px !important;
+  }
+}
+
+/* 沉浸学习页手机端：把外层留白缩到最小，底部紧贴 tab bar 上沿 */
+@media (max-width: 1024px) {
+  .user-shell.is-immersive .user-content--mobile {
+    padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .user-shell.is-immersive .user-content--mobile :deep(.app-page-body) {
+    margin: 6px !important;
+  }
+  .user-shell.is-book-view.is-immersive .user-content--mobile :deep(.app-page-body) {
+    margin: 0 !important;
+  }
+}
+@media (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
+  .user-shell.is-immersive .user-content--mobile {
+    padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 </style>

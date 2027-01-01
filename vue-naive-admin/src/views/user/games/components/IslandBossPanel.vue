@@ -132,6 +132,7 @@
     <n-modal
       :show="boardShow"
       preset="card"
+      class="boss-board-modal"
       title="🏆 今日元素领主讨伐榜"
       style="width:min(580px,94vw)"
       @update:show="v => (boardShow = v)"

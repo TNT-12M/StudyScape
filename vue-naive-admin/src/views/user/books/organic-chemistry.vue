@@ -1,6 +1,6 @@
 <template>
   <AppPage full>
-    <div class="book-host" :class="{ 'is-mobile': isMobile }">
+    <div ref="hostRef" class="book-host" :class="{ 'is-mobile': isMobile, 'is-focus-mobile': focusMode }">
       <div v-if="!isMobile" class="book-toolbar">
         <div class="book-toolbar-main">
           <strong>有机化学 · 3D 立体书</strong>
@@ -20,13 +20,23 @@
           </n-button>
         </n-space>
       </div>
+      <div v-if="isMobile || focusMode" class="book-mobilebar">
+        <span class="bm-sync-dot" :class="syncDotClass" :title="syncTag.text" :aria-label="syncTag.text" role="status" />
+        <span class="bm-chapter" :title="chapterTitle">{{ chapterTitle || '有机化学 · 3D 立体书' }}</span>
+        <button v-if="!focusMode" type="button" class="bm-btn bm-icon" aria-label="刷新立体书" title="刷新" @click="reload">
+          ↻
+        </button>
+        <button type="button" class="bm-btn bm-focus" @click="toggleFocus">
+          {{ focusMode ? '退出全屏' : '全屏' }}
+        </button>
+      </div>
       <div class="book-frame-wrap">
         <iframe
           ref="frameRef"
           :src="src"
           class="book-frame"
           title="有机化学 3D 立体书"
-          allow="autoplay; fullscreen"
+          allow="autoplay; fullscreen; clipboard-write"
           @load="onFrameLoad"
         />
       </div>
@@ -35,7 +45,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { bookApi } from '@/api/books'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -45,7 +55,7 @@ import { useIsMobile } from '@/composables/useIsMobile'
 // book:progress:set / book:goto / book:ping），spread 形如 pdf-16，correct 为 3894 题 qid 字典。
 const BOOK_SOURCE = 'organic-book'
 const HOST_SOURCE = 'xuebu'
-const SPREAD_PATTERN = /^(?:pdf-\d{1,3}|[a-z0-9-]{1,32})$/i
+const SPREAD_PATTERN = /^[a-z0-9-]{1,32}$/i
 const SAVE_DEBOUNCE = 1200
 
 const route = useRoute()
@@ -55,6 +65,8 @@ const standaloneUrl = `${import.meta.env.BASE_URL}apps/organic-book/index.html`
 const src = `${standaloneUrl}?embed=1`
 
 const frameRef = ref(null)
+const hostRef = ref(null)
+const focusMode = ref(false)
 const chapterTitle = ref('')
 const hydrated = ref(false)
 const saving = ref(false)
@@ -78,6 +90,26 @@ const syncTag = computed(() => {
     return { type: 'success', text: '已读取云端进度' }
   return { type: 'default', text: '正在加载进度…' }
 })
+const syncDotClass = computed(() => ({
+  warn: syncFailed.value,
+  busy: !syncFailed.value && saving.value,
+  ok: !syncFailed.value && !saving.value && (hydrated.value || savedOnce.value),
+}))
+
+async function toggleFocus() {
+  focusMode.value = !focusMode.value
+  await nextTick()
+  // iframe 尺寸变化后主动触发一次 resize，让 3D 画布与单页镜头立即按新视口重算
+  try {
+    frameRef.value?.contentWindow?.dispatchEvent(new Event('resize'))
+  }
+  catch { /* 跨源忽略 */ }
+}
+
+function onKeydown(e) {
+  if (e.key === 'Escape' && focusMode.value)
+    toggleFocus()
+}
 
 function post(type, payload = {}) {
   frameRef.value?.contentWindow?.postMessage({ source: HOST_SOURCE, type, payload }, window.location.origin)
@@ -199,9 +231,13 @@ function openNew() {
   window.open(standaloneUrl, '_blank', 'noopener')
 }
 
-onMounted(() => window.addEventListener('message', onMessage))
+onMounted(() => {
+  window.addEventListener('message', onMessage)
+  window.addEventListener('keydown', onKeydown)
+})
 onUnmounted(() => {
   window.removeEventListener('message', onMessage)
+  window.removeEventListener('keydown', onKeydown)
   // 离开页面前把防抖中的进度立即落库
   if (saveTimer)
     flushSave()
@@ -262,5 +298,97 @@ onUnmounted(() => {
 .book-host.is-mobile .book-frame-wrap {
   border-radius: 0;
   box-shadow: none;
+}
+.book-mobilebar {
+  flex: 0 0 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: #f4eee2;
+  border-bottom: 1px solid rgba(20, 63, 57, 0.12);
+  user-select: none;
+}
+.bm-sync-dot {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c9a23f;
+}
+.bm-sync-dot.ok {
+  background: #22a06b;
+}
+.bm-sync-dot.warn {
+  background: #e0811f;
+}
+.bm-sync-dot.busy {
+  background: #2b8ad6;
+}
+.bm-chapter {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #143f39;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bm-btn {
+  flex: 0 0 auto;
+  height: 26px;
+  min-width: 30px;
+  padding: 0 9px;
+  border: 1px solid rgba(20, 63, 57, 0.18);
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #143f39;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bm-btn.bm-focus {
+  background: #0e5f57;
+  color: #fff8e8;
+  border-color: transparent;
+}
+.book-host.is-focus-mobile {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: #f4eee2;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.book-host.is-focus-mobile .book-mobilebar {
+  flex: 0 0 calc(40px + env(safe-area-inset-top, 0px));
+  height: calc(40px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .book-mobilebar {
+    flex: 0 0 28px;
+    height: 28px;
+    padding: 0 6px;
+  }
+  .book-mobilebar .bm-btn {
+    height: 22px;
+    font-size: 11px;
+    min-width: 26px;
+    padding: 0 7px;
+  }
+  .book-host.is-focus-mobile .book-mobilebar {
+    flex: 0 0 calc(30px + env(safe-area-inset-top, 0px));
+    height: calc(30px + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
 }
 </style>

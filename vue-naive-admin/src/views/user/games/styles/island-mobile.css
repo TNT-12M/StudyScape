@@ -1,0 +1,474 @@
+/* ==================== 化学小岛 · 手机端观感升级（scoped） ====================
+ * 目标：首屏看到完整 3D 海岛 + 当前站点三关直达；卡片按“先玩、再养成”重排；
+ * 仅作用于手机（.is-mobile-island），桌面布局保持原样。
+ * ========================================================================== */
+.island-root {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.mobile-level-bar {
+  display: none;
+}
+
+/* ---------- 两栏 / 多卡网格：手机 12px 紧凑节奏 ---------- */
+.is-mobile-island .island-root {
+  gap: 12px;
+}
+.is-mobile-island .island-root > * {
+  min-width: 0;
+  order: 10;
+}
+.is-mobile-island .island-root > :deep(.n-card) {
+  --n-padding-top: 12px !important;
+  --n-padding-bottom: 12px !important;
+  --n-padding-left: 12px !important;
+  --n-padding-right: 12px !important;
+  border-radius: 16px;
+}
+.is-mobile-island .island-root > :deep(.n-grid) {
+  grid-gap: 12px !important;
+  margin: 0 !important;
+}
+.is-mobile-island .island-root > :deep(.n-grid) > :deep(.n-gi) {
+  min-width: 0;
+}
+
+/* ---------- 手机卡片顺序：先玩（海岛/闯关/每日/错题/秘境）→ 再养成（图鉴/炼金/委托/建设/成就） ---------- */
+.is-mobile-island .island-card {
+  order: 1;
+}
+.is-mobile-island .island-levels-grid {
+  order: 2;
+}
+.is-mobile-island .daily-card {
+  order: 3;
+}
+.is-mobile-island .wrong-card {
+  order: 4;
+}
+.is-mobile-island .island-root > :deep(.realm-card) {
+  order: 5;
+}
+.is-mobile-island .island-cards-grid {
+  order: 6;
+}
+.is-mobile-island .island-root > :deep(.alchemy-card) {
+  order: 7;
+}
+.is-mobile-island .island-root > :deep(.quests-card) {
+  order: 8;
+}
+.is-mobile-island .island-build-grid {
+  order: 9;
+}
+.is-mobile-island .island-achievements-card {
+  order: 10;
+}
+
+/* ---------- 顶部信息：标题 + 4 个核心数值一行，操作单独一行，告别标签竖排 ---------- */
+.is-mobile-island .island-card :deep(.n-card-header) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.is-mobile-island .island-card :deep(.n-card-header__main) {
+  width: 100%;
+  min-width: 0;
+}
+.is-mobile-island .island-card :deep(.n-card-header__extra) {
+  width: 100%;
+  margin-left: 0 !important;
+  max-width: none;
+}
+.is-mobile-island .island-title {
+  display: block;
+  font-size: 18px;
+  line-height: 1.25;
+  margin-bottom: 2px;
+}
+.is-mobile-island .island-head-tags {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 5px !important;
+}
+.is-mobile-island .island-head-tags > :deep(div:first-child) {
+  flex: 1 1 100%;
+}
+.is-mobile-island .island-head-tags > :deep(div) {
+  margin: 0 !important;
+  max-width: 100%;
+}
+.is-mobile-island .island-head-tags :deep(.n-tag) {
+  --n-height: 22px;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+.is-mobile-island .island-tag-secondary {
+  display: none !important;
+}
+.is-mobile-island .island-head-actions {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px !important;
+  width: 100%;
+}
+.is-mobile-island .island-head-actions > :deep(div) {
+  margin: 0 !important;
+  min-width: 0;
+}
+.is-mobile-island .island-head-actions > :deep(div:last-child) {
+  margin-left: auto !important;
+}
+.is-mobile-island .island-head-actions :deep(.n-tag) {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.is-mobile-island .island-head-actions :deep(.n-button) {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+/* ---------- 3D 海岛容器：满宽竖屏，不再用 640px 画布横滑 ---------- */
+.is-mobile-island .island-card :deep(.n-card-content) {
+  padding: 8px 8px 10px !important;
+}
+.is-mobile-island .island-map-scroll {
+  border-radius: 14px;
+  overflow: hidden;
+}
+.is-mobile-island .island-scene-shell {
+  min-width: 0 !important;
+  width: 100%;
+}
+/* SVG 降级场景仍保留原始比例（文字不糊成一团），在卡片内横滑查看 */
+.is-mobile-island .island-scene-shell:has(.island-stage) {
+  min-width: 640px !important;
+}
+.is-mobile-island .island-map-hint {
+  display: block;
+  margin-top: 5px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--app-text-3);
+}
+
+/* ---------- 当前站点 · 三关直达（完整宽度的拇指按钮） ---------- */
+.is-mobile-island .mobile-level-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 13px;
+  background: var(--app-fill-soft, rgba(127, 127, 127, 0.06));
+}
+.is-mobile-island .mlb-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.is-mobile-island .mlb-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid;
+  font-size: 17px;
+}
+.is-mobile-island .mlb-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.is-mobile-island .mlb-text b {
+  font-size: 13.5px;
+}
+.is-mobile-island .mlb-text small {
+  font-size: 11px;
+  color: var(--app-text-3);
+}
+.is-mobile-island .mlb-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.is-mobile-island .mlb-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 46px;
+  padding: 5px 4px;
+  border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.35);
+  border-radius: 10px;
+  background: rgba(var(--primary-color, 49, 108, 114), 0.1);
+  color: var(--n-text-color);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.is-mobile-island .mlb-btn small {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+.is-mobile-island .mlb-btn.cleared {
+  border-color: rgba(245, 197, 66, 0.6);
+  background: rgba(245, 197, 66, 0.14);
+}
+.is-mobile-island .mlb-btn:disabled {
+  opacity: 0.45;
+}
+.is-mobile-island .mlb-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ---------- 图例：横向小字条，不再占两行 ---------- */
+.is-mobile-island .island-legend {
+  flex-wrap: nowrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: 11px;
+  scrollbar-width: none;
+}
+.is-mobile-island .island-legend::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- 关卡挑战 / 榜单：更紧凑、可触控 ---------- */
+.is-mobile-island .island-levels-grid :deep(.n-card-header__main),
+.is-mobile-island .island-root > :deep(.n-card) :deep(.n-card-header__main) {
+  font-size: 15px;
+}
+.is-mobile-island .level-row {
+  padding: 9px 10px;
+  gap: 6px;
+}
+.is-mobile-island .level-row :deep(.n-space) {
+  flex-wrap: nowrap;
+  gap: 6px !important;
+}
+.is-mobile-island .level-row :deep(.n-button) {
+  min-width: 64px;
+  min-height: 36px;
+  font-size: 12.5px;
+}
+.is-mobile-island .quick-row {
+  display: flex !important;
+  flex-flow: column nowrap !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100%;
+}
+.is-mobile-island .quick-row > :deep(div) {
+  margin: 0 !important;
+  max-width: 100% !important;
+}
+.is-mobile-island .daily-actions,
+.is-mobile-island .wrong-actions {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 7px !important;
+  width: 100%;
+}
+.is-mobile-island .daily-actions > :deep(div),
+.is-mobile-island .wrong-actions > :deep(div) {
+  margin: 0 !important;
+  flex: 0 0 auto;
+}
+.is-mobile-island .daily-actions > :deep(div:last-child),
+.is-mobile-island .wrong-actions > :deep(div:last-child) {
+  flex: 1 1 auto;
+}
+.is-mobile-island .daily-actions :deep(.n-button),
+.is-mobile-island .wrong-actions :deep(.n-button) {
+  width: 100%;
+  min-height: 36px;
+}
+.is-mobile-island .daily-actions > :deep(div:nth-last-child(2)) {
+  flex: 1 1 auto;
+}
+.is-mobile-island .daily-actions > :deep(div:nth-last-child(2) .n-button) {
+  width: 100%;
+}
+.is-mobile-island .island-board-card :deep(.n-card-content) {
+  max-height: 190px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.is-mobile-island .island-board-card :deep(.n-card-header__extra .n-space) {
+  gap: 6px !important;
+  flex-wrap: wrap;
+}
+.is-mobile-island .island-board-card :deep(.n-radio-group) {
+  flex-wrap: nowrap;
+}
+.is-mobile-island .island-board-card :deep(.n-button) {
+  min-height: 34px;
+}
+.is-mobile-island .island-board-card :deep(.n-list-item) {
+  padding: 6px 0;
+}
+.is-mobile-island .island-board-card .board-meta {
+  display: none;
+}
+.is-mobile-island .island-board-card :deep(.n-list-item .n-space) {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100%;
+  min-width: 0;
+}
+.is-mobile-island .island-board-card :deep(.n-list-item .n-space > div) {
+  margin: 0 !important;
+  flex: 0 0 auto;
+}
+.is-mobile-island .island-board-card :deep(.n-list-item .n-space > div:nth-child(3)) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.is-mobile-island .island-board-card .board-name {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.is-mobile-island .island-board-card :deep(.n-list-item .n-space > div:last-child) {
+  flex: 0 0 auto;
+}
+
+/* ---------- 岛屿建设：行内按钮同宽铺满，拇指好点 ---------- */
+.is-mobile-island .build-row-item {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 0;
+}
+.is-mobile-island .build-meta {
+  min-width: 0;
+  flex: 1 1 100%;
+}
+.is-mobile-island .build-row-item :deep(.n-space) {
+  display: flex !important;
+  flex: 1 1 100%;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  width: 100%;
+}
+.is-mobile-island .build-row-item :deep(.n-space > div) {
+  flex: 1 1 0;
+  margin: 0 !important;
+  min-width: 0;
+}
+.is-mobile-island .build-row-item :deep(.n-button) {
+  width: 100%;
+  min-height: 36px;
+  font-size: 12px;
+}
+
+/* ---------- 成就 / 打卡 ---------- */
+.is-mobile-island .achievement {
+  padding: 9px;
+  gap: 7px;
+}
+.is-mobile-island .achievement .ach-icon {
+  font-size: 21px;
+}
+.is-mobile-island .achievement .ach-desc {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.is-mobile-island .checkin-strip {
+  gap: 5px;
+}
+.is-mobile-island .checkin-day {
+  width: 47px;
+  padding: 5px 3px;
+}
+
+/* ---------- 子组件小屏微调 :deep ---------- */
+.is-mobile-island :deep(.squad-actions .n-space),
+.is-mobile-island :deep(.squad-side .n-space) {
+  gap: 6px !important;
+}
+.is-mobile-island :deep(.ec-grid) {
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+}
+.is-mobile-island :deep(.alchemy-head-space),
+.is-mobile-island :deep(.alchemy-card .n-card-header__main) {
+  max-width: 100%;
+}
+
+/* ---------- 手机横屏（isMobile=true 但宽度 700–1024、高度 ≤500）紧凑头 + 矮场景 ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  .is-mobile-island .island-card :deep(.n-card-header) {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .is-mobile-island .island-card :deep(.n-card-header__main),
+  .is-mobile-island .island-card :deep(.n-card-header__extra) {
+    width: auto;
+    flex: 1 1 auto;
+  }
+  .is-mobile-island .island-title {
+    display: inline;
+    font-size: 15px;
+    margin-right: 6px;
+  }
+  .is-mobile-island .island-head-tags {
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+  }
+  .is-mobile-island .island-head-tags > :deep(div:first-child) {
+    flex: 0 0 auto;
+  }
+  .is-mobile-island .island-head-actions {
+    flex-wrap: nowrap !important;
+    justify-content: flex-end;
+    width: auto;
+  }
+  .is-mobile-island .island-head-actions :deep(.n-tag),
+  .is-mobile-island .island-head-actions .island-head-streak {
+    display: none;
+  }
+  .is-mobile-island .island-scene-shell:not(:has(.island-stage)) :deep(.scene3d-host) {
+    height: clamp(126px, 32dvh, 176px) !important;
+  }
+  .is-mobile-island .island-legend {
+    display: none;
+  }
+  .is-mobile-island .island-card :deep(.n-card-content) {
+    padding: 6px !important;
+  }
+  .is-mobile-island .island-map-scroll {
+    border-radius: 12px;
+  }
+}

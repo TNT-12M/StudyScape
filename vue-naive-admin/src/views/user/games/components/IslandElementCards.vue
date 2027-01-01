@@ -267,6 +267,7 @@
     <n-modal
       :show="detailOpen"
       preset="card"
+      class="ec-detail-modal"
       :title="detail ? `${detail.symbol} · ${detail.name}（${detail.rarity}）` : '元素卡详情'"
       style="width:min(600px,94vw)"
       @update:show="v => (detailOpen = v)"

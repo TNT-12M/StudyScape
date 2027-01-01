@@ -1,6 +1,6 @@
 <template>
   <AppPage>
-    <n-space vertical size="large">
+    <n-space vertical size="large" class="games-hub">
       <n-card :bordered="false" class="hub-hero">
         <div class="hub-hero-inner">
           <div class="hub-badge">
@@ -49,7 +49,7 @@
             <p class="muted">
               176 道九大学科精选题，3D 透视擂台舞台 + 立体选手席与 3D 奖杯；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺；8 位短码挑战链接一复制就能发给好友，排除两项/冻结对手道具、双倍回合与评级让每局都有新打法。
             </p>
-            <n-space align="center" justify="space-between" wrap>
+            <n-space align="center" justify="space-between" wrap class="card-foot">
               <n-tag size="small" type="info">
                 <template v-if="pkStats.games">
                   最高 {{ pkStats.best_score }} 分 · 全站第 {{ pkRank || '-' }} 名
@@ -74,8 +74,8 @@
             <p class="muted">
               3D 化学小岛 + 元素祈愿战队 + 炼金工坊 + 每日领主讨伐；全新实时 3D 领主战场（元素精灵投射物、护盾泡、龙息/紫电/酸雨演出）与 3D 晶洞新玩法「元素秘境」：按化学式点水晶合成物质，限时 120 秒冲秘境榜拿每日奖励！
             </p>
-            <n-space align="center" justify="space-between" wrap>
-              <n-space align="center" size="small" wrap>
+            <n-space align="center" justify="space-between" wrap class="card-foot">
+              <n-space align="center" size="small" wrap class="card-foot-tags">
                 <n-tag size="small" type="success">
                   <template v-if="island">
                     已通关 {{ island.cleared }} 关 · 排名 {{ island.rank || '未上榜' }}
@@ -109,7 +109,7 @@
       </n-grid>
 
       <n-card title="玩法速览" :bordered="false">
-        <n-grid :cols="isMobile ? 1 : 3" :x-gap="12" :y-gap="12">
+        <n-grid :cols="isMobile ? 1 : 3" :x-gap="12" :y-gap="12" class="hub-highlights-grid">
           <n-gi v-for="item in highlights" :key="item.title">
             <div class="highlight">
               <span class="hl-icon">{{ item.icon }}</span>
@@ -309,5 +309,180 @@ onMounted(async () => {
   color: var(--app-text-3);
   font-size: 12.5px;
   line-height: 1.7;
+}
+
+/* ==================== 手机端：小游戏大厅观感升级 ==================== */
+@media (max-width: 767px) {
+  .games-hub {
+    row-gap: 12px !important;
+  }
+  .games-hub > :deep(div) {
+    margin-bottom: 0 !important;
+  }
+  .hub-hero {
+    --n-padding-top: 12px !important;
+    --n-padding-bottom: 12px !important;
+    --n-padding-left: 12px !important;
+    --n-padding-right: 12px !important;
+  }
+  .hub-hero-inner {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .hub-badge {
+    flex: 0 0 auto;
+    font-size: 30px;
+    line-height: 1.15;
+    margin-top: 0;
+  }
+  .hub-hero h2 {
+    margin: 0 0 3px;
+    font-size: 20px;
+    line-height: 1.3;
+  }
+  .hub-hero p {
+    font-size: 12.5px;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hub-quick {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px !important;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .hub-quick > :deep(div) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100% !important;
+  }
+  .hub-quick > :deep(div:last-child:nth-child(odd)) {
+    grid-column: 1 / -1;
+  }
+  .hub-quick :deep(.n-button) {
+    width: 100%;
+    margin: 0 !important;
+    min-height: 42px;
+    height: auto;
+    padding: 5px 7px;
+    border-radius: 11px;
+    font-size: 12px;
+  }
+  .hub-quick :deep(.n-button__content) {
+    display: block;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .game-card {
+    --n-padding-top: 10px !important;
+    --n-padding-bottom: 12px !important;
+    --n-padding-left: 12px !important;
+    --n-padding-right: 12px !important;
+  }
+  .game-cover {
+    height: 52px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 14px;
+    margin-bottom: 10px;
+    border-radius: 13px;
+  }
+  .cover-emoji {
+    font-size: 27px;
+  }
+  .cover-title {
+    font-size: 16px;
+    letter-spacing: 1.5px;
+  }
+  .game-card h3 {
+    margin: 0 0 3px;
+    font-size: 16px;
+  }
+  .game-card .muted {
+    min-height: 0;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-foot {
+    display: flex !important;
+    flex-flow: column nowrap !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .card-foot > :deep(div) {
+    margin: 0 !important;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .card-foot-tags {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: flex-start !important;
+    gap: 5px !important;
+  }
+  .card-foot-tags > :deep(div) {
+    margin: 0 !important;
+  }
+  .card-foot > :deep(div:last-child) {
+    display: block;
+    width: 100%;
+    max-width: 100% !important;
+  }
+  .card-foot :deep(.n-button) {
+    width: 100% !important;
+    height: 40px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .hub-games-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .hub-highlights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .hub-highlights-grid :deep(.n-gi) {
+    min-width: 0;
+  }
+  .highlight {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 8px 9px;
+  }
+  .hl-icon {
+    font-size: 17px;
+  }
+  .hl-main b {
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .hl-main p {
+    margin-top: 2px;
+    font-size: 11px;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 }
 </style>
