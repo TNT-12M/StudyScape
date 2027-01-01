@@ -70,6 +70,7 @@ const typeIcons = {
   upload: '📤',
   community: '💬',
   feedback_reply: '💡',
+  material_request: '📚',
   knowledge_explanation: '🧠',
   account_created: '👤',
   announcement: '📢',

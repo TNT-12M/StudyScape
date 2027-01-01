@@ -55,6 +55,31 @@
               <div class="content">
                 {{ item.content }}
               </div>
+              <div v-if="item.deliveries?.length" class="delivery-box">
+                <div class="delivery-title">
+                  管理员为你关联的资料
+                </div>
+                <div
+                  v-for="material in item.deliveries"
+                  :key="material.id"
+                  class="delivery-row"
+                >
+                  <div class="delivery-info">
+                    <span class="delivery-name">{{ material.filename }}</span>
+                    <span class="delivery-meta">
+                      {{ [material.subject, formatFileSize(material.file_size)].filter(Boolean).join(' · ') }}
+                    </span>
+                  </div>
+                  <n-button
+                    size="small"
+                    type="primary"
+                    :loading="downloadingId === material.id"
+                    @click="downloadMaterial(material)"
+                  >
+                    下载
+                  </n-button>
+                </div>
+              </div>
               <n-alert
                 v-if="item.admin_note"
                 type="info"
@@ -144,9 +169,9 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { phpMaterialRequestApi } from '@/api/php-modules'
+import { phpMaterialRequestApi, phpMaterialsApi } from '@/api/php-modules'
 import { useSessionStore } from '@/store/modules/session'
-import { materialRequestTagType as tagType } from '@/utils/format'
+import { formatFileSize, materialRequestTagType as tagType } from '@/utils/format'
 
 const session = useSessionStore()
 const message = window.$message
@@ -155,6 +180,7 @@ const loading = ref(false)
 const error = ref('')
 const showSubmit = ref(false)
 const submitting = ref(false)
+const downloadingId = ref(null)
 
 const form = reactive({
   title: '',
@@ -234,6 +260,40 @@ async function submitRequest() {
   }
 }
 
+async function downloadMaterial(material) {
+  downloadingId.value = material.id
+  window.$message?.info('正在准备下载文件，请稍候…', { duration: 3000 })
+  try {
+    const result = await phpMaterialsApi.token(material.id)
+    const token = result.data?.download_token
+    if (!token)
+      throw new Error('下载授权失败')
+    const url = phpMaterialsApi.downloadUrl(token)
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    if (isIOS) {
+      window.open(url, '_self')
+      window.$message?.info('iOS Safari 会直接预览文件，请在预览页点右上角分享 → 存储到文件 App', { duration: 6000 })
+    }
+    else {
+      let iframe = document.getElementById('material-download-frame')
+      if (!iframe) {
+        iframe = document.createElement('iframe')
+        iframe.id = 'material-download-frame'
+        iframe.style.display = 'none'
+        document.body.appendChild(iframe)
+      }
+      iframe.src = url
+      window.$message?.success('已开始下载，请在浏览器下载列表查看进度', { duration: 5000 })
+    }
+  }
+  catch (err) {
+    window.$message?.error(err.message || '下载失败')
+  }
+  finally {
+    downloadingId.value = null
+  }
+}
+
 function onPageSizeChange(size) {
   pagination.pageSize = size
   pagination.page = 1
@@ -280,6 +340,44 @@ onMounted(() => {
   white-space: pre-wrap;
   line-height: 1.7;
   color: var(--app-text-2);
+}
+.delivery-box {
+  padding: 10px 12px;
+  border: 1px solid var(--app-border-soft, rgba(24, 95, 104, 0.16));
+  border-radius: 8px;
+  background: var(--app-fill-soft, rgba(24, 95, 104, 0.05));
+}
+.delivery-title {
+  margin-bottom: 8px;
+  color: var(--app-text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.delivery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+.delivery-row + .delivery-row {
+  border-top: 1px dashed var(--app-border-soft, rgba(24, 95, 104, 0.16));
+}
+.delivery-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.delivery-name {
+  color: var(--app-text-1, var(--app-text-2));
+  font-size: 13px;
+  font-weight: 500;
+  word-break: break-word;
+}
+.delivery-meta {
+  color: var(--app-text-3);
+  font-size: 12px;
 }
 .muted {
   color: var(--app-text-3);

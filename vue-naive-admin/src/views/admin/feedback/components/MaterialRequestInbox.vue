@@ -86,13 +86,31 @@
       <n-descriptions-item v-if="selected.admin_note" label="历史备注">
         {{ selected.admin_note }}
       </n-descriptions-item>
-      <n-descriptions-item label="处理备注">
+      <n-descriptions-item label="处理说明（用户可见）">
         <n-input
           v-model:value="editForm.admin_note"
           type="textarea"
           :rows="4"
-          placeholder="处理备注，用户可见"
+          placeholder="说明处理进度、交付内容或未满足原因，用户可见"
+          maxlength="500"
+          show-count
         />
+      </n-descriptions-item>
+      <n-descriptions-item label="关联交付资料">
+        <n-select
+          v-model:value="selectedMaterialIds"
+          multiple
+          filterable
+          remote
+          clearable
+          :options="materialOptions"
+          :loading="materialLoading"
+          placeholder="搜索已通过审核的资料并关联（可多选）"
+          @search="searchMaterials"
+        />
+        <div class="hint">
+          用户可在「资料需求」页直接下载关联资料。标记已满足前，需关联至少一份资料或填写处理说明。
+        </div>
       </n-descriptions-item>
     </n-descriptions>
     <template #footer>
@@ -143,7 +161,7 @@
 <script setup>
 import { NButton, NTag } from 'naive-ui'
 import { h, onMounted, reactive, ref } from 'vue'
-import { phpMaterialRequestApi } from '@/api/php-modules'
+import { phpMaterialRequestApi, phpMaterialsApi } from '@/api/php-modules'
 import { materialRequestTagType as tagType } from '@/utils/format'
 
 const message = window.$message
@@ -152,6 +170,9 @@ const loading = ref(false)
 const saving = ref(false)
 const showDetail = ref(false)
 const selected = ref(null)
+const selectedMaterialIds = ref([])
+const materialOptions = ref([])
+const materialLoading = ref(false)
 
 const filters = reactive({ status: null, education_level: null, keyword: '' })
 const editForm = reactive({ id: null, admin_note: '' })
@@ -194,6 +215,12 @@ const columns = [
     render: row => row.subject || '-',
   },
   {
+    title: '交付资料',
+    key: 'deliveries',
+    width: 90,
+    render: row => row.deliveries?.length || 0,
+  },
+  {
     title: '用户',
     key: 'username',
     width: 120,
@@ -233,7 +260,48 @@ function statusLabel(v) {
 function openDetail(row) {
   selected.value = row
   Object.assign(editForm, { id: row.id, admin_note: row.admin_note || '' })
+  const linked = Array.isArray(row.deliveries) ? row.deliveries : []
+  const approvedLinks = linked.filter(item => item.audit_status === 'approved' || item.audit_status === undefined)
+  selectedMaterialIds.value = approvedLinks.map(item => item.id)
+  materialOptions.value = approvedLinks.map(item => ({
+    label: materialOptionLabel(item.filename, item.subject),
+    value: item.id,
+  }))
   showDetail.value = true
+  searchMaterials('')
+}
+
+function materialOptionLabel(filename, subject) {
+  return subject ? `${filename}（${subject}）` : filename
+}
+
+async function searchMaterials(query = '') {
+  materialLoading.value = true
+  try {
+    const result = await phpMaterialsApi.list({
+      keyword: String(query || '').trim(),
+      page: 1,
+      page_size: 30,
+    })
+    const materials = (result.data?.materials || [])
+      .filter(item => (item.audit_status || 'approved') === 'approved')
+      .map(item => ({
+        label: materialOptionLabel(item.filename, item.subject),
+        value: item.id,
+      }))
+    const picked = new Set(selectedMaterialIds.value)
+    const kept = materialOptions.value.filter(item => picked.has(item.value))
+    materialOptions.value = [
+      ...kept,
+      ...materials.filter(item => !kept.some(existing => existing.value === item.value)),
+    ]
+  }
+  catch (error) {
+    message.error(error.message || '资料搜索失败')
+  }
+  finally {
+    materialLoading.value = false
+  }
 }
 
 async function loadList() {
@@ -259,12 +327,18 @@ async function loadList() {
 async function quickAction(action) {
   if (!selected.value?.id)
     return
+  const note = String(editForm.admin_note || '').trim()
+  if (action === 'fulfill' && !note && !selectedMaterialIds.value.length)
+    return message.warning('标记已满足前，请关联至少一份资料或填写处理说明')
+  if (action === 'reject' && !note)
+    return message.warning('拒绝需求时请填写处理说明')
   saving.value = true
   try {
     await phpMaterialRequestApi.update({
       id: selected.value.id,
       request_action: action,
       admin_note: editForm.admin_note,
+      material_ids: selectedMaterialIds.value,
     })
     const map = {
       fulfill: '已标记为已满足',
@@ -307,6 +381,12 @@ onMounted(loadList)
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+}
+.hint {
+  margin-top: 6px;
+  color: var(--app-text-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 :deep(.req-modal .n-modal-card) {
   width: min(680px, 94vw) !important;

@@ -737,3 +737,16 @@ _runOnce($db, 45, 'issue #5：初始 root 身份收敛到 is_initial_root 字段
         $stmt->execute();
     }
 });
+
+_runOnce($db, 51, '资料需求：关联已上架资料作为交付凭证', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS material_request_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request_id INTEGER NOT NULL,
+        material_id INTEGER NOT NULL,
+        created_by INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(request_id, material_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_material_request_deliveries_request ON material_request_deliveries(request_id, id)");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_material_request_deliveries_material ON material_request_deliveries(material_id)");
+});

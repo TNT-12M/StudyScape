@@ -49,6 +49,11 @@
 ### 安全
 
 - 口令强度策略统一：新增 `passwordPolicyError()`（`core/04_config_and_auth.php`），注册 / 重置密码 / 修改密码 / 后台建号（`create_root`、`admin_create_user`）统一校验新口令——8–128 位，拒绝常见弱口令、纯重复字符与纯连续序列，不得与用户名或邮箱相同（用户名 ≥ 4 位时也不得包含用户名），少于 12 位须含字母 / 数字 / 符号中的至少两类；校验放在消耗滑动验证与邮箱验证码之前，失败不烧一次性凭证；登录不校验、旧口令照常可用；前端注册 / 找回 / 改密 / 后台建号同步预检并更新提示文案。
+- 资料需求交付闭环（迁移 v51 `material_request_deliveries`）：管理员处理需求时可关联一份或多份已通过审核的资料，用户端「资料需求」直接展示并可下载；`admin_material_request_update` 支持 `material_ids` 并校验资料存在/已审核，`admin_material_request_list` 与 `material_request_list_mine` 返回 `deliveries`；标记「已满足」须关联资料或填写处理说明，拒绝须填写原因；状态/说明/关联变化时通过站内通知（`type=material_request`）提醒需求人。详见 `docs/MATERIAL_REQUESTS.md`。
+
+### 变更
+
+- 后台「资料需求」与「反馈处理 → 资料需求」统一复用 `MaterialRequestInbox` 组件，支持远程搜索并多选关联交付资料；用户端需求卡片展示关联资料及下载按钮，通知面板补充资料需求图标。
 
 ## [0.6.0] - 2026-12-28
 
