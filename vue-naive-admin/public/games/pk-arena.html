@@ -163,6 +163,29 @@
   }
   .power:hover:not(:disabled) { background: rgba(60,156,255,.24); }
   .power:disabled { opacity: .35; cursor: not-allowed; }
+  .power { min-height: 40px; padding: 8px 14px; }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid var(--p1);
+    outline-offset: 2px;
+  }
+  .option:focus-visible { outline-color: var(--green); }
+  .pause-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    border-radius: var(--radius);
+    background: rgba(13, 20, 36, .96);
+    text-align: center;
+  }
+  .pause-overlay[hidden] { display: none; }
+  .pause-overlay h2 { margin: 0; font-size: 24px; }
+  .pause-overlay p { margin: 0; color: var(--muted); line-height: 1.7; }
   .grade { font-size: 18px; font-weight: 800; color: var(--gold); letter-spacing: 1px; }
   body.mode-sprint #player2, body.mode-sprint .buzz-row { display: none; }
 
@@ -220,7 +243,7 @@
       <div class="brand-badge">⚔️</div>
       <div>
         <h1>做题 PK 擂台赛</h1>
-        <small>学境 · 127 道内置精选题 · 双人抢答 / 人机 / 好友挑战 / 限时冲刺</small>
+        <small>学境 · 176 道内置精选题 · 双人抢答 / 人机 / 好友挑战 / 限时冲刺</small>
       </div>
     </div>
     <div class="toolbar">
@@ -263,7 +286,8 @@
         <option value="25" selected>25 秒</option>
         <option value="40">40 秒</option>
       </select>
-      <button class="btn ghost" id="soundBtn" type="button" title="音效开关">🔊 音效</button>
+      <button class="btn ghost" id="pauseBtn" type="button" disabled title="暂停并遮住题目（快捷键 Esc）" aria-label="暂停或继续游戏">⏸ 暂停</button>
+      <button class="btn ghost" id="soundBtn" type="button" title="音效开关" aria-pressed="true">🔊 音效</button>
       <button class="btn primary" id="restartBtn" type="button">重新开局</button>
     </div>
   </header>
@@ -276,7 +300,12 @@
       <div class="player-meta"><span>连胜 <b id="streak1">0</b></span><span>抢答 Q</span></div>
     </section>
 
-    <section class="stage">
+    <section class="stage" style="position:relative">
+      <div class="pause-overlay" id="pauseOverlay" hidden>
+        <h2>⏸ 游戏已暂停</h2>
+        <p id="pauseText">题目已遮住，按 Esc 或点击下方按钮继续</p>
+        <button class="btn primary" type="button" id="resumeBtn">▶ 继续</button>
+      </div>
       <div class="stage-head">
         <span class="round-pill" id="roundPill">准备开始</span>
         <div class="timer-wrap"><div class="timer-bar" id="timerBar"></div></div>
@@ -288,7 +317,7 @@
         <button class="buzzer buzz2" id="buzz2" type="button" disabled>抢答<small>键盘 P</small></button>
       </div>
       <div class="stage-foot">
-        <span id="flash" class="flash info">按「开始」进入第一题</span>
+        <span id="flash" class="flash info" role="status" aria-live="polite">按「开始」进入第一题</span>
         <div class="power-row" id="powerBar"></div>
       </div>
     </section>
@@ -300,7 +329,7 @@
       <div class="player-meta"><span>连胜 <b id="streak2">0</b></span><span>抢答 P</span></div>
     </section>
   </div>
-  <div class="hint">内置 127 道九大学科精选题；右上角可按学科/难度筛题，也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>
+  <div class="hint">内置 176 道九大学科精选题；右上角可按学科/难度筛题，也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>
 </div>
 
 <script>
@@ -316,7 +345,7 @@
  *   answer: 0,                  // 正确选项下标（0 = A）
  *   explanation: '可选解析'
  * }
- * 已内置 127 道覆盖九大学科、三级难度的精选题（含解析）；也可通过 SS_PK_QUESTIONS 注入自定义题目。
+ * 已内置 176 道覆盖九大学科、三级难度的精选题（含解析）；也可通过 SS_PK_QUESTIONS 注入自定义题目。
  * ============================================================ */
 const QUESTIONS = [
   {
@@ -2045,11 +2074,22 @@ const state = {
   power: { eliminate: [1, 1], freeze: [1, 1] },
   freezeUntil: [0, 0],
   sprint: { seconds: 60, correct: 0, total: 0, combo: 0, maxCombo: 0, best: 0, log: [] },
+  sprintPending: false,
   log: [],
   answerRequests: new Map(),
   finishRequests: new Map(),
+  powerRequests: new Map(),
+  powerPending: false,
   lastMain: null,
   lastSteal: null,
+  /* 局次令牌：每次开局/换模式 +1，用来丢弃上一局迟到的判题 / 回顾响应，避免串局 */
+  runId: 0,
+  /* 本局服务端已揭晓的答案（只在内存缓存，不写回题目对象，避免答案残留进题库/挑战） */
+  answerCache: new Map(),
+  timedOut: null,
+  timerTotalMs: 1000,
+  pausedFrom: '',
+  pausedLeftMs: 0,
 }
 
 const AI_LEVELS = {
@@ -2103,7 +2143,38 @@ function shuffle(list) {
   return arr
 }
 
-function letter(i) { return 'ABCD'[i] || '?' }
+const LETTERS = 'ABCDEFGH'
+function letter(i) { return Number.isInteger(i) && i >= 0 ? (LETTERS[i] || String(i + 1)) : '?' }
+
+/* 题目原始对象不动：题库题（带 question_id、没有 answer）的判题结果只记在本局缓存里 */
+function knownAnswer(q) {
+  if (Number.isInteger(q?.answer)) return q.answer
+  if (!Number.isInteger(q?.question_id)) return undefined
+  const hit = state.answerCache.get(q.question_id)
+  return hit ? hit.answer : undefined
+}
+
+function knownExplanation(q) {
+  if (Number.isInteger(q?.answer)) return q.explanation || ''
+  if (!Number.isInteger(q?.question_id)) return q?.explanation || ''
+  const hit = state.answerCache.get(q.question_id)
+  return hit?.explanation || q?.explanation || ''
+}
+
+function rememberAnswer(q, answer, explanation) {
+  if (!Number.isInteger(q?.question_id) || !Number.isInteger(answer)) return
+  state.answerCache.set(q.question_id, { answer, explanation: explanation || q.explanation || '' })
+}
+
+function updateBankSourceUi() {
+  const injected = Array.isArray(window.SS_PK_QUESTIONS) && window.SS_PK_QUESTIONS.length > 0
+  ;['bankSubject', 'bankDifficulty'].forEach((id) => {
+    const el = $(id)
+    if (!el) return
+    el.disabled = injected
+    el.title = injected ? '当前题源来自 StudyScape 题库，筛选已在外层生效' : '按内置示例题库筛选'
+  })
+}
 
 function setFlash(text, kind = 'info') {
   els.flash.textContent = text
@@ -2119,6 +2190,7 @@ function renderScores() {
     els.player[i].classList.toggle('on-fire', p.streak >= 3)
     els.buzz[i].disabled = state.phase !== 'buzzing' || (state.mode === 'challenge' && i === 1)
   })
+  updatePauseButton()
 }
 
 function renderTimer(ratio) {
@@ -2161,8 +2233,9 @@ function renderPowerBar() {
       && !(mode === 'ai' && state.active === 1)) {
     const owner = mode === 'sprint' ? 0 : state.active
     const elim = state.power.eliminate[owner] || 0
-    if (elim > 0 && Number.isInteger(state.question?.answer))
-      parts.push(`<button class="power" type="button" data-power="eliminate" data-owner="${owner}">🔍 排除两项 ×${elim}</button>`)
+    // 本地题有答案直接排除；题库题只有 question_id，交给父页面走服务端会话排除
+    if (elim > 0 && (Number.isInteger(knownAnswer(state.question)) || Number.isInteger(state.question?.question_id)))
+      parts.push(`<button class="power" type="button" data-power="eliminate" data-owner="${owner}"${state.powerPending ? ' disabled' : ''}>${state.powerPending ? '排除中…' : '🔍 排除两项'} ×${elim}</button>`)
   }
   els.powerBar.innerHTML = parts.join('')
 }
@@ -2185,14 +2258,49 @@ function usePower(kind, rawOwner) {
   if (owner !== (state.mode === 'sprint' ? 0 : state.active)) return
   if (state.power.eliminate[owner] <= 0) return
   const q = state.question
-  if (!Number.isInteger(q?.answer)) return
-  const wrong = q.options.map((_, i) => i).filter(i => i !== q.answer)
+  const ans = knownAnswer(q)
+  if (!Number.isInteger(ans)) {
+    // 题库题（本局还没有揭晓过答案）：请父页面按会话向服务端要两个错误选项
+    if (!Number.isInteger(q?.question_id) || state.powerPending) return
+    const run = state.runId
+    state.powerPending = true
+    setFlash('正在排除两项…', 'info')
+    renderPowerBar()
+    requestServerPower(q.question_id)
+      .then((result) => {
+        if (run !== state.runId || state.question !== q || !['answering', 'steal', 'sprint'].includes(state.phase)) return
+        const list = Array.isArray(result?.eliminated) ? result.eliminated : []
+        if (!list.length) {
+          setFlash('本题无法使用排除两项', 'bad')
+          return
+        }
+        state.power.eliminate[owner] -= 1
+        list.forEach((i) => {
+          const btn = document.querySelector(`#options .option[data-index="${i}"]`)
+          if (btn) btn.classList.add('eliminated')
+        })
+        beep(660, 0.1, 'sine', 0.04)
+        setFlash('🔍 已排除两个错误选项', 'info')
+        renderPowerBar()
+      })
+      .catch(e => { if (run === state.runId) setFlash(e.message || '道具暂时不可用', 'bad') })
+      .finally(() => {
+        if (run !== state.runId) return
+        state.powerPending = false
+        renderPowerBar()
+      })
+    return
+  }
+  const wrong = q.options.map((_, i) => i).filter(i => i !== ans)
   for (let i = wrong.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[wrong[i], wrong[j]] = [wrong[j], wrong[i]]
   }
   const targets = wrong.slice(0, Math.min(2, Math.max(0, wrong.length - 1)))
-  if (!targets.length) return
+  if (!targets.length) {
+    setFlash('本题无法使用排除两项', 'bad')
+    return
+  }
   state.power.eliminate[owner] -= 1
   targets.forEach(i => {
     const btn = document.querySelector(`#options .option[data-index="${i}"]`)
@@ -2209,20 +2317,103 @@ function stopTimer() {
   state.timerId = null
 }
 
-function startTimer(seconds, onTimeout) {
+function startTimerLoop() {
   stopTimer()
-  state.deadline = Date.now() + seconds * 1000
+  const total = Math.max(1000, state.timerTotalMs || 1000)
   const tick = () => {
     const left = Math.max(0, state.deadline - Date.now())
-    renderTimer(left / (seconds * 1000))
+    renderTimer(left / total)
     els.timerText.textContent = (left / 1000).toFixed(left < 10000 ? 1 : 0) + 's'
     if (left <= 0) {
       stopTimer()
-      onTimeout()
+      const cb = state.timedOut
+      if (cb) cb()
     }
   }
   tick()
   state.timerId = setInterval(tick, 100)
+}
+
+function startTimer(seconds, onTimeout) {
+  stopTimer()
+  state.deadline = Date.now() + seconds * 1000
+  state.timerTotalMs = Math.max(1000, seconds * 1000)
+  state.timedOut = onTimeout
+  startTimerLoop()
+}
+
+/* ---------------- 暂停：切出页面自动暂停、Esc 手动切换，暂停时遮罩盖住题目防偷看 ---------------- */
+function canPause() {
+  return ['buzzing', 'answering', 'steal', 'sprint'].includes(state.phase)
+    && !state.sprintPending && !state.powerPending
+}
+
+function updatePauseButton() {
+  const btn = $('pauseBtn')
+  if (!btn) return
+  if (state.phase === 'paused') {
+    btn.disabled = false
+    btn.textContent = '▶ 继续'
+    btn.title = '继续游戏（Esc）'
+  }
+  else {
+    btn.disabled = !canPause()
+    btn.textContent = '⏸ 暂停'
+    btn.title = canPause() ? '暂停并遮住题目（Esc）' : '当前阶段不可暂停'
+  }
+}
+
+function pauseGame(auto = false) {
+  if (!canPause()) return false
+  state.pausedFrom = state.phase
+  state.pausedLeftMs = Math.max(0, state.deadline - Date.now())
+  stopTimer()
+  clearAiTimers()
+  state.ai.active = false
+  state.phase = 'paused'
+  document.querySelectorAll('#options .option').forEach((btn) => { btn.disabled = true })
+  renderScores()
+  renderPowerBar()
+  const ov = $('pauseOverlay')
+  if (ov) ov.hidden = false
+  const txt = $('pauseText')
+  if (txt) txt.textContent = auto
+    ? `页面切出已自动暂停，题目已遮住 · 剩余 ${(state.pausedLeftMs / 1000).toFixed(1)} 秒`
+    : `题目已遮住 · 剩余 ${(state.pausedLeftMs / 1000).toFixed(1)} 秒`
+  setFlash('已暂停：按 Esc 或点「继续」恢复', 'info')
+  beep(520, 0.08, 'sine', 0.03)
+  return true
+}
+
+function resumeGame() {
+  if (state.phase !== 'paused') return false
+  const ov = $('pauseOverlay')
+  if (ov) ov.hidden = true
+  state.phase = state.pausedFrom || 'buzzing'
+  state.deadline = Date.now() + state.pausedLeftMs
+  startTimerLoop()
+  renderScores()
+  document.querySelectorAll('#options .option').forEach((btn) => {
+    btn.disabled = state.phase === 'buzzing'
+  })
+  renderPowerBar()
+  if (state.mode === 'ai') {
+    if (state.phase === 'buzzing') {
+      scheduleAiBuzz()
+    }
+    else if (state.active === 1 && (state.phase === 'answering' || state.phase === 'steal')) {
+      state.ai.active = true
+      scheduleAiAnswer()
+    }
+  }
+  setFlash(state.phase === 'buzzing' ? `继续抢答！剩余 ${(state.pausedLeftMs / 1000).toFixed(1)} 秒` : '继续！', 'info')
+  updatePauseButton()
+  return true
+}
+
+function togglePause() {
+  if (state.phase === 'paused') return resumeGame()
+  return pauseGame(false)
 }
 
 /* ---------------- 对战模式 / AI ---------------- */
@@ -2242,9 +2433,14 @@ function setAiLevel(level) {
 
 function setMode(mode) {
   const next = ['ai', 'challenge', 'sprint'].includes(mode) ? mode : 'local'
+  state.runId += 1
   clearAiTimers()
   stopTimer()
+  const ov = $('pauseOverlay')
+  if (ov) ov.hidden = true
   state.ai.active = false
+  state.powerPending = false
+  state.sprintPending = false
   state.mode = next
   state.phase = 'ready'
   state.active = -1
@@ -2261,6 +2457,7 @@ function setMode(mode) {
   else if (next === 'challenge' && state.challenge) els.name[1].value = state.players[1].name = state.challenge.name
   else els.name[1].value = state.players[1].name = '选手二'
   if (next === 'challenge' || next === 'sprint') els.name[0].value = '我'
+  else if (els.name[0].value === '我') els.name[0].value = '选手一'
   els.avatar[1].textContent = ai ? '🤖' : '🐼'
   renderScores()
   renderStartScreen()
@@ -2304,12 +2501,13 @@ function loadBank() {
   const injected = Array.isArray(window.SS_PK_QUESTIONS) ? window.SS_PK_QUESTIONS : []
   const configured = QUESTIONS.length ? QUESTIONS : DEMO_QUESTIONS
   const source = injected.length ? injected : configured
+  const valid = source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2
+    && (Number.isInteger(q.answer) || Number.isInteger(q.question_id)))
+  // 父页面注入的题源已按外层学科/学段/难度筛过，不再套用擂台内置题库的筛选下拉
+  if (injected.length) return valid
   const subject = $('bankSubject')?.value || ''
   const difficulty = Number($('bankDifficulty')?.value || 0)
-  return source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2
-    && (Number.isInteger(q.answer) || Number.isInteger(q.question_id))
-    && (!subject || q.subject === subject)
-    && (!difficulty || Number(q.difficulty) === difficulty))
+  return valid.filter(q => (!subject || q.subject === subject) && (!difficulty || Number(q.difficulty) === difficulty))
 }
 
 function startGame() {
@@ -2322,6 +2520,11 @@ function startGame() {
     setFlash('题库为空：请先在 QUESTIONS 中填写题目', 'bad')
     return
   }
+  // 新一局：作废上一局在途请求与计时，清空本局答案缓存，收起暂停遮罩
+  state.runId += 1
+  state.answerCache.clear()
+  const pauseOv = $('pauseOverlay')
+  if (pauseOv) pauseOv.hidden = true
   state.bank = bank
   if (state.mode === 'challenge') {
     state.totalRounds = Math.max(1, Math.min(Number(state.challenge.rounds) || bank.length, bank.length))
@@ -2336,7 +2539,9 @@ function startGame() {
   } else {
     state.totalRounds = Number($('rounds').value) || 10
     state.questionSeconds = Number($('seconds').value) || 25
-    state.order = shuffle(Array.from({ length: state.totalRounds }, (_, i) => bank[i % bank.length]))
+    // 先洗牌整个题池再取 N 题：否则只会反复抽到题池最前面的几道
+    const pool = shuffle(bank)
+    state.order = Array.from({ length: state.totalRounds }, (_, i) => pool[i % pool.length])
   }
   state.round = 0
   state.phase = 'ready'
@@ -2347,6 +2552,8 @@ function startGame() {
   state.log = []
   state.lastMain = null
   state.lastSteal = null
+  state.sprintPending = false
+  state.powerPending = false
   clearAiTimers()
   state.players.forEach((p, i) => {
     p.name = (els.name[i].value || `选手${i + 1}`).trim().slice(0, 12) || `选手${i + 1}`
@@ -2358,7 +2565,8 @@ function startGame() {
 }
 
 function nextRound() {
-  if (state.round >= state.totalRounds) return endGame()
+  // 冲刺模式 60 秒内把题池答空时按冲刺结算，不能落进双人对战的 endGame
+  if (state.round >= state.totalRounds) return state.mode === 'sprint' ? endSprint() : endGame()
   state.round += 1
   state.question = state.order[state.round - 1]
   state.lastMain = null
@@ -2443,8 +2651,32 @@ function buzz(player) {
 async function answer(index) {
   const phase = state.phase
   if (phase === 'sprint') {
+    if (state.sprintPending) return
     const q = state.question
-    const correct = index >= 0 && index === q.answer
+    const run = state.runId
+    let correct = index >= 0 && index === knownAnswer(q)
+    // 题库题（只有 question_id 没有 answer）：冲刺模式同样走服务端判题；本局已揭晓过的同一题直接用缓存
+    if (!Number.isInteger(q.answer) && Number.isInteger(q.question_id) && !Number.isInteger(knownAnswer(q))) {
+      state.sprintPending = true
+      document.querySelectorAll('#options .option').forEach((btn) => { btn.disabled = true })
+      try {
+        const result = await requestServerAnswer(q.question_id, index, 0)
+        if (run !== state.runId) return
+        correct = Boolean(result.correct)
+        if (Number.isInteger(result.answer))
+          rememberAnswer(q, result.answer, result.explanation)
+      }
+      catch (e) {
+        if (run !== state.runId) return
+        correct = false
+        setFlash(e.message || '判题失败，本题按答错处理', 'bad')
+      }
+      finally {
+        if (run === state.runId) state.sprintPending = false
+      }
+      // 等待判题期间冲刺可能已经结束，或用户已重新开局
+      if (run !== state.runId || state.phase !== 'sprint') return
+    }
     state.sprint.total += 1
     let bonus = 0
     if (correct) {
@@ -2460,17 +2692,19 @@ async function answer(index) {
       state.deadline = Math.max(Date.now(), state.deadline - 3000)
       beep(180, 0.14, 'sawtooth', 0.04)
     }
-    state.sprint.log.push({ round: state.round, content: q.content, options: q.options.slice(), answer: q.answer, picked: index, correct })
+    const answerShown = knownAnswer(q)
+    const explanationShown = knownExplanation(q)
+    state.sprint.log.push({ round: state.round, questionId: q.question_id, content: q.content, options: q.options.slice(), answer: answerShown, picked: index, correct, explanation: explanationShown })
     document.querySelectorAll('#options .option').forEach((btn) => {
       btn.disabled = true
       const i = Number(btn.dataset.index)
-      if (i === q.answer) btn.classList.add('correct')
+      if (i === answerShown) btn.classList.add('correct')
       if (i === index && !correct) btn.classList.add('wrong')
     })
     els.powerBar.innerHTML = ''
     const msg = correct
       ? `答对 +${10 + bonus}${bonus ? `（连击 x${state.sprint.combo}）` : ''}`
-      : (q.explanation ? `答错 −3 秒 · 解析：${q.explanation}` : '答错 −3 秒')
+      : (explanationShown ? `答错 −3 秒 · 解析：${explanationShown}` : '答错 −3 秒')
     setFlash(msg, correct ? 'good' : 'bad')
     renderScores()
     const left = Math.max(0, state.deadline - Date.now())
@@ -2482,21 +2716,30 @@ async function answer(index) {
   }
   if (phase !== 'answering' && phase !== 'steal') return
   if (state.mode === 'ai' && state.active === 1 && !state.ai.active) return
+  const run = state.runId
   clearAiTimers()
   stopTimer()
   state.phase = 'judging'
+  updatePauseButton()
   const q = state.question
   const player = state.active
   const isSteal = phase === 'steal'
-  let correct = index >= 0 && index === q.answer
-  if (!Number.isInteger(q.answer) && Number.isInteger(q.question_id)) {
+  let correct = index >= 0 && index === knownAnswer(q)
+  if (!Number.isInteger(q.answer) && Number.isInteger(q.question_id) && !Number.isInteger(knownAnswer(q))) {
     setFlash('正在判题…', 'info')
     try {
       const result = await requestServerAnswer(q.question_id, index, isSteal ? 1 : 0)
+      // 等待判题期间已重新开局 / 切换模式：丢弃上一局的迟到结果
+      if (run !== state.runId) return
       correct = Boolean(result.correct)
+      // 答对或进入补答后服务端会回传答案与解析：只记在本局缓存，不写回题目对象（题库对象来自父页面共享引用）
+      if (Number.isInteger(result.answer))
+        rememberAnswer(q, result.answer, result.explanation)
     }
     catch (e) {
+      if (run !== state.runId) return
       state.phase = phase
+      updatePauseButton()
       setFlash(e.message || '判题失败，请重试', 'bad')
       document.querySelectorAll('#options .option').forEach(btn => { btn.disabled = false })
       return
@@ -2532,6 +2775,12 @@ async function answer(index) {
     if (index >= 0) state.players[player].score = Math.max(0, state.players[player].score - 5)
     state.players[player].streak = 0
     state.lastMain = { player, picked: index, gained: 0 }
+    // 好友挑战是单人打影子分，没有对手可补答，答错直接揭晓
+    if (state.mode === 'challenge') {
+      renderScores()
+      await revealAnswer()
+      return
+    }
     state.active = 1 - player
     state.phase = 'steal'
     state.ai.active = state.mode === 'ai' && state.active === 1
@@ -2561,6 +2810,16 @@ function requestServerAnswer(questionId, answerIndex, attempt) {
   })
 }
 
+function requestServerPower(questionId) {
+  if (window.parent === window) return Promise.reject(new Error('题库判题需要在 StudyScape 页面内运行'))
+  const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { state.powerRequests.delete(requestId); reject(new Error('道具请求超时，请重试')) }, 10000)
+    state.powerRequests.set(requestId, { resolve, reject, timer })
+    window.parent.postMessage({ type: 'ss-pk-power', requestId, questionId, power: 'eliminate' }, '*')
+  })
+}
+
 function requestServerReview() {
   if (window.parent === window) return Promise.reject(new Error('题库回顾需要在 StudyScape 页面内运行'))
   const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -2579,12 +2838,13 @@ async function revealAnswer() {
   const q = state.question
   const main = state.lastMain
   const steal = state.lastSteal
-  let answerKnown = Number.isInteger(q.answer)
-  if (main && !steal && main.gained > 0) answerKnown = true
+  const ans = knownAnswer(q)
+  const exp = knownExplanation(q)
+  const answerKnown = Number.isInteger(ans)
   document.querySelectorAll('#options .option').forEach((btn) => {
     btn.disabled = true
     const i = Number(btn.dataset.index)
-    if (answerKnown && i === q.answer) btn.classList.add('correct')
+    if (answerKnown && i === ans) btn.classList.add('correct')
     if ((main && i === main.picked && main.gained === 0) || (steal && i === steal.picked)) btn.classList.add('picked')
   })
   renderTimer(0)
@@ -2599,21 +2859,44 @@ async function revealAnswer() {
     text = `${state.players[steal.player].name} 补答成功，+5 分！`
     kind = 'good'
   }
+  else if (answerKnown) text = `正确答案：${letter(ans)}. ${q.options[ans]}`
   else text = '本题作答结束，正确答案将在赛后回顾中公布。'
   setFlash(text, kind)
-  state.log.push({ round: state.round, questionId: q.question_id, content: q.content, options: q.options.slice(), answer: q.answer, mainName: main ? state.players[main.player].name : '', mainPicked: main ? main.picked : -1, stealName: steal ? state.players[steal.player].name : '', stealPicked: steal ? steal.picked : -1 })
+  state.log.push({ round: state.round, questionId: q.question_id, content: q.content, options: q.options.slice(), answer: ans, explanation: exp, mainName: main ? state.players[main.player].name : '', mainPicked: main ? main.picked : -1, stealName: steal ? state.players[steal.player].name : '', stealPicked: steal ? steal.picked : -1 })
   els.buzz.forEach(b => { b.disabled = true })
+  updatePauseButton()
+  // 揭晓倒计时内若用户重新开局/换模式，旧定时器不能再推进新局
+  const run = state.runId
   setTimeout(() => {
+    if (run !== state.runId || state.phase !== 'reveal') return
     if (state.round >= state.totalRounds) endGame()
     else nextRound()
   }, 2200)
 }
 
-function endSprint() {
+async function endSprint() {
   if (state.phase !== 'sprint') return
+  const run = state.runId
   stopTimer()
   state.phase = 'over'
   els.powerBar.innerHTML = ''
+  updatePauseButton()
+  // 题库题：赛后统一向服务端取一次回顾（并让服务端清理本局会话）；答错未揭晓的题由此补全答案
+  if (state.sprint.log.some(row => Number.isInteger(row.questionId))) {
+    setFlash('正在整理错题回顾…', 'info')
+    try {
+      const review = await requestServerReview()
+      // 等待回顾期间已重新开局或切换模式：丢弃上一局的迟到结算
+      if (run !== state.runId) return
+      state.sprint.log.forEach((row) => {
+        const item = review[String(row.questionId)]
+        if (!item) return
+        if (Number.isInteger(item.answer)) row.answer = item.answer
+        row.explanation = item.explanation || row.explanation || ''
+      })
+    }
+    catch { /* 回顾加载失败不影响结算展示 */ }
+  }
   const score = state.players[0].score
   const best = saveBest('sprint', score)
   const grade = gradeFor(score, Math.max(1, state.sprint.total))
@@ -2646,22 +2929,30 @@ function endSprint() {
 }
 
 async function endGame() {
+  const run = state.runId
   state.phase = 'over'
   els.powerBar.innerHTML = ''
   stopTimer()
   clearAiTimers()
+  updatePauseButton()
   if (state.log.some(row => Number.isInteger(row.questionId))) {
     try {
       const review = await requestServerReview()
+      // 等待回顾期间已重新开局或切换模式：丢弃上一局的迟到结算，避免串局
+      if (run !== state.runId) return
       state.log.forEach((row) => {
         const item = review[String(row.questionId)]
         if (!item) return
-        row.answer = Number(item.answer)
+        if (Number.isInteger(item.answer)) row.answer = item.answer
         row.explanation = item.explanation || ''
       })
     }
-    catch (e) { setFlash(e.message || '赛后回顾加载失败', 'bad') }
+    catch (e) {
+      if (run !== state.runId) return
+      setFlash(e.message || '赛后回顾加载失败', 'bad')
+    }
   }
+  if (run !== state.runId) return
   renderScores()
   if (state.mode === 'challenge') {
     const mine = state.players[0].score
@@ -2702,7 +2993,7 @@ async function endGame() {
       <p style="color:var(--muted)">本模式历史最高 ${best} 分</p>
       <div class="final-scores">
         <div class="final-score" style="border-color:var(--p1)"><b>${a.score}</b><span>${escapeHtml(a.name)} · 🦊</span></div>
-        <div class="final-score" style="border-color:var(--p2)"><b>${b.score}</b><span>${escapeHtml(b.name)} · 🐼</span></div>
+        <div class="final-score" style="border-color:var(--p2)"><b>${b.score}</b><span>${escapeHtml(b.name)} · ${state.mode === 'ai' ? '🤖' : '🐼'}</span></div>
       </div>
       ${reviewHtml}
       <button class="btn primary" type="button" data-action="start">再来一局</button>
@@ -2718,7 +3009,8 @@ function reviewRow(row) {
   const main = row.mainName ? `${escapeHtml(row.mainName)}：${opt(row.mainPicked)}` : '无人抢答'
   const steal = row.stealName ? ` · 补答 ${escapeHtml(row.stealName)}：${opt(row.stealPicked)}` : ''
   const explanation = row.explanation ? `<div class="review-meta">解析：${escapeHtml(row.explanation)}</div>` : ''
-  return `<div class="review-row"><div class="review-q">第 ${row.round} 题 · ${escapeHtml(row.content)}</div><div class="review-meta">正确答案：${opt(row.answer)}</div><div class="review-meta">${main}${steal}</div>${explanation}</div>`
+  const ans = Number.isInteger(row.answer) ? row.answer : (Number.isInteger(row.questionId) ? state.answerCache.get(row.questionId)?.answer : undefined)
+  return `<div class="review-row"><div class="review-q">第 ${row.round} 题 · ${escapeHtml(row.content)}</div><div class="review-meta">正确答案：${opt(ans)}</div><div class="review-meta">${main}${steal}</div>${explanation}</div>`
 }
 
 function notifyParent(extra = {}) {
@@ -2734,6 +3026,8 @@ function notifyParent(extra = {}) {
       seconds: state.questionSeconds,
       result: extra.result || 'done',
       grade: extra.grade || '',
+      // 本局用了题库题（只有 question_id）：父页面据此刷新判题会话，保证「再来一局」可用
+      usesServer: state.order.some(q => Number.isInteger(q.question_id)),
     }, '*')
   } catch {}
 }
@@ -2763,19 +3057,37 @@ els.powerBar.addEventListener('click', (event) => {
 })
 els.buzz[0].addEventListener('click', () => buzz(0))
 els.buzz[1].addEventListener('click', () => buzz(1))
-document.addEventListener('keydown', (e) => {  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+document.addEventListener('keydown', (e) => {
+  // Esc 暂停/继续：暂停时由遮罩盖住题目，任何焦点下都能触发
+  if (e.key === 'Escape') {
+    if (state.phase === 'paused' || canPause()) {
+      e.preventDefault()
+      togglePause()
+    }
+    return
+  }
+  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
   const key = e.key.toLowerCase()
-  if (key === 'q') { e.preventDefault(); buzz(0) }
-  if (key === 'p') { e.preventDefault(); buzz(1) }
+  if (key === 'q') { e.preventDefault(); buzz(0); return }
+  if (key === 'p') { e.preventDefault(); buzz(1); return }
   const canPick = ['answering', 'steal', 'sprint'].includes(state.phase) && !(state.mode === 'ai' && state.active === 1)
-  if (canPick && /^[1-4]$/.test(key)) {
+  if (!canPick) return
+  // 选项可能有 2–8 个（题库最多 6 个）：数字键 1–8 / 字母键 A–H 按本题实际选项数生效
+  const optionCount = Math.min(8, state.question?.options?.length || 0)
+  if (/^[1-8]$/.test(key) && Number(key) <= optionCount) {
     e.preventDefault()
     answer(Number(key) - 1)
   }
-  if (canPick && /^[a-d]$/.test(key)) {
+  else if (/^[a-h]$/.test(key) && key.charCodeAt(0) - 97 < optionCount) {
     e.preventDefault()
     answer(key.charCodeAt(0) - 97)
   }
+})
+$('pauseBtn').addEventListener('click', () => togglePause())
+$('resumeBtn').addEventListener('click', () => resumeGame())
+document.addEventListener('visibilitychange', () => {
+  // 切到别的标签页/最小化时自动暂停，回来不会被倒计时偷袭（自动暂停在遮罩上给出提示）
+  if (document.hidden && canPause()) pauseGame(true)
 })
 els.mode.addEventListener('change', () => setMode(els.mode.value))
 els.aiLevel.addEventListener('change', () => setAiLevel(els.aiLevel.value))
@@ -2785,6 +3097,7 @@ $('restartBtn').addEventListener('click', startGame)
 $('soundBtn').addEventListener('click', () => {
   state.sound = !state.sound
   $('soundBtn').textContent = state.sound ? '🔊 音效' : '🔇 静音'
+  $('soundBtn').setAttribute('aria-pressed', String(state.sound))
 })
 $('rounds').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
 $('seconds').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
@@ -2811,21 +3124,31 @@ function setChallenge(data) {
 }
 
 function buildChallenge(name, score) {
-  const bank = state.bank.length ? state.bank.slice() : loadBank()
+  // 用当前题源而不是上一局的 state.bank：后者在题库模式下可能带着已失效的判题会话题号
+  const bank = state.mode === 'challenge' && state.challenge ? state.challenge.questions.slice() : loadBank()
   return {
     v: 1,
     name: String(name || '好友').slice(0, 20),
     score: Number(score) || 0,
     rounds: state.mode === 'challenge' && state.challenge ? state.totalRounds : (Number($('rounds').value) || 10),
     seconds: state.mode === 'challenge' && state.challenge ? state.questionSeconds : (Number($('seconds').value) || 25),
-    questions: bank.filter(q => Number.isInteger(q.answer)),
+    // 只导出原生自带答案的题目（内置题库）；题库题（带 question_id）没有答案，由父页面走服务端会话生成挑战
+    questions: bank.filter(q => Number.isInteger(q.answer) && !Number.isInteger(q.question_id)),
   }
 }
 
 window.SS_PK = {
-  setQuestions(list) {
-    window.SS_PK_QUESTIONS = Array.isArray(list) ? list : []
-    if (state.phase !== 'ready') startGame()
+  setQuestions(list, options = {}) {
+    // 深拷贝题目与选项：父页面对象/题库对象不被擂台内部改动，答案缓存也只在局内 State 里
+    window.SS_PK_QUESTIONS = Array.isArray(list)
+      ? list.filter(q => q && typeof q === 'object').map(q => ({
+          ...q,
+          options: Array.isArray(q.options) ? q.options.slice() : [],
+        }))
+      : []
+    updateBankSourceUi()
+    // options.start === false：只替换下一局的题源（如对局结束后刷新判题会话），不打断当前结算页
+    if (options.start !== false && state.phase !== 'ready') startGame()
   },
   setMode,
   setAiLevel,
@@ -2858,10 +3181,24 @@ window.SS_PK = {
     state.finishRequests.delete(requestId)
     request.reject(new Error(message || '获取回顾失败'))
   },
+  resolvePower(requestId, result) {
+    const request = state.powerRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.powerRequests.delete(requestId)
+    request.resolve(result)
+  },
+  rejectPower(requestId, message) {
+    const request = state.powerRequests.get(requestId)
+    if (!request) return
+    clearTimeout(request.timer)
+    state.powerRequests.delete(requestId)
+    request.reject(new Error(message || '道具暂时不可用'))
+  },
   getQuestions: () => state.bank.slice(),
   buildChallenge,
   start: startGame,
-  getState: () => ({ phase: state.phase, round: state.round, mode: state.mode, active: state.active, scores: state.players.map(p => p.score) }),
+  getState: () => ({ phase: state.phase, round: state.round, mode: state.mode, active: state.active, pausedFrom: state.pausedFrom, scores: state.players.map(p => p.score) }),
 }
 
 /* ---------------- 初始界面 ---------------- */
@@ -2881,7 +3218,7 @@ function renderStartScreen() {
             : '好友挑战需要从分享链接进入；也可以先在 StudyScape 页面复制一条挑战链接。')
         : '同一个屏幕，两位选手抢答：选手一按 Q，选手二按 P；每 5 回合触发双倍得分。'
   const rules = isSprint
-    ? `<div class="rule"><b>计时</b>总时长 60 秒，按键 1–4 / A–D 或点选项</div>
+    ? `<div class="rule"><b>计时</b>总时长 60 秒，按键 1–8 / A–H 或点选项</div>
        <div class="rule"><b>计分</b>答对 +10，连击最高再 +10</div>
        <div class="rule"><b>惩罚</b>答错 −3 秒，道具 🔍 排除两项 ×2</div>`
     : isChallenge
@@ -2903,6 +3240,7 @@ function renderStartScreen() {
     </div>`
   setFlash('按「开始」进入第一题', 'info')
 }
+updateBankSourceUi()
 renderScores()
 renderStartScreen()
 </script>

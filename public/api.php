@@ -42,6 +42,7 @@ require_once __DIR__ . '/php/core/19_games.php';            // 站内小游戏�
 require_once __DIR__ . '/php/core/22_books.php';            // 学科工具书：立体书云端进度表与清洗
 require_once __DIR__ . '/php/core/20_ai.php';               // AI 答疑：迁移/配置/Responses API 流式客户端
 require_once __DIR__ . '/php/core/21_router_helpers.php';  // 路由辅助：存储桥/解压/验证码/目录检查
+require_once __DIR__ . '/php/core/22_island_plus_catalog.php'; // 化学小岛 3.0：元素/羁绊/领主/炼金配方纯数据目录
 
 // ===== 业务模块 =====
 require_once __DIR__ . '/php/modules/21_import_helpers.php'; // importExtractQuestions, pcvl*, examB*
@@ -52,6 +53,7 @@ require_once __DIR__ . '/php/modules/26_platform_admin_actions.php'; // 平台�
 require_once __DIR__ . '/php/modules/27_course_actions.php';         // 课程系统 · 用户端 + 管理端
 require_once __DIR__ . '/php/modules/28_community_actions.php';      // 问答社区 · 用户端 + 管理端
 require_once __DIR__ . '/php/modules/29_game_actions.php';           // 站内小游戏 · 化学星球
+require_once __DIR__ . '/php/modules/40_island_plus_actions.php';      // 化学小岛 3.0：权威战局/祈愿/炼金/领主/互访
 require_once __DIR__ . '/php/modules/30_auth_actions.php';          // 认证与公开会话接口
 require_once __DIR__ . '/php/modules/31_member_actions.php';         // 会员激活码与签到接口
 require_once __DIR__ . '/php/modules/32_user_actions.php';           // 用户资料/反馈/通知/设置接口

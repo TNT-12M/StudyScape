@@ -26,6 +26,9 @@
           <n-radio-button value="challenge">
             好友挑战
           </n-radio-button>
+          <n-radio-button value="sprint">
+            限时冲刺
+          </n-radio-button>
         </n-radio-group>
         <n-select v-if="mode === 'ai'" v-model:value="aiLevel" :options="aiLevelOptions" style="width:130px" @update:value="applyAiLevel" />
         <n-button size="small" :disabled="!iframeReady" @click="copyChallenge">
@@ -43,13 +46,24 @@
         <n-tag v-if="challengeResult" size="small" type="success">
           {{ challengeResult }}
         </n-tag>
+        <n-tag v-if="challengeExpiresAt" size="small" type="info">
+          ⏳ 截止 {{ challengeExpiresAt }}
+        </n-tag>
       </n-space>
 
+      <div v-if="shareLink" class="share-box">
+        <span class="share-label">短链已复制 · {{ shareLink.length }} 字符（只带 8 位挑战码，不含题目与答案）：</span>
+        <code class="share-link">{{ shareLink }}</code>
+        <n-button size="tiny" tertiary @click="copyShareLink">
+          再复制
+        </n-button>
+      </div>
+
       <n-space wrap align="center" class="pk-filter-bar" style="margin-bottom:12px">
-        <n-select v-model:value="filters.education_level" :options="levelOptions" style="width:120px" @update:value="loadSubjects" />
-        <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" clearable style="width:140px" />
-        <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" clearable style="width:130px" />
-        <n-input-number v-model:value="filters.count" :min="1" :max="30" style="width:150px" />
+        <n-select v-model:value="filters.education_level" :options="levelOptions" aria-label="学段" style="width:120px" @update:value="loadSubjects" />
+        <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" aria-label="科目" clearable style="width:140px" />
+        <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" aria-label="难度" clearable style="width:130px" />
+        <n-input-number v-model:value="filters.count" :min="1" :max="30" aria-label="取题数量" placeholder="题数" style="width:150px" />
         <n-button type="primary" :loading="loadingBank" :disabled="!iframeReady" @click="loadFromBank">
           从题库取题
         </n-button>
@@ -63,8 +77,9 @@
 
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
       <div class="muted">
-        内置 127 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
-        点「复制挑战链接」会生成一条短链接（24 小时内有效），好友打开后与你同题 PK；也支持 <code>window.SS_PK.setQuestions([...])</code> 注入自定义题目。
+        内置 176 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
+        快捷键：Q/P 抢答、数字 1–8 或字母 A–H 选项、Esc 暂停（暂停会遮住题目，切出页面也会自动暂停）。
+        点「复制挑战链接」会生成一条 8 位短码短链（24 小时内有效，链接只带挑战码、不含题目与答案），好友打开后与你同题 PK；旧版长链接仍可正常打开。
       </div>
     </n-card>
 
@@ -152,6 +167,27 @@
         </n-card>
       </n-gi>
     </n-grid>
+
+    <n-card title="擂台成就" :bordered="false" style="margin-top:16px">
+      <template #header-extra>
+        <n-tag size="small" type="success">
+          已获得 {{ achievements.earned }} / {{ achievements.total }}
+        </n-tag>
+      </template>
+      <n-grid :cols="isMobile ? 2 : 3" :x-gap="12" :y-gap="12">
+        <n-gi v-for="item in achievements.items" :key="item.key">
+          <div class="achievement" :class="{ done: item.done }">
+            <span class="ach-icon">{{ item.icon }}</span>
+            <div class="ach-main">
+              <b>{{ item.name }}</b>
+              <div class="ach-desc">
+                {{ item.desc }}
+              </div>
+            </div>
+          </div>
+        </n-gi>
+      </n-grid>
+    </n-card>
   </AppPage>
 </template>
 
@@ -175,6 +211,8 @@ const iframeReady = ref(false)
 const loadingBank = ref(false)
 const bankInfo = ref('')
 const bankSession = ref('')
+let bankLoadSeq = 0
+let subjectLoadSeq = 0
 const subjects = ref([])
 const filters = reactive({ education_level: 'junior', subject: null, difficulty: null, count: 10 })
 
@@ -189,8 +227,11 @@ const pkBoard = ref([])
 const pkRange = ref('all')
 const challengeToken = ref('')
 const challengeResult = ref('')
+const challengeExpiresAt = ref('')
+const shareLink = ref('')
 const challengeStats = reactive({ attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
 const stats = reactive({ games: 0, wins: 0, draws: 0, losses: 0, best_score: 0, avg_score: 0, sprint_best: 0, recent: [] })
+const achievements = reactive({ items: [], earned: 0, total: 0 })
 
 const modeNames = { local: '双人同屏', ai: '人机对战', challenge: '好友挑战', sprint: '限时冲刺' }
 const resultNames = { win: '胜', lose: '负', draw: '平', done: '完成' }
@@ -201,7 +242,7 @@ const levelOptions = [{ label: '初中', value: 'junior' }, { label: '高中', v
 const difficultyOptions = [{ label: '基础', value: 1 }, { label: '中等', value: 2 }, { label: '困难', value: 3 }]
 const aiLevelOptions = [{ label: 'AI 简单', value: 'easy' }, { label: 'AI 普通', value: 'normal' }, { label: 'AI 困难', value: 'hard' }]
 const subjectOptions = computed(() => subjects.value.map(s => ({ label: s, value: s })))
-const modeLabel = computed(() => ({ local: '双人同屏', ai: '人机对战', challenge: '好友挑战' })[mode.value] || '双人同屏')
+const modeLabel = computed(() => ({ local: '双人同屏', ai: '人机对战', challenge: '好友挑战', sprint: '限时冲刺' })[mode.value] || '双人同屏')
 
 function iframeApi() {
   return iframeRef.value?.contentWindow?.SS_PK
@@ -223,32 +264,49 @@ function applyAiLevel(value) {
 
 async function loadSubjects() {
   filters.subject = null
+  const seq = ++subjectLoadSeq
   try {
     const res = await phpQuestionsApi.subjects({ education_level: filters.education_level })
+    if (seq !== subjectLoadSeq)
+      return
     subjects.value = res.data?.subjects || []
   }
-  catch { subjects.value = [] }
+  catch {
+    if (seq === subjectLoadSeq)
+      subjects.value = []
+  }
 }
 
 async function loadFromBank() {
+  const seq = ++bankLoadSeq
   loadingBank.value = true
   try {
     const res = await gameApi.pkQuestions({ ...filters })
+    if (seq !== bankLoadSeq)
+      return
     const items = res.data?.items || []
-    bankSession.value = res.data?.session || ''
     if (!items.length) {
       window.$message.warning('没有取到可用题目，换个科目或难度试试')
       return
     }
+    bankSession.value = res.data?.session || ''
     iframeApi()?.setQuestions(items)
     bankInfo.value = `已载入 ${items.length} 道题库单选题`
     window.$message.success(bankInfo.value)
   }
-  catch (e) { window.$message.error(e.message || '取题失败') }
-  finally { loadingBank.value = false }
+  catch (e) {
+    if (seq === bankLoadSeq)
+      window.$message.error(e.message || '取题失败')
+  }
+  finally {
+    if (seq === bankLoadSeq)
+      loadingBank.value = false
+  }
 }
 
 function useDemo() {
+  bankLoadSeq += 1
+  loadingBank.value = false
   bankSession.value = ''
   iframeApi()?.setQuestions([])
   bankInfo.value = '使用内置示例题'
@@ -269,9 +327,14 @@ async function copyChallenge() {
   const name = session.user?.nickname || session.user?.username || '好友'
   const score = lastEnd.value ? Number(lastEnd.value.scores?.[0] || 0) : 0
   const payload = api.buildChallenge(name, score)
-  if (!payload?.questions?.length) {
-    window.$message.warning('当前没有可用题目，请先取题或使用示例题')
-    return
+  const questionCount = payload?.questions?.length || 0
+  if (!questionCount) {
+    // 题库题：前端没有答案，把当前判题会话交给服务端生成挑战快照（答案不经过浏览器）
+    if (!bankSession.value) {
+      window.$message.warning('当前没有可用题目，请先取题或使用示例题')
+      return
+    }
+    payload.session = bankSession.value
   }
   // 挑战内容存服务端，链接只带 24 位短 token；生产环境为 Hash 路由，需用 vue-router 生成完整 href
   let resolved
@@ -292,8 +355,17 @@ async function copyChallenge() {
     window.$message.error('复制失败，请手动复制地址栏内容')
     return
   }
-  challengeInfo.value = `已复制 · ${payload.questions.length} 题 · 挑战分 ${score}`
-  window.$message.success('挑战链接已复制，发给好友即可同题 PK')
+  shareLink.value = link
+  challengeInfo.value = questionCount ? `已复制 · ${questionCount} 题 · 挑战分 ${score}` : `已复制 · 题库同题 · 挑战分 ${score}`
+  window.$message.success(`短链已复制（${link.length} 字符），发给好友即可同题 PK`)
+}
+
+async function copyShareLink() {
+  if (!shareLink.value)
+    return
+  const ok = await copyText(shareLink.value)
+  if (ok)
+    window.$message.success('短链已复制')
 }
 
 async function loadStats() {
@@ -301,6 +373,7 @@ async function loadStats() {
   try {
     const res = await gameApi.pkStats({ range: pkRange.value })
     Object.assign(stats, res.data?.stats || {})
+    Object.assign(achievements, res.data?.achievements || { items: [], earned: 0, total: 0 })
     pkBoard.value = res.data?.leaderboard || []
     pkRank.value = Number(res.data?.my_rank || 0)
   }
@@ -335,6 +408,8 @@ async function submitPkResult(data) {
       grade: data.grade || '',
     })
     Object.assign(stats, res.data?.stats || {})
+    if (res.data?.achievements)
+      Object.assign(achievements, res.data.achievements)
     pkBoard.value = res.data?.leaderboard || pkBoard.value
     pkRank.value = Number(res.data?.my_rank || 0)
   }
@@ -344,12 +419,16 @@ async function submitPkResult(data) {
 }
 
 async function onMessage(event) {
+  // 只接受当前擂台 iframe 发来的消息：避免其他窗口/iframe 冒充答题请求触发判题接口
+  if (event.source && event.source !== iframeRef.value?.contentWindow)
+    return
   const data = event.data
   if (!data)
     return
   if (data.type === 'ss-pk-answer') {
+    const sessionAtRequest = bankSession.value
     try {
-      const res = await gameApi.pkAnswer({ session: bankSession.value, question_id: data.questionId, answer: data.answer, attempt: data.attempt })
+      const res = await gameApi.pkAnswer({ session: sessionAtRequest, question_id: data.questionId, answer: data.answer, attempt: data.attempt })
       iframeApi()?.resolveAnswer(data.requestId, res.data)
     }
     catch (e) {
@@ -357,11 +436,25 @@ async function onMessage(event) {
     }
     return
   }
-  if (data.type === 'ss-pk-finish') {
+  if (data.type === 'ss-pk-power') {
+    const sessionAtRequest = bankSession.value
     try {
-      const res = await gameApi.pkFinish({ session: bankSession.value })
+      const res = await gameApi.pkPower({ session: sessionAtRequest, question_id: data.questionId, power: data.power || 'eliminate' })
+      iframeApi()?.resolvePower(data.requestId, res.data || {})
+    }
+    catch (e) {
+      iframeApi()?.rejectPower(data.requestId, e.message || '道具暂时不可用')
+    }
+    return
+  }
+  if (data.type === 'ss-pk-finish') {
+    const sessionAtRequest = bankSession.value
+    try {
+      const res = await gameApi.pkFinish({ session: sessionAtRequest })
       iframeApi()?.resolveFinish(data.requestId, res.data?.review || {})
-      bankSession.value = ''
+      // 只清理本次请求使用的会话：若期间用户已另取新题（新会话），不要误清
+      if (bankSession.value === sessionAtRequest)
+        bankSession.value = ''
     }
     catch (e) {
       iframeApi()?.rejectFinish(data.requestId, e.message || '获取回顾失败')
@@ -373,7 +466,49 @@ async function onMessage(event) {
     if (modeNames[data.mode])
       mode.value = data.mode
     submitPkResult(data)
+    if (data.usesServer)
+      refreshBankForNext()
   }
+}
+
+/* 题库题对局结束后原判题会话已被消费：后台取一组新题并换新会话，保证「再来一局」仍可判题 */
+async function refreshBankForNext() {
+  const seq = ++bankLoadSeq
+  try {
+    const res = await gameApi.pkQuestions({ ...filters })
+    const items = res.data?.items || []
+    if (!items.length)
+      throw new Error('empty')
+    if (seq !== bankLoadSeq)
+      return
+    bankSession.value = res.data?.session || ''
+    iframeApi()?.setQuestions(items, { start: false })
+    bankInfo.value = `已载入 ${items.length} 道题库单选题`
+  }
+  catch {
+    if (seq !== bankLoadSeq)
+      return
+    bankSession.value = ''
+    iframeApi()?.setQuestions([], { start: false })
+    bankInfo.value = '题库暂时不可用，下一局改用内置题库'
+  }
+}
+
+/* 好友挑战可能与 iframe 加载乱序完成：两边就绪后同步一次（只应用一次） */
+const challengeApplied = ref(false)
+function applyChallengeIfReady() {
+  if (!pendingChallenge.value || challengeApplied.value)
+    return
+  if (!iframeReady.value)
+    return
+  const api = iframeApi()
+  if (!api)
+    return
+  challengeApplied.value = true
+  if (api.setChallenge(pendingChallenge.value))
+    mode.value = 'challenge'
+  else
+    window.$message.error('挑战链接内容无效')
 }
 
 function onIframeLoad() {
@@ -383,12 +518,7 @@ function onIframeLoad() {
     return
   api.setAiLevel(aiLevel.value)
   if (pendingChallenge.value) {
-    if (api.setChallenge(pendingChallenge.value)) {
-      mode.value = 'challenge'
-    }
-    else {
-      window.$message.error('挑战链接内容无效')
-    }
+    applyChallengeIfReady()
   }
   else {
     api.setMode(mode.value)
@@ -411,6 +541,7 @@ onMounted(async () => {
       pendingChallenge.value = data
       mode.value = 'challenge'
       challengeToken.value = shortToken
+      challengeExpiresAt.value = String(res.data?.expires_at || '')
       Object.assign(challengeStats, res.data?.stats || { attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
       challengeResult.value = ''
       challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
@@ -427,10 +558,21 @@ onMounted(async () => {
         throw new Error('empty')
       pendingChallenge.value = data
       mode.value = 'challenge'
+      challengeExpiresAt.value = ''
       challengeInfo.value = `来自 ${data.name || '好友'} 的挑战 · 目标 ${Number(data.score) || 0} 分`
     }
     catch {
       window.$message.error('挑战链接无效或已损坏')
+    }
+  }
+  // iframe 可能早于接口返回加载完成：在这里补一次同步
+  applyChallengeIfReady()
+  // 支持外部直达指定模式（?mode=sprint / ai / local），好友挑战链接优先
+  if (!shortToken && !legacy) {
+    const m = Array.isArray(route.query.mode) ? route.query.mode[0] : route.query.mode
+    if (['local', 'ai', 'challenge', 'sprint'].includes(m) && m !== 'challenge') {
+      mode.value = m
+      applyMode(m)
     }
   }
 })
@@ -451,6 +593,29 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   margin-top: 10px;
   color: var(--app-text-3);
   font-size: 12px;
+}
+.share-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px dashed var(--n-border-color);
+  border-radius: 10px;
+  background: var(--app-fill-soft, rgba(127, 127, 127, 0.06));
+  font-size: 12px;
+}
+.share-label {
+  color: var(--app-text-3);
+}
+.share-link {
+  flex: 1;
+  min-width: 200px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: rgb(var(--primary-color, 49, 108, 114));
+  user-select: all;
 }
 .stat-box {
   display: flex;
@@ -499,6 +664,37 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   margin-left: auto;
   color: var(--app-text-3);
   font-size: 12px;
+}
+.achievement {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px dashed var(--n-border-color);
+  border-radius: 10px;
+  opacity: 0.55;
+  height: 100%;
+}
+.achievement.done {
+  opacity: 1;
+  border-style: solid;
+  border-color: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 45%, var(--n-border-color));
+  background: color-mix(in srgb, rgb(var(--primary-color, 49, 108, 114)) 6%, transparent);
+}
+.ach-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+.ach-main {
+  min-width: 0;
+}
+.ach-main b {
+  font-size: 13.5px;
+}
+.ach-desc {
+  color: var(--app-text-3);
+  font-size: 12px;
+  margin-top: 2px;
 }
 @media (max-width: 768px) {
   .pk-frame {
