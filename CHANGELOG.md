@@ -12,6 +12,8 @@
 
 ### 新增
 
+- 化学小岛建模升级 **WebGL 实时三维渲染**（新增依赖 `three`，仅在小岛页动态分包加载）：`IslandScene3D.vue` 用噪声高度场与顶点着色生成真 3D 地形（湿沙/沙滩/草地/岩壁/雪顶）、自定义 GLSL 海面（波浪法线、菲涅尔、高光、岸线泡沫）与多部件三维建筑（含旋转灯塔光束、跨谷拱桥、鼓风曲面帆船、电子公转原子雕塑、等级变化的研究基地等）；支持拖动旋转/缩放、点击模型直接选站、镜头预设与环绕巡航、平滑昼夜光影过渡；WebGL 不可用或加载失败自动回退原 SVG 场景（`IslandSceneSvg.vue`）。合并后需执行依赖安装（`npm install` 或 `pnpm install`）。
+
 - 游戏板块第 8 轮大更新：**PK 好友挑战短码** —— `game_pk_challenge_create` 改为生成 8 位 base62 短码（去掉易混的 0/O/1/I/l，冲突重试），链接形如 `#/app/games/pk?c=Ab3xK9pQ`，题目/答案/配置只存服务端；`game_pk_challenge_get` / `game_pk_challenge_submit` 同时接受 8 位短码与旧 24 位十六进制 token，旧 `?challenge=` 长链继续兼容读取但不再生成；挑战接口返回 `expires_at`，PK 页显示截止时间与短链字符数。**化学小岛 2.0 建模** —— 新增 `IslandScene.vue` 纯 SVG 等距分层海岛（海面/波浪/云/太阳、崖壁-沙滩-草地立体岛体、6 站各自独立建筑艺术、中央研究基地、飞鸟、夜间面纱、每日漂流瓶，站点含选中/未解锁/待建/星级/Lv 徽标与键盘 `Enter/Space`、`aria-label`，尊重减少动效）。**小岛建设玩法（星尘经济，迁移 v52）** —— 新增 `game_island_state` / `game_island_buildings`；首通每关 +10 星尘并自动建成站点 Lv1，打卡 +5、每日试炼首次达标 +15、每日漂流瓶 6–12（每日一次），站点 Lv2/3 花 30/60 星尘升到 5/10 星尘每小时，研究基地 Lv2–Lv5 花 40/80/150/260 让全岛产出每级 +10%；新增 `game_island_build_upgrade` / `game_island_harvest` / `game_island_gift`，`game_island_bootstrap` 返回 `build`，`save_progress`/`checkin`/`daily_submit` 回包带 `dust_awarded` 与最新 `build`；老用户首次进入自动补建历史已通关站点并按历史通关数补发星尘。小岛页面新增「岛屿建设」与「元素图鉴（18 格）」卡片、星尘/基地等级标签与图例；大厅文案同步更新。详见 `docs/GAMES.md`。
 
 - 游戏板块第 7 轮打磨：PK 擂台新增暂停/继续（Esc 或工具栏按钮，切出页面自动暂停，暂停遮罩盖住题目防偷看；恢复后按剩余时间继续倒计时并重新调度 AI）；小岛答题支持键盘（数字 1–8 / 字母 A–H 选项、Enter 下一题）与音效开关（`ss-island-sound` 持久化），答题弹窗显示本局通过线所需答对题数；小岛错题本清空改为二次确认并显示云端同步状态；游戏大厅新增「今日岛主试炼 / 继续闯关 / 60 秒冲刺 / 错题重练」快速开始直达（小岛支持 `?daily=1` / `?review=1` / `?node=xx&level=n`，PK 支持 `?mode=sprint|ai|local`）；整体体验新增「跳到主要内容」链接、长页面「回到顶部」按钮（移动端避开底部 tab 栏）。详见 `docs/GAMES.md`。
