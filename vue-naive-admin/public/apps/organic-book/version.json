@@ -1,0 +1,123 @@
+{
+  "name": "xuebu-3d-book",
+  "version": "1.2.0",
+  "builtAt": "2027-01-01T12:28:54.360Z",
+  "quiz": {
+    "moduleVersion": "legacy-warmup-2027.01",
+    "legacySourceInstances": 3894,
+    "afterFilter": 3681,
+    "teachingPages": 1227,
+    "policy": "legacy-warmup（不计入正式能力评价）"
+  },
+  "conceptBank": {
+    "version": "2027.01-core-pilot-v1",
+    "concepts": 20,
+    "questions": 80,
+    "reviewStatus": "provisional",
+    "policy": "核心章节试点 · AI 起草+规则复核，待教师人工确认（不计入正式能力认证）"
+  },
+  "progress": {
+    "schemaVersion": 3,
+    "storageKey": "xuebu-3dbook-progress-v2",
+    "merge": "per-item newest-wins + tombstones"
+  },
+  "bridge": {
+    "v1": true,
+    "v2": true,
+    "ack": true
+  },
+  "render": {
+    "adaptiveProfile": true,
+    "swCache": "xuebu-sw-1.2.0"
+  },
+  "inputs": {
+    "pdf": {
+      "sha256": "df94dfa3e3cd6b3aee3ac8586ba40730e58b9ec37ec14e7f5b69bbea3ccdb65c",
+      "bytes": 27882206,
+      "file": "《有机化学》（原书第二版）Jonathan Clayden 等著 delay 译 牛津大学出版社非官方中文版 20251231.pdf"
+    },
+    "build/meta.json.gz": {
+      "sha256": "ab6df937c9b5a64d0486300ec4d837fa2b455eda82d427f09705d79bf399ebfd"
+    },
+    "build/structures.json.gz": {
+      "sha256": "788a8cd21ef2deb1bbd51e498eaa90cbfb9e1db94523d0d45a2ff5953f8870aa"
+    },
+    "build/extra_molecules.json": {
+      "sha256": "229a78717c849c8d7ff384d52d21c2093b7ea935f2be80e8ac76eb5c0ec85b75"
+    },
+    "src/quiz-quality.js": {
+      "sha256": "3a10b81f54f23f34d9d18681f835bce32eb14bd36b30ff9c160555a917c23678"
+    },
+    "src/provenance.js": {
+      "sha256": "40a003da8ece4babc97ee0174bd9bd2e73b058e4bc935ec86c5713209ef6e0a3"
+    },
+    "src/concept-bank.js": {
+      "sha256": "255b849294a8071a900ba795e59a7addc9111c1553ae475c18954018e538f984"
+    },
+    "src/progress-merge.js": {
+      "sha256": "4fb575979729f8f4001287227bac58084c7bbfa467a401efaeecb1f1b3b68a75"
+    },
+    "src/bridge-protocol.js": {
+      "sha256": "f6d131721826af505e27aa607967f038fa23455abf42cd2d1f6b4b969c4aac9a"
+    },
+    "src/search-normalize.js": {
+      "sha256": "3a0af414a627f639545712f9723f6ae583e6a54288832ccb69a1dcda1acfd1a4"
+    },
+    "src/study-plan.js": {
+      "sha256": "f7a75d7822ce967e65eed5f1759d844fe7458373b9f3009e35fcdb3a4985f0bb"
+    },
+    "src/pdf-range.js": {
+      "sha256": "726a1dd7676f1b542592e5bc2357ff49da76afe9bf443ee739933fe7fde2d027"
+    },
+    "src/pdf-units.js": {
+      "sha256": "7656fce1cb7053c434c515f3748deadc48914a79040e2d66fa9cb6d8d61b06ed"
+    }
+  },
+  "vendor": {
+    "three": "three.min.js",
+    "pdfjs": "pdf.min.js",
+    "pako": "pako_inflate.min.js"
+  },
+  "delivery": {
+    "onlineStrategy": "chapter-aligned-pdf-units",
+    "offlineStrategy": "single-file-inline"
+  },
+  "parts": [
+    {
+      "name": "assets/book-part-00.6fbb4331.bin",
+      "url": "assets/book-part-00.6fbb4331.bin",
+      "bytes": 7340032,
+      "offset": 0,
+      "sha256": "6fbb43310cd1fcd56779fd1f0586a870fcb95dc5f545fbd8e0c506cc67b0b0ac"
+    },
+    {
+      "name": "assets/book-part-01.7e57e819.bin",
+      "url": "assets/book-part-01.7e57e819.bin",
+      "bytes": 7340032,
+      "offset": 7340032,
+      "sha256": "7e57e819dc8e81445b74a1afca07360f085d639f3ddc7377936896a185748044"
+    },
+    {
+      "name": "assets/book-part-02.b8914aa5.bin",
+      "url": "assets/book-part-02.b8914aa5.bin",
+      "bytes": 7340032,
+      "offset": 14680064,
+      "sha256": "b8914aa5a36b0cc87f9f87cd8ba9d9ed9579297b184ce871d2239e5554b34e18"
+    },
+    {
+      "name": "assets/book-part-03.c75a15d4.bin",
+      "url": "assets/book-part-03.c75a15d4.bin",
+      "bytes": 5862110,
+      "offset": 22020096,
+      "sha256": "c75a15d46ea5166f110c4e2aa955d6dc0e9a1de3583c55f9874ba2c475152ca2"
+    }
+  ],
+  "sw": {
+    "cacheName": "xuebu-sw-1.2.0-df94dfa3",
+    "file": "sw.js"
+  },
+  "html": {
+    "bytes": 94907,
+    "sha256": "01852111dd0aad02f33bf1f6f09fff516c1d407b89caf771bb49125199c0ee51"
+  }
+}
