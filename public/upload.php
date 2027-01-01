@@ -19,6 +19,7 @@ $allowedActions = [
     'material_upload',         // 资料：上传资料文件
     'material_extract',        // 资料：上传待解析文件
     'knowledge_upload_media',  // 知识点：上传 MP4 学习资料 / 真人讲解视频
+    'lab_record_upload',       // 蛋仔实验室：上传操作录像（微信内无法直接下载 blob 时改用 HTTP 导出）
 ];
 
 $requestedAction = $_GET['action'] ?? $_POST['action'] ?? '';

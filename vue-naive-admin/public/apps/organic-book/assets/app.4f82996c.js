@@ -4013,9 +4013,31 @@
       var btns = this.dom.dPad.querySelectorAll('[data-key]');
       Array.prototype.forEach.call(btns, function (b) {
         var k = b.getAttribute('data-key');
-        var down = function (e) { e.preventDefault(); self.keys[k] = true; b.classList.add('pressed'); };
-        var up = function (e) { if (e) e.preventDefault(); self.keys[k] = false; b.classList.remove('pressed'); };
-        b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+        var activePointer = null;
+        var down = function (e) {
+          e.preventDefault();
+          if (activePointer !== null && e.pointerId !== activePointer) return;
+          activePointer = e.pointerId;
+          try { b.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
+          self.keys[k] = true; b.classList.add('pressed');
+        };
+        var up = function (e) {
+          if (e && e.pointerId !== undefined && activePointer !== null && e.pointerId !== activePointer) return;
+          if (e) e.preventDefault();
+          activePointer = null; self.keys[k] = false; b.classList.remove('pressed');
+        };
+        b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+        b.addEventListener('lostpointercapture', up);
+        b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+        b.addEventListener('dragstart', function (e) { e.preventDefault(); });
+        b.addEventListener('selectstart', function (e) { e.preventDefault(); });
+      });
+      // 微信长按方向键会弹出文字选择/复制菜单：只拦截按钮上的长按菜单和文本选择，不影响其它输入控件。
+      this.modal.addEventListener('contextmenu', function (e) {
+        if (e.target && e.target.closest && e.target.closest('button')) e.preventDefault();
+      });
+      this.modal.addEventListener('selectstart', function (e) {
+        if (e.target && e.target.closest && e.target.closest('button')) e.preventDefault();
       });
       // 点击场景里的实验台光点/道具 → 自动走近并操作
       this.canvas.addEventListener('pointerdown', function (e) {
@@ -4056,6 +4078,7 @@
     // ---------- 流程控制 ----------
     resetExperiment() {
       var s = this.state;
+      if (this._exportPreviewEl) { try { this._exportPreviewEl.remove(); } catch (e) { } this._exportPreviewEl = null; }
       if (s.recording) this.stopRecording(false);
       if (s.recAutoStop) { clearTimeout(s.recAutoStop); s.recAutoStop = null; }
       s.step = 0; s.errors = 0; s.completed = false; s.busy = false; s.anims = []; s.movingTo = null; s.pendingStation = null; s.guideStation = null; s.guide = false;
@@ -4269,16 +4292,80 @@
           var ext = /mp4/.test(type) ? 'mp4' : 'webm';
           var d = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
           var name = '学补_蛋仔实验室_原电池_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.' + ext;
-          var a = document.createElement('a'); a.href = url; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click();
-          setTimeout(function () { try { a.remove(); URL.revokeObjectURL(url); } catch (e) { } }, 6000);
           self.lastVideo.filename = name;
-          self.showToast('操作录像已导出：' + name + '（' + (blob.size / 1048576).toFixed(1) + ' MB）', 'good');
+          self.lastVideo.url = url;
+          self.exportRecording(blob, name, ext, url);
         }
       });
       try { rec.start(200); } catch (err) { this.showToast('录制启动失败：' + (err && err.message ? err.message : '未知错误'), 'warn'); return; }
       this.state.recording = true; this.state.recStart = performance.now();
       this.updateRecUI();
       this.showToast('开始录制。完成全部实验步骤后，将自动结束并导出复习录像。', 'info');
+    }
+    exportRecording(blob, name, ext, localUrl) {
+      var ua = navigator.userAgent || '';
+      var isWeChat = /MicroMessenger/i.test(ua);
+      var isMobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua);
+      // 桌面浏览器直接下载 blob。微信/手机浏览器里 blob 下载可能变成 0 字节文件，先上传再走普通 HTTP 下载。
+      if (!(isWeChat || isMobile) || !/^https?:$/.test(location.protocol)) {
+        this._downloadUrl(localUrl, name);
+        this.showToast('操作录像已导出：' + name + '（' + (blob.size / 1048576).toFixed(1) + ' MB）', 'good');
+        return;
+      }
+      var self = this;
+      this.showToast('正在保存操作录像…（' + (blob.size / 1048576).toFixed(1) + ' MB）', 'info');
+      this._uploadRecording(blob, name).then(function (remoteUrl) {
+        self.lastVideo.remoteUrl = remoteUrl;
+        self._downloadUrl(remoteUrl, name);
+        self.showToast('操作录像已保存：' + name + '（' + (blob.size / 1048576).toFixed(1) + ' MB），正在下载完整文件。', 'good');
+      }).catch(function (err) {
+        // 上传不可用时不在微信内自动点 blob 链接，避免再次产生 0 字节文件；保留本地预览供长按保存。
+        self._showExportPreview(localUrl, name, blob.size);
+        var reason = err && err.message ? err.message : '网络不可用';
+        self.showToast('微信内不能直接保存文件（' + reason + '）。已改为视频预览，可长按保存，或用右上角“…”在浏览器打开后导出。', 'warn', true);
+      });
+    }
+    _downloadUrl(url, name) {
+      var a = document.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { a.remove(); } catch (e) { } }, 800);
+    }
+    _uploadRecording(blob, name) {
+      var base = location.origin;
+      return fetch(base + '/api.php?action=check_session', { credentials: 'include', cache: 'no-store' })
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .then(function (csrfJson) {
+          var csrf = csrfJson && csrfJson.csrf_token;
+          if (!csrf) throw new Error('登录状态已失效');
+          var form = new FormData();
+          form.append('action', 'lab_record_upload');
+          form.append('csrf_token', csrf);
+          form.append('name', name);
+          form.append('file', blob, name);
+          return fetch(base + '/upload.php?action=lab_record_upload', { method: 'POST', body: form, credentials: 'include' });
+        })
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .then(function (json) {
+          if (!json || !json.success || !json.data || !json.data.url) throw new Error((json && json.message) || '上传失败');
+          return new URL(json.data.url, base).href;
+        });
+    }
+    _showExportPreview(url, name, size) {
+      try {
+        if (this._exportPreviewEl) this._exportPreviewEl.remove();
+        var box = document.createElement('div');
+        box.className = 'egg-export-preview';
+        var title = document.createElement('div'); title.className = 'egg-export-preview-title'; title.textContent = '操作录像预览 · ' + (size / 1048576).toFixed(1) + ' MB';
+        var video = document.createElement('video'); video.src = url; video.controls = true; video.playsInline = true;
+        video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', ''); video.setAttribute('aria-label', name);
+        var hint = document.createElement('div'); hint.className = 'egg-export-preview-hint'; hint.textContent = '长按视频可保存到相册；或点右上角“…”选择在浏览器打开后导出。';
+        var close = document.createElement('button'); close.type = 'button'; close.className = 'egg-export-preview-close'; close.textContent = '×'; close.setAttribute('aria-label', '关闭录像预览');
+        var self = this;
+        close.addEventListener('click', function () { box.remove(); if (self._exportPreviewEl === box) self._exportPreviewEl = null; });
+        box.appendChild(close); box.appendChild(title); box.appendChild(video); box.appendChild(hint);
+        this.modal.appendChild(box);
+        this._exportPreviewEl = box;
+      } catch (e) { /* 预览失败不影响提示 */ }
     }
     stopRecording(download) {
       this._recWantDownload = download !== false;

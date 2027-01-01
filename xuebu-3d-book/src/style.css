@@ -361,11 +361,23 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
 .egg-guide-btn { position: absolute; z-index: 9; left: 50%; bottom: 100px; transform: translateX(-50%); padding: 10px 20px; border-radius: 999px; background: linear-gradient(135deg, #ffe08f 0%, #f1ac44 100%); color: #4f3109; font-size: 12.5px; font-weight: 800; box-shadow: 0 10px 24px rgba(0,0,0,.24); }
 .egg-guide-btn:hover { filter: brightness(1.04); transform: translateX(-50%) translateY(-1px); }
 .egg-dpad { position: absolute; z-index: 6; left: 22px; bottom: 22px; width: 146px; height: 146px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px; touch-action: none; }
-.egg-dpad button { border-radius: 15px; background: rgba(10,45,39,.78); border: 1px solid rgba(255,255,255,.22); color: #fff7e4; font-size: 14px; box-shadow: 0 5px 12px rgba(0,0,0,.2); backdrop-filter: blur(8px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.egg-dpad button { border-radius: 15px; background: rgba(10,45,39,.78); border: 1px solid rgba(255,255,255,.22); color: #fff7e4; font-size: 14px; box-shadow: 0 5px 12px rgba(0,0,0,.2); backdrop-filter: blur(8px); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .egg-dpad button:hover { background: rgba(18,78,68,.9); }
 .egg-dpad button.pressed { background: #e9a63e; color: #4d2f07; transform: scale(.94); }
 .egg-dpad-up { grid-column: 2; grid-row: 1; } .egg-dpad-left { grid-column: 1; grid-row: 2; } .egg-dpad-right { grid-column: 3; grid-row: 2; } .egg-dpad-down { grid-column: 2; grid-row: 3; }
 .egg-dpad-center { grid-column: 2; grid-row: 2; display: grid; place-items: center; border-radius: 50%; background: rgba(255,246,224,.12); border: 1px dashed rgba(255,246,224,.25); color: rgba(255,246,224,.75); font-size: 10px; letter-spacing: 1px; }
+.egg-modal .egg-dpad, .egg-modal .egg-dpad button, .egg-modal .egg-act-btn, .egg-modal .egg-btn {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.egg-export-preview {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(360px, calc(100% - 32px));
+  padding: 16px; border-radius: 18px; background: rgba(11, 35, 30, .96); border: 1px solid rgba(255,255,255,.2);
+  color: #fff5e2; box-shadow: 0 20px 60px rgba(0,0,0,.45); text-align: center;
+}
+.egg-export-preview-close { position: absolute; right: 8px; top: 6px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 20px; line-height: 1; }
+.egg-export-preview-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+.egg-export-preview video { display: block; width: 100%; max-height: 50vh; border-radius: 10px; background: #000; }
+.egg-export-preview-hint { margin-top: 8px; font-size: 11px; line-height: 1.6; color: rgba(255,245,226,.78); }
 .egg-act-btn { position: absolute; z-index: 7; right: 26px; bottom: 28px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #ffe29a 0%, #f2b346 62%, #da8e2b 100%); color: #4d2f08; font-size: 13.5px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 12px 28px rgba(0,0,0,.25), inset 0 2px 0 rgba(255,255,255,.5); transition: transform .12s; touch-action: none; user-select: none; }
 .egg-act-btn span { font-family: Georgia, serif; font-size: 22px; line-height: 1; font-weight: 700; }
 .egg-act-btn:hover { transform: scale(1.04); } .egg-act-btn:active { transform: scale(.95); }

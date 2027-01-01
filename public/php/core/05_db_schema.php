@@ -796,3 +796,21 @@ _runOnce($db, 56, '疯狂刷题自定义分值', function() use ($db) {
         $db->exec("ALTER TABLE exam_attempts ADD COLUMN point_overrides TEXT NOT NULL DEFAULT ''");
     }
 });
+
+// v59: 补建全站错题本 wrong_book。
+// wrong_book 原先写在 v15 的建表闭包里；已经跑过 v15 的旧库不会再次执行 v15，
+// 于是出现「no such table: wrong_book」。这里用新的、未被占用的版本号单独补建，
+// 建表/建索引均幂等，新库或表已存在的库执行无副作用。
+_runOnce($db, 59, '全站错题本 wrong_book 表（补建历史库缺失的表）', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS wrong_book (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        question_id INTEGER NOT NULL,
+        knowledge_id INTEGER DEFAULT 0,
+        source TEXT NOT NULL DEFAULT '',
+        student_answer TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, question_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_wrong_book_user ON wrong_book(user_id, created_at DESC)");
+});

@@ -30,6 +30,10 @@ if ($action) {
             gameAction($db, (string)$action);
             exit;
         }
+        if (labRecordingActionHandles((string)$action)) {
+            labRecordingAction($db, (string)$action);
+            exit;
+        }
         // 学科工具书（book_*）：立体书进度云同步
         if (bookActionHandles((string)$action)) {
             bookAction($db, (string)$action);

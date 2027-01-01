@@ -1,7 +1,7 @@
 {
   "name": "xuebu-3d-book",
   "version": "1.2.0",
-  "builtAt": "2027-01-01T12:28:54.360Z",
+  "builtAt": "2027-01-01T16:03:00.817Z",
   "quiz": {
     "moduleVersion": "legacy-warmup-2027.01",
     "legacySourceInstances": 3894,
@@ -117,7 +117,7 @@
     "file": "sw.js"
   },
   "html": {
-    "bytes": 94907,
-    "sha256": "01852111dd0aad02f33bf1f6f09fff516c1d407b89caf771bb49125199c0ee51"
+    "bytes": 96064,
+    "sha256": "a935e0704c6a2a21b18474fbb5f6540d1393f7b164a29f8425c1ea74c6c9ea93"
   }
 }

@@ -14,6 +14,13 @@
 
 - 立体书源工程 `xuebu-3d-book/` 纳入仓库（v1.2.0 的 `src/`、`scripts/`、`docs/`、`package.json`、README 与源工程 `.gitignore`）：学境与学补同一仓库维护，构建与验收脚本随源码同批更新（`docs/MOBILE-UX.md` 同步说明）。
 
+### 修复
+
+- 错题本兼容历史库：新增迁移 v59 幂等补建 `wrong_book` 表与索引，修复旧库「no such table: wrong_book」导致今日学习台报错。
+- 化学小岛题库题统一按白名单 HTML + KaTeX 渲染（题干、选项、解析、回顾），修复元素领主战直接显示 `<p>`、`$\rm{...}$` 源码；选项自动去掉重复的 `A．`/`B.` 前缀，OCR 语料里的公式可正常显示（含 XSS 消毒）。
+- 蛋仔实验室录屏导出：微信内置浏览器把 `<a download="blob:...">` 保存成 0 字节文件；新增 `lab_record_upload`（走 `upload.php` 50MB 入口、登录 + CSRF + 魔数校验）与 `lab_record_download`（随机 token 凭证、支持 Range、附件/内联两种 Content-Disposition）。手机端改为上传后走普通 HTTP 下载，上传失败不再自动点 blob 链接，改为内嵌视频预览；桌面端保留本地 blob 下载。同步更新 xuebu-3d-book 构建产物。
+- 蛋仔实验室方向键在微信内易触发文字选择/复制：按键与遮罩增加 `-webkit-user-select:none`、`-webkit-touch-callout:none`，方向键改用 pointer capture 并拦截 `contextmenu/selectstart/dragstart`，滑出按键或取消时也能正确松开，不再卡方向键。
+
 ## [0.10.0] - 2027-01-01
 
 ### 新增

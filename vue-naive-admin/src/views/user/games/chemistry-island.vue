@@ -587,9 +587,7 @@
         <div v-if="quiz.reaction && quiz.lastCorrect" class="reaction-banner" :data-combo="quiz.combo">
           ⚡ 连对 x{{ quiz.combo }} · {{ quiz.reaction }}反应！
         </div>
-        <div class="quiz-content" :class="{ 'is-wrong-shake': wrongShake }">
-          {{ currentQuestion?.content }}
-        </div>
+        <div class="quiz-content" :class="{ 'is-wrong-shake': wrongShake }" v-html="currentQuestionHtml" />
         <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap>
           <n-button size="tiny" class="power-eliminate-btn" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0 || powerBusy || currentJamLocked" :loading="powerBusy" @click="useIslandPower('eliminate')">
             🔍 排除两项 ×{{ quiz.eliminate }}
@@ -609,7 +607,8 @@
             block :disabled="quiz.answered || quiz.eliminated.includes(i)" :type="optionType(i)" :ghost="!quiz.judged"
             @click="choose(i)"
           >
-            {{ letter(i) }}. {{ opt }}
+            <span class="quiz-option-prefix">{{ letter(i) }}.</span>
+            <span class="quiz-option-rich" v-html="currentOptionHtml[i]" />
           </n-button>
         </n-space>
         <n-alert v-if="quiz.judgeFailed" type="warning" :show-icon="false" style="margin-top:12px">
@@ -628,9 +627,7 @@
               ⚔️ {{ quiz.lastSkillNote }}
             </div>
           </template>
-          <template v-if="currentQuestion?.explanation">
-            {{ currentQuestion.explanation }}
-          </template>
+          <div v-if="currentQuestion?.explanation" class="quiz-explanation" v-html="currentExplanationHtml" />
         </n-alert>
         <n-alert v-if="quiz.kind === 'boss' && quiz.bossDefeated && !quiz.bossKilledShown" type="success" :show-icon="false" style="margin-top:8px">
           🎉 领主已被讨伐！点击下方按钮查看结算与奖励。
@@ -702,14 +699,14 @@
           </n-alert>
           <n-collapse v-if="quiz.review.length" style="width:100%;text-align:left">
             <n-collapse-item title="查看本局题目回顾" name="review">
-              <div v-for="(row, i) in quiz.review" :key="i" class="review-row">
-                <div><b>第 {{ i + 1 }} 题</b> {{ row.content }}</div>
+              <div v-for="(row, i) in reviewRows" :key="i" class="review-row">
+                <div><b>第 {{ i + 1 }} 题</b> <span v-html="row.contentHtml" /></div>
                 <div class="muted">
-                  你的选择：{{ row.picked >= 0 ? `${letter(row.picked)}. ${row.options[row.picked] || ''}` : '未作答' }}
-                  · 正确答案：{{ letter(row.answer) }}. {{ row.options[row.answer] || '' }}
+                  你的选择：<span v-if="row.pickedLabel">{{ row.pickedLabel }} <span v-html="row.pickedHtml" /></span><span v-else>未作答</span>
+                  · 正确答案：{{ row.answerLabel }} <span v-html="row.answerHtml" />
                 </div>
-                <div v-if="row.explanation" class="muted">
-                  解析：{{ row.explanation }}
+                <div v-if="row.explanationHtml" class="muted">
+                  解析：<span v-html="row.explanationHtml" />
                 </div>
               </div>
             </n-collapse-item>
@@ -812,6 +809,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { renderOption, renderQuestionContent, renderRichText } from '@/views/user/components/question-utils.js'
 import BossAvatar from './components/boss/BossAvatar.vue'
 import IslandAlchemy from './components/IslandAlchemy.vue'
 import IslandBossArena3D from './components/IslandBossArena3D.vue'
@@ -1271,6 +1269,22 @@ function baseQuizState(overrides = {}) {
 
 const quiz = reactive(baseQuizState({ show: false }))
 const currentQuestion = computed(() => quiz.questions[quiz.index] || null)
+// 题库题面是「HTML + LaTeX」混合文本（含 OCR 语料里的 <p>、$\rm{...}$、全角选项标号），
+// 不能直接插值显示。统一走 question-utils：先白名单消毒，再渲染 KaTeX；选项剥掉自带的 A．/B. 前缀。
+const currentQuestionHtml = computed(() => renderQuestionContent(currentQuestion.value))
+const currentOptionHtml = computed(() => (currentQuestion.value?.options || []).map(opt => renderOption(opt)))
+const currentExplanationHtml = computed(() => renderRichText(currentQuestion.value?.explanation || ''))
+const reviewRows = computed(() => (quiz.review || []).map((row) => {
+  const opts = Array.isArray(row.options) ? row.options : []
+  return {
+    contentHtml: renderRichText(row.content || ''),
+    pickedLabel: row.picked >= 0 ? `${letter(row.picked)}.` : '',
+    pickedHtml: row.picked >= 0 ? renderOption(opts[row.picked] || '') : '',
+    answerLabel: `${letter(row.answer)}.`,
+    answerHtml: renderOption(opts[row.answer] || ''),
+    explanationHtml: renderRichText(row.explanation || ''),
+  }
+}))
 
 /* ==================== 化学小岛 3.0：元素图鉴 / 领主 / 串门 / 动态 HUD ==================== */
 const cardsRef = ref(null)
@@ -3086,6 +3100,45 @@ onUnmounted(() => {
   line-height: 1.8;
   font-weight: 600;
 }
+.quiz-content :deep(p) {
+  margin: 0 0 0.35em;
+}
+.quiz-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+.quiz-content :deep(.katex-display),
+.quiz-option-rich :deep(.katex-display),
+.quiz-explanation :deep(.katex-display) {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0.35em 0;
+}
+.quiz-option-prefix {
+  flex: none;
+  margin-right: 0.3em;
+}
+.quiz-option-rich {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.quiz-option-rich :deep(p) {
+  display: inline;
+  margin: 0;
+}
+.quiz-option-rich :deep(.katex-display) {
+  display: inline;
+  margin: 0;
+}
+.quiz-explanation {
+  margin-top: 0.4em;
+}
+.quiz-explanation :deep(p) {
+  margin: 0 0 0.25em;
+}
+.quiz-explanation :deep(p:last-child) {
+  margin-bottom: 0;
+}
 .quiz-result {
   text-align: center;
   padding: 12px;
@@ -3195,6 +3248,10 @@ onUnmounted(() => {
   margin-bottom: 8px;
   font-size: 13px;
   line-height: 1.7;
+}
+.review-row :deep(p) {
+  display: inline;
+  margin: 0;
 }
 
 @media (max-width: 900px) {
