@@ -5,20 +5,20 @@
 
 ## 1. 做题 PK 擂台赛（HTML）
 
-- 文件：`vue-naive-admin/public/games/pk-arena.html`，单文件、零依赖，构建后复制到 `dist/games/pk-arena.html`。
+- 文件：`vue-naive-admin/public/games/pk-arena.html`（单文件、零依赖，构建后复制到 `dist/games/pk-arena.html`）＋ 分学科精选题库 `games/pk-questions/*.json`（9 个分片 + `manifest.json`，共 6000 题，同步至 `dist/games/pk-questions/`）。
 - 站内页面：`/app/games/pk`（`views/user/games/pk.vue`，iframe 嵌入，可新窗口打开）。
 - 玩法：双人同屏，Q/P 抢答，抢到后 5 秒内作答；答对 +10，答错 −5；默认 10 回合，可切 5/15 回合与 15/25/40 秒。
-- 题库：HTML 顶部的 `QUESTIONS` 数组，每题：
+- 题库：HTML 顶部的 `BUILTIN_QUESTIONS`（别名 `QUESTIONS`）为 176 道离线兜底，启动时异步加载 `pk-questions/manifest.json` 指向的 9 个学科分片，合并为 **6000 道 PK 精选题**（加载失败自动降级内置题；父页面 `SS_PK.setQuestions([...])` 注入时通过 `SS_PK_EXTERNAL` 阻止覆盖）。每题格式：
   ```js
-  { subject: '化学', difficulty: 1, content: '题干', options: ['A', 'B', 'C', 'D'], answer: 0, explanation: '解析' }
+  { subject: '化学', education_level: 'senior', difficulty: 1, content: '题干', options: ['A', 'B', 'C', 'D'], answer: 0, explanation: '解析（可空）' }
   ```
-  已内置 176 道覆盖九大学科、三级难度（1 基础 / 2 中等 / 3 困难）且附解析的精选题；留空时回退到 3 道示例题。父页面也可 `iframe.contentWindow.SS_PK.setQuestions([...])` 注入。
+  筛选流水线 `tools/build_pk_bank.py`（校验 `tools/verify_pk_bank.py`）从 12 万题库按质量标记、审核状态、4 选项、答案映射、解析去来源元信息、HTML/图片/LaTeX 排除、歧义选项排除、精确＋3-gram Jaccard 近似去重（0.75）、学科/学段/难度/答案位置均衡抽样产出；1762 题附真实解析，其余为无解析但结构完整的优质题。
 - 框架已含：抢答锁、倒计时、按键（Q/P、1-4、A-D）、计分、连胜展示、音效（WebAudio 合成）、结算页、移动端布局。
-- 玩法扩展：四种模式（双人同屏 / 人机对战 / 好友挑战 / 60 秒限时冲刺）；内置题库按学科与难度筛选；每 5 回合触发「⚡ 双倍回合」；每局道具「🔍 排除两项 ×2」「❄️ 冻结对手 ×1」（冲刺模式为排除两项 ×2）；每题答错扣 3 秒、连击加分；结算 S/A/B/C 评级与本地最佳战绩（`localStorage`）。题库题同样可用「🔍 排除两项」：前端只有 `question_id` 时通过 `ss-pk-power` 请父页面调 `game_pk_power`，由服务端按会话确定性排除两个错误选项（与 `game_island_power` 共用 `gameSessionEliminate`）。
+- 玩法扩展：四种模式（双人同屏 / 人机对战 / 好友挑战 / 60 秒限时冲刺）；学科/学段/难度筛选与本站题库类别对齐，均支持**多选自由组合**（学科由本站科目接口动态同步，学段初中/高中、难度基础/中等/困难沿用本站选项；`manifest.json` 内含 `taxonomy`，父页面亦可通过 `SS_PK.setTaxonomy()` 注入实时科目，通过 `SS_PK.setQuestions(items, { filters, taxonomy })` 同步外层已选条件），支持「随机混合 / 由易到难」组卷与一局内不重复抽题；每 5 回合触发「⚡ 双倍回合」；每局道具「🔍 排除两项 ×2」「🔄 换题 ×1（与后续未出同难度题交换，服务端会话题库同样适用）」「⏱ 加时 3 秒 ×1」「❄️ 冻结对手 ×1」；抢答 250ms 防连点；每题答错扣 3 秒、连击加分；结算展示待巩固题数、S/A/B/C 评级与本地最佳战绩（`localStorage`）。题库题同样可用「🔍 排除两项」：前端只有 `question_id` 时通过 `ss-pk-power` 请父页面调 `game_pk_power`，由服务端按会话确定性排除两个错误选项（与 `game_island_power` 共用 `gameSessionEliminate`）。
 - 趣味机制：连对额外加分（最高 +10）、答错后对手 3 秒补答（+5）、最后 3 秒倒计时提示音、得分弹跳动画、赛后逐题回顾。
 - 本地偏好：昵称、回合数、每题时间、音效开关会记在浏览器里，下次打开自动恢复。
-- 抽题规则：双人/人机/冲刺模式每局先洗牌整个题池再取本局题目，不会只反复抽到题池最前面的几道；好友挑战按发起时的同一套题与顺序作答，答错直接揭晓（单人打影子分，没有对手补答）。
-- 站内 PK 页可从 StudyScape 题库按学科/学段/难度取单选题（`game_pk_questions`）；取题响应不含答案，浏览器通过短期会话调用 `game_pk_answer` 判题，比赛结束后再由 `game_pk_finish` 返回已作答题目的答案与解析。`game_pk_answer` 仅在答对或进入补答（本题结果已确定）时回传 `answer` 与 `explanation`，首答答错不返回；前端据此在揭晓时高亮正确答案并在回顾中展示解析。冲刺模式同样支持题库题（服务端判题，`attempt=0`）。也可切回内置示例题。
+- 抽题规则：双人/人机/冲刺模式每局先洗牌整个题池再取本局题目，一局内不重复；「由易到难」按 3:4:3 抽取基础/中等/困难并依次排列；好友挑战按发起时的同一套题与顺序作答，答错直接揭晓（单人打影子分，没有对手补答）。
+- 站内 PK 页可从 StudyScape 题库按学科/学段/难度**多选自由组合**取单选题（`pk.vue` 外层的学段/科目/难度均为多选，科目动态取自本站 `subjects` 接口；`game_pk_questions` 支持 `subjects[]` / `education_levels[]` / `difficulties[]` 数组、逗号分隔与 JSON 数组，并兼容旧单值参数 `subject` / `education_level` / `difficulty`，空值代表该维度全部；服务端同样执行 `quality='good'`、无 HTML、`is_html=0`、题干/选项长度与图题/歧义选项过滤，并剥离「来源：…数据集」伪解析）；取题响应不含答案，浏览器通过短期会话调用 `game_pk_answer` 判题，比赛结束后再由 `game_pk_finish` 返回已作答题目的答案与解析。`game_pk_answer` 仅在答对或进入补答（本题结果已确定）时回传 `answer` 与 `explanation`，首答答错不返回；前端据此在揭晓时高亮正确答案并在回顾中展示解析。冲刺模式同样支持题库题（服务端判题，`attempt=0`）。也可切回内置示例题。
 - 题库会话续期：题库题对局结束时 iframe 的 `ss-pk-end` 带上 `usesServer`，`pk.vue` 在后台按当前筛选再取一组新题并换新会话（`SS_PK.setQuestions(items, { start: false })` 只换题源、不打断结算页），点「再来一局」即可继续用题库题；取题失败时自动退回内置题库。`game_pk_questions` 只清理过期会话，不会踢掉同一用户正在进行的化学小岛关卡会话。
 - 结果上报与榜单：每局结束 iframe 通过 `ss-pk-end` 把模式、双方得分、回合数、评级与结果回传父页面，`pk.vue` 调用 `game_pk_result_submit` 写入 `game_pk_results`（迁移 v47）；`game_pk_stats` 返回个人战绩（场次/胜平负/最高分/均分/冲刺最佳/最近 10 局）与全站 PK 榜（最高分 → 胜场 → 场次）。页面下方展示「我的 PK 战绩」与「PK 排行榜」。
 - 题库题好友挑战：`pk.vue` 复制挑战链接时若前端题目没有答案（题库题），改为把当前判题会话 `session` 交给 `game_pk_challenge_create`，服务端从会话快照还原题干/选项/答案生成挑战（答案不经过浏览器；会话仍保留给当前对局）。他人会话或空会话会被拒绝。
@@ -26,7 +26,7 @@
 - 周榜切换：「PK 排行榜」与「我的 PK 战绩」支持「总榜 / 本周」切换（`game_pk_stats?range=week`），本周榜只统计近 7 天（`created_at` 在 7×24 小时内）的对局。
 - 擂台成就：`gamePkAchievements` 由 `game_pk_results` 与 `game_pk_challenge_results` 实时计算（初登擂台 / 首胜 / 常胜将军 10 胜 / S 级选手 / 疾风答题 冲刺 ≥100 分 / 挑战达人 3 次好友挑战），随 `game_pk_stats` 与 `game_pk_result_submit` 返回，`pk.vue` 底部「擂台成就」卡展示。
 - 待填：更多题型（多选/填空）。
-- 内置题库：`QUESTIONS` 数组共 176 道（化学 24 / 物理 23 / 数学 22 / 生物 22 / 语文 19 / 英语 19 / 历史 19 / 地理 14 / 道德与法治 14，难度 1-3 均附解析），站内题库模式仍是首选。
+- 内置题库：`BUILTIN_QUESTIONS` 兜底 176 道（每道附解析），异步加载的 PK 精选题库共 6000 道（九大学科各 666–667 道；初中 843 / 高中 5157；难度 1/2/3 分别 1027/3099/1874；正确答案 A/B/C/D 分别 1617/1547/1517/1319；真实解析 1762 道）。站内题库模式（服务端权威判题）仍是登录用户的首选。
 
 ## 2. 化学小岛（Vue + 后端进度）
 
@@ -62,7 +62,7 @@
 ### 第 7 轮：整体体验与操作细节
 
 - **PK 暂停/继续**：对局中（抢答 / 作答 / 补答 / 冲刺）按 `Esc` 或点工具栏「⏸ 暂停」进入暂停：阶段置 `paused`，停止计时与 AI 调度，`#pauseOverlay` 遮罩盖住整块舞台（题目不可见，防暂停偷看），选项与抢答按钮禁用；再按 `Esc` 或点「▶ 继续」按剩余毫秒恢复倒计时并重新调度 AI（`buzzing → scheduleAiBuzz`；AI 抢到后的作答/补答 → `scheduleAiAnswer`）。切到其他标签页/最小化时 `visibilitychange` 自动暂停并显示「页面切出已自动暂停」。揭晓、结算、判题中、道具请求中不可暂停；重新开局/切换模式自动收起遮罩。
-- **PK 选项与键盘**：选项字母扩到 A–H（前后端一致，最多 8 项），数字键 1–8 / 字母 A–H 按本题实际选项数生效；`#flash` 为 `role="status" aria-live="polite"` 状态区；道具按钮触控高度 ≥40px；音效按钮带 `aria-pressed`。注入题源（`setQuestions`）时禁用内置学科/难度下拉并提示「当前题源来自 StudyScape 题库」。
+- **PK 选项与键盘**：选项字母扩到 A–H（前后端一致，最多 8 项），数字键 1–8 / 字母 A–H 按本题实际选项数生效；`#flash` 为 `role="status" aria-live="polite"` 状态区；道具按钮触控高度 ≥40px；音效按钮带 `aria-pressed`。注入题源（`setQuestions`）后仍可在当前题源内多选筛选学科/学段/难度（按 `question_id` 判题，本地筛选不破坏服务端会话答案映射）。
 - **答案隔离与串局防护**：运行时把题库题判题结果只写入本局 `state.answerCache`（key 为会话内 `question_id`），不再写回题目对象（`getQuestions()` / `buildChallenge()` / `window.SS_PK_QUESTIONS` 均不带题库答案）；`setQuestions` 深拷贝传入的题目与选项；`buildChallenge` 只导出原生带答案且无 `question_id` 的内置题，题库题一律由父页面走 `payload.session` 服务端快照。`state.runId` 在 `startGame` / `setMode` 递增，异步判题、结算回顾与 2.2 秒揭晓倒计时在 await 后校验 runId，重开/换模式后上一局的迟到响应被丢弃。同一道题库题在同一局再次出现（回合数大于题池）时直接用本局缓存本地判，不再请求服务端重复判题。
 - **冲刺结算**：60 秒内把题池答空时由 `nextRound` 直接进入 `endSprint`（此前会误调 `endGame` 落到双人结算屏）。
 - **小岛判题状态机**：`quiz.answered`（已选）与 `quiz.judged`（已判分）分离；服务端判题失败时 `judgeFailed=true`，不扣爱心/不计分/不进错题本，显示「重试判题」按钮，重试复用后端幂等回放。`nextQuestion` 仅在 `judged` 且未结算时可前进，连点不会跳题；`finishQuiz`/`persistQuizResult` 有防重入锁。答题弹窗顶部显示本局通过线所需答对题数（`ceil(总题数×0.6)`）。

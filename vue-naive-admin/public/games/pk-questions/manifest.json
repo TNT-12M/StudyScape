@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "generated_at": "2027-01-02T23:09:13+08:00",
+  "total": 6000,
+  "candidate_pool": 48943,
+  "taxonomy": {
+    "subjects": [
+      "数学",
+      "物理",
+      "化学",
+      "生物",
+      "语文",
+      "英语",
+      "历史",
+      "地理",
+      "道德与法治"
+    ],
+    "levels": [
+      {
+        "label": "初中",
+        "value": "junior"
+      },
+      {
+        "label": "高中",
+        "value": "senior"
+      }
+    ],
+    "difficulties": [
+      {
+        "label": "基础",
+        "value": 1
+      },
+      {
+        "label": "中等",
+        "value": 2
+      },
+      {
+        "label": "困难",
+        "value": 3
+      }
+    ]
+  },
+  "files": [
+    {
+      "file": "pk-math.json",
+      "subject": "数学",
+      "count": 667,
+      "bytes": 189288,
+      "sha256": "9d2733b346968ad6b519990473c023096927cf6ef52802313666157e3e8ecda7"
+    },
+    {
+      "file": "pk-physics.json",
+      "subject": "物理",
+      "count": 667,
+      "bytes": 291715,
+      "sha256": "f755c023f1ebbf312d2f039a56961cd9bf99d1b58557bee107bb0290006edb42"
+    },
+    {
+      "file": "pk-chemistry.json",
+      "subject": "化学",
+      "count": 667,
+      "bytes": 220357,
+      "sha256": "1173ec28596ac2a5b8db4766cf5f306841bf59acf8f32f2c526268cbaa1e3868"
+    },
+    {
+      "file": "pk-biology.json",
+      "subject": "生物",
+      "count": 667,
+      "bytes": 358396,
+      "sha256": "5fd38f3c73731f4691660e1d1a31932c236d39376a44371fb71485d45d553a7c"
+    },
+    {
+      "file": "pk-chinese.json",
+      "subject": "语文",
+      "count": 667,
+      "bytes": 266423,
+      "sha256": "7801ed3e0130cfb21b898ecbef7f183116c668547e6bbd9c3e868aadda721818"
+    },
+    {
+      "file": "pk-english.json",
+      "subject": "英语",
+      "count": 667,
+      "bytes": 202649,
+      "sha256": "a0b0939ee6f1dd9b95958740cc00b3553a625439fe5d47e115cab4a7a57365d1"
+    },
+    {
+      "file": "pk-history.json",
+      "subject": "历史",
+      "count": 666,
+      "bytes": 277611,
+      "sha256": "73c62971efa60523898cf65874d1343beb3df45925c0b3360e719b88fe650e36"
+    },
+    {
+      "file": "pk-geography.json",
+      "subject": "地理",
+      "count": 666,
+      "bytes": 217054,
+      "sha256": "4eaf06be3cc4a538f2a2cd872e57d72ed54b1952b5969064ee36e6e6245cfe8a"
+    },
+    {
+      "file": "pk-politics.json",
+      "subject": "道德与法治",
+      "count": 666,
+      "bytes": 292227,
+      "sha256": "fe124af2dcbd9e6397199dfd2b65188177046dcffdd20126d405ae91c495777b"
+    }
+  ],
+  "criteria": {
+    "question_type": "single",
+    "quality": "good",
+    "audit_status": "approved",
+    "difficulty": [
+      1,
+      2,
+      3
+    ],
+    "options": 4,
+    "real_explanation_prioritized": true,
+    "source_metadata_stripped": true,
+    "no_image_table_or_formula_dependency": true,
+    "no_latex_markup": true,
+    "no_ambiguous_options": true,
+    "near_duplicate_jaccard": 0.75,
+    "balanced_by": [
+      "subject",
+      "education_level",
+      "difficulty",
+      "answer"
+    ]
+  }
+}

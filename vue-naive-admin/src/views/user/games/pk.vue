@@ -73,9 +73,9 @@
           </n-button>
         </div>
         <n-space wrap align="center" class="pk-filter-bar">
-          <n-select v-model:value="filters.education_level" :options="levelOptions" aria-label="学段" style="width:120px" @update:value="loadSubjects" />
-          <n-select v-model:value="filters.subject" :options="subjectOptions" placeholder="全部科目" aria-label="科目" clearable style="width:140px" />
-          <n-select v-model:value="filters.difficulty" :options="difficultyOptions" placeholder="全部难度" aria-label="难度" clearable style="width:130px" />
+          <n-select v-model:value="filters.education_level" multiple :options="levelOptions" placeholder="全部学段（可多选）" aria-label="学段" style="width:170px" @update:value="loadSubjects" />
+          <n-select v-model:value="filters.subject" multiple filterable :options="subjectOptions" placeholder="全部科目（可多选）" aria-label="科目" clearable style="width:210px" />
+          <n-select v-model:value="filters.difficulty" multiple :options="difficultyOptions" placeholder="全部难度（可多选）" aria-label="难度" clearable style="width:180px" />
           <n-input-number v-model:value="filters.count" :min="1" :max="30" aria-label="取题数量" placeholder="题数" style="width:150px" />
           <n-button type="primary" :loading="loadingBank" :disabled="!iframeReady" @click="loadFromBank">
             从题库取题
@@ -91,7 +91,7 @@
 
       <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
       <div class="muted pk-help-muted">
-        内置 176 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
+        内置 6000 道九大学科 PK 精选题（经题干、选项、答案、解析、去重与难度均衡筛选），科目与学段/难度类别与本站题库对齐，支持多选自由组合：可在此按学段/科目/难度取题，也可在擂台内继续多选筛题，并选择随机混合或由易到难组卷；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/换题/加时/冻结对手道具、双倍回合与 S/A/B/C 评级。
         快捷键：Q/P 抢答、数字 1–8 或字母 A–H 选项、Esc 暂停（暂停会遮住题目，切出页面也会自动暂停）。
         点「复制挑战链接」会生成一条 8 位短码短链（24 小时内有效，链接只带挑战码、不含题目与答案），好友打开后与你同题 PK；旧版长链接仍可正常打开。
       </div>
@@ -228,7 +228,7 @@ const bankSession = ref('')
 let bankLoadSeq = 0
 let subjectLoadSeq = 0
 const subjects = ref([])
-const filters = reactive({ education_level: 'junior', subject: null, difficulty: null, count: 10 })
+const filters = reactive({ education_level: [], subject: [], difficulty: [], count: 10 })
 
 const mode = ref('local')
 const aiLevel = ref('normal')
@@ -278,14 +278,29 @@ function applyAiLevel(value) {
   iframeApi()?.setAiLevel(value)
 }
 
+function syncTaxonomy() {
+  if (!iframeReady.value)
+    return
+  iframeApi()?.setTaxonomy?.({
+    subjects: subjects.value,
+    levels: levelOptions,
+    difficulties: difficultyOptions,
+  })
+}
+
 async function loadSubjects() {
-  filters.subject = null
   const seq = ++subjectLoadSeq
+  const levels = Array.isArray(filters.education_level) ? filters.education_level : []
   try {
-    const res = await phpQuestionsApi.subjects({ education_level: filters.education_level })
+    const results = await Promise.all(levels.length
+      ? levels.map(level => phpQuestionsApi.subjects({ education_level: level }))
+      : [phpQuestionsApi.subjects({})])
     if (seq !== subjectLoadSeq)
       return
-    subjects.value = res.data?.subjects || []
+    subjects.value = [...new Set(results.flatMap(r => r.data?.subjects || []))]
+    const valid = new Set(subjects.value)
+    filters.subject = (Array.isArray(filters.subject) ? filters.subject : []).filter(s => valid.has(s))
+    syncTaxonomy()
   }
   catch {
     if (seq === subjectLoadSeq)
@@ -306,7 +321,18 @@ async function loadFromBank() {
       return
     }
     bankSession.value = res.data?.session || ''
-    iframeApi()?.setQuestions(items)
+    iframeApi()?.setQuestions(items, {
+      filters: {
+        subjects: filters.subject,
+        education_levels: filters.education_level,
+        difficulties: filters.difficulty,
+      },
+      taxonomy: {
+        subjects: subjects.value,
+        levels: levelOptions,
+        difficulties: difficultyOptions,
+      },
+    })
     bankInfo.value = `已载入 ${items.length} 道题库单选题`
     window.$message.success(bankInfo.value)
     if (isMobile.value)
@@ -537,6 +563,7 @@ function onIframeLoad() {
   if (!api)
     return
   api.setAiLevel(aiLevel.value)
+  syncTaxonomy()
   if (pendingChallenge.value) {
     applyChallengeIfReady()
   }
@@ -548,7 +575,7 @@ function onIframeLoad() {
 onMounted(async () => {
   window.addEventListener('message', onMessage)
   if (session.defaultEducationLevel)
-    filters.education_level = session.defaultEducationLevel
+    filters.education_level = [session.defaultEducationLevel]
   await Promise.all([loadSubjects(), loadStats()])
   const shortToken = Array.isArray(route.query.c) ? route.query.c[0] : route.query.c
   const legacy = Array.isArray(route.query.challenge) ? route.query.challenge[0] : route.query.challenge

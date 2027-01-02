@@ -46,6 +46,18 @@
   .game-config-row { display: contents; }
   .btn-config-toggle { display: none; }
   select, button, input { font: inherit; }
+  /* 多选筛题控件：与本站科目 / 学段 / 难度类别对齐，支持自由组合 */
+  .ms { position: relative; min-width: 132px; }
+  .ms-trigger { width: 100%; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ms-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .ms-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px; max-height: 270px; overflow: auto; z-index: 40; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,.4); padding: 8px; }
+  .ms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 6px; color: var(--muted); font-size: 12px; }
+  .ms-head button { border: none; background: transparent; color: var(--accent); cursor: pointer; font-size: 12px; padding: 2px 4px; }
+  .ms-list { display: flex; flex-direction: column; gap: 2px; }
+  .ms-item { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .ms-item:hover { background: rgba(255,255,255,.06); }
+  .ms-item input { accent-color: var(--accent); }
+  .ms-item .ms-count { margin-left: auto; color: var(--muted); font-size: 11px; }
   .btn {
     border: 1px solid var(--line);
     background: var(--panel);
@@ -405,7 +417,8 @@
     .toolbar select#aiLevel { flex: 1 1 72px; }
     .game-config-row { display: none; }
     header.config-open .game-config-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
-    .game-config-row select { width: 100%; min-width: 0; height: 36px; padding: 0 8px; font-size: 12px; border-radius: 9px; }
+    .game-config-row select, .game-config-row .ms, .game-config-row .ms-trigger { width: 100%; min-width: 0; height: 36px; padding: 0 8px; font-size: 12px; border-radius: 9px; }
+    .ms-panel { left: auto; right: 0; min-width: 180px; max-width: calc(100vw - 40px); }
     .btn { min-height: 36px; padding: 6px 8px; font-size: 11.5px; border-radius: 9px; }
     .toolbar .btn { flex: 0 0 auto; padding: 0 7px; white-space: nowrap; }
     .btn-config-toggle { width: 34px; padding: 0 !important; }
@@ -740,7 +753,7 @@
       <div class="brand-badge">⚔️</div>
       <div>
         <h1><span class="brand-title-full">做题 PK 擂台赛</span><span class="brand-title-short">PK 擂台</span></h1>
-        <small>学境 · 176 道内置精选题 · 双人抢答 / 人机 / 好友挑战 / 限时冲刺</small>
+        <small id="bankTagline">学境 · 176 道内置精选题 · 双人抢答 / 人机 / 好友挑战 / 限时冲刺</small>
       </div>
     </div>
     <div class="toolbar">
@@ -756,23 +769,30 @@
         <option value="hard">AI 困难</option>
       </select>
       <div class="game-config-row" id="gameConfigRow">
-        <select id="bankSubject" aria-label="题库学科">
-        <option value="">全部学科</option>
-        <option value="数学">数学</option>
-        <option value="物理">物理</option>
-        <option value="化学">化学</option>
-        <option value="生物">生物</option>
-        <option value="语文">语文</option>
-        <option value="英语">英语</option>
-        <option value="历史">历史</option>
-        <option value="地理">地理</option>
-        <option value="道德与法治">道德与法治</option>
-        </select>
-        <select id="bankDifficulty" aria-label="题库难度">
-        <option value="">全部难度</option>
-        <option value="1">基础</option>
-        <option value="2">中等</option>
-        <option value="3">困难</option>
+        <div class="ms" data-field="subject">
+          <button type="button" class="ms-trigger" id="bankSubjectBtn" aria-label="题库学科（可多选）" aria-haspopup="true" aria-expanded="false">学科 · 全部</button>
+          <div class="ms-panel" hidden>
+            <div class="ms-head"><span>学科（可多选）</span><span><button type="button" class="ms-all">全选</button><button type="button" class="ms-none">清空</button></span></div>
+            <div class="ms-list" id="bankSubject"></div>
+          </div>
+        </div>
+        <div class="ms" data-field="level">
+          <button type="button" class="ms-trigger" id="bankLevelBtn" aria-label="题库学段（可多选）" aria-haspopup="true" aria-expanded="false">学段 · 全部</button>
+          <div class="ms-panel" hidden>
+            <div class="ms-head"><span>学段（可多选）</span><span><button type="button" class="ms-all">全选</button><button type="button" class="ms-none">清空</button></span></div>
+            <div class="ms-list" id="bankLevel"></div>
+          </div>
+        </div>
+        <div class="ms" data-field="difficulty">
+          <button type="button" class="ms-trigger" id="bankDifficultyBtn" aria-label="题库难度（可多选）" aria-haspopup="true" aria-expanded="false">难度 · 全部</button>
+          <div class="ms-panel" hidden>
+            <div class="ms-head"><span>难度（可多选）</span><span><button type="button" class="ms-all">全选</button><button type="button" class="ms-none">清空</button></span></div>
+            <div class="ms-list" id="bankDifficulty"></div>
+          </div>
+        </div>
+        <select id="paperMode" aria-label="组卷方式">
+          <option value="random" selected>随机混合</option>
+          <option value="ladder">由易到难</option>
         </select>
         <select id="rounds" aria-label="回合数">
         <option value="5">5 回合</option>
@@ -829,7 +849,7 @@
       <div class="player-meta"><span>连胜 <b id="streak2">0</b></span><span>抢答 P</span></div>
     </section>
   </div>
-  <div class="hint">内置 176 道九大学科精选题；右上角可按学科/难度筛题，也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>
+  <div class="hint">内置 6000 道九大学科 PK 精选题（按题干、选项、答案、解析、去重与难度均衡筛选）；可按学科/学段/难度筛题与组卷，也支持父页面通过 <code>window.SS_PK.setQuestions([...])</code> 注入。</div>
 </div>
 
 <script>
@@ -845,9 +865,10 @@
  *   answer: 0,                  // 正确选项下标（0 = A）
  *   explanation: '可选解析'
  * }
- * 已内置 176 道覆盖九大学科、三级难度的精选题（含解析）；也可通过 SS_PK_QUESTIONS 注入自定义题目。
+ * 内置 176 道精选题作为离线兜底；启动时异步加载 games/pk-questions/ 下 6000 道经质量筛选的
+ * PK 专属题库（分学科分片），加载失败自动降级内置题；也可通过 SS_PK_QUESTIONS 注入自定义题目。
  * ============================================================ */
-const QUESTIONS = [
+const BUILTIN_QUESTIONS = [
   {
     "subject": "数学",
     "difficulty": 1,
@@ -2549,6 +2570,10 @@ const QUESTIONS = [
   { subject: '英语', difficulty: 2, content: 'The film ___ by millions of people since it came out.', options: ['is watching', 'has been watched', 'watched', 'was watching'], answer: 1, explanation: 'since 引导时间状语用现在完成时，且电影被观看，用被动。' },
   { subject: '英语', difficulty: 3, content: 'If I ___ you, I would take the job.', options: ['were', 'am', 'be', 'will be'], answer: 0, explanation: '虚拟语气中 be 动词统一用 were。' },
 ]
+/* QUESTIONS 保留为内置兜底常量；localBank 为当前生效的本地精选题库（异步加载后升级为 6000+ 题） */
+const QUESTIONS = BUILTIN_QUESTIONS
+let localBank = BUILTIN_QUESTIONS.slice()
+const bankMeta = { total: BUILTIN_QUESTIONS.length, version: 0, loaded: false }
 
 const state = {
   bank: [],
@@ -2571,8 +2596,9 @@ const state = {
   ai: { level: 'normal', buzzTimer: null, answerTimer: null, active: false },
   challenge: null, // { name, score, rounds, seconds, questions }
   shadowScore: 0,
-  power: { eliminate: [1, 1], freeze: [1, 1] },
+  power: { eliminate: [2, 2], freeze: [1, 1], swap: [1, 1], time: [1, 1] },
   freezeUntil: [0, 0],
+  lastBuzzAt: 0,
   sprint: { seconds: 60, correct: 0, total: 0, combo: 0, maxCombo: 0, best: 0, log: [] },
   sprintPending: false,
   log: [],
@@ -2666,14 +2692,157 @@ function rememberAnswer(q, answer, explanation) {
   state.answerCache.set(q.question_id, { answer, explanation: explanation || q.explanation || '' })
 }
 
+function updateBankTagline() {
+  const el = $('bankTagline')
+  if (el) el.textContent = `学境 · ${bankMeta.total} 道九大学科 PK 精选题 · 双人抢答 / 人机 / 好友挑战 / 限时冲刺`
+}
+
+/* 与本站题库对齐的分类：科目动态取自本站，学段/难度沿用本站选项文案 */
+const taxonomy = {
+  subjects: ['数学', '物理', '化学', '生物', '语文', '英语', '历史', '地理', '道德与法治'],
+  levels: [{ label: '初中', value: 'junior' }, { label: '高中', value: 'senior' }],
+  difficulties: [{ label: '基础', value: 1 }, { label: '中等', value: 2 }, { label: '困难', value: 3 }],
+}
+const MS_FIELDS = {
+  subject: { label: '学科', id: 'bankSubject', title: '学科（可多选）' },
+  level: { label: '学段', id: 'bankLevel', title: '学段（可多选）' },
+  difficulty: { label: '难度', id: 'bankDifficulty', title: '难度（可多选）' },
+}
+
+function msOptions(field) {
+  if (field === 'subject') return taxonomy.subjects.map(v => ({ label: v, value: v }))
+  if (field === 'level') return taxonomy.levels.map(o => ({ label: o.label, value: String(o.value) }))
+  return taxonomy.difficulties.map(o => ({ label: o.label, value: String(o.value) }))
+}
+function getSelected(field) {
+  const box = $(MS_FIELDS[field].id)
+  if (!box) return []
+  return Array.from(box.querySelectorAll('input[type=checkbox]:checked')).map(i => i.value)
+}
+function setSelected(field, values) {
+  const box = $(MS_FIELDS[field].id)
+  if (!box) return
+  const set = new Set((values || []).map(String))
+  box.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = set.has(i.value) })
+  refreshMultiTrigger(field)
+}
+function refreshMultiTrigger(field) {
+  const meta = MS_FIELDS[field]
+  const btn = $(meta.id + 'Btn')
+  if (!btn) return
+  const opts = msOptions(field)
+  const chosen = getSelected(field)
+  const labels = chosen.map(v => (opts.find(o => String(o.value) === v)?.label || v))
+  const text = !chosen.length || chosen.length === opts.length ? '全部'
+    : (chosen.length <= 2 ? labels.join('、') : `${chosen.length} 项`)
+  btn.textContent = `${meta.label} · ${text}`
+  btn.title = chosen.length ? `${meta.title}：${labels.join('、')}` : `${meta.title}：未选即全部`
+}
+function renderMultiOptions(field) {
+  const box = $(MS_FIELDS[field].id)
+  if (!box) return
+  const prev = new Set(getSelected(field))
+  const counts = field === 'subject' ? (() => {
+    const c = {}
+    localBank.forEach((q) => { c[q.subject] = (c[q.subject] || 0) + 1 })
+    return c
+  })() : null
+  box.innerHTML = msOptions(field).map(o => {
+    const count = counts ? `<span class="ms-count">${counts[o.value] || 0} 题</span>` : ''
+    return `<label class="ms-item"><input type="checkbox" value="${escapeHtml(String(o.value))}"${prev.has(String(o.value)) ? ' checked' : ''}><span>${escapeHtml(o.label)}</span>${count}</label>`
+  }).join('')
+  refreshMultiTrigger(field)
+}
+function setTaxonomy(data) {
+  if (!data || typeof data !== 'object') return
+  const subjects = Array.isArray(data.subjects) ? data.subjects.filter(s => typeof s === 'string' && s.trim()).map(s => s.trim()) : []
+  if (subjects.length) taxonomy.subjects = [...new Set(subjects)]
+  const levels = Array.isArray(data.levels) ? data.levels.filter(o => o && o.value && o.label).map(o => ({ label: String(o.label), value: String(o.value) })) : []
+  if (levels.length) taxonomy.levels = levels
+  const diffs = Array.isArray(data.difficulties) ? data.difficulties.filter(o => o && o.value !== undefined && o.label).map(o => ({ label: String(o.label), value: String(o.value) })) : []
+  if (diffs.length) taxonomy.difficulties = diffs
+  Object.keys(MS_FIELDS).forEach(renderMultiOptions)
+}
+function closeAllMsPanels() {
+  document.querySelectorAll('.ms').forEach((ms) => {
+    const panel = ms.querySelector('.ms-panel')
+    const btn = ms.querySelector('.ms-trigger')
+    if (panel) panel.hidden = true
+    if (btn) btn.setAttribute('aria-expanded', 'false')
+  })
+}
+function refreshSubjectOptions() {
+  renderMultiOptions('subject')
+}
 function updateBankSourceUi() {
   const injected = Array.isArray(window.SS_PK_QUESTIONS) && window.SS_PK_QUESTIONS.length > 0
-  ;['bankSubject', 'bankDifficulty'].forEach((id) => {
-    const el = $(id)
-    if (!el) return
-    el.disabled = injected
-    el.title = injected ? '当前题源来自 StudyScape 题库，筛选已在外层生效' : '按内置示例题库筛选'
+  Object.keys(MS_FIELDS).forEach((field) => {
+    const box = $(MS_FIELDS[field].id)
+    if (box) box.title = injected ? '在当前题源内多选筛选（与本站类别对齐）' : '按内置精选题库多选筛选（与本站类别对齐）'
   })
+  updateBankTagline()
+  refreshSubjectOptions()
+}
+
+/* 异步加载 6000 道分学科精选题；父页面已注入题库或静态资源不可用时自动跳过/降级 */
+async function loadStaticBank() {
+  if (window.SS_PK_EXTERNAL) return
+  try {
+    const base = new URL('pk-questions/', location.href).href
+    const manifestRes = await fetch(base + 'manifest.json')
+    if (!manifestRes.ok) throw new Error('manifest unavailable')
+    const manifest = await manifestRes.json()
+    if (!Array.isArray(manifest.files) || !manifest.files.length) throw new Error('empty manifest')
+    const groups = await Promise.all(manifest.files.map(async (f) => {
+      const res = await fetch(base + f.file)
+      if (!res.ok) throw new Error('chunk failed: ' + f.file)
+      const body = await res.json()
+      return Array.isArray(body.questions) ? body.questions : []
+    }))
+    const merged = groups.flat().filter(q => q && typeof q.content === 'string'
+      && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 8
+      && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)
+    if (merged.length < 5000) throw new Error('bank too small')
+    if (window.SS_PK_EXTERNAL) return
+    localBank = merged
+    bankMeta.total = merged.length
+    bankMeta.version = Number(manifest.version) || 1
+    bankMeta.loaded = true
+    if (manifest.taxonomy) setTaxonomy(manifest.taxonomy)
+    updateBankSourceUi()
+    if (state.phase === 'ready') renderStartScreen()
+  }
+  catch {
+    // 静态题库不可用时保留内置 176 题，不影响擂台离线可玩
+    updateBankTagline()
+    refreshSubjectOptions()
+  }
+}
+
+/* 组卷：随机混合或由易到难；一局内不重复抽题，保证 6000 题池的多样性 */
+function buildOrder(bank, rounds, paperMode) {
+  const pool = shuffle(bank)
+  if (!pool.length) return []
+  if (paperMode !== 'ladder') return Array.from({ length: rounds }, (_, i) => pool[i % pool.length])
+  const tiers = [[], [], []]
+  pool.forEach((q) => tiers[Math.max(0, Math.min(2, (Number(q.difficulty) || 1) - 1))].push(q))
+  const ratios = [0.3, 0.4, 0.3]
+  const order = []
+  const used = new Set()
+  tiers.forEach((tier, i) => {
+    const quota = Math.min(tier.length, Math.round(rounds * ratios[i]))
+    for (let k = 0; k < quota; k++) { order.push(tier[k]); used.add(tier[k]) }
+  })
+  if (order.length < rounds) {
+    for (const tier of tiers) {
+      for (const q of tier) {
+        if (order.length >= rounds) break
+        if (!used.has(q)) { order.push(q); used.add(q) }
+      }
+    }
+  }
+  while (order.length < rounds) order.push(pool[order.length % pool.length])
+  return order
 }
 
 function setFlash(text, kind = 'info') {
@@ -2736,6 +2905,13 @@ function renderPowerBar() {
     // 本地题有答案直接排除；题库题只有 question_id，交给父页面走服务端会话排除
     if (elim > 0 && (Number.isInteger(knownAnswer(state.question)) || Number.isInteger(state.question?.question_id)))
       parts.push(`<button class="power" type="button" data-power="eliminate" data-owner="${owner}"${state.powerPending ? ' disabled' : ''}>${state.powerPending ? '排除中…' : '🔍 排除两项'} ×${elim}</button>`)
+    // 换题卡：与后续未出的一道题交换（服务端会话中同样包含该题答案，判题闭环不受影响）
+    const swap = state.power.swap?.[owner] || 0
+    if (swap > 0 && state.phase !== 'sprint' && state.round < state.order.length)
+      parts.push(`<button class="power" type="button" data-power="swap" data-owner="${owner}">🔄 换题 ×${swap}</button>`)
+    const time = state.power.time?.[owner] || 0
+    if (time > 0)
+      parts.push(`<button class="power" type="button" data-power="time" data-owner="${owner}">⏱ 加时 3 秒 ×${time}</button>`)
   }
   els.powerBar.innerHTML = parts.join('')
 }
@@ -2749,6 +2925,44 @@ function usePower(kind, rawOwner) {
     state.freezeUntil[rival] = Date.now() + 3000
     beep(420, 0.16, 'sine', 0.05)
     setFlash(`${state.players[owner].name} 冻结了 ${state.players[rival].name} 的抢答 3 秒！`, 'info')
+    renderScores()
+    renderPowerBar()
+    return
+  }
+  if (kind === 'time') {
+    if (!['answering', 'steal', 'sprint'].includes(state.phase)) return
+    if (owner !== (state.mode === 'sprint' ? 0 : state.active)) return
+    if ((state.power.time?.[owner] || 0) <= 0) return
+    state.power.time[owner] -= 1
+    state.deadline += 3000
+    state.timerTotalMs += 3000
+    startTimerLoop()
+    beep(740, 0.12, 'triangle', 0.04)
+    setFlash(`⏱ ${state.players[owner].name} 加时 3 秒！`, 'info')
+    renderPowerBar()
+    return
+  }
+  if (kind === 'swap') {
+    if (state.mode === 'sprint' || !['answering', 'steal'].includes(state.phase)) return
+    if (owner !== state.active || (state.power.swap?.[owner] || 0) <= 0) return
+    if (state.round >= state.order.length) return
+    const cur = state.question
+    const rest = state.order.slice(state.round)
+    let idx = rest.findIndex(q => q !== cur && Number(q.difficulty) === Number(cur?.difficulty))
+    if (idx < 0) idx = rest.findIndex(q => q !== cur)
+    if (idx < 0) return
+    const targetIndex = state.round + idx
+    state.order[targetIndex] = cur
+    state.order[state.round - 1] = rest[idx]
+    state.question = rest[idx]
+    state.power.swap[owner] -= 1
+    state.lastMain = null
+    state.lastSteal = null
+    renderQuestion()
+    document.querySelectorAll('#options .option').forEach((btn) => { btn.disabled = false })
+    startTimer(state.phase === 'steal' ? 3 : 5, () => answer(-1))
+    beep(620, 0.1, 'triangle', 0.04)
+    setFlash(`🔄 ${state.players[owner].name} 换了一道同难度题`, 'info')
     renderScores()
     renderPowerBar()
     return
@@ -2999,15 +3213,17 @@ function scheduleAiAnswer() {
 /* ---------------- 游戏流程 ---------------- */
 function loadBank() {
   const injected = Array.isArray(window.SS_PK_QUESTIONS) ? window.SS_PK_QUESTIONS : []
-  const configured = QUESTIONS.length ? QUESTIONS : DEMO_QUESTIONS
+  const configured = localBank.length ? localBank : BUILTIN_QUESTIONS
   const source = injected.length ? injected : configured
   const valid = source.filter(q => q && typeof q.content === 'string' && Array.isArray(q.options) && q.options.length >= 2
     && (Number.isInteger(q.answer) || Number.isInteger(q.question_id)))
-  // 父页面注入的题源已按外层学科/学段/难度筛过，不再套用擂台内置题库的筛选下拉
-  if (injected.length) return valid
-  const subject = $('bankSubject')?.value || ''
-  const difficulty = Number($('bankDifficulty')?.value || 0)
-  return valid.filter(q => (!subject || q.subject === subject) && (!difficulty || Number(q.difficulty) === difficulty))
+  // 学科/学段/难度均可多选自由组合；服务端题源按 question_id 判题，本地筛选不影响会话答案映射
+  const subjects = getSelected('subject')
+  const levels = getSelected('level')
+  const difficulties = getSelected('difficulty').map(Number)
+  return valid.filter(q => (!subjects.length || subjects.includes(q.subject))
+    && (!levels.length || !q.education_level || levels.includes(String(q.education_level)))
+    && (!difficulties.length || difficulties.includes(Number(q.difficulty))))
 }
 
 function startGame() {
@@ -3017,7 +3233,7 @@ function startGame() {
   }
   const bank = state.mode === 'challenge' ? state.challenge.questions : loadBank()
   if (!bank.length) {
-    setFlash('题库为空：请先在 QUESTIONS 中填写题目', 'bad')
+    setFlash('当前筛选条件下没有可用题目，请放宽学科/学段/难度', 'bad')
     return
   }
   // 新一局：作废上一局在途请求与计时，清空本局答案缓存，收起暂停遮罩
@@ -3032,23 +3248,22 @@ function startGame() {
     state.shadowScore = Number(state.challenge.score) || 0
     state.order = bank.slice(0, state.totalRounds)
   } else if (state.mode === 'sprint') {
-    state.order = shuffle(bank)
+    state.order = buildOrder(bank, bank.length, 'random')
     state.totalRounds = state.order.length
     state.questionSeconds = state.sprint.seconds
     state.sprint = { seconds: 60, correct: 0, total: 0, combo: 0, maxCombo: 0, best: readBest('sprint'), log: [] }
   } else {
     state.totalRounds = Number($('rounds').value) || 10
     state.questionSeconds = Number($('seconds').value) || 25
-    // 先洗牌整个题池再取 N 题：否则只会反复抽到题池最前面的几道
-    const pool = shuffle(bank)
-    state.order = Array.from({ length: state.totalRounds }, (_, i) => pool[i % pool.length])
+    state.order = buildOrder(bank, state.totalRounds, $('paperMode')?.value || 'random')
   }
   state.round = 0
   state.phase = 'ready'
   state.active = -1
   state.ai.active = false
-  state.power = { eliminate: [2, 2], freeze: [1, 1] }
+  state.power = { eliminate: [2, 2], freeze: [1, 1], swap: [1, 1], time: [1, 1] }
   state.freezeUntil = [0, 0]
+  state.lastBuzzAt = 0
   state.log = []
   state.lastMain = null
   state.lastSteal = null
@@ -3133,6 +3348,9 @@ function buzz(player) {
   if (state.phase !== 'buzzing' || state.active === player) return
   if (state.mode === 'challenge' && player === 1) return
   if (Date.now() < (state.freezeUntil[player] || 0)) return
+  // 250ms 防连点，避免误触连续抢答
+  if (Date.now() - state.lastBuzzAt < 250) return
+  state.lastBuzzAt = Date.now()
   clearAiTimers()
   state.active = player
   state.phase = 'answering'
@@ -3486,11 +3704,13 @@ async function endGame() {
   els.timerText.textContent = '--'
   renderTimer(1)
   const reviewHtml = state.log.length ? `<div class="review-list">${state.log.map(reviewRow).join('')}</div>` : ''
+  const wrongCount = state.log.filter(row => !Number.isInteger(row.answer)
+    || (row.mainPicked >= 0 && row.mainPicked !== row.answer && row.stealPicked !== row.answer)).length
   els.stage.innerHTML = `
     <div class="result-screen">
       <div class="trophy">${winner ? '🏆' : '🤝'}</div>
       <h2>${winner ? `${escapeHtml(winner.name)} 获胜！` : '平局！旗鼓相当'} <span class="grade">${grade} 级</span></h2>
-      <p style="color:var(--muted)">本模式历史最高 ${best} 分</p>
+      <p style="color:var(--muted)">本模式历史最高 ${best} 分 · 共 ${state.log.length} 题，待巩固 ${wrongCount} 题</p>
       <div class="final-scores">
         <div class="final-score" style="border-color:var(--p1)"><b>${a.score}</b><span>${escapeHtml(a.name)} · 🦊</span></div>
         <div class="final-score" style="border-color:var(--p2)"><b>${b.score}</b><span>${escapeHtml(b.name)} · ${state.mode === 'ai' ? '🤖' : '🐼'}</span></div>
@@ -3603,8 +3823,40 @@ if (configToggle && gameHeader) {
     configToggle.setAttribute('aria-label', open ? '收起筛题与局数设置' : '展开筛题与局数设置')
   })
 }
-$('bankSubject').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
-$('bankDifficulty').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
+document.querySelectorAll('.ms').forEach((ms) => {
+  const field = ms.dataset.field
+  if (!MS_FIELDS[field]) return
+  const btn = ms.querySelector('.ms-trigger')
+  const panel = ms.querySelector('.ms-panel')
+  if (btn && panel) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const wasOpen = !panel.hidden
+      closeAllMsPanels()
+      if (wasOpen) return
+      panel.hidden = false
+      btn.setAttribute('aria-expanded', 'true')
+    })
+    panel.addEventListener('click', (e) => e.stopPropagation())
+  }
+  const allBtn = ms.querySelector('.ms-all')
+  const noneBtn = ms.querySelector('.ms-none')
+  if (allBtn) allBtn.addEventListener('click', () => {
+    setSelected(field, msOptions(field).map(o => String(o.value)))
+    if (state.phase !== 'ready') startGame()
+  })
+  if (noneBtn) noneBtn.addEventListener('click', () => {
+    setSelected(field, [])
+    if (state.phase !== 'ready') startGame()
+  })
+  const box = $(MS_FIELDS[field].id)
+  if (box) box.addEventListener('change', () => {
+    refreshMultiTrigger(field)
+    if (state.phase !== 'ready') startGame()
+  })
+})
+document.addEventListener('click', closeAllMsPanels)
+$('paperMode').addEventListener('change', () => { if (state.phase !== 'ready') startGame() })
 $('restartBtn').addEventListener('click', startGame)
 $('soundBtn').addEventListener('click', () => {
   state.sound = !state.sound
@@ -3651,6 +3903,8 @@ function buildChallenge(name, score) {
 
 window.SS_PK = {
   setQuestions(list, options = {}) {
+    // 标记外部题源，避免异步加载的本地精选题库覆盖父页面注入（服务端题库题无答案）
+    window.SS_PK_EXTERNAL = Array.isArray(list) && list.length > 0
     // 深拷贝题目与选项：父页面对象/题库对象不被擂台内部改动，答案缓存也只在局内 State 里
     window.SS_PK_QUESTIONS = Array.isArray(list)
       ? list.filter(q => q && typeof q === 'object').map(q => ({
@@ -3658,10 +3912,17 @@ window.SS_PK = {
           options: Array.isArray(q.options) ? q.options.slice() : [],
         }))
       : []
+    if (options.taxonomy) setTaxonomy(options.taxonomy)
+    if (options.filters) {
+      if (Array.isArray(options.filters.subjects)) setSelected('subject', options.filters.subjects)
+      if (Array.isArray(options.filters.education_levels)) setSelected('level', options.filters.education_levels)
+      if (Array.isArray(options.filters.difficulties)) setSelected('difficulty', options.filters.difficulties)
+    }
     updateBankSourceUi()
     // options.start === false：只替换下一局的题源（如对局结束后刷新判题会话），不打断当前结算页
     if (options.start !== false && state.phase !== 'ready') startGame()
   },
+  setTaxonomy,
   setMode,
   setAiLevel,
   setChallenge,
@@ -3708,9 +3969,10 @@ window.SS_PK = {
     request.reject(new Error(message || '道具暂时不可用'))
   },
   getQuestions: () => state.bank.slice(),
+  getOrder: () => state.order.slice(),
   buildChallenge,
   start: startGame,
-  getState: () => ({ phase: state.phase, round: state.round, mode: state.mode, active: state.active, pausedFrom: state.pausedFrom, scores: state.players.map(p => p.score) }),
+  getState: () => ({ phase: state.phase, round: state.round, mode: state.mode, active: state.active, pausedFrom: state.pausedFrom, totalRounds: state.totalRounds, scores: state.players.map(p => p.score) }),
 }
 
 /* ---------------- 初始界面 ---------------- */
@@ -3732,21 +3994,24 @@ function renderStartScreen() {
   const rules = isSprint
     ? `<div class="rule"><b>计时</b>总时长 60 秒，按键 1–8 / A–H 或点选项</div>
        <div class="rule"><b>计分</b>答对 +10，连击最高再 +10</div>
-       <div class="rule"><b>惩罚</b>答错 −3 秒，道具 🔍 排除两项 ×2</div>`
+       <div class="rule"><b>道具</b>🔍 排除两项 ×2 · ⏱ 加时 3 秒 ×1</div>
+       <div class="rule"><b>惩罚</b>答错 −3 秒</div>`
     : isChallenge
       ? `<div class="rule"><b>作答</b>每题限时，直接点选项</div>
          <div class="rule"><b>计分</b>答对 +10，答错 −5</div>
          <div class="rule"><b>目标</b>超过挑战者的 ${state.challenge ? state.challenge.score : 0} 分</div>`
       : `<div class="rule"><b>抢答</b>${isAi ? '你按 Q，AI 自动抢答' : '选手一按 Q，选手二按 P'}；5 秒内作答</div>
          <div class="rule"><b>计分</b>答对 +10，答错 −5，每 5 题双倍</div>
-         <div class="rule"><b>道具</b>🔍 排除两项 ×2 · ❄️ 冻结对手 ×1</div>`
+         <div class="rule"><b>道具</b>🔍 排除两项 ×2 · 🔄 换题 ×1 · ⏱ 加时 ×1 · ❄️ 冻结 ×1</div>`
   const best = isSprint ? readBest('sprint') : (isChallenge ? 0 : readBest(mode))
   const bestLine = best > 0 ? `<p style="color:var(--gold);font-size:13px">🏅 本模式历史最佳：${best} 分</p>` : ''
+  const poolLine = !isChallenge ? `<p style="color:var(--muted);font-size:12px">当前筛选 ${loadBank().length} / 题库 ${bankMeta.total} 道精选题 · 一局不重复 · 支持随机混合 / 由易到难</p>` : ''
   els.stage.innerHTML = `
     <div class="start-screen">
       <h2>${title}</h2>
       <p>${desc}</p>
       <div class="rules">${rules}</div>
+      ${poolLine}
       ${bestLine}
       <button class="btn primary" type="button" data-action="start">${isSprint ? '开始冲刺' : '开始比赛'}</button>
     </div>`
@@ -3755,6 +4020,7 @@ function renderStartScreen() {
 updateBankSourceUi()
 renderScores()
 renderStartScreen()
+loadStaticBank()
 </script>
 </body>
 </html>

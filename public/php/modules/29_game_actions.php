@@ -668,14 +668,32 @@ function gameAction($db, string $action): void {
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             if (!siteRateAllowed('game_pk_questions_' . $uid, 20, 60)) jsonOut(false, '取题过于频繁，请稍后再试');
-            $subject = platformReq('subject');
-            $level = validateEducationLevel(platformReq('education_level', 'junior'));
-            $difficulty = platformReqInt('difficulty', 0);
+            // 与本站题库分类对齐：科目/学段(初中·高中)/难度(基础·中等·困难)均可多选自由组合
+            $subjects = gamePkMultiValues(['subjects', 'subject']);
+            $levels = array_values(array_filter(
+                array_map(static fn($v) => strtolower($v), gamePkMultiValues(['education_levels', 'education_level'])),
+                static fn($v) => in_array($v, ['junior', 'senior'], true)
+            ));
+            if (!$levels) $levels = ['junior', 'senior'];
+            $difficulties = array_values(array_unique(array_filter(
+                array_map('intval', gamePkMultiValues(['difficulties', 'difficulty'])),
+                static fn($v) => $v >= 1 && $v <= 3
+            )));
             $count = max(1, min(30, platformReqInt('count', 10)));
-            $where = ["question_type='single'", 'options IS NOT NULL', "options<>''", 'education_level=?'];
-            $args = [$level];
-            if ($subject !== '') { $where[] = 'subject=?'; $args[] = $subject; }
-            if ($difficulty >= 1 && $difficulty <= 3) { $where[] = 'difficulty=?'; $args[] = $difficulty; }
+            // PK 专项质量门槛：仅取审核通过、质量正常、无 HTML 依赖的单选题，避免抢答时抽到图题/错题
+            $where = ["question_type='single'", 'options IS NOT NULL', "options<>''",
+                "quality='good'", "audit_status='approved'", 'is_html=0', "(quality_flags='' OR quality_flags='[]')"];
+            $args = [];
+            $where[] = 'education_level IN (' . implode(',', array_fill(0, count($levels), '?')) . ')';
+            $args = array_merge($args, $levels);
+            if ($subjects) {
+                $where[] = 'subject IN (' . implode(',', array_fill(0, count($subjects), '?')) . ')';
+                $args = array_merge($args, $subjects);
+            }
+            if ($difficulties) {
+                $where[] = 'difficulty IN (' . implode(',', array_fill(0, count($difficulties), '?')) . ')';
+                $args = array_merge($args, $difficulties);
+            }
             $whereSql = implode(' AND ', $where);
             $total = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM questions WHERE {$whereSql}", $args)['c'] ?? 0);
             if ($total < 1) jsonOut(false, '题库里暂时没有可用的单选题');
@@ -688,16 +706,20 @@ function gameAction($db, string $action): void {
             $maxId = (int)($range['max_id'] ?? 0);
             $batchSize = min($total, max($count * 6, 30));
             $rows = [];
+            $seenIds = [];
             if ($minId > 0 && $maxId >= $minId) {
-                $startId = random_int($minId, $maxId);
-                $rows = dbFetchAll($db, $selectSql . ' AND id>=? ORDER BY id LIMIT ?', array_merge($args, [$startId, $batchSize]));
-                shuffle($rows);
-                if (count($rows) < $count) {
-                    // 起点靠近尾部时从头部补齐
-                    $extra = dbFetchAll($db, $selectSql . ' ORDER BY id LIMIT ?', array_merge($args, [$batchSize]));
-                    $rows = array_merge($rows, $extra);
-                    shuffle($rows);
+                // 多轮随机起点 + 去重：起点靠近尾部或窄组合淘汰率高时也能取满题数
+                for ($round = 0; $round < 3 && count($rows) < min($total, $batchSize * 2); $round++) {
+                    $startId = random_int($minId, $maxId);
+                    $batch = dbFetchAll($db, $selectSql . ' AND id>=? ORDER BY id LIMIT ?', array_merge($args, [$startId, $batchSize]));
+                    foreach ($batch as $r) {
+                        if (!isset($seenIds[$r['id']])) {
+                            $seenIds[$r['id']] = true;
+                            $rows[] = $r;
+                        }
+                    }
                 }
+                shuffle($rows);
             }
             else {
                 // 兜底：无自增 id 时退回随机偏移逐题读取
@@ -715,23 +737,44 @@ function gameAction($db, string $action): void {
             foreach ($rows as $row) {
                 $options = json_decode((string)$row['options'], true);
                 if (!is_array($options) || count($options) < 2) continue;
-                $options = array_values(array_map(static fn($o) => (string)$o, array_slice($options, 0, 6)));
+                $options = array_values(array_map('gamePkCleanQuestionText', array_slice($options, 0, 6)));
+                $content = gamePkCleanQuestionText((string)$row['content']);
+                // 与 PK 静态精选题库一致的抢答友好过滤：排除图题、超长题干、歧义选项
+                if (mb_strlen($content, 'UTF-8') < 10 || mb_strlen($content, 'UTF-8') > 120) continue;
+                if (preg_match('/<img|<table|src\s*=|https?:\/\/|如图所示|如下图|上图|下图|右图|左图|图中|见图|如下表|根据图|\$[^\$]+\$/iu', $content)) continue;
+                if (count(array_unique($options)) !== count($options)) continue;
+                $badOption = false;
+                foreach ($options as $opt) {
+                    if ($opt === '' || mb_strlen($opt, 'UTF-8') > 60
+                        || preg_match('/以上都|以上均|均正确|均错误|无法确定|无法判断|不能确定|答\s*[:：]|解析\s*[:：]/u', $opt)) {
+                        $badOption = true;
+                        break;
+                    }
+                }
+                if ($badOption) continue;
                 $answer = gamePkAnswerIndex($options, (string)$row['correct_answer']);
                 if ($answer < 0) continue;
+                // 题库中大量 explanation 实为「来源：…数据集」元信息，剥离后再作为赛后解析
+                $explanation = preg_replace('/\s*来源\s*[:：].*$/us', '', (string)($row['explanation'] ?? '')) ?? '';
+                $explanation = gamePkCleanQuestionText($explanation);
+                if (mb_strlen($explanation, 'UTF-8') < 10 || mb_strlen($explanation, 'UTF-8') > 240
+                    || preg_match('/原集仅含答案无解析|数据集|CC BY|略|暂无/u', $explanation)) {
+                    $explanation = '';
+                }
                 $index = count($items);
                 $items[] = [
                     'question_id' => $index,
                     'subject' => (string)$row['subject'],
                     'difficulty' => (int)$row['difficulty'],
-                    'content' => (string)$row['content'],
+                    'content' => $content,
                     'options' => $options,
                 ];
                 $answers[(string)$index] = [
                     'answer' => $answer,
-                    'explanation' => (string)($row['explanation'] ?? ''),
+                    'explanation' => $explanation,
                     'option_count' => count($options),
                     // 会话自包含题干与选项：题库题也能生成好友挑战（答案仍只在服务端）
-                    'content' => (string)$row['content'],
+                    'content' => $content,
                     'options' => $options,
                     'subject' => (string)$row['subject'],
                     'difficulty' => (int)$row['difficulty'],
@@ -743,7 +786,9 @@ function gameAction($db, string $action): void {
             // 只清理过期会话：同一用户可能同时在小岛关卡与 PK 各有一局，不能互相踢掉
             dbQuery($db, 'DELETE FROM game_pk_sessions WHERE expires_at<CURRENT_TIMESTAMP');
             dbQuery($db, "INSERT INTO game_pk_sessions(token,user_id,questions,expires_at) VALUES(?,?,?,datetime('now','+2 hours'))", [$token, $uid, json_encode($answers, JSON_UNESCAPED_UNICODE)]);
-            jsonOut(true, '', ['session' => $token, 'items' => $items, 'count' => count($items), 'source' => 'StudyScape 题库']);
+            jsonOut(true, '', ['session' => $token, 'items' => $items, 'count' => count($items),
+                'source' => 'StudyScape 题库',
+                'filters' => ['subjects' => $subjects, 'education_levels' => $levels, 'difficulties' => $difficulties]]);
             break;
         }
 
@@ -1175,7 +1220,50 @@ function gameIslandFindReplacement($db, string $mode, string $nodeKey, int $leve
     return null;
 }
 
+/** PK 多选筛选参数：支持数组、逗号分隔与 JSON 数组，兼容旧单值参数名 */
+function gamePkMultiValues(array $keys, int $max = 20): array {
+    $out = [];
+    foreach ($keys as $key) {
+        $raw = $_POST[$key] ?? $_GET[$key] ?? null;
+        if ($raw === null || $raw === '') continue;
+        if (is_array($raw)) {
+            $parts = $raw;
+        }
+        else {
+            $text = trim((string)$raw);
+            $decoded = str_starts_with($text, '[') ? json_decode($text, true) : null;
+            $parts = is_array($decoded) ? $decoded : explode(',', $text);
+        }
+        foreach ($parts as $p) {
+            if (!is_scalar($p)) continue;
+            $v = trim((string)$p);
+            if ($v !== '') $out[$v] = true;
+        }
+    }
+    return array_slice(array_keys($out), 0, $max);
+}
+
+/** PK 取题文本清洗：去 HTML 实体/排版标签、选项字母前缀、题号与答题空括号，修复中文断词空格 */
+function gamePkCleanQuestionText(string $text): string {
+    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace('/<[^>]*>/u', ' ', $text) ?? $text;
+    $text = str_replace(["\u{3000}", "\u{00a0}", "\u{200b}", "\u{feff}"], ' ', $text);
+    $text = preg_replace('/[\x00-\x1f\x7f]/u', ' ', $text) ?? $text;
+    $text = preg_replace('/(?<=[\x{4e00}-\x{9fff}])\s+(?=[\x{4e00}-\x{9fff}])/u', '', $text) ?? $text;
+    $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+    $text = trim($text);
+    $text = preg_replace('/^\s*\d+\s*[．.、]\s*(?:[（(]\s*\d+\s*分\s*[）)])?\s*/u', '', $text) ?? $text;
+    $text = preg_replace('/^\s*[（(]?\s*[A-Ha-h]\s*[）).、．:：]\s*/u', '', $text) ?? $text;
+    if (preg_match('/(?:[（(【\[]\s*[　\s_·．.]{1,}\s*[）)】\]]\s*)+$/u', $text)) {
+        $text = preg_replace('/(?:[（(【\[]\s*[　\s_·．.]{1,}\s*[）)】\]]\s*)+$/u', '', $text) ?? $text;
+        $text = rtrim($text);
+        if (!preg_match('/[？?。：:]$/u', $text)) $text .= '？';
+    }
+    return $text;
+}
+
 function gamePkAnswerIndex(array $options, string $answer): int {    $answer = trim($answer);
+    $answer = str_replace('．', '.', $answer);
     if ($answer === '') return -1;
     $count = count($options);
     if (preg_match('/^([A-Fa-f])$/', $answer, $m)) {
