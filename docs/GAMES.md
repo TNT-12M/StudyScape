@@ -185,6 +185,29 @@
   - 真实生产构建 + PHP/SQLite 全栈 Playwright（SwiftShader WebGL）81/81 PASS：390×844 大厅/小岛/PK/立体书；360×740 全路由无横向溢出与书页翻页条；844×390 小岛紧凑头61px+场景187px+4 标签无重叠、PK 104/584/104三栏且两列选项/抢答在屏内、立体书单页+抽屉+全屏；1720×1000 桌面大厅双列/AI球仍在、小岛桌面(非m-sheet，3D 1144×560)、PK 原三栏3D舞台、立体书双页对开+右panel(342px，非单页/非抽屉)。
   - 截图目检：最终各端关键态截图逐张查看；修复了测试过程中发现的横屏岛屿标签互相叠压/站点条被导航挡、底抽屉透底与长内容类名不匹配、PK 竖屏抢答键不够靠底、大厅快捷按钮截断等问题后复跑全绿。
 
+### 第 13 轮：祈愿特效与玩法进阶（流星许愿 · 3D 翻牌 · 心愿定轨 · 星魂觉醒 · 欧气实验室）
+
+- **祈愿过场与卡牌特效**（纯前端，无外部音频/图片资源）：
+  - `summon/summonFx.js` 内置 `SummonCanvasStage`（深空星云背景星尘闪烁、充能粒子汇聚星核、彗星流星长渐变拖尾与散落星尘、撞击冲击波扩散环与全屏爆闪、SSR 漫天金色彩带雨与屏幕震动）与 `SummonAudio`（纯 WebAudio 合成：充能 riser 扫频、流星带通噪声呼啸、SSR 辉煌和弦琶音、SR 和弦、翻牌铃音、星魂清脆升音与心愿五声音阶；支持「🔊 音效」开关并用 `localStorage` 记忆静音偏好，首次用户手势自动 `AudioContext.resume()`）。
+  - 流星色泽实时反映本批最高稀有度（金=SSR / 紫=SR / 蓝=R），带来出金预兆仪式感；「立即揭晓」勾选后跳过流星飞行直接冲击揭晓；「跳过动画 · 立即揭晓 »」在流星途中或充能途中均可点——充能途中若接口尚未返回只标记立即揭晓、继续等待真实结果返回后再揭晓，**不会丢弃结果或卡死 `pulling` 按钮状态**。
+  - 结果卡 `summon/summonFx` 同目录 `SummonCard.vue`：3D `rotateY` 翻转 + 原子轨道星芒 SVG 卡背 + 逐张点击翻牌（自动错峰揭晓 +「⚡ 一键揭晓全部」）+ 鼠标跟随 3D 视差倾斜 + 全息镭射膜与柔光高光 + SSR 旋转流光金边 + 三星魂点亮动画。未翻开的卡不计入顶部汇总摘要，避免剧透；翻开后点击卡牌显示下方「化学档案 + 当前技能 + 星魂进度」详情条。
+  - 无障碍与性能：遵守 `prefers-reduced-motion`（默认开启立即揭晓、关闭流星与彩带动画）；画布 DPR 上限 2，粒子数有上限裁剪，关闭弹窗即停止 RAF。
+- **心愿定轨**（迁移 `v60` 给 `game_island_state` 增加 `wish_no`、`wish_points`、`total_pulls`、`total_ssr`、`total_sr`、`ssr_pity_sum`、`last_ssr_pull` 列，并回填老用户历史 `total_pull` 到 `total_pulls`）：
+  - 四张 SSR（1 H / 6 C / 8 O / 26 Fe）任选其一为心愿目标（`game_island_wish_set`，写接口强制 POST + CSRF + 登录 + 20 次/分限流；非法元素如 SR 拒绝）。
+  - 心愿值 0..100：心愿值满 100 时下一次 SSR 必为心愿目标（`wish_guaranteed=true`）；否则随机出 SSR 若未中心愿则心愿值 +50、若中心愿则清零；更换或取消心愿目标（传 0）均保留已积攒心愿值。未设心愿时按原 4 选 1 抽取且不改变心愿值。基础 SSR 6% / SR 24% / R 70%、30 抽硬保底、十连 SR+ 保底**完全不变**。
+- **星魂觉醒**（`22_island_plus_catalog.php` 纯函数 `islandPlusAwakenFromCopies` / `islandPlusAwakenBonus` / `islandPlusCardEffectiveValue`）：
+  - 星魂阶 = `min(3, floor(max(1, copies) / 2))`：首抽 1 张 0★，累计 2 张 1★、4 张 2★、6 张 3★（满阶 3★）。次数类属性每星 +1、百分比类属性每星 +8%，每次升星均有提升；星魂加成与等级成长相加得到 `cur_val`（有效属性），上阵后沿用原有全队封顶值（爱心 3 / 护盾 4 / 排除 4 / 换题 4 / 领主伤害 150% / 星尘收益 60%），不破坏数值上限。
+  - 重复卡依然照常转化精华（R+8 / SR+20 / SSR+50），`results` 新增 `copies`、`awaken`、`awaken_before`、`awaken_up`、`skill`、`fact` 等字段供翻牌与详情展示；图鉴卡片、出战槽位、详情弹窗同步显示星魂与「再获得 X 张升星」预告。
+- **祈愿券混合抵扣与事务安全**：
+  - `game_island_pull` 的 `use_ticket` 参数扩展为 0..10 整数（向后兼容旧前端 `use_ticket=1` 单抽用券）：`use_free=1` 与 `use_ticket>0` 互斥；`times=10` 时允许 `use_ticket=0..10` 张券抵扣，剩余 `10-k` 次按十连均摊 18 ✦/抽收费（`islandPlusPullDustCost`），`k=10` 时实现纯券十连 0 星尘。
+  - 抽卡全程包在 `BEGIN IMMEDIATE` 事务内：原子扣券（`pull_tickets>=?`）与扣星尘（`dust>=?`）→ 发卡/加 copies → 更新保底/心愿/累计统计 → 写入 `game_island_pull_history`（保留最近 200 条/人）→ 委托指标 `islandQuestBump('pull'/'total_pull')`；任何一步失败统一 `ROLLBACK` 后返回错误，保证「不扣资源就不发奖、发奖失败不扣资源」。
+- **召唤记录与欧气实验室**：
+  - `game_island_pull_history` 加入 `gameRequirePostForWrite` 的 `$read` 白名单（支持 GET，也支持 POST），返回平铺 `items`（含 `gap = pity_before+1` 出金间隔）与按 `pull_batch` 聚合、组内按 `id` 升序的 `batches` 批次列表，前端按批次展示迷你元素徽章（SSR 金光、NEW / 星魂★ / 命定标记）与累计统计卡片、欧气称号。
+  - 「欧气实验室」为纯前端娱乐模块：`simulateBatchStats` 做蒙特卡洛大样本统计（实测 SSR/SR/R 概率对比条、平均/最久出金抽数、多金十连次数、心愿命中与命定次数）；`simulateGachaPulls` 支持免费模拟单抽/十连/百连并实时推进模拟保底与模拟心愿值与星魂累计，结果页有醒目「模拟预演 · 未消耗真实资产」横幅且不调用 `pulled` 事件、不改真实余额，可一键切回真实祈愿。
+- **卡面种类与出金庆祝**（迁移 `v61` 给 `game_island_pull_history` 增加 `variant` 列）：
+  - 卡面三档：标准 `''` / 闪光 `foil`（重复转化精华 +50%）/ 星耀 `holo`（+100%），按稀有度加权（SSR 千分比 holo 120、foil 280；SR 40/160；R 10/80）。纯函数 `islandPlusVariantChances` / `islandPlusRollVariant`（可注入 `$randFn`）/ `islandPlusVariantEssence` 放在 `22_island_plus_catalog.php`，抽卡在事务内落库并随结果返回 `variant`、`variant_label`、`variant_bonus`，记录接口与前端 `VARIANT_META` 同源展示。
+  - 结果页演出：出金庆祝层（`celebrationFor` 纯函数决定标题与徽章：命定必中 / 双黄蛋 / 三黄蛋 / 硬保底 / 星耀），不拦截点击、停留 10s 或下一步操作即收场；流星撞击全屏冲击闪光；一键揭晓逐张级联翻牌；星尘数字滚动；心愿值满格呼吸光；闪光/星耀卡面各自带缎带、虹彩描边与扫光；十连摘要新增「星耀/闪光卡面 ×N」。
+
 ## 3. 验证
 
 `_gh/ss/games-e2e.ps1`（本地 PHP server 8099）：初始化、成就与打卡日历、解锁规则、保存进度、最好成绩不回退、按成绩给星、今日推荐、榜单、打卡发积分、重复打卡拒绝、GET 写操作拒绝、第二关通关、PK 题库取题与答案下标。当前 21/21 通过。

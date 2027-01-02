@@ -201,3 +201,16 @@
     min-height: 38px;
   }
 }
+
+/* 元素祈愿弹窗（第 13 轮）：手机端紧凑内边距，保证十连翻牌区不溢出 */
+@media (max-width: 767px), (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
+  .n-modal.island-summon-modal .n-card-content,
+  .n-modal.island-summon-modal .n-card__content {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    padding-top: 2px !important;
+  }
+  .n-modal.island-summon-modal .n-card-header__main {
+    font-size: 16px !important;
+  }
+}

@@ -300,6 +300,65 @@ _runOnce($db, 58, '化学小岛第 11 轮：元素秘境 3D 晶洞共鸣战局�
     $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_realm_scores_board ON game_island_realm_scores(best_score DESC, best_time_ms ASC)');
 });
 
+// 编号避开 55/56（05_db_schema.php 占用）与 v59（开放 PR #39 错题本迁移占用）。
+// _runOnce 按精确版本号去重，跳号安全，本轮祈愿进阶迁移使用 v60。
+_runOnce($db, 60, '化学小岛祈愿进阶：心愿定轨、命定心愿值、累计出金统计与祈愿记录台账', function () use ($db) {
+    $cols = [];
+    $res = $db->query('PRAGMA table_info(game_island_state)');
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $cols[] = (string)$row['name'];
+    }
+    $add = [
+        'wish_no' => 'INTEGER NOT NULL DEFAULT 0',
+        'wish_points' => 'INTEGER NOT NULL DEFAULT 0',
+        'total_pulls' => 'INTEGER NOT NULL DEFAULT 0',
+        'total_ssr' => 'INTEGER NOT NULL DEFAULT 0',
+        'total_sr' => 'INTEGER NOT NULL DEFAULT 0',
+        'ssr_pity_sum' => 'INTEGER NOT NULL DEFAULT 0',
+        'last_ssr_pull' => 'INTEGER NOT NULL DEFAULT 0',
+    ];
+    foreach ($add as $col => $def) {
+        if (!in_array($col, $cols, true)) $db->exec("ALTER TABLE game_island_state ADD COLUMN {$col} {$def}");
+    }
+    // 老用户累计抽数从成长手册已记录的 total_pull 一次性回填（只回填仍为 0 的存量行）
+    try {
+        $db->exec("UPDATE game_island_state SET total_pulls = (
+            SELECT value FROM game_island_quest_progress
+            WHERE user_id = game_island_state.user_id AND quest_date = 'all' AND metric = 'total_pull'
+        ) WHERE total_pulls = 0 AND EXISTS (
+            SELECT 1 FROM game_island_quest_progress
+            WHERE user_id = game_island_state.user_id AND quest_date = 'all' AND metric = 'total_pull'
+        )");
+    } catch (\Throwable $_) { /* quest_progress 表尚未建立时保持默认 0 */ }
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_pull_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        pull_batch TEXT NOT NULL DEFAULT '',
+        element_no INTEGER NOT NULL,
+        rarity TEXT NOT NULL,
+        is_new INTEGER NOT NULL DEFAULT 0,
+        copies INTEGER NOT NULL DEFAULT 1,
+        awaken_up INTEGER NOT NULL DEFAULT 0,
+        wish_hit INTEGER NOT NULL DEFAULT 0,
+        wish_guaranteed INTEGER NOT NULL DEFAULT 0,
+        pity_before INTEGER NOT NULL DEFAULT 0,
+        source TEXT NOT NULL DEFAULT 'dust',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_pull_hist_user ON game_island_pull_history(user_id, id DESC)');
+});
+
+_runOnce($db, 61, '化学小岛卡面种类：祈愿流水记录标准/闪光/星耀卡面', function () use ($db) {
+    $cols = [];
+    $res = $db->query('PRAGMA table_info(game_island_pull_history)');
+    if ($res) {
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) $cols[] = (string)$row['name'];
+    }
+    if (!in_array('variant', $cols, true)) {
+        $db->exec("ALTER TABLE game_island_pull_history ADD COLUMN variant TEXT NOT NULL DEFAULT ''");
+    }
+});
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
