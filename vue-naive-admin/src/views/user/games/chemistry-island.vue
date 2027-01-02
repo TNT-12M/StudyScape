@@ -2808,7 +2808,7 @@ function onQuizKeydown(event) {
 
 const route = useRoute()
 
-/* 支持外部「快速开始」直达：?daily=1 每日试炼 / ?review=1 错题重练 / ?node=xxx&level=n 指定关卡 */
+/* 支持外部「快速开始」直达：?daily=1 每日试炼 / ?review=1 错题重练 / ?summon=1 元素祈愿 / ?node=xxx&level=n 指定关卡 */
 async function applyRouteStart() {
   const q = route.query || {}
   if (q.realm === '1') {
@@ -2817,6 +2817,10 @@ async function applyRouteStart() {
       if (el && el.scrollIntoView)
         el.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
+    return
+  }
+  if (q.summon === '1') {
+    summonShow.value = true
     return
   }
   if (q.quests === '1') {

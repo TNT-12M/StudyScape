@@ -8,10 +8,13 @@
           </div>
           <div class="hub-hero-body">
             <h2>学习小游戏</h2>
-            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 3D 立体舞台随时开打，化学小岛 3D 领主战场、元素战队与全新「元素秘境 · 3D 晶洞共鸣」等你探秘。</p>
+            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 3D 立体舞台随时开打，化学小岛 3D 领主战场、元素战队、元素祈愿（流星许愿 · 心愿定轨 · 星魂觉醒）与「元素秘境 · 3D 晶洞共鸣」等你探秘。</p>
             <n-space class="hub-quick" wrap>
               <n-button size="small" type="success" @click="$router.push('/app/games/chemistry-island?realm=1')">
                 💎 元素秘境
+              </n-button>
+              <n-button size="small" secondary @click="$router.push('/app/games/chemistry-island?summon=1')">
+                🔮 元素祈愿
               </n-button>
               <n-button v-if="resumeCount" size="small" type="warning" @click="$router.push('/app/games/chemistry-island?resume=1')">
                 ▶️ 继续冒险（{{ resumeCount }} 局未完成）
@@ -108,6 +111,41 @@
         </n-gi>
       </n-grid>
 
+      <n-card v-if="summon" :bordered="false" class="summon-strip">
+        <div class="summon-strip-inner">
+          <span class="summon-emoji">🔮</span>
+          <div class="summon-body">
+            <h3>元素祈愿战队</h3>
+            <p class="muted">
+              流星许愿、3D 逐张翻牌与出金庆祝；心愿定轨指哪打哪，星魂觉醒点亮重复卡，「欧气实验室」还能免费模拟抽卡预演手气。
+            </p>
+          </div>
+          <n-space align="center" size="small" wrap class="summon-tags">
+            <n-tag size="small" type="success">
+              ✦ {{ summon.dust }} 星尘
+            </n-tag>
+            <n-tag v-if="summon.tickets" size="small" type="info">
+              🎟️ 祈愿券 ×{{ summon.tickets }}
+            </n-tag>
+            <n-tag v-if="summon.free_pull_available" size="small" type="warning">
+              🎁 今日免费单抽
+            </n-tag>
+            <n-tag v-if="summon.pity > 0" size="small" type="error">
+              🛡️ 距硬保底 {{ 30 - summon.pity }} 抽
+            </n-tag>
+            <n-tag v-if="wishLabel" size="small" type="success">
+              🎯 {{ wishLabel }}
+            </n-tag>
+            <n-tag v-if="summon.pull_stats?.total_pulls" size="small" type="info">
+              🏅 {{ summon.pull_stats.luck?.title || '祈愿旅人' }}
+            </n-tag>
+          </n-space>
+          <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island?summon=1')">
+            进入祈愿
+          </n-button>
+        </div>
+      </n-card>
+
       <n-card title="玩法速览" :bordered="false">
         <n-grid :cols="isMobile ? 1 : 3" :x-gap="12" :y-gap="12" class="hub-highlights-grid">
           <n-gi v-for="item in highlights" :key="item.title">
@@ -140,6 +178,16 @@ const pkStats = reactive({ games: 0, best_score: 0 })
 const pkRank = ref(0)
 const resumeCount = ref(0)
 const questClaimable = ref(0)
+const summon = ref(null)
+
+// 心愿目标只可能是四张 SSR（1 H / 6 C / 8 O / 26 Fe）
+const WISH_SSR = { 1: 'H 氢', 6: 'C 碳', 8: 'O 氧', 26: 'Fe 铁' }
+const wishLabel = computed(() => {
+  const no = summon.value?.wish_no
+  if (!no)
+    return ''
+  return `${WISH_SSR[no] || `#${no}`} · 心愿值 ${summon.value.wish_points || 0}%`
+})
 
 function goRecommend() {
   const r = recommendation.value
@@ -155,7 +203,7 @@ const highlights = computed(() => [
   { icon: '🧚', title: '出战元素精灵跟随', text: '编入战队的元素卡会在 3D 小岛上空化作发光水晶精灵环绕基地，点击可跳到元素图鉴；参观好友小岛时还能看到好友的出战队。' },
   { icon: '🔗', title: '好友挑战短链接', text: '挑战内容存在服务端，链接只带 8 位短码（24 小时内有效），不含题目与答案；好友打开即与你同题 PK，还能看到挑战人数与名次。' },
   { icon: '🏝️', title: '小岛建设与每日试炼', text: '通关与打卡得星尘：自动建成站点、用星尘升级建筑与研究基地，挂机产出星尘、每天还能捡一次漂流瓶。每天一套固定跨站 5 题，达标 60 分累计连胜。' },
-  { icon: '🔮', title: '祈愿战队 × 炼金工坊', text: '36 种元素卡抽卡保底与羁绊编队，32 条真实配平反应自由合成；答对攒能量释放催化护盾、生命药剂与元素爆裂战技。' },
+  { icon: '🔮', title: '祈愿战队 × 炼金工坊', text: '36 种元素卡抽卡保底，流星演出与 3D 逐张翻牌揭晓；心愿定轨、星魂觉醒盘活重复卡，「欧气实验室」免费模拟抽卡；32 条真实配平反应自由合成，答对攒能量释放催化护盾、生命药剂与元素爆裂战技。' },
   { icon: '📋', title: '每日委托 × 成长手册', text: '每天 4 条全维度委托送星尘精华，全勤再开宝箱拿祈愿券；六步成长手册带你零门槛上手，中途退出自动保留战局随时续玩。' },
   {
     icon: '📕',
@@ -174,34 +222,32 @@ onMounted(async () => {
     wrongCount.value = Array.isArray(raw) ? raw.length : 0
   }
   catch { wrongCount.value = 0 }
-  try {
-    const res = await gameApi.islandBootstrap()
-    island.value = {
-      cleared: Number(res.data?.aggregate?.cleared || 0),
-      rank: Number(res.data?.my_rank || 0),
-      score: Number(res.data?.aggregate?.score || 0),
-      dailyStreak: Number(res.data?.daily?.streak || 0),
-      dailyCleared: Boolean(res.data?.daily?.record?.points_awarded),
-    }
-    recommendation.value = res.data?.recommendation || null
-  }
-  catch { /* 未登录或接口失败时保持默认 */ }
-  try {
-    const res = await gameApi.pkStats()
-    Object.assign(pkStats, res.data?.stats || {})
-    pkRank.value = Number(res.data?.my_rank || 0)
-  }
-  catch { /* 未登录或接口失败时保持默认 */ }
-  try {
-    const res = await gameApi.islandRunsActive()
-    resumeCount.value = (res.data?.runs || []).length
-  }
-  catch { /* 忽略 */ }
-  try {
-    const res = await gameApi.islandQuests()
-    questClaimable.value = Number(res.data?.claimable_count || 0)
-  }
-  catch { /* 忽略 */ }
+  // 五个接口互相独立，并行请求缩短大厅首屏时间；单个失败不影响其余模块
+  await Promise.allSettled([
+    gameApi.islandBootstrap().then((res) => {
+      island.value = {
+        cleared: Number(res.data?.aggregate?.cleared || 0),
+        rank: Number(res.data?.my_rank || 0),
+        score: Number(res.data?.aggregate?.score || 0),
+        dailyStreak: Number(res.data?.daily?.streak || 0),
+        dailyCleared: Boolean(res.data?.daily?.record?.points_awarded),
+      }
+      recommendation.value = res.data?.recommendation || null
+    }),
+    gameApi.pkStats().then((res) => {
+      Object.assign(pkStats, res.data?.stats || {})
+      pkRank.value = Number(res.data?.my_rank || 0)
+    }),
+    gameApi.islandRunsActive().then((res) => {
+      resumeCount.value = (res.data?.runs || []).length
+    }),
+    gameApi.islandQuests().then((res) => {
+      questClaimable.value = Number(res.data?.claimable_count || 0)
+    }),
+    gameApi.islandCardsBootstrap().then((res) => {
+      summon.value = res.data || null
+    }),
+  ])
 })
 </script>
 
@@ -292,6 +338,40 @@ onMounted(async () => {
   border: 1px solid var(--n-border-color);
   border-radius: 10px;
   background: var(--app-fill-soft);
+}
+.summon-strip {
+  background:
+    linear-gradient(120deg, rgba(124, 77, 255, 0.14), rgba(60, 156, 255, 0.08) 55%, transparent), var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+}
+.summon-strip-inner {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.summon-emoji {
+  font-size: 36px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.summon-body {
+  flex: 1;
+  min-width: 0;
+}
+.summon-body h3 {
+  margin: 0 0 4px;
+}
+.summon-body .muted {
+  min-height: 0;
+  margin: 0;
+}
+.summon-tags {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.summon-strip :deep(.n-button) {
+  flex-shrink: 0;
 }
 .hl-icon {
   font-size: 22px;
@@ -461,6 +541,45 @@ onMounted(async () => {
   }
   .hub-highlights-grid :deep(.n-gi) {
     min-width: 0;
+  }
+  .summon-strip {
+    --n-padding-top: 12px !important;
+    --n-padding-bottom: 12px !important;
+    --n-padding-left: 12px !important;
+    --n-padding-right: 12px !important;
+  }
+  .summon-strip-inner {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .summon-emoji {
+    font-size: 26px;
+  }
+  .summon-body h3 {
+    margin: 0 0 3px;
+    font-size: 16px;
+  }
+  .summon-body .muted {
+    font-size: 12.5px;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .summon-tags {
+    width: 100%;
+  }
+  .summon-tags > :deep(div) {
+    margin: 0 !important;
+  }
+  .summon-strip :deep(.n-button) {
+    width: 100% !important;
+    height: 40px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
   }
   .highlight {
     flex-direction: column;
