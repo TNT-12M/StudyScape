@@ -803,7 +803,7 @@
     </n-modal>
 
     <!-- 元素祈愿 -->
-    <IslandSummonModal v-model:show="summonShow" :dust="build.dust" @pulled="onSummonPulled" @go-cards="scrollToCards" />
+    <IslandSummonModal v-model:show="summonShow" :dust="build.dust" @pulled="onSummonPulled" @go-cards="scrollToCards" @squad-changed="onSummonSquadChanged" />
   </AppPage>
 </template>
 
@@ -1632,6 +1632,16 @@ function onSummonPulled(data) {
   if (data?.state?.dust != null)
     build.dust = Number(data.state.dust)
   cardsRef.value?.reload(true)
+}
+function onSummonSquadChanged(data) {
+  cardsRef.value?.reload(true)
+  if (Array.isArray(data?.squad)) {
+    const catalog = Array.isArray(data.catalog) ? data.catalog : []
+    mySquad.value = data.squad.map((no) => {
+      const c = catalog.find(x => Number(x.no) === Number(no))
+      return c ? { symbol: c.symbol || '', name: c.name || '', color: c.color || '#7dd3fc', level: Number(c.level || 1) } : null
+    }).filter(Boolean)
+  }
 }
 function scrollToCards() {
   const el = document.querySelector('.element-cards-card')

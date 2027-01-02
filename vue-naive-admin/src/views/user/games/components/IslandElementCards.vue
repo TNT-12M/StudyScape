@@ -48,7 +48,7 @@
               <span class="slot-no">{{ squadCards[slot - 1].no }}</span>
               <span class="slot-symbol">{{ squadCards[slot - 1].symbol }}</span>
               <span class="slot-name">{{ squadCards[slot - 1].name }}</span>
-              <span class="slot-level">Lv.{{ squadCards[slot - 1].level }}</span>
+              <span class="slot-level">Lv.{{ squadCards[slot - 1].level }}<template v-if="squadCards[slot - 1].awaken > 0"> · {{ '★'.repeat(squadCards[slot - 1].awaken) }}</template></span>
               <span class="slot-remove" title="点击下阵">×</span>
             </template>
             <template v-else>
@@ -170,7 +170,7 @@
             class="ec-card"
             :class="[`rarity-${card.rarity}`, { 'locked': !card.owned, 'in-squad': isInSquad(card.no) }]"
             :data-no="card.no"
-            :aria-label="`${card.no}号 ${card.symbol} ${card.name} ${card.rarity} ${card.owned ? `Lv.${card.level}` : '未解锁'}`"
+            :aria-label="`${card.no}号 ${card.symbol} ${card.name} ${card.rarity} ${card.owned ? `Lv.${card.level} 星魂${card.awaken || 0}星` : '未解锁'}`"
             @click="openDetail(card)"
           >
             <span class="ec-top">
@@ -180,7 +180,7 @@
             <span class="ec-symbol">{{ card.symbol }}</span>
             <span class="ec-name">{{ card.name }}</span>
             <span class="ec-bottom">
-              <span class="ec-level">{{ card.owned ? `Lv.${card.level}` : '未解锁' }}</span>
+              <span class="ec-level">{{ card.owned ? `Lv.${card.level}` : '未解锁' }}<span v-if="card.owned && card.awaken" class="ec-awaken">{{ '★'.repeat(card.awaken) }}</span></span>
               <span v-if="isInSquad(card.no)" class="squad-badge">出战</span>
             </span>
             <span class="ec-color-bar" :style="{ background: card.color }" />
@@ -190,7 +190,7 @@
           没有符合条件的元素卡，换个筛选条件试试～
         </div>
         <div v-else class="muted ec-grid-note">
-          点击任意元素卡查看化学档案、升级与编队 · 稀有度越高基础属性越强 · 收集前四周期 36 种元素，组建你的专属战队！
+          点击任意元素卡查看化学档案、升级、星魂与编队 · 重复卡累计获得 2/4/6 张自动点亮 ★/★★/★★★ 星魂并提升属性 · 收集前四周期 36 种元素，组建你的专属战队！
         </div>
       </div>
 
@@ -296,7 +296,7 @@
               </n-tag>
             </div>
             <div class="detail-state muted">
-              {{ detail.owned ? `已拥有 · Lv.${detail.level} / 10 · 累计获得 ${detail.copies} 张` : '尚未拥有 · 可通过元素祈愿召唤获得' }}
+              {{ detail.owned ? `已拥有 · Lv.${detail.level} / 10 · 星魂 ${detail.awaken || 0}/3 ${'★'.repeat(detail.awaken || 0)}${'☆'.repeat(3 - (detail.awaken || 0))} · 累计获得 ${detail.copies} 张` : '尚未拥有 · 可通过元素祈愿召唤获得' }}
             </div>
           </div>
         </div>
@@ -309,13 +309,19 @@
         <div class="detail-effect">
           <b>⚡ 出战效果（{{ detail.stat_label }}）</b>
           <p class="detail-skill-cur">
-            当前：{{ detail.skill }}
+            当前（Lv.{{ detail.level || 1 }} + 星魂{{ detail.awaken || 0 }}★）：{{ detail.skill }}
           </p>
           <p v-if="detail.skill_next" class="muted detail-skill-next">
             下一级：{{ detail.skill_next }}
           </p>
           <p v-else class="muted">
             已达最高等级 Lv.10
+          </p>
+          <p v-if="detail.owned && detail.awaken_next_skill" class="muted detail-awaken-next">
+            ⭐ 星魂突破预告：再获得 {{ detail.next_awaken_copies - detail.copies }} 张（累计 {{ detail.next_awaken_copies }} 张）点亮下一颗星魂 → {{ detail.awaken_next_skill }}
+          </p>
+          <p v-else-if="detail.owned" class="detail-awaken-max">
+            ⭐ 已达满星魂 ★★★（累计获得 6 张以上）
           </p>
         </div>
 
@@ -493,6 +499,7 @@ function squadShowcaseList() {
     name: c.name,
     color: c.color,
     level: Number(c.level || 1),
+    awaken: Number(c.awaken || 0),
   }))
 }
 function symbolOf(no) {
@@ -1138,6 +1145,22 @@ onMounted(() => reload(false))
   font-size: 12px;
   cursor: pointer;
   font-family: inherit;
+}
+.ec-awaken {
+  margin-left: 2px;
+  color: #f59e0b;
+  font-weight: 900;
+  opacity: 1;
+  letter-spacing: -0.5px;
+  text-shadow: 0 0 5px rgba(245, 158, 11, 0.45);
+}
+.detail-awaken-next {
+  color: #b45309 !important;
+  opacity: 0.95 !important;
+}
+.detail-awaken-max {
+  color: #f59e0b;
+  font-weight: 700;
 }
 @media (max-width: 640px) {
   .squad-panel {
