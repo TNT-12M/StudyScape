@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VUE = os.path.join(ROOT, 'vue-naive-admin', 'src', 'views', 'user', 'games', 'chemistry-island.vue')
 SEED_DIR = os.path.join(ROOT, 'data', 'seed', 'island-questions')
 SEED_FILE = os.path.join(SEED_DIR, 'chem-island.json')
+GENERATED_FILE = os.path.join(SEED_DIR, 'chem-island-generated.json')
 
 NODES = {
     'element_forest': '元素森林',
@@ -244,39 +245,50 @@ def js_literal(s):
     return "'" + s.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 
+def load_generated():
+    """加载 tools/gen_chem_island_bank.py 生成的主题化题库（不存在时返回空）。"""
+    if not os.path.exists(GENERATED_FILE):
+        return {}
+    with open(GENERATED_FILE, encoding='utf-8') as f:
+        data = json.load(f)
+    return data.get('questions', data)
+
+
 def insert_new_questions():
-    """把 NEW_QUESTIONS 中尚未存在的题干追加到对应关卡数组末尾（幂等）。"""
+    """把 NEW_QUESTIONS 与生成题库中尚未存在的题干追加到对应关卡数组末尾（幂等）。"""
     with open(VUE, encoding='utf-8') as f:
         text = f.read()
     existing = parse_node_questions()
     global_have = {q['content'] for arr in existing.values() for q in arr}
+    sources = [NEW_QUESTIONS, load_generated()]
     added = 0
-    for key, qs in NEW_QUESTIONS.items():
-        new = []
-        for q in qs:
-            if q['content'] in global_have:
+    for source in sources:
+        for key, qs in source.items():
+            new = []
+            for q in qs:
+                if q['content'] in global_have:
+                    continue
+                global_have.add(q['content'])
+                new.append(q)
+            if not new:
                 continue
-            global_have.add(q['content'])
-            new.append(q)
-        if not new:
-            continue
-        # 定位 'key': [ ... ] 块的结束行 "  ],"
-        anchor = f"  '{key}': ["
-        start = text.index(anchor)
-        end = text.index('\n  ],', start)
-        lines = []
-        for q in new:
-            opts = ', '.join(js_literal(o) for o in q['options'])
-            lines.append(
-                f"    {{ content: {js_literal(q['content'])}, options: [{opts}], "
-                f"answer: {q['answer']}, explanation: {js_literal(q['explanation'])} }},"
-            )
-        text = text[:end] + '\n' + '\n'.join(lines) + text[end:]
-        added += len(new)
+            # 定位 'key': [ ... ] 块的结束行 "  ],"
+            anchor = f"  '{key}': ["
+            start = text.index(anchor)
+            end = text.index('\n  ],', start)
+            lines = []
+            for q in new:
+                opts = ', '.join(js_literal(o) for o in q['options'])
+                lines.append(
+                    f"    {{ content: {js_literal(q['content'])}, options: [{opts}], "
+                    f"answer: {q['answer']}, explanation: {js_literal(q['explanation'])} }},"
+                )
+            text = text[:end] + '\n' + '\n'.join(lines) + text[end:]
+            added += len(new)
     if added:
         with open(VUE, 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)
-    print(f'NODE_QUESTIONS 增补 {added} 题')
+    print(f'NODE_QUESTIONS 增补 {added} 题（含生成题库 {sum(len(v) for v in load_generated().values())} 题候选）')
     return added
 
 
