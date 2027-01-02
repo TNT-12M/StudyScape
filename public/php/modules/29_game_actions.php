@@ -11,7 +11,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get', 'game_island_cards_bootstrap', 'game_island_alchemy_bootstrap', 'game_island_boss_bootstrap', 'game_island_boss_leaderboard', 'game_island_visit', 'game_island_quests', 'game_island_runs_active', 'game_island_realm_bootstrap', 'game_island_realm_leaderboard'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get', 'game_island_cards_bootstrap', 'game_island_pull_history', 'game_island_alchemy_bootstrap', 'game_island_boss_bootstrap', 'game_island_boss_leaderboard', 'game_island_visit', 'game_island_quests', 'game_island_runs_active', 'game_island_realm_bootstrap', 'game_island_realm_leaderboard'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }

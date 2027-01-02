@@ -104,6 +104,161 @@ function islandPlusSkillText(string $stat, int $value): string {
     return $label . ' +' . $value . $unit;
 }
 
+// ===================== 星魂觉醒与祈愿进阶规则（纯函数） =====================
+
+/** 星魂阶数上限（0..3 星）：累计获得 1 张 0 星、2 张 1 星、4 张 2 星、6 张 3 星满阶 */
+function islandPlusMaxAwaken(): int {
+    return 3;
+}
+
+/** 由累计获得张数（copies，首抽即 1）计算星魂阶数 0..3 */
+function islandPlusAwakenFromCopies(int $copies): int {
+    return max(0, min(islandPlusMaxAwaken(), intdiv(max(1, $copies), 2)));
+}
+
+/** 星魂带来的额外属性数值：次数类每阶 +1，百分比类每阶 +8%（每次升阶均有提升，无空档） */
+function islandPlusAwakenBonus(string $stat, int $awaken): int {
+    $awaken = max(0, min(islandPlusMaxAwaken(), $awaken));
+    if (in_array($stat, ['heart', 'shield', 'eliminate', 'swap'], true)) {
+        return $awaken;
+    }
+    return $awaken * 8;
+}
+
+/** 卡牌实战有效属性 = 等级属性 + 星魂加成（每次升星或升级都真实提升出战效果） */
+function islandPlusCardEffectiveValue(string $stat, int $base, int $level, int $copies): int {
+    return islandPlusCardValue($stat, $base, $level)
+        + islandPlusAwakenBonus($stat, islandPlusAwakenFromCopies($copies));
+}
+
+/** 距离下一颗星魂还需累计获得多少张（满阶返回 null） */
+function islandPlusNextAwakenCopies(int $copies): ?int {
+    $next = islandPlusAwakenFromCopies($copies) + 1;
+    return $next > islandPlusMaxAwaken() ? null : $next * 2;
+}
+
+// ===================== 卡面种类（标准 / 闪光 / 星耀） =====================
+
+/**
+ * 卡面种类掉落权重（千分比，合计不超过 1000）：
+ * - 星耀 holo：虹彩卡面，最稀有，重复转化精华翻倍
+ * - 闪光 foil：镭射卡面，重复转化精华 +50%
+ * 稀有度越高越容易出特殊卡面（SSR 星耀 12% / 闪光 28%，R 星耀 1% / 闪光 8%）。
+ *
+ * @return array{holo:int, foil:int}
+ */
+function islandPlusVariantChances(string $rarity): array {
+    if ($rarity === 'SSR') return ['holo' => 120, 'foil' => 280];
+    if ($rarity === 'SR') return ['holo' => 40, 'foil' => 160];
+    return ['holo' => 10, 'foil' => 80];
+}
+
+/** 掷一次卡面种类：'' 标准 / 'foil' 闪光 / 'holo' 星耀（可注入随机源便于确定性测试） */
+function islandPlusRollVariant(string $rarity, ?callable $randFn = null): string {
+    $rand = $randFn ?: static fn(int $max): int => random_int(1, $max);
+    $chances = islandPlusVariantChances($rarity);
+    $roll = (int)$rand(1000);
+    if ($roll <= (int)$chances['holo']) return 'holo';
+    if ($roll <= (int)$chances['holo'] + (int)$chances['foil']) return 'foil';
+    return '';
+}
+
+/** 卡面种类中文名 */
+function islandPlusVariantLabel(string $variant): string {
+    if ($variant === 'holo') return '星耀';
+    if ($variant === 'foil') return '闪光';
+    return '标准';
+}
+
+/** 卡面种类带来的重复转化精华加成（百分比） */
+function islandPlusVariantEssenceBonusPct(string $variant): int {
+    if ($variant === 'holo') return 100;
+    if ($variant === 'foil') return 50;
+    return 0;
+}
+
+/** 卡面种类加成后的重复转化精华（四舍五入到整数） */
+function islandPlusVariantEssence(int $base, string $variant): int {
+    return (int)round($base * (100 + islandPlusVariantEssenceBonusPct($variant)) / 100);
+}
+
+/**
+ * 祈愿星尘费用：祈愿券每张抵扣 1 次召唤。
+ * - 单抽用券抵扣 20 ✦（即免星尘）；不用券单抽 20 ✦。
+ * - 十连用券抵扣按十连均摊价 18 ✦/张（不足十张券时可与星尘混合支付，剩余次数仍享十连折扣）。
+ */
+function islandPlusPullDustCost(int $times, int $ticketCount, array $prices = ['single' => 20, 'ten' => 180]): int {
+    $times = $times === 10 ? 10 : 1;
+    $used = max(0, min($times, $ticketCount));
+    $remain = $times - $used;
+    if ($times === 10) {
+        $tenPrice = (int)($prices['ten'] ?? 180);
+        return (int)round($tenPrice * $remain / 10);
+    }
+    return $remain * (int)($prices['single'] ?? 20);
+}
+
+/**
+ * 心愿定轨 SSR 抽取（纯函数，可注入随机源便于确定性测试）：
+ * - 未设置合法心愿：从 SSR 池随机抽取，心愿值保持不变。
+ * - 心愿值满 100：触发「命定必中」，直接获得心愿元素并清零心愿值。
+ * - 心愿值未满：随机抽取 SSR；命中心愿则心愿值清零，未中心愿则心愿值 +50（上限 100）。
+ * 更换心愿目标不会清空心愿值，玩家进度永不丢失。
+ *
+ * @return array{no:int, wish_hit:bool, wish_guaranteed:bool, wish_points_after:int}
+ */
+function islandPlusWishSsrPick(array $ssrPool, int $wishNo, int $wishPoints, int $maxPoints = 100, int $stepMiss = 50, ?callable $randFn = null): array {
+    $pool = array_values(array_unique(array_map('intval', $ssrPool)));
+    if (!$pool) {
+        throw new InvalidArgumentException('SSR 卡池为空');
+    }
+    $rand = $randFn ?: static fn(int $min, int $max): int => random_int($min, $max);
+    $points = max(0, min($maxPoints, $wishPoints));
+    $validWish = in_array($wishNo, $pool, true);
+
+    if ($validWish && $points >= $maxPoints) {
+        return ['no' => $wishNo, 'wish_hit' => true, 'wish_guaranteed' => true, 'wish_points_after' => 0];
+    }
+    $picked = (int)$pool[$rand(0, count($pool) - 1)];
+    if ($validWish && $picked === $wishNo) {
+        return ['no' => $picked, 'wish_hit' => true, 'wish_guaranteed' => false, 'wish_points_after' => 0];
+    }
+    $nextPoints = $validWish ? min($maxPoints, $points + $stepMiss) : $points;
+    return ['no' => $picked, 'wish_hit' => false, 'wish_guaranteed' => false, 'wish_points_after' => $nextPoints];
+}
+
+/** 趣味欧气称号（基于真实累计抽数与 SSR 出货间隔计算，非贬损向文案） */
+function islandPlusLuckProfile(array $stats): array {
+    $totalPulls = max(0, (int)($stats['total_pulls'] ?? 0));
+    $totalSsr = max(0, (int)($stats['total_ssr'] ?? 0));
+    $pitySum = max(0, (int)($stats['ssr_pity_sum'] ?? 0));
+    $pity = max(0, (int)($stats['pity'] ?? 0));
+    $avg = $totalSsr > 0 ? round($pitySum / $totalSsr, 1) : null;
+
+    if ($totalSsr === 0) {
+        if ($pity >= 20) {
+            return ['grade' => 'omen', 'title' => '黎明前的金光', 'avg_ssr' => $avg, 'desc' => '保底进度已超三分之二，金色流星随时可能划破夜空！'];
+        }
+        if ($totalPulls >= 10) {
+            return ['grade' => 'seed', 'title' => '星尘收藏家', 'avg_ssr' => $avg, 'desc' => '每一颗星尘都在为传说蓄力，欧气正在赶来的路上。'];
+        }
+        return ['grade' => 'start', 'title' => '初踏星途', 'avg_ssr' => $avg, 'desc' => '祈愿之旅刚刚启程，第一颗流星正为你停留。'];
+    }
+    if ($avg !== null && $avg <= 12) {
+        return ['grade' => 'legend', 'title' => '天命欧皇 · 星神眷顾', 'avg_ssr' => $avg, 'desc' => '平均 ' . $avg . ' 抽就邂逅一位传说精灵，这手气值得写进小岛编年史！'];
+    }
+    if ($avg !== null && $avg <= 20) {
+        return ['grade' => 'lucky', 'title' => '欧气如虹 · 金光常伴', 'avg_ssr' => $avg, 'desc' => '平均 ' . $avg . ' 抽出 SSR，星尘之门对你格外慷慨。'];
+    }
+    if ($avg !== null && $avg <= 26) {
+        return ['grade' => 'normal', 'title' => '稳健旅人 · 节奏正好', 'avg_ssr' => $avg, 'desc' => '平均 ' . $avg . ' 抽出 SSR，节奏稳健，队伍正在稳步成长。'];
+    }
+    if ($avg !== null && $avg < 30) {
+        return ['grade' => 'rush', 'title' => '心跳冲刺 · 压轴登场', 'avg_ssr' => $avg, 'desc' => '平均 ' . $avg . ' 抽出 SSR，总在压轴时刻惊艳全场！'];
+    }
+    return ['grade' => 'anchor', 'title' => '保底战神 · 稳如泰山', 'avg_ssr' => $avg, 'desc' => '平均 ' . $avg . ' 抽出 SSR，把保底机制拿捏得明明白白。'];
+}
+
 /** 36 张元素卡牌完整目录（合并用户持有状态前的基础数据） */
 function islandPlusElementCatalog(): array {
     $stats = islandPlusElementStats();

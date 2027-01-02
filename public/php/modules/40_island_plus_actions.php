@@ -16,6 +16,7 @@
 function islandPlusActionHandles(string $action): bool {
     static $list = [
         'game_island_cards_bootstrap', 'game_island_pull', 'game_island_squad_action',
+        'game_island_wish_set', 'game_island_pull_history',
         'game_island_alchemy_bootstrap', 'game_island_alchemy_mix', 'game_island_alchemy_hint',
         'game_island_boss_bootstrap', 'game_island_boss_leaderboard',
         'game_island_visit', 'game_island_bless', 'game_island_settle',
@@ -48,21 +49,36 @@ function islandPlusUpgradeCost(int $level): array {
     return ['essence' => 10 * $level + 5, 'dust' => 15 * $level];
 }
 
-/** 由公式计算当前配方的羁绊与加成（$squadNos 为已出战元素序号数组，$cards 为 序号=>等级） */
+/**
+ * 由公式计算当前战队的属性加成与羁绊（$squadNos 为已出战元素序号数组）。
+ * $cards 兼容两种形态：序号 => 等级（标量），或序号 => ['level'=>int, 'copies'=>int]（islandPlusCardsOwned 返回值）。
+ * 注：此前直接 (int)$cards[$no] 会把数组强转为 1，导致升级与重复卡加成在实战中恒按 Lv.1 计算，现已修复并叠加星魂。
+ */
 function islandPlusSquadBonusesFrom(int $uid, array $squadNos, array $cards): array {
     $metas = [];
     foreach (islandPlusElementCatalog() as $c) $metas[(int)$c['no']] = $c;
     $totals = ['heart' => 0, 'shield' => 0, 'eliminate' => 0, 'swap' => 0, 'boss_pct' => 0, 'dust_pct' => 0];
     $equipped = [];
+    $copiesMap = [];
     foreach ($squadNos as $no) {
         $no = (int)$no;
-        if (isset($cards[$no]) && (int)$cards[$no] >= 1) $equipped[$no] = (int)$cards[$no];
+        if (!isset($cards[$no])) continue;
+        $entry = $cards[$no];
+        if (is_array($entry)) {
+            $lv = max(1, (int)($entry['level'] ?? 1));
+            $cp = max(1, (int)($entry['copies'] ?? 1));
+        } else {
+            $lv = max(1, (int)$entry);
+            $cp = 1;
+        }
+        $equipped[$no] = $lv;
+        $copiesMap[$no] = $cp;
     }
     foreach ($equipped as $no => $level) {
         $meta = $metas[$no] ?? null;
         if (!$meta) continue;
         $stat = (string)$meta['stat'];
-        $val = islandPlusCardValue($stat, (int)$meta['base_val'], max(1, min(10, $level)));
+        $val = islandPlusCardEffectiveValue($stat, (int)$meta['base_val'], max(1, min(10, $level)), $copiesMap[$no] ?? 1);
         if (isset($totals[$stat])) $totals[$stat] += $val;
     }
     $resonances = [];
@@ -198,31 +214,63 @@ function islandPlusCardCatalogView($db, int $uid): array {
         $mine = $owned[$no] ?? null;
         if ($mine) {
             $level = max(1, min(10, (int)$mine['level']));
-            $cur = islandPlusCardValue($stat, (int)$c['base_val'], $level);
-            $next = $level < 10 ? islandPlusCardValue($stat, (int)$c['base_val'], $level + 1) : null;
+            $copies = max(1, (int)$mine['copies']);
+            $awaken = islandPlusAwakenFromCopies($copies);
+            $levelVal = islandPlusCardValue($stat, (int)$c['base_val'], $level);
+            $cur = islandPlusCardEffectiveValue($stat, (int)$c['base_val'], $level, $copies);
+            $next = $level < 10 ? islandPlusCardEffectiveValue($stat, (int)$c['base_val'], $level + 1, $copies) : null;
+            $nextAwakenAt = islandPlusNextAwakenCopies($copies);
             $cost = $level < 10 ? islandPlusUpgradeCost($level) : null;
             $out[] = array_merge($c, [
                 'stat_label' => $def['label'], 'unit' => $def['unit'],
+                'level_val' => $levelVal, 'awaken' => $awaken, 'max_awaken' => islandPlusMaxAwaken(),
+                'awaken_bonus' => islandPlusAwakenBonus($stat, $awaken),
                 'cur_val' => $cur, 'next_val' => $next,
                 'skill' => islandPlusSkillText($stat, $cur),
                 'skill_next' => $next !== null ? islandPlusSkillText($stat, $next) : null,
-                'owned' => true, 'level' => $level, 'copies' => (int)$mine['copies'],
+                'awaken_next_skill' => $nextAwakenAt !== null
+                    ? islandPlusSkillText($stat, islandPlusCardEffectiveValue($stat, (int)$c['base_val'], $level, $nextAwakenAt))
+                    : null,
+                'next_awaken_copies' => $nextAwakenAt,
+                'owned' => true, 'level' => $level, 'copies' => $copies,
                 'upgrade_cost' => $cost, 'in_squad' => in_array($no, $squad, true),
             ]);
         } else {
-            $cur = islandPlusCardValue($stat, (int)$c['base_val'], 1);
-            $next = islandPlusCardValue($stat, (int)$c['base_val'], 2);
+            $cur = islandPlusCardEffectiveValue($stat, (int)$c['base_val'], 1, 1);
+            $next = islandPlusCardEffectiveValue($stat, (int)$c['base_val'], 2, 1);
             $out[] = array_merge($c, [
                 'stat_label' => $def['label'], 'unit' => $def['unit'],
+                'level_val' => islandPlusCardValue($stat, (int)$c['base_val'], 1), 'awaken' => 0, 'max_awaken' => islandPlusMaxAwaken(),
+                'awaken_bonus' => 0,
                 'cur_val' => $cur, 'next_val' => $next,
                 'skill' => islandPlusSkillText($stat, $cur),
                 'skill_next' => islandPlusSkillText($stat, $next),
+                'awaken_next_skill' => islandPlusSkillText($stat, islandPlusCardEffectiveValue($stat, (int)$c['base_val'], 1, 2)),
+                'next_awaken_copies' => 2,
                 'owned' => false, 'level' => 0, 'copies' => 0,
                 'upgrade_cost' => null, 'in_squad' => false,
             ]);
         }
     }
     return $out;
+}
+
+function islandPlusPullStatsPayload(array $stateRow): array {
+    $stats = [
+        'total_pulls' => max(0, (int)($stateRow['total_pulls'] ?? 0)),
+        'total_ssr' => max(0, (int)($stateRow['total_ssr'] ?? 0)),
+        'total_sr' => max(0, (int)($stateRow['total_sr'] ?? 0)),
+        'ssr_pity_sum' => max(0, (int)($stateRow['ssr_pity_sum'] ?? 0)),
+        'pity' => max(0, (int)($stateRow['pity'] ?? 0)),
+    ];
+    $luck = islandPlusLuckProfile($stats);
+    return [
+        'total_pulls' => $stats['total_pulls'],
+        'total_ssr' => $stats['total_ssr'],
+        'total_sr' => $stats['total_sr'],
+        'avg_ssr' => $luck['avg_ssr'],
+        'luck' => $luck,
+    ];
 }
 
 function islandPlusStatePublic(array $stateRow): array {
@@ -233,6 +281,9 @@ function islandPlusStatePublic(array $stateRow): array {
         'free_pull_available' => ((string)($stateRow['free_pull_date'] ?? '') !== platformChinaDate()),
         'squad' => islandPlusSquadNos($stateRow),
         'tickets' => (int)($stateRow['pull_tickets'] ?? 0),
+        'wish_no' => max(0, (int)($stateRow['wish_no'] ?? 0)),
+        'wish_points' => max(0, min(100, (int)($stateRow['wish_points'] ?? 0))),
+        'pull_stats' => islandPlusPullStatsPayload($stateRow),
     ];
 }
 
@@ -244,12 +295,19 @@ function islandPlusCardsBootstrap($db, int $uid): array {
     return [
         'catalog' => $catalog,
         'owned_count' => $ownedCount,
+        'dust' => (int)($state['dust'] ?? 0),
         'essence' => (int)($state['essence'] ?? 0),
         'squad' => islandPlusSquadNos($state),
         'pity' => (int)($state['pity'] ?? 0),
         'pity_ssr' => 30,
         'free_pull_available' => ((string)($state['free_pull_date'] ?? '') !== platformChinaDate()),
         'tickets' => (int)($state['pull_tickets'] ?? 0),
+        'wish_no' => max(0, (int)($state['wish_no'] ?? 0)),
+        'wish_points' => max(0, min(100, (int)($state['wish_points'] ?? 0))),
+        'wish_max' => 100,
+        'wish_step' => 50,
+        'max_awaken' => islandPlusMaxAwaken(),
+        'pull_stats' => islandPlusPullStatsPayload($state),
         'prices' => ['single' => 20, 'ten' => 180],
         'rates' => ['SSR' => 6, 'SR' => 24, 'R' => 70],
         'max_level' => 10,
@@ -947,37 +1005,21 @@ function islandPlusRarityEssence(string $rarity): int {
     return 8;
 }
 
-/** 元素祈愿：单抽/十连/每日免费单抽。支持 30 抽 SSR 保底 + 十连必含 SR+ */
+/**
+ * 元素祈愿：单抽 / 十连 / 每日免费单抽 / 祈愿券混合抵扣十连。
+ * - 30 抽 SSR 保底（出 SSR 清零）、十连必含 SR+（原规则与基础概率保持不变）
+ * - 心愿定轨：心愿值满 100 下次 SSR 必中心愿元素，未中心愿 +50，命中清零（更换心愿保留心愿值）
+ * - 星魂觉醒：重复卡累计 2/4/6 张自动点亮 1/2/3 星魂，与等级共同决定出战属性；重复精华照常发放
+ * - 全程 BEGIN IMMEDIATE 事务包裹：扣券/扣星尘/发卡/写统计与历史要么全部成功，要么完整回滚
+ */
 function islandPlusHandlePull($db, int $uid): void {
     if (!siteRateAllowed('game_island_pull_' . $uid, 30, 60)) jsonOut(false, '召唤过于频繁，请稍后再试');
     $times = platformReqInt('times', 1) === 10 ? 10 : 1;
     $useFree = platformReqInt('use_free', 0) === 1;
-    $useTicket = platformReqInt('use_ticket', 0) === 1;
+    $ticketReq = max(0, min($times, platformReqInt('use_ticket', 0)));
     if ($useFree && $times !== 1) jsonOut(false, '免费召唤仅限单抽');
-    if ($useTicket && $useFree) jsonOut(false, '免费召唤与祈愿券召唤请选择一种');
-    if ($useTicket && $times !== 1) jsonOut(false, '祈愿券每次用于单抽 1 次（十连请使用星尘）');
-    gameIslandStateEnsure($db, $uid);
-    $state = islandPlusUserStateRow($db, $uid);
-    $today = platformChinaDate();
+    if ($useFree && $ticketReq > 0) jsonOut(false, '免费召唤与祈愿券召唤请选择一种');
     $prices = ['single' => 20, 'ten' => 180];
-    $freeAvailable = ((string)($state['free_pull_date'] ?? '') !== $today);
-    $cost = 0;
-    if ($useFree) {
-        if (!$freeAvailable) jsonOut(false, '今天的免费召唤已使用，明天再来');
-    } elseif ($useTicket) {
-        // 祈愿券单抽：原子扣券、不扣星尘、不占用每日免费次数，照常累计保底
-        dbQuery($db, 'UPDATE game_island_state SET pull_tickets=pull_tickets-1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND pull_tickets>=1', [$uid]);
-        if ($db->changes() < 1) jsonOut(false, '祈愿券不足：完成每日委托全勤宝箱或成长任务可获得祈愿券');
-        $cost = 0;
-    } else {
-        $cost = $times === 10 ? $prices['ten'] : $prices['single'];
-        if ((int)$state['dust'] < $cost) jsonOut(false, '星尘不足，召唤需要 ' . $cost . ' 星尘');
-        dbQuery($db, 'UPDATE game_island_state SET dust=dust-?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND dust>=?', [$cost, $uid, $cost]);
-        if ($db->changes() < 1) jsonOut(false, '星尘不足，请刷新后重试');
-    }
-    if ($useFree) {
-        dbQuery($db, 'UPDATE game_island_state SET free_pull_date=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$today, $uid]);
-    }
 
     $byRarity = ['SSR' => [], 'SR' => [], 'R' => []];
     $meta = [];
@@ -985,73 +1027,274 @@ function islandPlusHandlePull($db, int $uid): void {
         $byRarity[$c['rarity']][] = (int)$c['no'];
         $meta[(int)$c['no']] = $c;
     }
-    $owned = islandPlusCardsOwned($db, $uid);
-    $pity = max(0, min(29, (int)($state['pity'] ?? 0)));
-    $squad = islandPlusSquadNos($state);
-    $results = [];
-    $essenceTotal = 0;
-    $gotSrPlus = false;
+    $defs = islandPlusStatDefs();
 
-    for ($i = 0; $i < $times; $i++) {
-        $pity++;
-        $rarity = '';
-        if ($pity >= 30) {
-            $rarity = 'SSR';
+    if (!$db->exec('BEGIN IMMEDIATE')) jsonOut(false, '祈愿通道繁忙，请稍后再试');
+    try {
+        gameIslandStateEnsure($db, $uid);
+        $state = dbFetchOne($db, 'SELECT * FROM game_island_state WHERE user_id=?', [$uid]) ?: [];
+        $today = platformChinaDate();
+        $freeAvailable = ((string)($state['free_pull_date'] ?? '') !== $today);
+        $ticketsBalance = max(0, (int)($state['pull_tickets'] ?? 0));
+        $ticketUsed = 0;
+        $cost = 0;
+
+        if ($useFree) {
+            if (!$freeAvailable) throw new RuntimeException('今天的免费召唤已使用，明天再来');
+            dbQuery($db, 'UPDATE game_island_state SET free_pull_date=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$today, $uid]);
         } else {
-            $roll = random_int(1, 10000);
-            if ($roll <= 600) $rarity = 'SSR';
-            elseif ($roll <= 3000) $rarity = 'SR';
-            else $rarity = 'R';
+            if ($ticketReq > $ticketsBalance) {
+                throw new RuntimeException('祈愿券不足：当前有 ' . $ticketsBalance . ' 张，完成每日全勤宝箱或成长任务可获得');
+            }
+            $ticketUsed = $ticketReq;
+            $cost = islandPlusPullDustCost($times, $ticketUsed, $prices);
+            if ($ticketUsed > 0) {
+                dbQuery($db, 'UPDATE game_island_state SET pull_tickets=pull_tickets-?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND pull_tickets>=?', [$ticketUsed, $uid, $ticketUsed]);
+                if ($db->changes() < 1) throw new RuntimeException('祈愿券状态已变化，请刷新后重试');
+            }
+            if ($cost > 0) {
+                if ((int)$state['dust'] < $cost) {
+                    $tip = $ticketUsed > 0 ? '（用 ' . $ticketUsed . ' 张券抵扣后仍需 ' . $cost . ' ✦）' : '（需要 ' . $cost . ' ✦）';
+                    throw new RuntimeException('星尘不足' . $tip . '：去闯关拿首通、炼金发现新配方或收挂机星尘吧');
+                }
+                dbQuery($db, 'UPDATE game_island_state SET dust=dust-?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND dust>=?', [$cost, $uid, $cost]);
+                if ($db->changes() < 1) throw new RuntimeException('星尘不足，请刷新后重试');
+            }
         }
-        // 十连保底：第 10 抽仍无 SR+，强制提升到 SR（若随机已出 SR+ 不触发）
-        if ($times === 10 && $i === 9 && !$gotSrPlus && $rarity === 'R') {
-            $rarity = 'SR';
-        }
-        if ($rarity === 'SSR') $pity = 0;
-        if ($rarity === 'SSR' || $rarity === 'SR') $gotSrPlus = true;
-        $no = islandPlusPullCardByRarity($rarity, $byRarity[$rarity]);
-        $c = $meta[$no];
-        $isOwned = isset($owned[$no]);
-        if ($isOwned) {
-            $gain = islandPlusRarityEssence($rarity);
-            $essenceTotal += $gain;
-            dbQuery($db, 'UPDATE game_island_cards SET copies=copies+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND element_no=?', [$uid, $no]);
-            $owned[$no]['copies'] = (int)$owned[$no]['copies'] + 1;
+
+        $owned = islandPlusCardsOwned($db, $uid);
+        $pity = max(0, min(29, (int)($state['pity'] ?? 0)));
+        $wishNo = (int)($state['wish_no'] ?? 0);
+        if (!in_array($wishNo, $byRarity['SSR'], true)) $wishNo = 0;
+        $wishPoints = max(0, min(100, (int)($state['wish_points'] ?? 0)));
+        $squad = islandPlusSquadNos($state);
+        $results = [];
+        $essenceTotal = 0;
+        $gotSrPlus = false;
+        $ssrCount = 0;
+        $srOnlyCount = 0;
+        $ssrPitySumAdd = 0;
+        $awakenUpsTotal = 0;
+        $anyWishGuaranteed = false;
+        $holoCount = 0;
+        $foilCount = 0;
+        $batchId = bin2hex(random_bytes(6));
+        $source = $useFree ? 'free' : ($ticketUsed > 0 ? ($cost > 0 ? 'mix' : 'ticket') : 'dust');
+
+        for ($i = 0; $i < $times; $i++) {
+            $pityBefore = $pity;
+            $pity++;
+            $rarity = '';
+            if ($pity >= 30) {
+                $rarity = 'SSR';
+            } else {
+                $roll = random_int(1, 10000);
+                if ($roll <= 600) $rarity = 'SSR';
+                elseif ($roll <= 3000) $rarity = 'SR';
+                else $rarity = 'R';
+            }
+            // 十连保底：第 10 抽仍无 SR+，强制提升到 SR（若随机已出 SR+ 不触发）
+            if ($times === 10 && $i === 9 && !$gotSrPlus && $rarity === 'R') {
+                $rarity = 'SR';
+            }
+            if ($rarity === 'SSR' || $rarity === 'SR') $gotSrPlus = true;
+
+            $wishHit = false;
+            $wishGuaranteed = false;
+            if ($rarity === 'SSR') {
+                $ssrCount++;
+                $ssrPitySumAdd += $pity;
+                $pick = islandPlusWishSsrPick($byRarity['SSR'], $wishNo, $wishPoints);
+                $no = $pick['no'];
+                $wishHit = $pick['wish_hit'];
+                $wishGuaranteed = $pick['wish_guaranteed'];
+                if ($wishGuaranteed) $anyWishGuaranteed = true;
+                $wishPoints = $pick['wish_points_after'];
+                $pity = 0;
+            } else {
+                if ($rarity === 'SR') $srOnlyCount++;
+                $no = islandPlusPullCardByRarity($rarity, $byRarity[$rarity]);
+            }
+
+            $c = $meta[$no];
+            // 卡面种类：标准 / 闪光(精华+50%) / 星耀(精华+100%)，稀有度越高越容易出
+            $variant = islandPlusRollVariant($rarity);
+            if ($variant === 'holo') $holoCount++;
+            elseif ($variant === 'foil') $foilCount++;
+            $isOwned = isset($owned[$no]);
+            $awakenBefore = $isOwned ? islandPlusAwakenFromCopies((int)$owned[$no]['copies']) : 0;
+            $essenceGain = 0;
+            if ($isOwned) {
+                $essenceGain = islandPlusVariantEssence(islandPlusRarityEssence($rarity), $variant);
+                $essenceTotal += $essenceGain;
+                dbQuery($db, 'UPDATE game_island_cards SET copies=copies+1, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND element_no=?', [$uid, $no]);
+                $owned[$no]['copies'] = (int)$owned[$no]['copies'] + 1;
+                $levelAfter = (int)$owned[$no]['level'];
+            } else {
+                $owned[$no] = ['level' => 1, 'copies' => 1];
+                dbQuery($db, 'INSERT INTO game_island_cards(user_id, element_no, level, copies) VALUES(?,?,1,1)', [$uid, $no]);
+                if (count($squad) < 3 && !in_array($no, $squad, true)) $squad[] = $no;
+                $levelAfter = 1;
+            }
+            $copiesAfter = (int)$owned[$no]['copies'];
+            $awakenAfter = islandPlusAwakenFromCopies($copiesAfter);
+            $awakenUp = max(0, $awakenAfter - $awakenBefore);
+            $awakenUpsTotal += $awakenUp > 0 ? 1 : 0;
+            $stat = (string)$c['stat'];
+            $skillVal = islandPlusCardEffectiveValue($stat, (int)$c['base_val'], $levelAfter, $copiesAfter);
+
+            dbQuery($db,
+                'INSERT INTO game_island_pull_history(user_id, pull_batch, element_no, rarity, is_new, copies, awaken_up, wish_hit, wish_guaranteed, pity_before, source, variant) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                [$uid, $batchId, $no, $rarity, $isOwned ? 0 : 1, $copiesAfter, $awakenUp > 0 ? 1 : 0, $wishHit ? 1 : 0, $wishGuaranteed ? 1 : 0, $pityBefore, $source, $variant]
+            );
+
             $results[] = [
                 'no' => $no, 'symbol' => $c['symbol'], 'name' => $c['name'], 'rarity' => $rarity,
-                'color' => $c['color'], 'is_new' => false, 'essence_gained' => $gain, 'level' => (int)$owned[$no]['level'],
-            ];
-        } else {
-            $owned[$no] = ['level' => 1, 'copies' => 1];
-            dbQuery($db, 'INSERT INTO game_island_cards(user_id, element_no, level, copies) VALUES(?,?,1,1)', [$uid, $no]);
-            if (count($squad) < 3 && !in_array($no, $squad, true)) $squad[] = $no;
-            $results[] = [
-                'no' => $no, 'symbol' => $c['symbol'], 'name' => $c['name'], 'rarity' => $rarity,
-                'color' => $c['color'], 'is_new' => true, 'essence_gained' => 0, 'level' => 1,
+                'color' => $c['color'], 'cat' => $c['cat'], 'group' => $c['group'], 'period' => $c['period'],
+                'fact' => $c['fact'], 'stat_label' => $defs[$stat]['label'] ?? $stat,
+                'skill' => islandPlusSkillText($stat, $skillVal), 'skill_val' => $skillVal,
+                'is_new' => !$isOwned, 'essence_gained' => $essenceGain,
+                'level' => $levelAfter, 'copies' => $copiesAfter,
+                'awaken' => $awakenAfter, 'awaken_before' => $awakenBefore, 'awaken_up' => $awakenUp,
+                'max_awaken' => islandPlusMaxAwaken(),
+                'wish_hit' => $wishHit, 'wish_guaranteed' => $wishGuaranteed,
+                'variant' => $variant, 'variant_label' => islandPlusVariantLabel($variant),
+                'variant_bonus' => islandPlusVariantEssenceBonusPct($variant),
+                'pity_before' => $pityBefore,
             ];
         }
+
+        $squadUpd = json_encode(array_values($squad), JSON_UNESCAPED_UNICODE);
+        dbQuery($db,
+            'UPDATE game_island_state SET pity=?, squad=?, essence=essence+?, wish_points=?, total_pulls=total_pulls+?, total_ssr=total_ssr+?, total_sr=total_sr+?, ssr_pity_sum=ssr_pity_sum+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?',
+            [$pity, $squadUpd, $essenceTotal, $wishPoints, $times, $ssrCount, $srOnlyCount, $ssrPitySumAdd, $uid]
+        );
+        // 祈愿流水仅保留最近 200 条
+        dbQuery($db, 'DELETE FROM game_island_pull_history WHERE user_id=? AND id NOT IN (SELECT id FROM game_island_pull_history WHERE user_id=? ORDER BY id DESC LIMIT 200)', [$uid, $uid]);
+        if (function_exists('islandQuestBump')) {
+            islandQuestBump($db, $uid, 'pull', $times);
+            islandQuestBump($db, $uid, 'total_pull', $times, 'all');
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        try { $db->exec('ROLLBACK'); } catch (Throwable $_) {}
+        jsonOut(false, $e->getMessage() !== '' ? $e->getMessage() : '召唤失败，请稍后再试');
+        return;
     }
-    $squadUpd = json_encode(array_values($squad), JSON_UNESCAPED_UNICODE);
-    if ($essenceTotal > 0) {
-        dbQuery($db, 'UPDATE game_island_state SET pity=?, squad=?, essence=essence+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$pity, $squadUpd, $essenceTotal, $uid]);
-    } else {
-        dbQuery($db, 'UPDATE game_island_state SET pity=?, squad=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$pity, $squadUpd, $uid]);
-    }
-    // 重置同请求内的缓存（本次请求后续不再复用旧加成，直接重新计算返回最新数据）
+
     $fresh = islandPlusUserStateRow($db, $uid);
     $catalog = islandPlusCardCatalogView($db, $uid);
     $bonuses = islandPlusSquadBonusesFrom($uid, $squad, islandPlusCardsOwned($db, $uid));
-    $hasSsr = false;
-    foreach ($results as $r) { if ($r['rarity'] === 'SSR') $hasSsr = true; }
-    if (function_exists('islandQuestBump')) {
-        islandQuestBump($db, $uid, 'pull', $times);
-        islandQuestBump($db, $uid, 'total_pull', $times, 'all');
+    if ($anyWishGuaranteed) {
+        $msg = '命定星轨亮起！心愿元素跨越星海而来！';
+    } elseif ($ssrCount >= 2) {
+        $msg = '欧气爆发！一次召唤连获 ' . $ssrCount . ' 张 SSR！';
+    } elseif ($ssrCount === 1) {
+        $msg = '星光璀璨！召唤到了 SSR 元素！';
+    } else {
+        $msg = '召唤完成，愿元素之力与你同在';
     }
-    jsonOut(true, $hasSsr ? '星光璀璨！召唤到了 SSR 元素！' : '召唤完成，愿元素之力与你同在', [
+    if ($awakenUpsTotal > 0) $msg .= '（' . $awakenUpsTotal . ' 张卡牌点亮新星魂）';
+    if ($holoCount > 0) $msg .= '（✨ ' . $holoCount . ' 张星耀卡面降临！）';
+    elseif ($foilCount > 0) $msg .= '（✦ ' . $foilCount . ' 张闪光卡面）';
+    jsonOut(true, $msg, [
         'results' => $results, 'essence_gained' => $essenceTotal,
-        'state' => array_merge(islandPlusStatePublic($fresh), ['squad' => array_values($squad)]),
-        'catalog' => $catalog, 'bonuses' => $bonuses, 'cost' => $cost, 'used_free' => $useFree, 'used_ticket' => $useTicket,
+        'state' => islandPlusStatePublic($fresh),
+        'catalog' => $catalog, 'bonuses' => $bonuses,
+        'cost' => $cost, 'tickets_used' => $ticketUsed,
+        'used_free' => $useFree, 'used_ticket' => $ticketUsed > 0,
+        'batch_id' => $batchId,
+        'ssr_count' => $ssrCount, 'multi_ssr' => $ssrCount >= 2,
+        'variants' => ['holo' => $holoCount, 'foil' => $foilCount],
+        'wish_no' => $wishNo, 'wish_points' => $wishPoints,
+        'pull_stats' => islandPlusPullStatsPayload($fresh),
     ]);
+}
+
+/** 心愿定轨目标设置：0 取消心愿，或选择 SSR 元素 1(H)/6(C)/8(O)/26(Fe)；已积攒心愿值跨目标保留 */
+function islandPlusHandleWishSet($db, int $uid): void {
+    if (!siteRateAllowed('game_island_wish_' . $uid, 20, 60)) jsonOut(false, '心愿调整太频繁，请稍后再试');
+    $wishNo = platformReqInt('wish_no', 0);
+    $valid = [0, 1, 6, 8, 26];
+    if (!in_array($wishNo, $valid, true)) jsonOut(false, '心愿目标只能选择传说元素 H 氢 / C 碳 / O 氧 / Fe 铁（或设为无）');
+    gameIslandStateEnsure($db, $uid);
+    dbQuery($db, 'UPDATE game_island_state SET wish_no=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$wishNo, $uid]);
+    $fresh = islandPlusUserStateRow($db, $uid);
+    $wp = max(0, min(100, (int)($fresh['wish_points'] ?? 0)));
+    if ($wishNo === 0) {
+        $msg = '已取消心愿目标，积攒的 ' . $wp . ' 点心愿值已为你保留';
+    } else {
+        foreach (islandPlusElementCatalog() as $c) {
+            if ((int)$c['no'] === $wishNo) {
+                $msg = '已锁定心愿：' . $c['symbol'] . ' ' . $c['name'] . ($wp >= 100 ? '（命定已就绪，下次 SSR 必中！）' : '（心愿值 ' . $wp . '/100）');
+                break;
+            }
+        }
+    }
+    jsonOut(true, $msg, [
+        'wish_no' => $wishNo, 'wish_points' => $wp, 'state' => islandPlusStatePublic($fresh),
+    ]);
+}
+
+/** 祈愿记录与欧气统计（只读）：按批次聚合最近记录 + 个人累计出金统计 */
+function islandPlusPullHistoryPayload($db, int $uid, int $limit = 60): array {
+    $limit = max(10, min(200, $limit));
+    $meta = [];
+    foreach (islandPlusElementCatalog() as $c) $meta[(int)$c['no']] = $c;
+    $rows = dbFetchAll($db,
+        'SELECT id, pull_batch, element_no, rarity, is_new, copies, awaken_up, wish_hit, wish_guaranteed, pity_before, source, variant, created_at
+         FROM game_island_pull_history WHERE user_id=? ORDER BY id DESC LIMIT ' . $limit,
+        [$uid]
+    );
+    $items = [];
+    $batchesMap = [];
+    $batchOrder = [];
+    foreach ($rows as $r) {
+        $no = (int)$r['element_no'];
+        $m = $meta[$no] ?? ['symbol' => '?', 'name' => '', 'color' => '#94a3b8'];
+        $isSsr = (string)$r['rarity'] === 'SSR';
+        $item = [
+            'id' => (int)$r['id'], 'batch' => (string)$r['pull_batch'],
+            'no' => $no, 'symbol' => $m['symbol'], 'name' => $m['name'], 'rarity' => (string)$r['rarity'],
+            'color' => $m['color'], 'is_new' => (int)$r['is_new'] === 1, 'copies' => (int)$r['copies'],
+            'awaken_up' => (int)$r['awaken_up'], 'wish_hit' => (int)$r['wish_hit'] === 1,
+            'wish_guaranteed' => (int)$r['wish_guaranteed'] === 1,
+            'pity_before' => (int)$r['pity_before'], 'gap' => $isSsr ? (int)$r['pity_before'] + 1 : null,
+            'source' => (string)$r['source'], 'created_at' => (string)$r['created_at'],
+            'variant' => (string)($r['variant'] ?? ''), 'variant_label' => islandPlusVariantLabel((string)($r['variant'] ?? '')),
+        ];
+        $items[] = $item;
+        $b = $item['batch'];
+        if (!isset($batchesMap[$b])) {
+            $batchesMap[$b] = ['batch' => $b, 'source' => $item['source'], 'created_at' => $item['created_at'], 'items' => [], 'ssr_count' => 0, 'sr_count' => 0, 'new_count' => 0];
+            $batchOrder[] = $b;
+        }
+        $batchesMap[$b]['items'][] = $item;
+        if ($item['rarity'] === 'SSR') $batchesMap[$b]['ssr_count']++;
+        elseif ($item['rarity'] === 'SR') $batchesMap[$b]['sr_count']++;
+        if ($item['is_new']) $batchesMap[$b]['new_count']++;
+    }
+    $batches = [];
+    foreach ($batchOrder as $b) {
+        // 批次内恢复抽卡先后顺序（id 升序），更符合逐张回顾直觉
+        $list = $batchesMap[$b]['items'];
+        usort($list, static fn(array $x, array $y): int => $x['id'] <=> $y['id']);
+        $batchesMap[$b]['items'] = $list;
+        $batches[] = $batchesMap[$b];
+    }
+    $state = islandPlusUserStateRow($db, $uid);
+    return [
+        'items' => $items, 'batches' => $batches,
+        'pull_stats' => islandPlusPullStatsPayload($state),
+        'pity' => max(0, (int)($state['pity'] ?? 0)),
+        'wish_no' => max(0, (int)($state['wish_no'] ?? 0)),
+        'wish_points' => max(0, min(100, (int)($state['wish_points'] ?? 0))),
+    ];
+}
+
+function islandPlusHandlePullHistory($db, int $uid): void {
+    if (!siteRateAllowed('game_island_history_' . $uid, 60, 60)) jsonOut(false, '查询太频繁，请稍后再试');
+    jsonOut(true, '', islandPlusPullHistoryPayload($db, $uid, platformReqInt('limit', 60)));
 }
 
 /** 战队操作：equip / unequip / upgrade / auto */
@@ -2181,6 +2424,14 @@ function islandPlusAction($db, string $action): void {
         }
         case 'game_island_pull': {
             islandPlusHandlePull($db, $uid);
+            break;
+        }
+        case 'game_island_wish_set': {
+            islandPlusHandleWishSet($db, $uid);
+            break;
+        }
+        case 'game_island_pull_history': {
+            islandPlusHandlePullHistory($db, $uid);
             break;
         }
         case 'game_island_squad_action': {
