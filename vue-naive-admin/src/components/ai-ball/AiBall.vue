@@ -22,6 +22,16 @@
           </NTag>
         </span>
         <div class="ai-ball-head-actions">
+          <NButton
+            v-if="agent.currentQuestion"
+            size="tiny"
+            type="primary"
+            secondary
+            :disabled="agent.sending"
+            @click="agent.askCurrentQuestion()"
+          >
+            问当前题
+          </NButton>
           <NButton quaternary size="tiny" @click="agent.reset(); agent.loadToday()">
             清空
           </NButton>
@@ -84,6 +94,16 @@
 
       <form class="ai-ball-input" @submit.prevent="submit">
         <input
+          ref="imageInput"
+          class="ai-ball-file-input"
+          type="file"
+          accept="image/*"
+          @change="onImageChange"
+        >
+        <NButton size="tiny" quaternary :disabled="agent.sending" @click="imageInput?.click()">
+          图片
+        </NButton>
+        <input
           v-model="draft"
           :disabled="agent.sending"
           maxlength="2000"
@@ -103,14 +123,18 @@
           发送
         </NButton>
       </form>
+      <div v-if="agent.currentQuestion" class="ai-ball-current-question">
+        当前题目：{{ currentQuestionLabel }}
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { NButton, NTag } from 'naive-ui'
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { setCurrentQuestion } from './current-question'
 import MessageCards from './MessageCards.vue'
 import { useAgent } from './useAgent'
 
@@ -119,10 +143,16 @@ const agent = useAgent()
 const open = ref(false)
 const draft = ref('')
 const listRef = ref(null)
+const imageInput = ref(null)
 
 onMounted(() => {
   agent.loadToday()
   agent.probe()
+  window.addEventListener('studyscape-ai-question', handleQuestionRequest)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('studyscape-ai-question', handleQuestionRequest)
 })
 
 watch(() => agent.messages.length, async () => {
@@ -135,6 +165,14 @@ function openBall() {
   agent.loadToday()
 }
 
+function handleQuestionRequest(event) {
+  if (!event.detail?.id)
+    return
+  setCurrentQuestion(event.detail)
+  open.value = true
+  nextTick(() => agent.askCurrentQuestion())
+}
+
 function submit() {
   const text = draft.value.trim()
   if (!text)
@@ -142,6 +180,24 @@ function submit() {
   draft.value = ''
   agent.send(text)
 }
+
+function onImageChange(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file)
+    return
+  const text = draft.value.trim()
+  draft.value = ''
+  agent.sendImage(file, text)
+}
+
+const currentQuestionLabel = computed(() => {
+  const q = agent.currentQuestion
+  if (!q)
+    return ''
+  const text = String(q.content || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+  return `Q${q.id} · ${text.slice(0, 42)}${text.length > 42 ? '…' : ''}`
+})
 
 function onRun(action) {
   agent.execute(action, true)
@@ -215,11 +271,13 @@ function actionLabel(action) {
 .ai-ball-panel {
   display: flex;
   flex-direction: column;
-  width: 340px;
-  max-width: calc(100vw - 28px);
-  height: 460px;
-  max-height: calc(100vh - 120px);
-  border-radius: 14px;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
   background: var(--n-color, #fff);
   border: 1px solid rgba(128, 128, 128, 0.3);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
@@ -345,8 +403,19 @@ function actionLabel(action) {
   color: inherit;
   outline: none;
 }
+.ai-ball-file-input {
+  display: none;
+}
 .ai-ball-input input:focus {
   border-color: var(--n-primary-color, #18a058);
+}
+.ai-ball-current-question {
+  padding: 0 12px 8px;
+  color: var(--app-text-3, #888);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 @media (prefers-reduced-motion: reduce) {
   .ai-ball-spinner,

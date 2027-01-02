@@ -30,6 +30,7 @@
               <LayoutSetting v-if="layoutSettingVisible" class="fixed right-2 top-1/2 z-999 hidden 2xl:block" />
             </router-view>
             <DisclaimerConsent />
+            <AiBall v-if="session.isAuthenticated" />
           </n-loading-bar-provider>
         </n-notification-provider>
       </n-dialog-provider>
@@ -40,7 +41,8 @@
 <script setup>
 import { darkTheme, dateZhCN, zhCN } from 'naive-ui'
 import { LayoutSetting } from '@/components'
-import { useAppStore, useTabStore } from '@/store'
+import AiBall from '@/components/ai-ball/AiBall.vue'
+import { useAppStore, useSessionStore, useTabStore } from '@/store'
 import DisclaimerConsent from '@/views/user/components/DisclaimerConsent.vue'
 import { layoutSettingVisible } from './settings'
 
@@ -56,6 +58,7 @@ function getLayout(name) {
 
 const route = useRoute()
 const appStore = useAppStore()
+const session = useSessionStore()
 if (appStore.layout === 'default')
   appStore.setLayout('')
 const Layout = computed(() => {

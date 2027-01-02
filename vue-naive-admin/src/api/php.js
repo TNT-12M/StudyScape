@@ -23,6 +23,7 @@ const BIG_UPLOAD_ACTIONS = new Set([
   'material_upload',
   'material_extract',
   'knowledge_upload_media',
+  'ai_assistant',
 ])
 
 let csrfToken = ''
@@ -116,7 +117,10 @@ export async function phpAction(action, payload = {}, options = {}) {
 }
 
 export async function phpStreamPost(action, payload = {}, options = {}) {
-  const response = await fetch(import.meta.env.VITE_PHP_API_URL || '/api.php', {
+  const url = BIG_UPLOAD_ACTIONS.has(action)
+    ? (import.meta.env.VITE_UPLOAD_URL || '/upload.php')
+    : (import.meta.env.VITE_PHP_API_URL || '/api.php')
+  const response = await fetch(url, {
     method: 'POST',
     body: toFormData(action, payload, options.bypassCsrf !== true),
     credentials: 'include',

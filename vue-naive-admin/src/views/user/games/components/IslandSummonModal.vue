@@ -2938,13 +2938,28 @@ function close() {
   animation: impactFade 0.64s ease-out forwards;
 }
 .if-SSR {
-  background: radial-gradient(circle at 50% 42%, rgba(255, 251, 235, 0.95), rgba(245, 197, 66, 0.55) 32%, rgba(245, 197, 66, 0) 68%);
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(255, 251, 235, 0.95),
+    rgba(245, 197, 66, 0.55) 32%,
+    rgba(245, 197, 66, 0) 68%
+  );
 }
 .if-SR {
-  background: radial-gradient(circle at 50% 42%, rgba(250, 245, 255, 0.9), rgba(168, 85, 247, 0.45) 34%, rgba(168, 85, 247, 0) 70%);
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(250, 245, 255, 0.9),
+    rgba(168, 85, 247, 0.45) 34%,
+    rgba(168, 85, 247, 0) 70%
+  );
 }
 .if-R {
-  background: radial-gradient(circle at 50% 42%, rgba(240, 249, 255, 0.85), rgba(56, 189, 248, 0.35) 34%, rgba(56, 189, 248, 0) 70%);
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(240, 249, 255, 0.85),
+    rgba(56, 189, 248, 0.35) 34%,
+    rgba(56, 189, 248, 0) 70%
+  );
 }
 
 .ssr-celebration {
@@ -2967,11 +2982,7 @@ function close() {
   width: 150%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(245, 197, 66, 0.34) 0deg 7deg,
-    transparent 7deg 20deg
-  );
+  background: repeating-conic-gradient(from 0deg, rgba(245, 197, 66, 0.34) 0deg 7deg, transparent 7deg 20deg);
   mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9), transparent 62%);
   -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9), transparent 62%);
   animation: raysSpin 14s linear infinite;

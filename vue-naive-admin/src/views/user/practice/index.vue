@@ -268,18 +268,19 @@ async function loadSubjects(level = form.education_level) {
   }
 }
 
-async function startPractice() {
+async function startPractice(questionIds = '') {
   if (starting.value)
     return
   try {
-    await formRef.value?.validate()
+    if (!questionIds)
+      await formRef.value?.validate()
   }
   catch {
     return
   }
   starting.value = true
   try {
-    const result = await phpPracticeApi.start({ ...form })
+    const result = await phpPracticeApi.start({ ...form, question_ids: questionIds })
     enterAttempt(result.data, form.subject)
   }
   catch (error) {
@@ -414,6 +415,13 @@ onMounted(async () => {
   const attemptId = Number(route.query.attempt)
   if (attemptId > 0)
     resumeAttempt({ id: attemptId })
+  const questionIds = String(route.query.question_ids || '').trim()
+  if (questionIds) {
+    form.education_level = String(route.query.education_level || form.education_level || 'junior')
+    form.subject = String(route.query.subject || '')
+    form.count = Math.min(50, Math.max(1, Number(route.query.count || questionIds.split(',').length)))
+    startPractice(questionIds)
+  }
 })
 </script>
 

@@ -21,8 +21,8 @@ export const RARITY_HEX = {
 
 export const VARIANT_META = {
   '': { key: '', label: '标准', essencePct: 0, color: '#94a3b8', icon: '' },
-  foil: { key: 'foil', label: '闪光', essencePct: 50, color: '#38bdf8', icon: '✦' },
-  holo: { key: 'holo', label: '星耀', essencePct: 100, color: '#f472b6', icon: '✧' },
+  'foil': { key: 'foil', label: '闪光', essencePct: 50, color: '#38bdf8', icon: '✦' },
+  'holo': { key: 'holo', label: '星耀', essencePct: 100, color: '#f472b6', icon: '✧' },
 }
 
 export function variantLabel(variant) {

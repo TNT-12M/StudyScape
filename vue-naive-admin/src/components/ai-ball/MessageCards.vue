@@ -74,7 +74,7 @@ import { computed, ref } from 'vue'
 const props = defineProps({
   cards: { type: Array, default: () => [] },
 })
-defineEmits(['run', 'link'])
+const emit = defineEmits(['run', 'link'])
 
 const confirmed = ref(new Set())
 const toArr = v => (Array.isArray(v) ? v : (v ? [v] : []))
@@ -95,6 +95,8 @@ function view(it) {
   const url = it?.url || it?.view_url || ''
   if (/^https?:\/\//i.test(url))
     window.open(url, '_blank', 'noopener,noreferrer')
+  else if (it?.title)
+    emit('run', { name: 'search_materials', args: { keyword: it.title } })
 }
 defineExpose({ confirmed, cardsOfType })
 </script>

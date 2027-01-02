@@ -14,6 +14,9 @@
           {{ questionCode(question) }}
         </button>
         <n-space size="small">
+          <n-button size="tiny" tertiary type="primary" @click="askAi">
+            问 AI
+          </n-button>
           <n-tag size="small" type="info">
             {{ questionTypeLabel(question.question_type) }}
           </n-tag>
@@ -158,6 +161,7 @@
 
 <script setup>
 import { computed, reactive, watch } from 'vue'
+import { setCurrentQuestion } from '@/components/ai-ball/current-question'
 import { optionLetter as letter } from '@/utils/format'
 import {
   answerIsFilled,
@@ -260,6 +264,11 @@ function copyDisplayId(q) {
       catch {}
       document.body.removeChild(ta)
     })
+}
+
+function askAi() {
+  setCurrentQuestion(props.question)
+  window.dispatchEvent(new CustomEvent('studyscape-ai-question', { detail: props.question }))
 }
 function updateBlank(index, value) {
   const values = normalizeAnswer(props.question, props.answer)

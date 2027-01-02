@@ -49,6 +49,23 @@ _runOnce($db, 34, 'AI 答疑：管理配置', function () use ($db) {
     $db->exec("INSERT OR IGNORE INTO ai_settings(id, api_key_encrypted, base_url, model) VALUES(1, '', '', '')");
 });
 
+_runOnce($db, 57, 'AI 助手：开关、VIP 策略与输出 token 额度', function () use ($db) {
+    $settingsColumns = [
+        'enabled' => 'INTEGER NOT NULL DEFAULT 1',
+        'vip_required' => 'INTEGER NOT NULL DEFAULT 1',
+        'user_daily_tokens' => 'INTEGER NOT NULL DEFAULT 500',
+        'vip_daily_tokens' => 'INTEGER NOT NULL DEFAULT 1000',
+    ];
+    foreach ($settingsColumns as $column => $definition) {
+        if (!tableHasColumn($db, 'ai_settings', $column)) {
+            $db->exec("ALTER TABLE ai_settings ADD COLUMN {$column} {$definition}");
+        }
+    }
+    if (!tableHasColumn($db, 'ai_usage_daily', 'output_tokens')) {
+        $db->exec('ALTER TABLE ai_usage_daily ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0');
+    }
+});
+
 const AI_DAILY_LIMIT = 10;
 const AI_MESSAGE_MAX_LENGTH = 2000;
 const AI_CONTEXT_MAX_MESSAGES = 20;
@@ -93,7 +110,7 @@ function aiDecryptApiKey(string $encrypted): string {
 
 function aiSettings(): array {
     global $db;
-    return dbFetchOne($db, 'SELECT api_key_encrypted, base_url, model, updated_by, updated_at FROM ai_settings WHERE id=1') ?: [];
+    return dbFetchOne($db, 'SELECT api_key_encrypted, base_url, model, enabled, vip_required, user_daily_tokens, vip_daily_tokens, updated_by, updated_at FROM ai_settings WHERE id=1') ?: [];
 }
 
 function aiConfig(): array {
@@ -120,7 +137,22 @@ function aiConfig(): array {
         'api_key' => $key,
         'base_url' => rtrim($baseUrl, '/'),
         'model' => $model,
+        'enabled' => (int)($settings['enabled'] ?? 1) === 1,
+        'vip_required' => (int)($settings['vip_required'] ?? 1) === 1,
+        'user_daily_tokens' => max(1, (int)($settings['user_daily_tokens'] ?? 500)),
+        'vip_daily_tokens' => max(1, (int)($settings['vip_daily_tokens'] ?? 1000)),
     ];
+}
+
+function aiDailyTokenLimit(int $uid): int {
+    $config = aiConfig();
+    $vip = function_exists('platformVipInfo') ? platformVipInfo($uid) : ['active' => false];
+    return !empty($vip['active']) ? $config['vip_daily_tokens'] : $config['user_daily_tokens'];
+}
+
+function aiOutputTokenCount(string $text, int $reported = 0): int {
+    if ($reported > 0) return $reported;
+    return max(1, (int)ceil(mb_strlen($text, 'UTF-8') / 2));
 }
 
 function aiRequireVip(): int {
@@ -244,4 +276,83 @@ function aiStreamResponse(array $question, array $messages, callable $onDelta): 
     if ($upstreamError !== '') return ['ok' => false, 'message' => $upstreamError];
     if (!$completed) return ['ok' => false, 'message' => 'AI 上游响应未完整结束'];
     return ['ok' => true, 'message' => ''];
+}
+
+function aiStreamAssistantResponse(string $instructions, array $input, callable $onDelta, int $maxOutputTokens = 0): array {
+    $config = aiConfig();
+    if (!$config['enabled']) return ['ok' => false, 'message' => 'AI 功能当前已关闭'];
+    if ($config['api_key'] === '') return ['ok' => false, 'message' => 'AI 服务未配置'];
+    if (!function_exists('curl_init')) return ['ok' => false, 'message' => '服务器未启用 cURL'];
+
+    $request = [
+        'model' => $config['model'],
+        'instructions' => $instructions,
+        'input' => $input,
+        'stream' => true,
+    ];
+    if ($maxOutputTokens > 0) $request['max_output_tokens'] = $maxOutputTokens;
+    $payload = json_encode($request, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($payload === false) return ['ok' => false, 'message' => 'AI 请求编码失败'];
+
+    $buffer = '';
+    $assistant = '';
+    $completed = false;
+    $outputTokens = 0;
+    $upstreamError = '';
+    $handleEvent = static function (string $line) use (&$completed, &$outputTokens, &$upstreamError, $onDelta, &$assistant): void {
+        $line = trim($line);
+        if ($line === '' || !str_starts_with($line, 'data:')) return;
+        $data = trim(substr($line, 5));
+        if ($data === '' || $data === '[DONE]') return;
+        $event = json_decode($data, true);
+        if (!is_array($event)) return;
+        $type = (string)($event['type'] ?? '');
+        if ($type === 'response.output_text.delta') {
+            $delta = (string)($event['delta'] ?? '');
+            if ($delta !== '') {
+                $assistant .= $delta;
+                $onDelta($delta);
+            }
+        } elseif ($type === 'response.completed') {
+            $completed = true;
+            $outputTokens = (int)($event['response']['usage']['output_tokens'] ?? $event['usage']['output_tokens'] ?? 0);
+        } elseif ($type === 'error' || $type === 'response.failed') {
+            $upstreamError = (string)($event['error']['message'] ?? $event['response']['error']['message'] ?? 'AI 上游处理失败');
+        }
+    };
+
+    $ch = curl_init($config['base_url'] . '/responses');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: Bearer ' . $config['api_key'],
+            'Content-Type: application/json',
+            'Accept: text/event-stream',
+        ],
+        CURLOPT_RETURNTRANSFER => false,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 180,
+        CURLOPT_TCP_KEEPALIVE => 1,
+        CURLOPT_WRITEFUNCTION => static function ($curl, string $chunk) use (&$buffer, $handleEvent): int {
+            $buffer .= $chunk;
+            while (($pos = strpos($buffer, "\n")) !== false) {
+                $line = substr($buffer, 0, $pos);
+                $buffer = substr($buffer, $pos + 1);
+                $handleEvent($line);
+            }
+            return strlen($chunk);
+        },
+    ]);
+    $ok = curl_exec($ch);
+    if ($buffer !== '') $handleEvent($buffer);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+
+    if ($ok === false) return ['ok' => false, 'message' => $curlError !== '' ? 'AI 网络请求失败：' . $curlError : 'AI 网络请求失败'];
+    if ($status < 200 || $status >= 300) return ['ok' => false, 'message' => 'AI 上游返回 HTTP ' . $status];
+    if ($upstreamError !== '') return ['ok' => false, 'message' => $upstreamError];
+    if (!$completed) return ['ok' => false, 'message' => 'AI 上游响应未完整结束'];
+    return ['ok' => true, 'message' => '', 'output_tokens' => aiOutputTokenCount($assistant, $outputTokens), 'assistant' => $assistant];
 }

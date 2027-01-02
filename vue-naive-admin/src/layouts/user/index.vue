@@ -123,7 +123,6 @@
     </section>
 
     <FirstLoginGuide />
-    <AiBall v-show="!hideMobileAiBall" />
 
     <!-- ============ MOBILE: 汉堡抽屉（完整导航 + 用户菜单） ============ -->
     <n-drawer v-if="isMobile" v-model:show="mobileDrawerShow" :width="drawerWidth" placement="left" :mask-closable="true">
@@ -213,7 +212,6 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { communityApi } from '@/api/community'
 import { phpNotificationApi } from '@/api/php-modules'
-import AiBall from '@/components/ai-ball/AiBall.vue'
 import ThemeModeSwitch from '@/components/common/ThemeModeSwitch.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { SessionProfileLink } from '@/layouts/components'
@@ -232,17 +230,6 @@ const platform = usePlatformStore()
 // 抽屉宽度跟随视口：320px 小屏不再用 340px 的通知抽屉撑出屏幕
 const drawerWidth = computed(() => Math.min(300, Math.max(240, viewportWidth.value - 40)))
 const notifyDrawerWidth = computed(() => Math.min(360, Math.max(260, viewportWidth.value - 16)))
-
-// 沉浸学习页（3D 立体书 / 化学小岛 / PK 擂台）在手机上有大量底部交互控件：
-// 隐藏悬浮 AI 球避免遮挡抢答键、站点按钮与书页控制；同时收紧外层留白把屏幕还给内容。
-const IMMERSIVE_MOBILE_PREFIXES = ['/app/books/']
-const IMMERSIVE_MOBILE_PATHS = ['/app/games/chemistry-island', '/app/games/pk']
-const isImmersiveMobile = computed(() =>
-  isMobile.value
-  && (IMMERSIVE_MOBILE_PATHS.includes(route.path)
-    || IMMERSIVE_MOBILE_PREFIXES.some(p => route.path.startsWith(p))),
-)
-const hideMobileAiBall = computed(() => isImmersiveMobile.value || (isMobile.value && route.path === '/app/games'))
 
 const notifications = ref([])
 const unreadCount = ref(0)

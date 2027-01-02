@@ -109,6 +109,7 @@ import { NProgress } from 'naive-ui'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getCsrfToken } from '@/api/php'
 import { platformApi } from '@/api/platform'
+import { clearCurrentQuestion, setCurrentQuestion } from '@/components/ai-ball/current-question'
 import { answerIsFilled, normalizeAnswer, parseDbDate } from './question-utils'
 import QuestionCard from './QuestionCard.vue'
 
@@ -165,6 +166,9 @@ const timerText = computed(() => {
 
 watch(() => props.questions, initialiseAnswers, { immediate: true })
 watch(() => [props.duration, props.startedAt], startTimer, { immediate: true })
+watch([currentIndex, () => props.questions], () => {
+  setCurrentQuestion(props.questions[currentIndex.value])
+}, { immediate: true })
 watch(
   answers,
   () => {
@@ -195,6 +199,7 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('pagehide', handlePageHide)
   scrollObserver?.disconnect()
+  clearCurrentQuestion(props.questions[currentIndex.value]?.id)
   // 组件卸载（返回列表、切换页面）前把尚未落盘的作答保存下来
   if (hydrated && hasUnsavedChanges()) {
     const snapshot = snapshotOfAnswers()

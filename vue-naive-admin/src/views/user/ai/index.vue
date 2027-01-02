@@ -16,7 +16,7 @@
               北京时间每日最多 10 次，回答仅供学习参考。
             </n-text>
           </div>
-          <n-statistic label="今日剩余" :value="remaining" suffix="次" />
+          <n-statistic label="今日剩余输出 token" :value="remaining" suffix="token" />
         </n-space>
       </n-card>
 
@@ -159,10 +159,10 @@ const searched = ref(false)
 const messageList = ref(null)
 let controller = null
 
-const isVip = computed(() => Boolean(status.value.is_vip ?? status.value.vip ?? status.value.enabled))
+const isVip = computed(() => Boolean(status.value.is_vip ?? status.value.vip))
 const serviceAvailable = computed(() => status.value.available !== false)
-const remaining = computed(() => Number(status.value.remaining ?? status.value.remaining_count ?? status.value.quota_remaining ?? 0))
-const canSend = computed(() => activeId.value && isVip.value && serviceAvailable.value && remaining.value > 0 && draft.value.trim())
+const remaining = computed(() => Number(status.value.remaining_tokens ?? status.value.remaining ?? status.value.remaining_count ?? status.value.quota_remaining ?? 0))
+const canSend = computed(() => activeId.value && (!status.value.vip_required || isVip.value) && serviceAvailable.value && remaining.value > 0 && draft.value.trim())
 
 function payloadData(result) {
   return result?.data || result || {}
@@ -185,7 +185,7 @@ async function scrollBottom() {
 async function loadStatus() {
   try {
     const data = payloadData(await phpAiApi.status())
-    status.value = { ...(data.status || data), is_vip: true }
+    status.value = { ...(data.status || data) }
   }
   catch (err) {
     if (/VIP/.test(err.message || '')) {
@@ -225,7 +225,7 @@ async function openConversation(id) {
   finally { conversationLoading.value = false }
 }
 async function createConversation(questionId, source) {
-  if (!questionId || !isVip.value)
+  if (!questionId || (status.value.vip_required && !isVip.value))
     return
   error.value = ''
   try {
@@ -279,8 +279,8 @@ async function sendMessage() {
     await phpAiApi.chat({ conversation_id: activeId.value, message: content }, {
       signal: controller.signal,
       onEvent(event) {
-        if (event.type === 'meta' && event.remaining !== undefined)
-          status.value.remaining = event.remaining
+        if (event.type === 'meta' && (event.remaining_tokens !== undefined || event.remaining !== undefined))
+          status.value.remaining_tokens = event.remaining_tokens ?? event.remaining
         else if (event.type === 'delta')
           assistant.content += event.delta ?? event.content ?? event.text ?? ''
         else if (event.type === 'error')

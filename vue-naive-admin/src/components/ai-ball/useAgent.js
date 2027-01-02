@@ -7,7 +7,9 @@
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { phpAction, phpStreamPost } from '@/api/php'
+import { phpAiApi } from '@/api/php-modules'
 import { runAction } from './action-registry'
+import { useCurrentQuestion } from './current-question'
 
 let seq = 0
 const newId = () => `ai${Date.now().toString(36)}${(seq += 1)}`
@@ -42,6 +44,7 @@ function normalizePlan(raw) {
 export function useAgent() {
   const route = useRoute()
   const router = useRouter()
+  const currentQuestion = useCurrentQuestion()
   const messages = ref([])
   const sending = ref(false)
   const aiReady = ref(false)
@@ -119,7 +122,7 @@ export function useAgent() {
     try {
       const res = await phpAction('ai_status', {}, { method: 'GET', bypassCsrf: true })
       const d = res?.data || {}
-      aiReady.value = Boolean(d.available) && Number(d.remaining ?? 1) > 0
+      aiReady.value = Boolean(d.available) && Number(d.remaining_tokens ?? d.remaining ?? 1) > 0
     }
     catch { aiReady.value = false }
     probed.value = true
@@ -146,6 +149,18 @@ export function useAgent() {
     const payload = { message: content, context: buildContext(route), need: need || '' }
     let emitted = 0
     try {
+      if (/[题号试卷刷资料素材截图关键词]/u.test(content) || /\d+\s*(?:道|题)/u.test(content)) {
+        await phpAiApi.assistant({ message: content }, {
+          signal: controller?.signal,
+          onEvent: (ev) => {
+            emitted += 1
+            applyEvent(live(), ev)
+          },
+        })
+        live().pending = false
+        sending.value = false
+        return
+      }
       await phpStreamPost('ai_agent_plan', payload, {
         signal: controller?.signal,
         onEvent: (ev) => {
@@ -183,6 +198,82 @@ export function useAgent() {
     finally { sending.value = false }
   }
 
+  async function askCurrentQuestion() {
+    const question = currentQuestion.value
+    if (!question?.id) {
+      notify('当前页面没有可识别的题目。')
+      return
+    }
+    if (sending.value)
+      return
+
+    const prompt = '请讲解当前这道题。先说明题目考查的知识点，再给出清晰的解题思路和步骤。'
+    messages.value.push({ id: newId(), role: 'user', content: prompt })
+    messages.value.push({ id: newId(), role: 'assistant', content: '', cards: [], actions: [], pending: true })
+    const idx = messages.value.length - 1
+    const live = () => messages.value[idx]
+    sending.value = true
+    controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+    try {
+      await phpAiApi.assistant({ question_id: question.id, message: prompt }, {
+        signal: controller?.signal,
+        onEvent: (ev) => {
+          if (ev.type === 'delta')
+            live().content += String(ev.delta || '')
+          else if (ev.type === 'error')
+            live().error = String(ev.message || 'AI 回答失败')
+        },
+      })
+      live().pending = false
+    }
+    catch (error) {
+      if (controller?.signal?.aborted) {
+        live().pending = false
+        live().stopped = true
+      }
+      else {
+        live().pending = false
+        live().error = error?.message || 'AI 回答失败'
+      }
+    }
+    finally {
+      sending.value = false
+    }
+  }
+
+  async function sendImage(file, text = '') {
+    if (!file || sending.value)
+      return
+    const prompt = String(text || '请识别图片中的题目，并说明解题思路。').trim()
+    messages.value.push({ id: newId(), role: 'user', content: prompt, imageName: file.name })
+    messages.value.push({ id: newId(), role: 'assistant', content: '', cards: [], actions: [], pending: true })
+    const idx = messages.value.length - 1
+    const live = () => messages.value[idx]
+    sending.value = true
+    controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+    try {
+      await phpAiApi.assistant({ message: prompt, image: file }, {
+        signal: controller?.signal,
+        onEvent: (ev) => {
+          if (ev.type === 'delta')
+            live().content += String(ev.delta || '')
+          else if (ev.type === 'action')
+            live().actions.push(...toArr(ev.action ?? ev.actions))
+          else if (ev.type === 'error')
+            live().error = String(ev.message || 'AI 回答失败')
+        },
+      })
+      live().pending = false
+    }
+    catch (error) {
+      live().pending = false
+      live().error = controller?.signal?.aborted ? '已停止生成' : (error?.message || 'AI 回答失败')
+    }
+    finally {
+      sending.value = false
+    }
+  }
+
   function stop() {
     try {
       controller?.abort()
@@ -216,9 +307,12 @@ export function useAgent() {
     today,
     chips,
     suggestCards,
+    currentQuestion,
     loadToday,
     probe,
     send,
+    askCurrentQuestion,
+    sendImage,
     stop,
     notify,
     execute,

@@ -4,7 +4,7 @@
       <n-grid :cols="2" :x-gap="12" responsive="screen" item-responsive>
         <n-gi span="2 s:1">
           <n-card size="small">
-            <n-statistic label="今日答疑次数" :value="stats.answerCount" suffix="次" />
+            <n-statistic label="今日输出 token" :value="stats.outputTokens" suffix="token" />
           </n-card>
         </n-gi>
         <n-gi span="2 s:1">
@@ -48,6 +48,18 @@
                 </n-button>
               </div>
             </n-form-item>
+            <n-form-item label="AI 功能开关">
+              <n-switch v-model:value="form.enabled" />
+            </n-form-item>
+            <n-form-item label="深入答题需要 VIP">
+              <n-switch v-model:value="form.vip_required" />
+            </n-form-item>
+            <n-form-item label="普通用户每日输出 token">
+              <n-input-number v-model:value="form.user_daily_tokens" :min="1" :max="100000" />
+            </n-form-item>
+            <n-form-item label="VIP 每日输出 token">
+              <n-input-number v-model:value="form.vip_daily_tokens" :min="1" :max="100000" />
+            </n-form-item>
           </n-form>
           <n-space justify="end">
             <n-button type="primary" :loading="saving" @click="save">
@@ -75,9 +87,14 @@ const form = reactive({
   base_url: '',
   api_key: '',
   model: '',
+  enabled: true,
+  vip_required: true,
+  user_daily_tokens: 500,
+  vip_daily_tokens: 1000,
 })
 const stats = reactive({
   answerCount: 0,
+  outputTokens: 0,
   userCount: 0,
 })
 
@@ -105,10 +122,15 @@ async function load() {
     const safeKeyStatus = typeof keyStatus === 'object' && keyStatus ? keyStatus : {}
     form.base_url = String(config.base_url || config.api_base_url || '')
     form.model = String(config.model || '')
+    form.enabled = Boolean(Number(config.enabled ?? 1))
+    form.vip_required = Boolean(Number(config.vip_required ?? 1))
+    form.user_daily_tokens = Number(config.user_daily_tokens || 500)
+    form.vip_daily_tokens = Number(config.vip_daily_tokens || 1000)
     form.api_key = ''
     keyConfigured.value = Boolean(config.configured ?? config.api_key_configured ?? config.has_api_key ?? config.api_key_set ?? safeKeyStatus.configured ?? config.api_key_masked ?? config.masked_api_key)
     maskedKey.value = String(config.api_key_masked || config.masked_api_key || config.api_key_hint || safeKeyStatus.masked || safeKeyStatus.hint || '')
     stats.answerCount = Number(usage.answer_count ?? usage.request_count ?? usage.used_count ?? usage.today_usage_count ?? data.today_success_count ?? data.today_answer_count ?? data.today_usage_count ?? data.today_count ?? 0)
+    stats.outputTokens = Number(usage.output_tokens ?? data.today_output_tokens ?? 0)
     stats.userCount = Number(usage.user_count ?? usage.users ?? usage.today_user_count ?? data.today_user_count ?? data.today_users ?? 0)
     if (form.model)
       modelOptions.value = [{ label: form.model, value: form.model }]
@@ -162,6 +184,10 @@ async function save() {
       base_url: form.base_url.trim(),
       api_key: form.api_key,
       model: form.model,
+      enabled: form.enabled ? 1 : 0,
+      vip_required: form.vip_required ? 1 : 0,
+      user_daily_tokens: form.user_daily_tokens,
+      vip_daily_tokens: form.vip_daily_tokens,
     })
     message.success('AI 配置已保存')
     await load()

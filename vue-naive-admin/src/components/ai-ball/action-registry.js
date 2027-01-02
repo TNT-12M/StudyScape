@@ -84,9 +84,9 @@ export const ACTIONS = {
   start_practice: {
     name: 'start_practice',
     readOnly: false,
-    argsSchema: { subject: 'string?', count: 'number?' },
+    argsSchema: { subject: 'string?', education_level: 'string?', count: 'number?', question_ids: 'string?' },
     run: (ctx, a) => {
-      const r = page(ctx, '/app/practice', a, ['subject', 'count'])
+      const r = page(ctx, '/app/practice', a, ['subject', 'education_level', 'count', 'question_ids'])
       return r.ok ? { ...r, message: '已到刷题页，请点「开始刷题」确认开始' } : r
     },
   },
