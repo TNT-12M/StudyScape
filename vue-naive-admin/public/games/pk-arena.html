@@ -207,6 +207,7 @@
   .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 520px; margin-top: 6px; }
   .rule { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-size: 12px; color: var(--muted); }
   .rule b { display: block; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+  .rule .rule-mini { display: none; color: var(--muted); font-size: 11px; line-height: 1.3; white-space: nowrap; }
 
   .result-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1; text-align: center; padding: 24px; }
   .trophy { font-size: 64px; }
@@ -399,60 +400,66 @@
     html.embedded .brand { display: none; }
     html.embedded .toolbar { justify-content: flex-end; }
     html.embedded .toolbar #mode { display: none; }
-    html.embedded .toolbar #aiLevel { display: block; flex: 0 0 auto; width: 96px; }
+    html.embedded .toolbar #aiLevel { display: block; flex: 0 1 88px; width: 88px; min-width: 68px; }
     html.embedded .toolbar #aiLevel[style*="none"] { display: none; }
     .toolbar select { flex: 1 1 84px; min-width: 0; height: 36px; padding: 0 6px; font-size: 12px; border-radius: 9px; }
     .toolbar select#aiLevel { flex: 1 1 72px; }
+    html.embedded .toolbar select#aiLevel { flex: 0 1 86px; min-width: 66px; }
     .game-config-row { display: none; }
     header.config-open .game-config-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
-    .game-config-row select { width: 100%; min-width: 0; height: 36px; padding: 0 8px; font-size: 12px; border-radius: 9px; }
-    .btn { min-height: 36px; padding: 6px 8px; font-size: 11.5px; border-radius: 9px; }
-    .toolbar .btn { flex: 0 0 auto; padding: 0 7px; white-space: nowrap; }
-    .btn-config-toggle { width: 34px; padding: 0 !important; }
+    .game-config-row select { width: 100%; min-width: 0; height: 38px; padding: 0 8px; font-size: 12px; border-radius: 9px; }
+    .btn { min-height: 38px; padding: 6px 8px; font-size: 12px; border-radius: 9px; }
+    .toolbar .btn { flex: 0 0 auto; height: 36px; min-height: 36px; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+    .btn-config-toggle { width: 36px; padding: 0 !important; }
 
     .arena { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "p1 p2" "stage stage"; gap: 7px; }
     #player1 { grid-area: p1; }
     #player2 { grid-area: p2; }
-    .stage { grid-area: stage; min-height: 0; padding: 9px 10px 8px; gap: 7px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
-    .player { height: 52px; min-height: 52px; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 6px; padding: 6px 9px; border-radius: 12px; }
+    .stage { grid-area: stage; min-height: 0; padding: 8px 10px; gap: 6px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+    .player { height: 48px; min-height: 48px; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 6px; padding: 6px 9px; border-radius: 12px; }
     .player-avatar { width: 28px; height: 28px; flex: 0 0 28px; font-size: 15px; border-width: 1.5px; }
-    .player-name { width: auto; flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 1.2; padding: 0; text-overflow: ellipsis; }
-    .player-score { flex: 0 0 auto; margin-left: 0; font-size: 23px; }
+    .player-name { width: auto; flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 1.2; padding: 2px 0; text-overflow: ellipsis; }
+    .player-score { flex: 0 0 auto; margin-left: 0; font-size: 22px; }
     .player-meta { display: none; }
 
     .stage-head { flex: 0 0 auto; flex-wrap: nowrap; gap: 7px; }
     .round-pill { padding: 3px 8px; font-size: 11px; white-space: nowrap; }
     .timer-wrap { min-width: 36px; height: 6px; }
     .timer-text { min-width: 32px; font-size: 12px; }
-    #stageBody { flex: 1 1 auto !important; min-height: 0; gap: 7px !important; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-    .question-card { padding: 9px 10px; gap: 8px; border-radius: 12px; flex: 0 0 auto; }
+    #stageBody { flex: 1 1 auto !important; min-height: 0; gap: 8px !important; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .question-card { padding: 10px; gap: 9px; border-radius: 12px; flex: 0 0 auto; }
     .q-meta { gap: 5px; }
-    .chip { padding: 2px 7px; font-size: 10.5px; }
-    .q-content { font-size: 16px; line-height: 1.55; font-weight: 600; }
-    .options { grid-template-columns: 1fr; gap: 7px; }
-    .option { min-height: 46px; padding: 9px 11px; gap: 8px; font-size: 14px; line-height: 1.4; align-items: center; border-radius: 11px; user-select: none; -webkit-user-select: none; }
-    .option .letter { width: 22px; height: 22px; flex: 0 0 22px; font-size: 11px; }
+    .chip { padding: 2px 8px; font-size: 11px; }
+    .q-content { font-size: 17px; line-height: 1.6; font-weight: 600; }
+    .options { grid-template-columns: 1fr; gap: 8px; }
+    .option { min-height: 44px; padding: 8px 11px; gap: 9px; font-size: 14.5px; line-height: 1.4; align-items: center; border-radius: 11px; user-select: none; -webkit-user-select: none; }
+    .option .letter { width: 24px; height: 24px; flex: 0 0 24px; font-size: 12px; }
     .option:active:not(:disabled) { transform: scale(.985); background: rgba(60,156,255,.14); }
 
-    /* 抢答键位于擂台最底部：上方内容在 #stageBody 内独立滚动，状态/道具行排在它上面 */
-    .buzz-row { position: sticky; bottom: 0; z-index: 4; order: 3; flex: 0 0 auto; gap: 9px; margin-top: auto; padding: 4px 0 2px; background: none; }
-    .buzzer { min-height: 56px; padding: 8px 6px; border-radius: 13px; font-size: 17px; letter-spacing: 2px; user-select: none; -webkit-user-select: none; }
+    /* 抢答键只在真正「抢答阶段」占底部大卡位；开局/作答/揭晓时收起，把整屏留给开始键与选项，杜绝挤到滚动区外 */
+    .buzz-row { position: relative; z-index: 4; order: 3; flex: 0 0 auto; gap: 10px; margin-top: auto; padding: 2px 0; background: none; }
+    .buzzer { min-height: 58px; padding: 8px 6px; border-radius: 13px; font-size: 18px; letter-spacing: 2px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
     .buzzer small { display: none; }
+    .buzzer:disabled { opacity: .55; }
     .buzzer:active:not(:disabled) { transform: scale(.975); }
-    .stage-foot { order: 2; flex: 0 0 auto; flex-wrap: wrap; gap: 3px 8px; min-height: 0; font-size: 11.5px; }
-    #flash { flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
-    .power-row { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; gap: 5px; justify-content: flex-start; scrollbar-width: none; }
+    /* 竖屏：状态与道具并排一行，把高度留给题干和选项 */
+    .stage-foot { order: 2; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 6px; min-height: 0; font-size: 12px; }
+    #flash { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.3; display: block; }
+    .power-row { flex: 0 1 auto; min-width: 0; width: auto; flex-wrap: nowrap; overflow-x: auto; gap: 5px; justify-content: flex-start; scrollbar-width: none; }
     .power-row:empty { display: none; }
     .power-row::-webkit-scrollbar { display: none; }
-    .power { min-height: 32px; padding: 4px 10px; font-size: 11px; white-space: nowrap; }
+    .power { min-height: 40px; padding: 6px 13px; font-size: 12px; white-space: nowrap; }
 
-    .start-screen { padding: 4px 2px; gap: 8px; justify-content: flex-start; }
-    .start-screen h2 { font-size: 19px; }
-    .start-screen p { font-size: 12px; line-height: 1.5; }
-    .rules { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 0; }
-    .rule { padding: 7px 5px; font-size: 10px; line-height: 1.4; border-radius: 9px; }
+    /* 移动端开始页：按钮紧跟标题与简介、排在详细规则卡之前，保证任何高度都先看到「开始比赛」 */
+    .start-screen { padding: 2px; gap: 8px; justify-content: flex-start; margin: 0; flex: 0 0 auto; width: 100%; }
+    .start-screen h2 { order: 1; font-size: 19px; }
+    .start-screen > p { order: 2; font-size: 12.5px; line-height: 1.5; }
+    .start-screen .btn[data-action="start"] { order: 3; width: 100%; max-width: 360px; min-height: 50px; font-size: 16px; border-radius: 13px; box-shadow: 0 6px 20px rgba(60,156,255,.35); }
+    .start-screen .rules { order: 4; }
+    .start-screen > p[style] { order: 5; }
+    .rules { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 2px; }
+    .rule { padding: 6px 5px; font-size: 11px; line-height: 1.4; border-radius: 9px; }
     .rule b { font-size: 11.5px; margin-bottom: 1px; }
-    .start-screen .btn { width: 100%; max-width: 300px; min-height: 46px; font-size: 15px; }
     .start-screen p[style] { font-size: 12px !important; }
 
     .result-screen { padding: 4px 2px; gap: 7px; justify-content: flex-start; }
@@ -472,25 +479,74 @@
     .hint { display: none; }
   }
 
-  /* 手机横屏：比分条做左/右窄栏，题目与选项两列铺满 */
+  /* 竖屏小手机（iframe 宽 ≤520px）：规则卡用精简短句，三张小卡在开局页完整不裁切 */
+  @media (max-width: 520px) {
+    .rule { padding: 5px 3px; text-align: center; }
+    .rule b { font-size: 11.5px; margin-bottom: 2px; }
+    .rule .rule-full { display: none; }
+    .rule .rule-mini { display: block; font-size: 10.5px; }
+    .start-screen { gap: 7px; margin: 0; }
+    .start-screen h2 { font-size: 19px; }
+    .start-screen > p { font-size: 12px; line-height: 1.45; }
+    .start-screen .btn[data-action="start"] { min-height: 48px; }
+    .start-screen .btn { min-height: 48px; }
+  }
+
+  /* iframe 高度较矮（如 320×568 非全屏）时：开局页不露出半截规则卡，完整保留标题+简介+开始键 */
+  @media (max-width: 520px) and (max-height: 430px) {
+    .start-screen .rules { display: none; }
+    .start-screen > p { -webkit-line-clamp: 3; display: -webkit-box; -webkit-box-orient: vertical; }
+  }
+
+  /* 触屏/紧凑宽度（含手机横屏 844–1024px）：抢答键只在真正抢答阶段显示 */
+  @media (max-width: 1024px) {
+    body[data-phase]:not([data-phase="buzzing"]) .buzz-row { display: none !important; }
+  }
+
+  /* 手机横屏：比分条做左/右窄栏，题目与选项两列铺满，开局页左右排布不藏「开始比赛」 */
   @media (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
-    body { padding: 6px; }
+    body { padding: 5px; }
     header { flex-wrap: nowrap; }
     .brand { flex: 0 0 auto; }
     .brand h1 { font-size: 13px; }
-    .toolbar { width: auto; flex: 1 1 auto; }
-    .arena { grid-template-columns: 104px minmax(0, 1fr) 104px; grid-template-rows: minmax(0, 1fr); grid-template-areas: "p1 stage p2"; }
-    .player { height: 100%; min-height: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 6px; }
-    .player-name { flex: 0 0 auto; width: 100%; text-align: center; font-size: 14px; }
-    .player-score { margin: 0; font-size: 28px; }
-    .options { grid-template-columns: 1fr 1fr; }
-    .option { min-height: 42px; }
-    .buzzer { min-height: 46px; }
-    .stage { padding: 7px 9px; gap: 5px; }
-    .q-content { font-size: 15px; }
-    body.mode-sprint .arena { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: "p1 stage"; }
-    .result-screen { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; }
+    .toolbar { width: auto; flex: 1 1 auto; gap: 4px; }
+    .toolbar .btn { height: 32px; min-height: 32px; padding: 0 6px; font-size: 11.5px; }
+    .btn-config-toggle { width: 32px; }
+    html.embedded .toolbar #aiLevel { flex: 0 1 82px; width: 82px; }
+    .game-config-row select { height: 32px; }
+    .arena { grid-template-columns: 84px minmax(0, 1fr) 84px; grid-template-rows: minmax(0, 1fr); grid-template-areas: "p1 stage p2"; gap: 6px; }
+    .player { height: 100%; min-height: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 4px; }
+    .player-avatar { width: 30px; height: 30px; flex-basis: 30px; font-size: 16px; }
+    .player-name { flex: 0 0 auto; width: 100%; text-align: center; font-size: 12px; }
+    .player-score { margin: 0; font-size: 24px; }
+    .options { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .option { min-height: 40px; padding: 6px 8px; font-size: 13px; }
+    .option .letter { width: 22px; height: 22px; flex-basis: 22px; }
+    .buzzer { min-height: 44px; font-size: 16px; }
+    .buzz-row { gap: 8px; padding: 0; }
+    .stage { padding: 5px 8px; gap: 4px; }
+    .stage-head { gap: 6px; }
+    .round-pill { font-size: 10.5px; padding: 2px 7px; }
+    .q-content { font-size: 14.5px; line-height: 1.4; }
+    .question-card { padding: 6px 8px; gap: 5px; }
+    .chip { font-size: 10.5px; padding: 1px 6px; }
+    /* 横屏状态行与道具行并成同一行：道具出现时不挤占题目滚动区高度 */
+    .stage-foot { flex-wrap: nowrap; align-items: center; font-size: 11px; gap: 6px; min-height: 0; }
+    #flash { flex: 1 1 auto; min-width: 0; font-size: 11px; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; }
+    .power-row { flex: 0 1 auto; min-width: 0; width: auto; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .power { min-height: 30px; padding: 3px 8px; font-size: 11px; }
+    body.mode-sprint .arena { grid-template-columns: 84px minmax(0, 1fr); grid-template-areas: "p1 stage"; }
+    .result-screen { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px 12px; }
+    .result-screen h2 { font-size: 16px; }
+    .trophy { font-size: 28px; }
     .result-screen .review-list { flex-basis: 100%; max-height: 26dvh; }
+
+    .start-screen { flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 5px 12px; margin: auto 0; text-align: center; }
+    .start-screen h2 { flex: 1 1 100%; font-size: 17px; }
+    .start-screen > p { flex: 1 1 60%; min-width: 0; font-size: 11.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .start-screen > p[style] { flex: 1 1 40% !important; font-size: 11px !important; }
+    .start-screen .rules { display: none; }
+    .start-screen .btn { flex: 1 0 168px; width: auto; max-width: 260px; min-height: 44px; font-size: 15px; padding: 6px 16px; }
   }
 </style>
 </head>
@@ -817,7 +873,7 @@
         <button class="buzzer buzz2" id="buzz2" type="button" disabled>抢答<small>键盘 P</small></button>
       </div>
       <div class="stage-foot">
-        <span id="flash" class="flash info" role="status" aria-live="polite">按「开始」进入第一题</span>
+        <span id="flash" class="flash info" role="status" aria-live="polite">点击下方「开始比赛」进入第一题</span>
         <div class="power-row" id="powerBar"></div>
       </div>
     </section>
@@ -2682,6 +2738,7 @@ function setFlash(text, kind = 'info') {
 }
 
 function renderScores() {
+  document.body.dataset.phase = state.phase
   state.players.forEach((p, i) => {
     const shadow = state.mode === 'challenge' && i === 1
     els.score[i].textContent = shadow ? state.shadowScore : p.score
@@ -2849,6 +2906,7 @@ function canPause() {
 }
 
 function updatePauseButton() {
+  document.body.dataset.phase = state.phase
   const btn = $('pauseBtn')
   if (!btn) return
   if (state.phase === 'paused') {
@@ -3127,6 +3185,7 @@ function renderQuestion() {
           </button>`).join('')}
       </div>
     </div>`
+  els.stage.scrollTop = 0
 }
 
 function buzz(player) {
@@ -3138,6 +3197,7 @@ function buzz(player) {
   state.phase = 'answering'
   stopTimer()
   beep(880, 0.08, 'square', 0.04)
+  try { if (navigator.vibrate) navigator.vibrate(12) } catch {}
   renderScores()
   const isAi = state.mode === 'ai' && player === 1
   setFlash(isAi ? 'AI 抢到了！5 秒内作答' : `${state.players[player].name} 抢到了！5 秒内作答`, 'info')
@@ -3730,16 +3790,16 @@ function renderStartScreen() {
             : '好友挑战需要从分享链接进入；也可以先在 StudyScape 页面复制一条挑战链接。')
         : '同一个屏幕，两位选手抢答：选手一按 Q，选手二按 P；每 5 回合触发双倍得分。'
   const rules = isSprint
-    ? `<div class="rule"><b>计时</b>总时长 60 秒，按键 1–8 / A–H 或点选项</div>
-       <div class="rule"><b>计分</b>答对 +10，连击最高再 +10</div>
-       <div class="rule"><b>惩罚</b>答错 −3 秒，道具 🔍 排除两项 ×2</div>`
+    ? `<div class="rule"><b>计时</b><span class="rule-full">总时长 60 秒，按键 1–8 / A–H 或点选项</span><span class="rule-mini">60 秒限时</span></div>
+       <div class="rule"><b>计分</b><span class="rule-full">答对 +10，连击最高再 +10</span><span class="rule-mini">连击加分</span></div>
+       <div class="rule"><b>惩罚</b><span class="rule-full">答错 −3 秒，道具 🔍 排除两项 ×2</span><span class="rule-mini">错 −3s</span></div>`
     : isChallenge
-      ? `<div class="rule"><b>作答</b>每题限时，直接点选项</div>
-         <div class="rule"><b>计分</b>答对 +10，答错 −5</div>
-         <div class="rule"><b>目标</b>超过挑战者的 ${state.challenge ? state.challenge.score : 0} 分</div>`
-      : `<div class="rule"><b>抢答</b>${isAi ? '你按 Q，AI 自动抢答' : '选手一按 Q，选手二按 P'}；5 秒内作答</div>
-         <div class="rule"><b>计分</b>答对 +10，答错 −5，每 5 题双倍</div>
-         <div class="rule"><b>道具</b>🔍 排除两项 ×2 · ❄️ 冻结对手 ×1</div>`
+      ? `<div class="rule"><b>作答</b><span class="rule-full">每题限时，直接点选项</span><span class="rule-mini">点选作答</span></div>
+         <div class="rule"><b>计分</b><span class="rule-full">答对 +10，答错 −5</span><span class="rule-mini">对+10 错−5</span></div>
+         <div class="rule"><b>目标</b><span class="rule-full">超过挑战者的 ${state.challenge ? state.challenge.score : 0} 分</span><span class="rule-mini">超 ${state.challenge ? state.challenge.score : 0} 分</span></div>`
+      : `<div class="rule"><b>抢答</b><span class="rule-full">${isAi ? '你按 Q，AI 自动抢答' : '选手一按 Q，选手二按 P'}；5 秒内作答</span><span class="rule-mini">${isAi ? '点键抢答' : '左蓝右橙'}</span></div>
+         <div class="rule"><b>计分</b><span class="rule-full">答对 +10，答错 −5，每 5 题双倍</span><span class="rule-mini">对+10 错−5</span></div>
+         <div class="rule"><b>道具</b><span class="rule-full">🔍 排除两项 ×2 · ❄️ 冻结对手 ×1</span><span class="rule-mini">🔍×2 ❄️×1</span></div>`
   const best = isSprint ? readBest('sprint') : (isChallenge ? 0 : readBest(mode))
   const bestLine = best > 0 ? `<p style="color:var(--gold);font-size:13px">🏅 本模式历史最佳：${best} 分</p>` : ''
   els.stage.innerHTML = `
@@ -3750,9 +3810,10 @@ function renderStartScreen() {
       ${bestLine}
       <button class="btn primary" type="button" data-action="start">${isSprint ? '开始冲刺' : '开始比赛'}</button>
     </div>`
-  setFlash('按「开始」进入第一题', 'info')
+  setFlash('点击「开始比赛」进入第一题', 'info')
 }
 updateBankSourceUi()
+document.body.dataset.phase = state.phase
 renderScores()
 renderStartScreen()
 </script>

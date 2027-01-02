@@ -7,6 +7,8 @@
       aria-label="3D 晶洞：环绕漂浮着 9 种元素水晶，拖动可旋转视角，点击水晶收集原子（也可用下方元素按钮）"
       @pointerdown="onPointerDown"
       @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+      @pointerleave="onPointerCancel"
       @pointermove="onPointerMove"
     />
     <div v-if="loading" class="realm3d-loading" aria-live="polite">
@@ -42,6 +44,8 @@ let host = null
 let resizeObserver = null
 let raycaster = null
 let pointerDown = null
+let activePointerId = null
+let multiTouch = false
 
 const crystals = [] // { symbol, group, main, core, sprite, mat, coreMat, color, baseY, angle, seed }
 const updaters = []
@@ -356,10 +360,27 @@ function celebrate(atomsBySymbol) {
 
 /* ==================== 交互 ==================== */
 function onPointerDown(e) {
-  pointerDown = { x: e.clientX, y: e.clientY, t: performance.now() }
+  if (e.pointerType === 'mouse' && e.button !== 0)
+    return
+  if (activePointerId == null) {
+    activePointerId = e.pointerId
+    multiTouch = false
+    pointerDown = { x: e.clientX, y: e.clientY, t: performance.now() }
+  }
+  else if (e.pointerId !== activePointerId) {
+    multiTouch = true
+    pointerDown = null
+  }
+}
+function onPointerCancel(e) {
+  if (e && e.pointerId !== activePointerId)
+    return
+  pointerDown = null
+  activePointerId = null
+  multiTouch = false
 }
 function onPointerMove(e) {
-  if (!renderer || pointerDown)
+  if (!renderer || pointerDown || multiTouch)
     return
   const hit = pickAt(e.clientX, e.clientY)
   renderer.domElement.style.cursor = hit && !props.disabled ? 'pointer' : 'grab'
@@ -382,11 +403,17 @@ function pickAt(clientX, clientY) {
   return null
 }
 function onPointerUp(e) {
-  if (!pointerDown)
+  if (e.pointerId !== activePointerId)
     return
-  const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y)
-  const dt = performance.now() - pointerDown.t
+  const down = pointerDown
+  const hadMulti = multiTouch
   pointerDown = null
+  activePointerId = null
+  multiTouch = false
+  if (!down || hadMulti)
+    return
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
+  const dt = performance.now() - down.t
   if (moved < 7 && dt < 600 && !props.disabled) {
     const sym = pickAt(e.clientX, e.clientY)
     if (sym)
@@ -720,6 +747,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   cursor: grab;
+  touch-action: pan-y;
 }
 .realm3d-host:active {
   cursor: grabbing;
@@ -728,6 +756,8 @@ onBeforeUnmount(() => {
   display: block;
   width: 100% !important;
   height: 100% !important;
+  /* 覆盖 OrbitControls 的 inline touch-action:none：页面可纵向滚动，横向拖动仍旋转晶洞 */
+  touch-action: pan-y !important;
 }
 .realm3d-loading {
   position: absolute;

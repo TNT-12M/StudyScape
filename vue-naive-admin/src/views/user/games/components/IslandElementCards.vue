@@ -4,7 +4,7 @@
       <span class="ec-title">🃏 元素图鉴与战队</span>
     </template>
     <template #header-extra>
-      <n-space size="small" align="center" wrap>
+      <n-space size="small" align="center" wrap class="ec-header-space">
         <n-tag size="small" type="success" class="ec-owned-tag">
           已收集 {{ ownedCount }} / 36
         </n-tag>
@@ -1164,4 +1164,6 @@ onMounted(() => reload(false))
     flex-basis: 100%;
   }
 }
+
+/* ==================== 化学小岛手机/窄容器适配 ==================== */
 </style>

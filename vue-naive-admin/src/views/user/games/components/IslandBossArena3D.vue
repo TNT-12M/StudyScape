@@ -1383,18 +1383,41 @@ function castBossSkill(effect) {
 
 /* ==================== 生命周期 ==================== */
 function onPointerDown(e) {
-  dragState = { x: e.clientX, y: e.clientY, yaw: userYaw, pitch: userPitch }
+  if (e.pointerType === 'mouse' && e.button !== 0)
+    return
+  if (dragState)
+    return
+  dragState = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    yaw: userYaw,
+    pitch: userPitch,
+    mode: e.pointerType === 'mouse' ? 'drag' : 'undecided',
+  }
 }
 function onPointerMove(e) {
-  if (!dragState)
+  if (!dragState || e.pointerId !== dragState.id)
     return
   const dx = e.clientX - dragState.x
   const dy = e.clientY - dragState.y
+  if (dragState.mode === 'undecided') {
+    if (Math.abs(dx) + Math.abs(dy) < 6)
+      return
+    // 触摸：纵向为主的手势让给页面滚动（滚回题干/选项），横向为主才旋转领主视角
+    if (Math.abs(dy) > Math.abs(dx)) {
+      dragState = null
+      return
+    }
+    dragState.mode = 'drag'
+  }
   if (Math.abs(dx) + Math.abs(dy) > 5)
     userYaw = clamp(dragState.yaw + dx * 0.005, -0.95, 0.95)
   userPitch = clamp(dragState.pitch + dy * 0.003, -0.12, 0.55)
 }
-function onPointerUp() {
+function onPointerUp(e) {
+  if (!dragState || (e && e.pointerId !== dragState.id))
+    return
   dragState = null
 }
 function onDblClick() {
@@ -1683,6 +1706,7 @@ defineExpose({ playHit, playSkill, playDefeat, castBossSkill })
   position: absolute;
   inset: 0;
   cursor: grab;
+  touch-action: pan-y;
 }
 .arena3d-host:active {
   cursor: grabbing;
@@ -1691,6 +1715,7 @@ defineExpose({ playHit, playSkill, playDefeat, castBossSkill })
   display: block;
   width: 100% !important;
   height: 100% !important;
+  touch-action: pan-y;
 }
 .arena3d-loading {
   position: absolute;
@@ -1813,6 +1838,8 @@ defineExpose({ playHit, playSkill, playDefeat, castBossSkill })
     display: none;
   }
 }
+/* 化学小岛手机/窄容器：领主战场压成矮幅，让题干与四个选项先露出来 */
+
 @media (prefers-reduced-motion: reduce) {
   .arena3d-spinner {
     animation: none;

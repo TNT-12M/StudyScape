@@ -7,6 +7,8 @@
       aria-label="化学小岛三维海岛模型：拖动画面可旋转视角，滚轮缩放；也可点击下方站点按钮切换站点"
       @pointerdown="onPointerDown"
       @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+      @pointerleave="onPointerCancel"
       @pointermove="onPointerMove"
     />
 
@@ -253,10 +255,23 @@ let nightFactor = 0
 let camTween = null
 
 let pointerDown = null
+let activePointerId = null
+let multiTouch = false
 
 function onPointerDown(e) {
-  pointerDown = { x: e.clientX, y: e.clientY, t: performance.now() }
-  camTween = null
+  if (e.pointerType === 'mouse' && e.button !== 0)
+    return
+  if (activePointerId == null) {
+    activePointerId = e.pointerId
+    multiTouch = false
+    pointerDown = { x: e.clientX, y: e.clientY, t: performance.now() }
+    camTween = null
+  }
+  else if (e.pointerId !== activePointerId) {
+    // 第二根手指落下：这是双指缩放，取消单指点击判定，避免捏合后误触站点/领主/漂流瓶
+    multiTouch = true
+    pointerDown = null
+  }
 }
 function pickAt(clientX, clientY) {
   if (!raycaster.current || !camera || !renderer)
@@ -277,12 +292,25 @@ function pickAt(clientX, clientY) {
   }
   return null
 }
-function onPointerUp(e) {
-  if (!pointerDown)
+function onPointerCancel(e) {
+  if (e && e.pointerId !== activePointerId)
     return
-  const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y)
-  const dt = performance.now() - pointerDown.t
   pointerDown = null
+  activePointerId = null
+  multiTouch = false
+}
+function onPointerUp(e) {
+  if (e.pointerId !== activePointerId)
+    return
+  const down = pointerDown
+  const hadMulti = multiTouch
+  pointerDown = null
+  activePointerId = null
+  multiTouch = false
+  if (!down || hadMulti)
+    return
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
+  const dt = performance.now() - down.t
   if (moved < 6 && dt < 500) {
     const hit = pickAt(e.clientX, e.clientY)
     if (!hit)
@@ -2449,6 +2477,9 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   cursor: grab;
+  /* OrbitControls 会写 inline touch-action:none；覆盖成 pan-y：
+     页面可正常上下滑动，左右拖拽旋转海岛，双指捏合仍由 OrbitControls 缩放 */
+  touch-action: pan-y !important;
 }
 .scene3d-host :deep(canvas:active) {
   cursor: grabbing;
@@ -2631,7 +2662,7 @@ onBeforeUnmount(() => {
     height: clamp(250px, 36dvh, 320px);
   }
   .scene3d-host :deep(canvas) {
-    touch-action: none;
+    touch-action: pan-y !important;
   }
   .scene3d-toolbar {
     top: 6px;
@@ -2649,9 +2680,9 @@ onBeforeUnmount(() => {
   }
   .t-btn {
     flex: 0 0 auto;
-    min-height: 27px;
-    padding: 2px 9px;
-    font-size: 11px;
+    min-height: 34px;
+    padding: 4px 11px;
+    font-size: 12px;
     background: rgba(9, 35, 50, 0.74);
     pointer-events: auto;
   }
@@ -2670,9 +2701,9 @@ onBeforeUnmount(() => {
   }
   .q-btn {
     flex: 0 0 auto;
-    min-height: 34px;
-    padding: 4px 9px;
-    font-size: 12px;
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 12.5px;
     gap: 4px;
   }
   .s3d-label {
