@@ -20,7 +20,7 @@
                 ▶️ 继续冒险（{{ resumeCount }} 局未完成）
               </n-button>
               <n-button size="small" type="primary" @click="$router.push('/app/games/chemistry-island?daily=1')">
-                ⚡ 今日岛主试炼
+                {{ island?.dailyCleared ? '✅ 今日试炼已达标 · 再刷一次' : '⚡ 今日岛主试炼' }}
               </n-button>
               <n-button size="small" secondary type="info" @click="$router.push('/app/games/chemistry-island?quests=1')">
                 📋 今日委托<template v-if="questClaimable">
@@ -56,6 +56,12 @@
               <n-tag size="small" type="info">
                 <template v-if="pkStats.games">
                   最高 {{ pkStats.best_score }} 分 · 全站第 {{ pkRank || '-' }} 名
+                  <template v-if="pkStats.sprint_best > 0">
+                    · 冲刺 {{ pkStats.sprint_best }}
+                  </template>
+                  <template v-if="pkAch">
+                    · 🏆 {{ pkAch.earned }}/{{ pkAch.total }}
+                  </template>
                 </template>
                 <template v-else>
                   176 道精选题 · 4 种玩法
@@ -141,7 +147,7 @@
             </n-tag>
           </n-space>
           <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island?summon=1')">
-            进入祈愿
+            {{ summon.free_pull_available ? '🎁 免费单抽' : '进入祈愿' }}
           </n-button>
         </div>
       </n-card>
@@ -176,6 +182,7 @@ const recommendation = ref(null)
 const wrongCount = ref(0)
 const pkStats = reactive({ games: 0, best_score: 0 })
 const pkRank = ref(0)
+const pkAch = ref(null)
 const resumeCount = ref(0)
 const questClaimable = ref(0)
 const summon = ref(null)
@@ -237,12 +244,19 @@ onMounted(async () => {
     gameApi.pkStats().then((res) => {
       Object.assign(pkStats, res.data?.stats || {})
       pkRank.value = Number(res.data?.my_rank || 0)
+      pkAch.value = res.data?.achievements || null
     }),
     gameApi.islandRunsActive().then((res) => {
       resumeCount.value = (res.data?.runs || []).length
     }),
     gameApi.islandQuests().then((res) => {
       questClaimable.value = Number(res.data?.claimable_count || 0)
+    }),
+    // 错题本显示取「本地与云端并集」口径：换设备后云端可能比本机多
+    gameApi.islandWrongList().then((res) => {
+      const cloudCount = Number(res.data?.count || 0)
+      if (cloudCount > wrongCount.value)
+        wrongCount.value = cloudCount
     }),
     gameApi.islandCardsBootstrap().then((res) => {
       summon.value = res.data || null
