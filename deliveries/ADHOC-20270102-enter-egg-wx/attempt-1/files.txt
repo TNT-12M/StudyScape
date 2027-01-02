@@ -1,0 +1,35 @@
+ CHANGELOG.md                                       |   14 +-
+ deploy/nginx-studyscape.conf                       |   14 +-
+ public/api.php                                     |    2 +
+ public/php/core/01_session_readonly.php            |   46 +
+ public/php/core/02_session.php                     |   17 +
+ public/php/core/09_inline_actions.php              |   33 +-
+ public/php/modules/20_action_router.php            |    7 +
+ public/php/modules/43_lab_recordings.php           |  186 ++
+ public/upload.php                                  |    1 +
+ .../assets/{app.62d041f2.js => app.dfff4e53.js}    | 2675 +++++++++++++++++---
+ .../public/apps/organic-book/index.html            |  113 +-
+ vue-naive-admin/public/apps/organic-book/sw.js     |    4 +-
+ .../public/apps/organic-book/version.json          |   16 +-
+ vue-naive-admin/src/layouts/user/index.vue         |   35 +-
+ vue-naive-admin/src/main.js                        |    9 +-
+ .../views/user/components/DisclaimerConsent.vue    |   20 +-
+ .../src/views/user/components/FirstLoginGuide.vue  |   12 +-
+ xuebu-3d-book/README.md                            |   31 +-
+ xuebu-3d-book/docs/ADR-003-render-performance.md   |   70 +
+ xuebu-3d-book/docs/ADR-004-visual-realism.md       |   60 +
+ xuebu-3d-book/package.json                         |    3 +-
+ xuebu-3d-book/scripts/serve_host.mjs               |   28 +
+ xuebu-3d-book/scripts/sync_host.mjs                |   63 +
+ xuebu-3d-book/scripts/verify_egg.mjs               |  142 ++
+ xuebu-3d-book/scripts/verify_render.mjs            |  150 ++
+ xuebu-3d-book/src/app.js                           |    4 +-
+ xuebu-3d-book/src/book.js                          |  859 +++++--
+ xuebu-3d-book/src/chem-molecules.js                |    5 +-
+ xuebu-3d-book/src/chem.js                          |    3 +-
+ xuebu-3d-book/src/data.js                          |  269 +-
+ xuebu-3d-book/src/egg.js                           | 1519 +++++++++--
+ xuebu-3d-book/src/pdfbook.js                       |   18 +-
+ xuebu-3d-book/src/style.css                        |   82 +-
+ xuebu-3d-book/src/template.html                    |   29 +-
+ 34 files changed, 5766 insertions(+), 773 deletions(-)
