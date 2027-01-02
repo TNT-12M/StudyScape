@@ -144,20 +144,35 @@
   <div id="eggShell" class="egg-shell">
     <canvas id="eggCanvas" aria-label="蛋仔3D实验室场景"></canvas>
     <div class="egg-topbar">
-      <div class="egg-brand"><span class="egg-logo">蛋</span><div><strong>蛋仔实验室</strong><span>Zn–Cu 原电池 · 3D 角色任务</span></div></div>
+      <div class="egg-brand"><span class="egg-logo">蛋</span><div><strong>蛋仔实验室</strong><span id="eggSceneName">Zn–Cu 原电池 · 3D 角色任务</span></div></div>
       <div class="egg-top-actions">
         <span id="eggRecState" class="egg-rec-state hidden">● REC 00:00</span>
+        <button id="eggCatalogBtn" class="egg-btn egg-catalog-btn" type="button">📋 实验目录</button>
+        <button id="eggMuteBtn" class="egg-btn egg-mute" type="button" aria-label="切换音效">🔊 <span class="egg-mute-txt">音效</span></button>
         <button id="eggRecordBtn" class="egg-btn egg-record"><span class="rec-idle">●</span>录制全过程</button>
         <button id="eggCloseBtn" class="egg-btn egg-close">退出实验室</button>
       </div>
     </div>
+    <div id="eggCatalog" class="egg-catalog hidden" role="dialog" aria-modal="true" aria-label="实验目录">
+      <div class="egg-catalog-card">
+        <div class="egg-catalog-head">
+          <div><div class="egg-catalog-kicker">蛋仔实验室 · 12 个分步实验</div><h2>选择实验场景</h2><p id="eggCatalogStat">已完成 0 / 12 个实验</p></div>
+          <button id="eggCatalogClose" class="egg-btn egg-catalog-close" type="button" aria-label="关闭实验目录">✕ 关闭</button>
+        </div>
+        <div class="egg-catalog-progress"><i id="eggCatalogBar"></i></div>
+        <div id="eggCatalogCats" class="egg-catalog-cats"></div>
+        <div id="eggCatalogGrid" class="egg-catalog-grid"></div>
+      </div>
+    </div>
     <div class="egg-task-card">
+      <div class="egg-task-scene"><span id="eggSceneIcon" class="egg-scene-icon">⚡</span><span id="eggSceneTag">电化学 · 基础</span></div>
       <div class="egg-task-kicker"><span id="eggTaskNum" class="egg-num">01</span><span>当前步骤 · <span id="eggProgress">0 / 4</span></span></div>
       <h2 id="eggTaskTitle">加入稀硫酸</h2>
       <p id="eggTaskDesc">走近实验台，按正确顺序完成操作。</p>
       <ol id="eggStepList" class="egg-step-list"></ol>
+      <div class="egg-progress-track"><i id="eggProgressFill"></i></div>
     </div>
-    <div class="egg-help" id="eggHelp"><b>操作方式</b><br>WASD / 方向键移动蛋仔；走近发光圆环后按 <kbd>E</kbd> 互动，也可以直接点击台面上的道具。顺序点错会得到提示，点「前往正确步骤」可自动导航。</div>
+    <div class="egg-help" id="eggHelp"><b>操作方式</b><br>WASD / 方向键移动蛋仔；走近发光圆环后按 <kbd>E</kbd> 互动，也可以直接点击台面上的道具；按 <kbd>1</kbd>–<kbd>4</kbd> 可直达对应实验台。顺序点错会得到提示，点「前往正确步骤」可自动导航。</div>
     <div class="egg-toast" id="eggToast"></div>
     <button id="eggGuideBtn" class="egg-guide-btn hidden">前往正确步骤 →</button>
     <div id="eggDPad" class="egg-dpad" aria-label="蛋仔移动">
@@ -168,13 +183,15 @@
       <div class="egg-dpad-center">蛋仔</div>
     </div>
     <button id="eggActBtn" class="egg-act-btn"><span>E</span>互动</button>
+    <div id="eggHoverTip" class="egg-hover-tip hidden"></div>
     <div id="eggSuccess" class="egg-success hidden">
       <div class="egg-success-card">
-        <div class="egg-success-badge">✓ 实验完成</div>
-        <h2>闭合回路，电流产生了！</h2>
-        <div class="egg-equation">Zn − 2e⁻ = Zn²⁺　｜　2H⁺ + 2e⁻ = H₂↑<br><b>总反应：Zn + 2H⁺ = Zn²⁺ + H₂↑</b></div>
+        <div id="eggSuccessBadge" class="egg-success-badge">✓ 实验完成</div>
+        <div id="eggSuccessMeta" class="egg-success-meta"></div>
+        <h2 id="eggSuccessTitle">闭合回路，电流产生了！</h2>
+        <div id="eggSuccessEq" class="egg-equation">Zn − 2e⁻ = Zn²⁺　｜　2H⁺ + 2e⁻ = H₂↑<br><b>总反应：Zn + 2H⁺ = Zn²⁺ + H₂↑</b></div>
         <p id="eggSuccessSub"></p>
-        <div class="egg-success-actions"><button id="eggRetryBtn" class="egg-btn egg-retry">再次挑战</button><button id="eggSuccessClose" class="egg-btn egg-record">带回立体书 · 完成</button></div>
+        <div class="egg-success-actions"><button id="eggRetryBtn" class="egg-btn egg-retry">再次挑战</button><button id="eggNextBtn" class="egg-btn egg-retry">下一个实验 →</button><button id="eggSuccessClose" class="egg-btn egg-record">带回立体书 · 完成</button></div>
       </div>
     </div>
   </div>

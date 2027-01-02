@@ -49,8 +49,8 @@
       this.updateMasteryUI();
       var self = this;
       requestAnimationFrame(function () { requestAnimationFrame(function () { $('loading').classList.add('done'); setTimeout(function () { $('loading').style.display = 'none'; }, 600); }); });
-      // 实时刷新装置演示状态（滴定终点会自动停）
-      setInterval(function () { self.refreshDemoStatus(); }, 280);
+      // 实时刷新装置演示状态（滴定终点会自动停）——降到 500ms，避免 280ms 常驻轮询在渲染忙时叠加主线程压力
+      setInterval(function () { self.refreshDemoStatus(); }, 500);
       window.__xuebu = this;
       if (root.__XUEBU_BUILD__) D.build = root.__XUEBU_BUILD__;
       if (this.state.storageWarned) this.showToast('浏览器本地存储不可用：本次学习记录仅保存在内存中。', 5000);

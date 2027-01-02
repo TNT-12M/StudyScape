@@ -542,11 +542,19 @@
     var raw = PDFRender.getRaw(index);
     var hits = [], figHits = [];
     if (raw) {
-      // 纸面现在按 PDF 像素直出（不过曝），这里只做极轻的对比恢复，保留原书暖纸色与红色键线
-      try { ctx.filter = 'contrast(1.06)'; } catch (e) { }
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(raw.canvas, 0, 0, CW, CH);
-      try { ctx.filter = 'none'; } catch (e2) { }
+      // 性能：去掉整页 canvas 滤镜（contrast 会让 2200×3144 的合成走慢路径）；
+      // raw 位图与目标画布同尺寸时用单位变换做 1:1 直拷（不走矩阵缩放路径），否则才降级插值
+      var sameSize = Math.abs(raw.canvas.width - Math.round(CW * RES)) <= 1 && Math.abs(raw.canvas.height - Math.round(CH * RES)) <= 1;
+      if (sameSize) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(raw.canvas, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+        ctx.drawImage(raw.canvas, 0, 0, CW, CH);
+      }
     }
     else {
       ctx.fillStyle = '#fbf8ee'; ctx.fillRect(0, 0, CW, CH);

@@ -21,6 +21,7 @@ ini_set('display_errors', 0);
 
 require_once __DIR__ . '/php/core/00_bootstrap.php';         // autoloader (Gregwar/Captcha), display_errors=0
 require_once __DIR__ . '/php/core/01_security_rates.php';    // 4 类漏桶速率检测器
+require_once __DIR__ . '/php/core/01_session_readonly.php';  // 只读接口清单：会话锁尽早释放
 require_once __DIR__ . '/php/core/02_session.php';           // session_start()
 require_once __DIR__ . '/php/core/04_config_and_auth.php';   // loadPasswordKey, encryptPassword, smtpConfigPath
 require_once __DIR__ . '/php/core/05_db_schema.php';         // TOP: new SQLite3 + CREATE TABLE (needs loadPasswordKey ✅)
@@ -68,6 +69,7 @@ require_once __DIR__ . '/php/modules/38_material_actions.php';       // 资料�
 require_once __DIR__ . '/php/modules/39_study_actions.php';          // 今日学习台 · study_*（只读聚合）
 require_once __DIR__ . '/php/modules/41_book_actions.php';           // 学科工具书 · book_*（立体书进度云同步）
 require_once __DIR__ . '/php/modules/41_free_paper_actions.php';      // 自由组卷 / 疯狂刷题接口
+require_once __DIR__ . '/php/modules/43_lab_recordings.php';          // 蛋仔实验室录像上传 / HTTP 下载（微信导出兜底）
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();

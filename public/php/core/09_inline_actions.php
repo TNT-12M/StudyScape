@@ -1,5 +1,16 @@
 <?php
 
+// 内联只读动作（访问统计 / 站点图标）不写会话：先释放 session 锁，避免占用并发请求
+if (isset($action) && in_array((string)$action, ['record_visit', 'site_icon', 'qr_image'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    $ssInlUid = (int)($_SESSION['user_id'] ?? 0);
+    if ($ssInlUid > 0 && time() - (int)($_SESSION['presence_at'] ?? 0) >= 60) {
+        $_SESSION['presence_at'] = time();
+        $GLOBALS['ss_presence_uid'] = $ssInlUid;
+    }
+    session_write_close();
+    unset($ssInlUid);
+}
+
 function recordSiteVisit(): void {
     global $db;
     if (siteStatBlockedAction((string)($_POST['action'] ?? $_GET['action'] ?? ''))) return;
@@ -29,6 +40,17 @@ function recordSiteVisit(): void {
 // 记录登录用户的最近活跃时间（60 秒内只写一次，用于在线人数统计）
 function touchUserPresence(): void {
     global $db;
+    // 只读接口已提前释放会话锁：活跃时间已在释放前写入 $_SESSION，这里只需补一次落库
+    if (!empty($GLOBALS['ss_presence_uid'])) {
+        $earlyUid = (int)$GLOBALS['ss_presence_uid'];
+        $GLOBALS['ss_presence_uid'] = 0;
+        try {
+            dbQuery($db, 'UPDATE users SET last_seen_at=CURRENT_TIMESTAMP WHERE id=?', [$earlyUid]);
+        } catch (Throwable $e) {
+            error_log('touch presence failed: ' . $e->getMessage());
+        }
+        return;
+    }
     $uid = (int)($_SESSION['uid'] ?? 0);
     if ($uid <= 0) return;
     $now = time();
@@ -80,9 +102,18 @@ if ($action === 'site_icon') {
         http_response_code(404);
         exit;
     }
+    $iconMtime = @filemtime($path) ?: time();
+    $iconEtag = '"' . dechex($iconMtime) . '-' . (int)filesize($path) . '"';
+    // 图标很少变化：允许浏览器缓存（带 v= 版本号时一年 immutable）；避免每次进入学境都重复拉取图标
+    $iconHasVersion = isset($_GET['v']) && (string)$_GET['v'] !== '';
     header('Content-Type: ' . $info['mime']);
+    header('ETag: ' . $iconEtag);
+    header('Cache-Control: ' . ($iconHasVersion ? 'public, max-age=31536000, immutable' : 'public, max-age=86400'));
+    if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $iconEtag) {
+        http_response_code(304);
+        exit;
+    }
     header('Content-Length: ' . (int)filesize($path));
-    header('Cache-Control: no-cache, max-age=0, must-revalidate');
     header('X-Content-Type-Options: nosniff');
     readfile($path);
     exit;

@@ -24,7 +24,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { platformApi } from '@/api/platform'
 import { usePlatformStore, useSessionStore } from '@/store'
 
@@ -65,7 +65,23 @@ async function agree() {
   finally { saving.value = false }
 }
 
-watch(() => session.user?.id, load, { immediate: true })
+// 登录后不要和首屏关键请求同时抢通道：延后到首帧后再检查免责声明状态
+let loadTimer = 0
+watch(() => session.user?.id, (id) => {
+  if (loadTimer)
+    clearTimeout(loadTimer)
+  if (!id) {
+    show.value = false
+    return
+  }
+  loadTimer = window.setTimeout(() => {
+    load(id)
+  }, 650)
+}, { immediate: true })
+onBeforeUnmount(() => {
+  if (loadTimer)
+    clearTimeout(loadTimer)
+})
 </script>
 
 <style scoped>

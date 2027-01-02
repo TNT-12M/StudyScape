@@ -1,7 +1,7 @@
 {
   "name": "xuebu-3d-book",
   "version": "1.2.0",
-  "builtAt": "2027-01-01T12:28:54.360Z",
+  "builtAt": "2027-01-02T14:59:50.984Z",
   "quiz": {
     "moduleVersion": "legacy-warmup-2027.01",
     "legacySourceInstances": 3894,
@@ -28,7 +28,8 @@
   },
   "render": {
     "adaptiveProfile": true,
-    "swCache": "xuebu-sw-1.2.0"
+    "swCache": "xuebu-sw-1.2.0",
+    "perfFix": "2027-01-02 按需渲染/合成去重/阴影降级/模型懒构建"
   },
   "inputs": {
     "pdf": {
@@ -117,7 +118,12 @@
     "file": "sw.js"
   },
   "html": {
-    "bytes": 94907,
-    "sha256": "01852111dd0aad02f33bf1f6f09fff516c1d407b89caf771bb49125199c0ee51"
+    "bytes": 106082,
+    "sha256": "2e0c74dbefc6c8b8c4483c06a07e8808e6e50336f6b87e32b90f874ce47dc235"
+  },
+  "app": {
+    "file": "assets/app.dfff4e53.js",
+    "bytes": 870877,
+    "sha256": "dfff4e53ab6579b3f941f6cba0e45a0be777cb2f12203c280094c21fa18e25a5"
   }
 }

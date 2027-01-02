@@ -344,7 +344,13 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
 .egg-close { background: rgba(255,250,237,.16); color: #fff8e8; border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(10px); }
 .egg-close:hover { background: rgba(255,250,237,.26); }
 .egg-rec-state { font-size: 11px; font-weight: 700; color: #ffd9d0; background: rgba(120,25,15,.55); padding: 6px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
-.egg-task-card { position: absolute; z-index: 5; top: 92px; left: 22px; width: 300px; padding: 15px 17px 14px; border-radius: 20px; background: rgba(12,49,44,.9); color: #fff8ea; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 18px 40px rgba(5,29,25,.3); backdrop-filter: blur(16px); pointer-events: none; }
+.egg-task-card { position: absolute; z-index: 5; top: 92px; left: 22px; width: 300px; padding: 15px 17px 14px; border-radius: 20px; background: rgba(12,49,44,.9); color: #fff8ea; border: 1px solid rgba(255,255,255,.14); border-left: 3px solid var(--egg-accent, #3aa7de); box-shadow: 0 18px 40px rgba(5,29,25,.3); backdrop-filter: blur(16px); pointer-events: none; }
+.egg-task-scene { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 10.5px; color: rgba(255,244,220,.76); letter-spacing: .4px; }
+.egg-scene-icon { width: 27px; height: 27px; border-radius: 9px; display: grid; place-items: center; font-size: 14px; background: color-mix(in srgb, var(--egg-accent, #3aa7de) 30%, transparent); border: 1px solid color-mix(in srgb, var(--egg-accent, #3aa7de) 62%, transparent); }
+.egg-progress-track { height: 4px; margin-top: 10px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+.egg-progress-track i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--egg-accent, #3aa7de), #ffd27a); transition: width .35s ease; }
+@keyframes eggStepPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,192,89,0); } 50% { box-shadow: 0 0 0 2px rgba(255,192,89,.28); } }
+.egg-step-list li.current { animation: eggStepPulse 1.6s ease-in-out infinite; }
 .egg-task-kicker { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: rgba(255,244,220,.7); letter-spacing: .5px; }
 .egg-num { display: inline-grid; place-items: center; min-width: 29px; height: 24px; padding: 0 6px; border-radius: 8px; background: linear-gradient(135deg,#ffd37b,#e6a03b); color: #57350a; font-family: Georgia, serif; font-size: 13px; font-weight: 700; }
 .egg-task-card h2 { margin: 10px 0 5px; font-family: var(--serif); font-size: 22px; font-weight: 800; letter-spacing: .3px; }
@@ -356,6 +362,13 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
 .egg-step-list li.done .egg-step-dot { background: #2da883; color: #fff; }
 .egg-step-list li.current { color: #fff7e6; background: rgba(255,188,77,.16); border: 1px solid rgba(255,192,89,.33); }
 .egg-step-list li.current .egg-step-dot { background: #ffbf5a; color: #56340b; }
+.egg-step-station { margin-left: auto; flex: 0 0 auto; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; font-style: normal; font-size: 10px; font-weight: 800; font-family: Georgia, serif; background: rgba(255,255,255,.1); color: rgba(255,247,230,.7); border: 1px solid rgba(255,255,255,.14); }
+.egg-step-list li.current .egg-step-station { background: rgba(255,191,90,.22); color: #ffd58e; border-color: rgba(255,192,89,.4); }
+.egg-step-list li.done .egg-step-station { background: rgba(45,168,131,.22); color: #b9ead7; border-color: rgba(45,168,131,.35); }
+.egg-hover-tip { position: absolute; z-index: 9; display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px; background: rgba(10,40,36,.92); color: #fff8ea; font-size: 11.5px; font-weight: 700; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 8px 20px rgba(0,0,0,.26); pointer-events: none; white-space: nowrap; backdrop-filter: blur(8px); animation: fadeIn .12s; }
+.egg-hover-tip b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg,#ffd37b,#e6a03b); color: #57350a; font-family: Georgia, serif; font-size: 10.5px; }
+.egg-hover-tip em { font-style: normal; font-size: 10px; font-weight: 600; color: rgba(255,244,220,.62); }
+.egg-hover-tip.hidden { display: none; }
 .egg-help { position: absolute; z-index: 4; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(440px, calc(100% - 380px)); padding: 10px 14px; border-radius: 15px; background: rgba(13,47,42,.7); color: rgba(255,247,229,.84); font-size: 11.2px; line-height: 1.72; border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); pointer-events: none; }
 .egg-help b { color: #ffd58e; }
 .egg-help kbd { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.25); }
@@ -380,13 +393,47 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
 .egg-success { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; padding: 24px; background: rgba(6,28,25,.56); backdrop-filter: blur(5px); animation: fadeIn .25s; }
 .egg-success-card { width: min(640px, 94vw); border-radius: 26px; background: #fcf8ed; padding: 28px 30px 24px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.38); animation: popCard .35s cubic-bezier(.2,.9,.3,1.25); }
 @keyframes popCard { from { opacity: 0; transform: translateY(16px) scale(.95); } to { opacity: 1; transform: none; } }
-.egg-success-badge { display: inline-block; padding: 5px 13px; border-radius: 999px; background: #dff3e9; color: #0d735c; font-size: 11.5px; font-weight: 800; letter-spacing: .5px; }
+.egg-success-badge { display: inline-block; padding: 5px 13px; border-radius: 999px; background: color-mix(in srgb, var(--egg-accent, #3aa7de) 16%, #dff3e9); color: #0d735c; font-size: 11.5px; font-weight: 800; letter-spacing: .5px; }
+.egg-success-meta { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.egg-success-meta span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #eef3ee; color: #4c6259; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.egg-success-meta strong { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .4px; }
+.egg-success-meta.rank-S strong { background: linear-gradient(135deg,#ffe08f,#f0a93c); color: #5a3406; box-shadow: 0 4px 12px rgba(240,169,60,.35); }
+.egg-success-meta.rank-A strong { background: #dff3e9; color: #0d735c; }
+.egg-success-meta.rank-B strong { background: #f6e7d8; color: #96551f; }
 .egg-success-card h2 { margin: 10px 0 10px; font-family: var(--serif); font-size: 27px; color: #163f36; }
 .egg-equation { padding: 11px 14px; border-radius: 13px; background: #eef6f2; border: 1px solid rgba(19,117,100,.15); color: #155348; font-size: 13px; line-height: 1.9; }
 .egg-success-card p { margin: 12px 0 0; font-size: 12.5px; line-height: 1.8; color: #556c60; }
 .egg-success-actions { display: flex; justify-content: center; gap: 9px; flex-wrap: wrap; margin-top: 18px; }
 .egg-retry { background: #f1e6d2; color: #4e4b3a; border: 1px solid rgba(67,60,35,.15); }
 .egg-success-actions .egg-record { background: linear-gradient(135deg, #1a7467 0%, #0f5149 100%); color: #fff8e8; }
+.egg-catalog-btn { background: rgba(255,250,237,.18); color: #fff8e8; border: 1px solid rgba(255,255,255,.34); backdrop-filter: blur(10px); }
+.egg-catalog-btn:hover { background: rgba(255,250,237,.3); }
+.egg-mute { background: rgba(255,250,237,.14); color: #fff8e8; border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(10px); }
+.egg-mute:hover { background: rgba(255,250,237,.26); }
+.egg-mute.muted { opacity: .72; }
+.egg-catalog { position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; padding: 20px; background: rgba(6,28,25,.64); backdrop-filter: blur(6px); animation: fadeIn .2s; }
+.egg-catalog.hidden { display: none; }
+.egg-catalog-card { width: min(880px, 96%); max-height: min(86vh, 760px); display: flex; flex-direction: column; border-radius: 24px; background: #fcf8ed; color: #173f39; box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: hidden; animation: popCard .28s cubic-bezier(.2,.9,.3,1.2); }
+.egg-catalog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 24px 12px; }
+.egg-catalog-kicker { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: #17766a; }
+.egg-catalog-head h2 { margin: 4px 0 2px; font-family: var(--serif); font-size: 24px; color: #153e36; }
+.egg-catalog-head p { margin: 0; font-size: 12px; color: #5f736a; }
+.egg-catalog-close { background: #efe5d2; color: #4e4b3a; border: 1px solid rgba(67,60,35,.15); }
+.egg-catalog-progress { height: 5px; margin: 0 24px; border-radius: 99px; background: #e6ede7; overflow: hidden; }
+.egg-catalog-progress i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg,#2da883,#f1b44e); transition: width .3s; }
+.egg-catalog-cats { display: flex; gap: 6px; padding: 12px 24px 6px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; }
+.egg-cat { flex: 0 0 auto; border: 1px solid rgba(23,95,84,.18); background: #f2eee2; color: #4e635b; border-radius: 999px; padding: 5px 12px; font-size: 11.5px; font-weight: 700; }
+.egg-cat.active { background: #17544c; color: #fff8ea; border-color: #17544c; }
+.egg-catalog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 10px 24px 22px; overflow-y: auto; }
+.egg-scene-card { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 15px; background: #fffdf6; border: 1px solid rgba(23,84,76,.14); box-shadow: 0 3px 10px rgba(20,60,50,.05); transition: transform .16s, border-color .16s, background .16s; }
+.egg-scene-card:hover { transform: translateY(-2px); border-color: #2da883; background: #f6fcf8; }
+.egg-scene-card.active { border-color: #e5a83f; box-shadow: 0 0 0 2px rgba(229,168,63,.25); }
+.egg-scene-card.cleared .esc-badge { color: #0d735c; background: #dff3e9; }
+.esc-icon { width: 42px; height: 42px; flex: 0 0 auto; border-radius: 13px; display: grid; place-items: center; font-size: 21px; background: color-mix(in srgb, var(--esc) 18%, #fff); border: 1px solid color-mix(in srgb, var(--esc) 35%, #fff); }
+.esc-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.esc-main strong { font-size: 13.5px; color: #163f36; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.esc-main small { font-size: 10.5px; color: #71847b; }
+.esc-badge { flex: 0 0 auto; font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: #f1e9d8; color: #8a6424; }
 
 /* ---------- 响应式：平板 / 手机 ---------- */
 @media (max-width: 1319px) { :root { --panel-w: 342px; } .top-center { display: none; } }
@@ -452,6 +499,8 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
   .toast { bottom: calc(40dvh + 12px); font-size: 11.5px; padding: 9px 15px; max-width: 90vw; white-space: normal; border-radius: 16px; width: max-content; }
   .hover-tip { display: none; }
   .egg-task-card { top: 74px; left: 12px; width: 238px; padding: 11px 12px 10px; border-radius: 16px; }
+  .egg-task-scene { margin-bottom: 5px; }
+  .egg-scene-icon { width: 22px; height: 22px; font-size: 12px; }
   .egg-task-card h2 { font-size: 18px; margin: 7px 0 4px; }
   .egg-task-card p { font-size: 11px; line-height: 1.6; margin-bottom: 8px; }
   .egg-step-list li { font-size: 10.5px; padding: 4px 6px; gap: 6px; }
@@ -470,9 +519,21 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
   .egg-toast { bottom: 172px; font-size: 11.5px; padding: 9px 12px 9px 9px; border-radius: 13px; max-width: calc(100% - 24px); width: max-content; }
   .egg-guide-btn { bottom: 128px; padding: 9px 16px; font-size: 11.5px; }
   .egg-success-card { padding: 20px 16px 18px; border-radius: 22px; }
+  .egg-success-meta { gap: 6px; margin-top: 8px; }
+  .egg-success-meta span, .egg-success-meta strong { font-size: 10.5px; padding: 3px 8px; }
+  .egg-hover-tip { display: none; }
   .egg-success-card h2 { font-size: 21px; }
   .egg-equation { font-size: 11.5px; padding: 9px 10px; line-height: 1.8; }
   .egg-success-card p { font-size: 11.5px; }
+  .egg-catalog { padding: 10px; }
+  .egg-catalog-card { width: 100%; max-height: 90dvh; border-radius: 18px; }
+  .egg-catalog-head { padding: 14px 14px 8px; }
+  .egg-catalog-head h2 { font-size: 19px; }
+  .egg-catalog-progress { margin: 0 14px; }
+  .egg-catalog-cats { padding: 10px 14px 4px; }
+  .egg-catalog-grid { grid-template-columns: 1fr; padding: 8px 14px 16px; gap: 7px; }
+  .esc-icon { width: 36px; height: 36px; font-size: 18px; }
+  .esc-main strong { font-size: 13px; }
 }
 @media (max-width: 520px) {
   .brand-name { display: none; }
@@ -480,7 +541,9 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
   .top-btn.egg { font-size: 11px; padding: 0 9px; }
   .top-btn.ghost { padding: 0 10px; }
   .egg-topbar { align-items: flex-start; }
-  .egg-top-actions { max-width: 66%; }
+  .egg-top-actions { max-width: none; gap: 5px; }
+  .egg-btn { min-height: 32px; padding: 5px 8px; font-size: 10.5px; }
+  .egg-mute-txt { display: none; }
   .egg-task-card { width: 220px; }
   .egg-task-card p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .egg-step-list { gap: 4px; }
@@ -490,6 +553,19 @@ kbd { display: inline-block; font-family: var(--sans); font-size: .88em; padding
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ===== 蛋仔实验室 · 操作录像导出面板（微信内 blob 下载不可用时的 HTTP 导出兜底） ===== */
+.egg-export-panel { position: absolute; z-index: 14; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); max-height: calc(100% - 110px); overflow: auto; border-radius: 20px; background: rgba(10, 42, 37, .97); color: #fff8ea; border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 22px 54px rgba(0, 0, 0, .42); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; animation: popCard .26s cubic-bezier(.2, .9, .3, 1.2); }
+.egg-export-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.egg-export-preview-title { font-size: 13px; font-weight: 800; color: #fff3d8; }
+.egg-export-preview-close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .1); color: #fff8ea; font-size: 18px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.egg-export-panel video { width: 100%; max-height: min(44vh, 300px); border-radius: 12px; background: #061c18; display: block; }
+.egg-export-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.egg-export-save, .egg-export-copy { flex: 1 1 auto; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border-radius: 11px; font-size: 13px; font-weight: 800; text-decoration: none; cursor: pointer; border: 0; font-family: inherit; }
+.egg-export-save { background: linear-gradient(135deg, #ffd27a, #f1a83c); color: #4b2e08; }
+.egg-export-copy { background: rgba(255, 255, 255, .12); color: #fff3d8; border: 1px solid rgba(255, 255, 255, .22); }
+.egg-export-preview-hint { font-size: 11px; line-height: 1.65; color: rgba(255, 247, 229, .82); }
+@media (max-width: 720px) { .egg-export-panel { bottom: 10px; padding: 10px 12px; } .egg-export-panel video { max-height: 34vh; } }
 
 /* ===== Clayden 全书增强模式 ===== */
 .rail { max-height: calc(100vh - 150px); display: flex; flex-direction: column; overflow: hidden; }
@@ -957,20 +1033,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   <div id="eggShell" class="egg-shell">
     <canvas id="eggCanvas" aria-label="蛋仔3D实验室场景"></canvas>
     <div class="egg-topbar">
-      <div class="egg-brand"><span class="egg-logo">蛋</span><div><strong>蛋仔实验室</strong><span>Zn–Cu 原电池 · 3D 角色任务</span></div></div>
+      <div class="egg-brand"><span class="egg-logo">蛋</span><div><strong>蛋仔实验室</strong><span id="eggSceneName">Zn–Cu 原电池 · 3D 角色任务</span></div></div>
       <div class="egg-top-actions">
         <span id="eggRecState" class="egg-rec-state hidden">● REC 00:00</span>
+        <button id="eggCatalogBtn" class="egg-btn egg-catalog-btn" type="button">📋 实验目录</button>
+        <button id="eggMuteBtn" class="egg-btn egg-mute" type="button" aria-label="切换音效">🔊 <span class="egg-mute-txt">音效</span></button>
         <button id="eggRecordBtn" class="egg-btn egg-record"><span class="rec-idle">●</span>录制全过程</button>
         <button id="eggCloseBtn" class="egg-btn egg-close">退出实验室</button>
       </div>
     </div>
+    <div id="eggCatalog" class="egg-catalog hidden" role="dialog" aria-modal="true" aria-label="实验目录">
+      <div class="egg-catalog-card">
+        <div class="egg-catalog-head">
+          <div><div class="egg-catalog-kicker">蛋仔实验室 · 12 个分步实验</div><h2>选择实验场景</h2><p id="eggCatalogStat">已完成 0 / 12 个实验</p></div>
+          <button id="eggCatalogClose" class="egg-btn egg-catalog-close" type="button" aria-label="关闭实验目录">✕ 关闭</button>
+        </div>
+        <div class="egg-catalog-progress"><i id="eggCatalogBar"></i></div>
+        <div id="eggCatalogCats" class="egg-catalog-cats"></div>
+        <div id="eggCatalogGrid" class="egg-catalog-grid"></div>
+      </div>
+    </div>
     <div class="egg-task-card">
+      <div class="egg-task-scene"><span id="eggSceneIcon" class="egg-scene-icon">⚡</span><span id="eggSceneTag">电化学 · 基础</span></div>
       <div class="egg-task-kicker"><span id="eggTaskNum" class="egg-num">01</span><span>当前步骤 · <span id="eggProgress">0 / 4</span></span></div>
       <h2 id="eggTaskTitle">加入稀硫酸</h2>
       <p id="eggTaskDesc">走近实验台，按正确顺序完成操作。</p>
       <ol id="eggStepList" class="egg-step-list"></ol>
+      <div class="egg-progress-track"><i id="eggProgressFill"></i></div>
     </div>
-    <div class="egg-help" id="eggHelp"><b>操作方式</b><br>WASD / 方向键移动蛋仔；走近发光圆环后按 <kbd>E</kbd> 互动，也可以直接点击台面上的道具。顺序点错会得到提示，点「前往正确步骤」可自动导航。</div>
+    <div class="egg-help" id="eggHelp"><b>操作方式</b><br>WASD / 方向键移动蛋仔；走近发光圆环后按 <kbd>E</kbd> 互动，也可以直接点击台面上的道具；按 <kbd>1</kbd>–<kbd>4</kbd> 可直达对应实验台。顺序点错会得到提示，点「前往正确步骤」可自动导航。</div>
     <div class="egg-toast" id="eggToast"></div>
     <button id="eggGuideBtn" class="egg-guide-btn hidden">前往正确步骤 →</button>
     <div id="eggDPad" class="egg-dpad" aria-label="蛋仔移动">
@@ -981,13 +1072,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
       <div class="egg-dpad-center">蛋仔</div>
     </div>
     <button id="eggActBtn" class="egg-act-btn"><span>E</span>互动</button>
+    <div id="eggHoverTip" class="egg-hover-tip hidden"></div>
     <div id="eggSuccess" class="egg-success hidden">
       <div class="egg-success-card">
-        <div class="egg-success-badge">✓ 实验完成</div>
-        <h2>闭合回路，电流产生了！</h2>
-        <div class="egg-equation">Zn − 2e⁻ = Zn²⁺　｜　2H⁺ + 2e⁻ = H₂↑<br><b>总反应：Zn + 2H⁺ = Zn²⁺ + H₂↑</b></div>
+        <div id="eggSuccessBadge" class="egg-success-badge">✓ 实验完成</div>
+        <div id="eggSuccessMeta" class="egg-success-meta"></div>
+        <h2 id="eggSuccessTitle">闭合回路，电流产生了！</h2>
+        <div id="eggSuccessEq" class="egg-equation">Zn − 2e⁻ = Zn²⁺　｜　2H⁺ + 2e⁻ = H₂↑<br><b>总反应：Zn + 2H⁺ = Zn²⁺ + H₂↑</b></div>
         <p id="eggSuccessSub"></p>
-        <div class="egg-success-actions"><button id="eggRetryBtn" class="egg-btn egg-retry">再次挑战</button><button id="eggSuccessClose" class="egg-btn egg-record">带回立体书 · 完成</button></div>
+        <div class="egg-success-actions"><button id="eggRetryBtn" class="egg-btn egg-retry">再次挑战</button><button id="eggNextBtn" class="egg-btn egg-retry">下一个实验 →</button><button id="eggSuccessClose" class="egg-btn egg-record">带回立体书 · 完成</button></div>
       </div>
     </div>
   </div>
@@ -997,7 +1090,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 <script>window.__PDF_PARTS__=["assets/book-part-00.6fbb4331.bin","assets/book-part-01.7e57e819.bin","assets/book-part-02.b8914aa5.bin","assets/book-part-03.c75a15d4.bin"];window.__PDF_PARTS_INFO__=[{"name":"assets/book-part-00.6fbb4331.bin","url":"assets/book-part-00.6fbb4331.bin","bytes":7340032,"offset":0,"sha256":"6fbb43310cd1fcd56779fd1f0586a870fcb95dc5f545fbd8e0c506cc67b0b0ac"},{"name":"assets/book-part-01.7e57e819.bin","url":"assets/book-part-01.7e57e819.bin","bytes":7340032,"offset":7340032,"sha256":"7e57e819dc8e81445b74a1afca07360f085d639f3ddc7377936896a185748044"},{"name":"assets/book-part-02.b8914aa5.bin","url":"assets/book-part-02.b8914aa5.bin","bytes":7340032,"offset":14680064,"sha256":"b8914aa5a36b0cc87f9f87cd8ba9d9ed9579297b184ce871d2239e5554b34e18"},{"name":"assets/book-part-03.c75a15d4.bin","url":"assets/book-part-03.c75a15d4.bin","bytes":5862110,"offset":22020096,"sha256":"c75a15d46ea5166f110c4e2aa955d6dc0e9a1de3583c55f9874ba2c475152ca2"}];window.__PDF_WORKER_SRC__="assets/pdf.worker.38cde531.js";window.__SW_CACHE_NAME__="xuebu-sw-1.2.0-df94dfa3";window.__META_URL__="assets/meta.ab6df937.json.gz";window.__STRUCT_URL__="assets/structures.788a8cd2.json.gz";</script>
 <script>window.__XUEBU_BUILD__={"name":"xuebu-3d-book","version":"1.2.0","builtAt":"2027-01-01T12:28:54.360Z","quiz":{"moduleVersion":"legacy-warmup-2027.01","legacySourceInstances":3894,"afterFilter":3681,"teachingPages":1227,"policy":"legacy-warmup（不计入正式能力评价）"},"conceptBank":{"version":"2027.01-core-pilot-v1","concepts":20,"questions":80,"reviewStatus":"provisional","policy":"核心章节试点 · AI 起草+规则复核，待教师人工确认（不计入正式能力认证）"},"progress":{"schemaVersion":3,"storageKey":"xuebu-3dbook-progress-v2","merge":"per-item newest-wins + tombstones"},"bridge":{"v1":true,"v2":true,"ack":true},"render":{"adaptiveProfile":true,"swCache":"xuebu-sw-1.2.0"},"inputs":{"pdf":{"sha256":"df94dfa3e3cd6b3aee3ac8586ba40730e58b9ec37ec14e7f5b69bbea3ccdb65c","bytes":27882206,"file":"《有机化学》（原书第二版）Jonathan Clayden 等著 delay 译 牛津大学出版社非官方中文版 20251231.pdf"},"build/meta.json.gz":{"sha256":"ab6df937c9b5a64d0486300ec4d837fa2b455eda82d427f09705d79bf399ebfd"},"build/structures.json.gz":{"sha256":"788a8cd21ef2deb1bbd51e498eaa90cbfb9e1db94523d0d45a2ff5953f8870aa"},"build/extra_molecules.json":{"sha256":"229a78717c849c8d7ff384d52d21c2093b7ea935f2be80e8ac76eb5c0ec85b75"},"src/quiz-quality.js":{"sha256":"3a10b81f54f23f34d9d18681f835bce32eb14bd36b30ff9c160555a917c23678"},"src/provenance.js":{"sha256":"40a003da8ece4babc97ee0174bd9bd2e73b058e4bc935ec86c5713209ef6e0a3"},"src/concept-bank.js":{"sha256":"255b849294a8071a900ba795e59a7addc9111c1553ae475c18954018e538f984"},"src/progress-merge.js":{"sha256":"4fb575979729f8f4001287227bac58084c7bbfa467a401efaeecb1f1b3b68a75"},"src/bridge-protocol.js":{"sha256":"f6d131721826af505e27aa607967f038fa23455abf42cd2d1f6b4b969c4aac9a"},"src/search-normalize.js":{"sha256":"3a0af414a627f639545712f9723f6ae583e6a54288832ccb69a1dcda1acfd1a4"},"src/study-plan.js":{"sha256":"f7a75d7822ce967e65eed5f1759d844fe7458373b9f3009e35fcdb3a4985f0bb"},"src/pdf-range.js":{"sha256":"726a1dd7676f1b542592e5bc2357ff49da76afe9bf443ee739933fe7fde2d027"},"src/pdf-units.js":{"sha256":"7656fce1cb7053c434c515f3748deadc48914a79040e2d66fa9cb6d8d61b06ed"}},"vendor":{"three":"three.min.js","pdfjs":"pdf.min.js","pako":"pako_inflate.min.js"},"delivery":{"onlineStrategy":"chapter-aligned-pdf-units","offlineStrategy":"single-file-inline"}};</script>
 <script>(function(){var B=window.__SHARED_BUFS__=window.__SHARED_BUFS__||{};function get(u){if(!u||B[u])return;var p=fetch(u,{cache:'force-cache'}).then(function(r){if(!r.ok){var e=new Error('preload HTTP '+r.status);e.status=r.status;throw e;}return r.arrayBuffer();});B[u]=p;p.catch(function(){if(B[u]===p)delete B[u];});}get(window.__META_URL__);get(window.__STRUCT_URL__);try{if(window.__PDF_WORKER_SRC__){var l=document.createElement('link');l.rel='preload';l.as='script';l.href=window.__PDF_WORKER_SRC__;document.head.appendChild(l);}}catch(e){}try{if(window.__PDF_UNITS__&&window.__PDF_UNITS__.units){var us=window.__PDF_UNITS__.units,idx=31;for(var i=0;i<us.length;i++){var u=us[i];if(idx>=u.start&&idx<u.end){get(u.url);break;}}}}catch(e){}})();</script>
-<script defer src="assets/vendor.e0c36f64.js"></script><script defer src="assets/app.62d041f2.js"></script>
+<script defer src="assets/vendor.e0c36f64.js"></script><script defer src="assets/app.dfff4e53.js"></script>
 <script>/*__APP__*/</script>
 </body>
 </html>

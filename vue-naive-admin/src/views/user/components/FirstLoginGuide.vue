@@ -53,7 +53,7 @@
 
 <script setup>
 import { NButton, NModal, NSpace } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { phpSettingsApi } from '@/api/php-modules'
 import { usePlatformStore } from '@/store'
 
@@ -158,7 +158,15 @@ async function finish() {
   }
 }
 
-onMounted(loadState)
+// 新手引导 / 引导视频配置晚于首屏加载，避免进入学境时争抢首屏接口
+let guideTimer = 0
+onMounted(() => {
+  guideTimer = window.setTimeout(loadState, 1100)
+})
+onBeforeUnmount(() => {
+  if (guideTimer)
+    clearTimeout(guideTimer)
+})
 </script>
 
 <style scoped>

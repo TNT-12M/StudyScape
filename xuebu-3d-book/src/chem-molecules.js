@@ -37,11 +37,12 @@
   var FALLBACK = { name: '原子', color: 0x9a7fc4, radius: 0.40, metalness: 0.08, roughness: 0.34 };
 
   // 共享几何/材质缓存（disposeObject 会跳过带 userData.shared 的对象）
+  // 性能：球/柱细分按书页上的实际显示尺寸收敛（原 28×20 球、18 段柱在 0.5~1 场景单位的悬浮模型上过密）
   var geoCache = {}, matCache = {};
   function sphereGeo(r) {
     var key = 's' + r.toFixed(3);
     if (!geoCache[key]) {
-      var g = new THREE.SphereGeometry(r, 28, 20);
+      var g = new THREE.SphereGeometry(r, 16, 12);
       g.userData.shared = true; geoCache[key] = g;
     }
     return geoCache[key];
@@ -49,7 +50,7 @@
   function cylinderGeo(r) {
     var key = 'c' + r.toFixed(4);
     if (!geoCache[key]) {
-      var g = new THREE.CylinderGeometry(r, r, 1, 18, 1, false);
+      var g = new THREE.CylinderGeometry(r, r, 1, 10, 1, false);
       g.userData.shared = true; geoCache[key] = g;
     }
     return geoCache[key];

@@ -3,6 +3,8 @@
 
 if ($action) {
     try {
+        // 只读接口先释放 PHP 会话文件锁，避免进入学境时并发读接口互相排队
+        releaseSessionLockForReadOnlyAction((string)$action);
         // root 管理题库 API 密钥
         if (questionApiActionHandles((string)$action)) {
             questionApiAdminAction($db, (string)$action);
@@ -28,6 +30,11 @@ if ($action) {
         }
         if (gameActionHandles((string)$action)) {
             gameAction($db, (string)$action);
+            exit;
+        }
+        // 蛋仔实验室操作录像：上传 / 普通 HTTP 下载（微信内不能直接下载 blob）
+        if (labRecordingActionHandles((string)$action)) {
+            labRecordingAction($db, (string)$action);
             exit;
         }
         // 学科工具书（book_*）：立体书进度云同步

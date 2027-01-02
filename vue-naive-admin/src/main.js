@@ -30,7 +30,14 @@ async function bootstrap() {
   setupNaiveDiscreteApi()
   app.mount('#app')
   applyFavicon()
-  phpVisitApi.record().catch(() => {})
+  // 访问统计不参与首屏：等首帧绘制后的空闲时段再上报，避免和登录态/首页数据抢请求
+  const reportVisit = () => {
+    phpVisitApi.record().catch(() => {})
+  }
+  if (typeof window.requestIdleCallback === 'function')
+    window.requestIdleCallback(reportVisit, { timeout: 2500 })
+  else
+    setTimeout(reportVisit, 600)
 }
 
 bootstrap()

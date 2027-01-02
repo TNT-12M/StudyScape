@@ -34,7 +34,7 @@
 | 概念热身（旧版模板题） | **1227 个教学页 × 3 题 = 3681 题**（每页单选 + 判断 + 填空各 1 题，38 个主题模板按章节/关键词命中；封面/目录/索引等 71 个非教学页不发题）；显式标注为「旧版模板题 · 概念热身」，不计入正式能力评价；单选选项按题号稳定轮转（正确项四档 308/307/306/306）、判断题按哈希取原句（正确）或配对反例句（错误）（613 真 / 614 假）；即时对错、解析与错误选项关联模型跳转；进度 v2（attempts + lastCorrect + 版本号）写入 localStorage，右上角「热身答对 x/3681」 |
 | 知识串联 | 书页文字带琥珀色高亮热区，点击直接跳转到对应章节模型；模型详情给出**教材出处与相关章节**（按关键词在全书定位，按钮可跳页）；知识图谱 50 个节点（模型 + 概念）、68 条关系；选中模型时在书页上琥珀色高亮关联文字 |
 | 章节目录与检索 | 左侧 44 个正文章节；「目录」弹窗列出 56 个章节 + 550 条原书目录；支持 **页码直达 + 全书画内关键词全文搜索**（目录命中 + 正文片段命中），点击结果跨章一次翻页直达目标页；「跳页」按钮支持页码或关键词 |
-| 蛋仔模式 | 保留原创第三人称 3D 蛋仔实验室：原电池四步实验、顺序错误纠错并导航正确步骤、电极反应式/总反应、录制导出 MP4/WebM 复盘录像 |
+| 蛋仔模式 | 原创第三人称 3D 蛋仔实验室，**12 个化学实验场景 × 4 步 = 48 步**（原电池、粗盐水蒸馏、酸碱中和滴定、粗盐过滤、碘水萃取分液、乙酸乙酯回流、菠菜色素层析、碘升华凝华、旋转蒸发浓缩、硫酸铜结晶、CO₂ 制取检验、焰色反应）；实验目录按 11 个分类筛选、显示完成进度并持久化；顺序错误纠错并导航正确步骤，分步 3D 道具与特效演出，化学方程式/原理总结，录制导出带场景字幕的 MP4/WebM 复盘录像 |
 | 适配 | PC 三栏（左章节目录 + 中间 3D 书 + 右侧学习面板）；≤1219px 自动隐藏左栏；≤820px 顶部栏 + 3D 舞台 + 底部抽屉面板；手机 390×844 实测无横向溢出，目录/搜索为弹窗；按钮在手机为 3×2 网格 |
 
 > 说明：本文件中的数量以最终打开页面后的 `Xuebu.DATA.bootInfo` / `Xuebu.DATA.models` 为准；页面实际会为命中页创建精标模型别名，所以 `models` 记录数（2000+）包含全书的别名实例。
@@ -57,6 +57,26 @@
 | 工程与质量 | 新模块全部 UMD 可 Node 直测（`verify_unit.mjs` 22 项）；`verify_quality.mjs` 扩到 15 项（含概念题库平衡/审核状态/单元覆盖）；`verify_v12.mjs` 31 项（概念闭环/掌握口径/导入导出/路径/错题/复习/无障碍/桥接 v2）；`verify_perf.mjs` 12 项（4G 预算/弱网重试/降级/低端档/SW 离线/缓存头）；构建 manifest 增加 conceptBank/progress/bridge/render/delivery(ST 单元统计) 与各新模块 SHA-256；`scripts/build.mjs` 自动产出单元与 sw.js；`scripts/split_pdf_units.py` 幂等切块 |
 
 > 尚未完成（诚实边界）：核心题库为 AI 起草+规则复核的 **provisional** 版本，**仍需任课教师人工确认**才可作为正式能力评价；本轮没有真实学生/教师试点数据或学习效果实验。线上正式域晋升已完成（合并回主副本后重建并复测 34/34）；学境侧 PR #37 / v0.10.0 已合入（parts 模式），宿主桥接仍 v1，服务器部署待运维。详见 `shots/QA-REPORT-v1.2.md`。
+
+## 渲染性能（2027-01 修复，ADR-003）
+
+针对「3D 书打开 / 翻页 / 点选时渲染时间过长、卡死、发热」的定位与修复（详见 `docs/ADR-003-render-performance.md`）：
+
+- **按需渲染**：翻页 / 拖拽 / 相机移动全速；选中模型呼吸 high 全速、mid 30fps、low 静止；空闲 high 24fps、mid 12fps、low 完全静止；`document.hidden` 或画布滚出视口（IntersectionObserver）自动暂停；相机指数逼近加收敛吸附。
+- **合成与上传去重**：`renderPage` 以 renderKey 去重，切换选中模型只重绘受高亮/固定插图影响的页（无关模型 0 次重合成）；`composePage` 去掉整页 `contrast` 滤镜并 1:1 直拷；未就绪页改用共享轻量占位纹理，`onPdfReady` 再建真实页状态（不再为占位创建 2200×3144 canvas 并上传 27MB 纹理）。
+- **模型懒构建**：全书模式只构建当前跨页（及当前选中）的精编模型，离开跨页即回收；标签纹理首次选中才生成；光晕贴图与圆环/光晕面/光柱几何全局共享；分子球/柱细分收敛。
+- **档位降级**：阴影 2048→1024（mid 512 / low 关闭）且只在渲染帧更新；像素比上限 2 / 1.5 / 1；low/mid 关闭抗锯齿与 mipmap。
+- **外围**：翻页叶片去掉每帧法线/包围球重算；悬停射线拾取合并到每帧一次；高亮包围盒缓存目标列表；蛋仔循环关闭即停；装置状态轮询 280→500ms。
+- 复测（Chromium headless 软渲染，学境内置产物）：场景 Mesh 2997→163、castShadow 2637→102、纹理 73→9、模型实例 61→3；翻页 3.58s→2.38s、回翻 2.05s→1.04s；JS 堆 61.9→45.4MB；low 档空闲 2s 内 0 次 render。验收：`verify_book` 34/34、`verify_unit` 22/22、`verify_render`（新增，12 项）12/12。
+
+## 立体感与真实感增强（2027-01，ADR-004）
+
+在 ADR-003 的按需渲染 / 档位降级框架内进一步提升视觉立体性与真实感（详见 `docs/ADR-004-visual-realism.md`）：
+
+- **拱形书页**：左右页由纯平 Basic 平面改为 24×6 段拱形曲面（书脊低、中段拱起 0.14、外缘微翘 0.024 + 纸页厚度条）；high/mid 档页面改 `MeshLambertMaterial`（color 0xcccccc，亮度与原 Basic 对齐）受光产生书沟→拱顶→页缘的自然明暗，low 档保留 Basic。阴影承接层与书沟 AO 层同曲率贴合；模型悬浮高度跟随锚点弧面抬升；翻页叶片增加 `|cosθ|·arc(x)` 贴合弧面。
+- **精装封面 / 书脊**：封面硬壳改圆角 + 倒角挤出（`ExtrudeGeometry`），外扩至宽 +0.14 / 高 +0.20；封面/封底顶面加 1:1 烫金纹理（布纹 + 双线金框 + 菱形角饰 + 书名/作者/苯环徽章，同纹理 bump）；书脊布纹 + 金色纵线 + 金带 + 菱形徽记；书口细密纸页层纹理 + bump；书签丝带改为沿中缝到书前缘再圆弧垂落桌面的缎带。
+- **桌面与环境**：木纹升级（repeat 5×5 + bump + 环境反射），书本下方烘焙接触阴影，阴影承接层调暖加深；首屏后延 450ms 用 PMREM 生成环境贴图（暖白顶光 + HDR 柔光窗 + 深色地面）为布面/黄铜/金饰/球棍模型/桌面提供反射高光；书沟 AO 加深并叠加斜向纸面反光带。
+- 复测（同一软渲染环境）：Mesh 169 / 纹理 13 / 材质 60；翻页 2.02s、回翻 1.09s；JS 堆 52.3MB；low 档空闲 2s 内 0 次 render。`verify_book` 34/34、`verify_render` 12/12、`verify_unit` 22/22 通过。
 
 ## 三维模型来源与诚实局限
 
@@ -95,7 +115,7 @@ xuebu-3d-book/
 │  ├─ chem-apparatus.js / chem-apparatus-extra.js  12 个装置/谱图/轨道构建器
 │  ├─ chem.js / book.js          模型装配、3D 舞台、真实书页对开、翻页、局部模型同步
 │  ├─ egg.js                     蛋仔实验室与录屏导出
-│  └─ app.js                     面板、答题、进度、检视台
+│  ├─ app.js                     面板、答题、进度、检视台
 │  └─ bridge.js                  学境宿主桥接（?embed=1 + postMessage v1）
 ├─ vendor/                       three.min.js / pdf.min.js / pdf.worker.min.js / pako_inflate.min.js
 ├─ scripts/
@@ -105,12 +125,16 @@ xuebu-3d-book/
 │  ├─ make_extra_js.py           合并装置/分子/图谱（→ src/extra-models.js）
 │  ├─ split_pdf_units.py         按章边界预切 PDF 单元（subset_fonts 裁剪，→ build/pdf-units/）
 │  ├─ build.mjs                  生成 dist/index.html 与 dist-web/（含 units/、sw.js、外置 vendor/app/meta/structures）
+│  ├─ sync_host.mjs              仅同步前端 CSS/DOM/app bundle 到学境内置产物（无需原书 PDF）
+│  ├─ serve_host.mjs             学境内置产物静态服务（支持 HTTP Range 206，供验收脚本使用）
+│  ├─ verify_egg.mjs             蛋仔实验室 12 场景端到端验收（20 项）
 │  ├─ verify_book.mjs            全书模式自动化验收（34 项）
 │  ├─ verify_embed.mjs           嵌入模式验收（13 项：握手/进度下发/跨页与页码跳转/回传）
 │  ├─ verify_quality.mjs         数据层质量门禁（零浏览器 15 项：旧题库偏差 + 模型来源 + 概念题库 + PDF 单元）
 │  ├─ verify_unit.mjs            纯逻辑单元测试（22 项，Node 直跑）
 │  ├─ verify_v12.mjs             v1.2 集成与无障碍验收（31 项，真实 Chromium）
 │  ├─ verify_perf.mjs            性能预算/弱网/内存档位/Service Worker 离线（12 项）
+│  ├─ verify_render.mjs          渲染性能验收：懒构建/按需渲染/合成去重/低端档降级（12 项，ADR-003）
 │  ├─ probe_book.mjs / debug_pause.mjs  开发探针
 │  └─ spike_pdfjs.mjs            离线 PDF.js 可行性验证
 ├─ build/                        提取数据（meta.json.gz / structures.json.gz / extra_molecules.json）
@@ -137,6 +161,9 @@ node scripts/verify_perf.mjs
 
 # 离线验收（34 项：数据/渲染/答题错项跳转/搜索/近读/原图/蛋仔/手机端）
 node scripts/verify_book.mjs
+
+# 蛋仔实验室 12 场景端到端验收（20 项：目录/分步/录屏/进度/移动端，需先同步学境产物）
+node scripts/verify_egg.mjs
 
 # 嵌入模式验收（13 项：?embed=1 握手、进度下发、goto 翻页、进度回传）
 node scripts/verify_embed.mjs

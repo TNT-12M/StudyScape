@@ -5,12 +5,12 @@
  *  - /assets/* 带 Range 请求：若已缓存整片则本地切出 206；否则直通网络（206 不进 Cache Storage）
  *  - version.json / sw.js：不拦截
  */
-var SW_VERSION = '__SW_VERSION__';
+var SW_VERSION = '1.2.0-df94dfa3';
 var SW_CACHE = 'xuebu-sw-' + SW_VERSION;
 var SW_SCOPE = self.registration.scope;
 function swAbs(p) { return new URL(p, SW_SCOPE).href; }
 var SW_SHELL = ['', 'index.html'].map(swAbs);
-var SW_ASSETS = '__SW_ASSETS__';
+var SW_ASSETS = [];
 
 self.addEventListener('install', function (e) {
   self.skipWaiting();

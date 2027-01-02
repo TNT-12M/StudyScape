@@ -68,7 +68,8 @@
         mats.forEach(function (m) {
           if (!m) return;
           if (m.userData && m.userData.shared) return;
-          if (m.map && m.map.dispose) m.map.dispose();
+          // 共享贴图（如全模型共用的柔光光晕）不能随单个模型销毁
+          if (m.map && m.map.dispose && !(m.map.userData && m.map.userData.shared)) m.map.dispose();
           m.dispose();
         });
       }

@@ -369,14 +369,39 @@ async function readNotifications(item) {
 // 桌面顶栏与移动端顶栏共用同一份标题映射
 const currentTitle = computed(() => resolveUserRouteTitle(route.path, route.name))
 
+// 进入学境时先让出首屏渲染：非关键的布局级请求延后到首帧绘制后的空闲时段再发，
+// 避免登录态校验 / 首页数据还没回来就被通知、壁纸、平台配置、私信未读等请求抢占连接与后端会话锁。
+function deferAfterPaint(fn, delay = 320) {
+  const run = () => {
+    try {
+      fn()
+    }
+    catch {
+      /* 非关键请求失败不阻断页面 */
+    }
+  }
+  const idle = () => {
+    if (typeof window.requestIdleCallback === 'function')
+      window.requestIdleCallback(run, { timeout: 1800 })
+    else
+      window.setTimeout(run, 60)
+  }
+  if (typeof window.requestAnimationFrame === 'function')
+    window.requestAnimationFrame(() => window.setTimeout(idle, delay))
+  else
+    window.setTimeout(idle, delay)
+}
+
 onMounted(() => {
-  loadNotifications(true)
-  prefs.load()
-  platform.load()
-  loadPmUnread()
-  pmTimer = window.setInterval(loadPmUnread, 60000)
   window.addEventListener('scroll', onWindowScroll, { passive: true })
   onWindowScroll()
+  deferAfterPaint(() => {
+    loadNotifications(true)
+    prefs.load()
+    platform.load()
+    loadPmUnread()
+    pmTimer = window.setInterval(loadPmUnread, 60000)
+  })
 })
 
 onUnmounted(() => {

@@ -12,6 +12,7 @@
     "verify:quality": "node scripts/verify_quality.mjs",
     "verify:unit": "node scripts/verify_unit.mjs",
     "verify:v12": "node scripts/verify_v12.mjs",
-    "verify:perf": "node scripts/verify_perf.mjs"
+    "verify:perf": "node scripts/verify_perf.mjs",
+    "verify:render": "node scripts/verify_render.mjs"
   }
 }

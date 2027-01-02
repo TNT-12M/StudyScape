@@ -387,15 +387,268 @@
     ]
   };
 
+  // 蛋仔实验室：多实验场景数据。保留 egg.steps 指向默认场景，兼容旧调用方。
+  // station.prop 决定台面 3D 道具造型；step.act 决定分步动画；apparatus 复用 X.ChemApparatus 的 3D 装置。
+  var eggScenes = [
+    {
+      id: 'galvanic', name: 'Zn–Cu 原电池', short: '原电池', icon: '⚡', category: '电化学', level: '基础',
+      accent: '#3aa7de', apparatus: 'galvanic',
+      intro: '控制蛋仔走近实验台，按正确顺序完成原电池组装。顺序错误会得到提示，并引导你回到正确步骤。',
+      headline: '闭合回路，电流产生了！',
+      equation: 'Zn − 2e⁻ = Zn²⁺　｜　2H⁺ + 2e⁻ = H₂↑<br><b>总反应：Zn + 2H⁺ = Zn²⁺ + H₂↑</b>',
+      outcome: '你按正确顺序完成了原电池的组装：加入稀硫酸 → 插入锌片 → 插入铜片 → 连接导线并闭合开关。',
+      knowledge: '较活泼的锌作负极失电子，电子经外电路流向铜片（正极），H⁺ 在铜片表面得电子生成氢气。',
+      stations: [
+        { name: '稀硫酸', short: 'H₂SO₄', color: 0x3aa7de, prop: 'bottle', liquid: 0x59c2eb },
+        { name: '锌片', short: 'Zn', color: 0x9aa7ae, prop: 'metal', metal: 0xb7c1c7, label: 'Zn 锌片' },
+        { name: '铜片', short: 'Cu', color: 0xd27d43, prop: 'metal', metal: 0xd07a3d, label: 'Cu 铜片' },
+        { name: '导线与开关', short: '⚡', color: 0xf2b84a, prop: 'switch', liquid: 0xf2b84a }
+      ],
+      steps: [
+        { id: 'acid', title: '加入稀硫酸', station: 0, act: 'pour', desc: '走近「稀硫酸」试剂瓶，向烧杯中加入适量稀硫酸。', wrong: '烧杯还是空的。先加入稀硫酸，为溶液提供自由移动的 H⁺ 和 SO₄²⁻。' },
+        { id: 'zinc', title: '插入锌片', station: 1, act: 'insert', desc: '取锌片插入稀硫酸中。锌比铜活泼，将作为负极。', wrong: '还要先放入较活泼的金属锌片，它才能作负极失去电子。' },
+        { id: 'copper', title: '插入铜片', station: 2, act: 'insert', desc: '取铜片插入稀硫酸中，与锌片相对，铜作正极。', wrong: '现在还不能接通电路。按顺序，应在锌片之后放入铜片作正极。' },
+        { id: 'wire', title: '连接导线并闭合开关', station: 3, act: 'connect', apiOn: true, desc: '用导线和开关把锌片、铜片经电流表连成闭合回路，观察现象。', wrong: '外电路还没连好。先放入两种电极，再连接导线并闭合开关。' }
+      ]
+    },
+    {
+      id: 'distillation', name: '粗盐水的蒸馏提纯', short: '蒸馏提纯', icon: '💧', category: '分离提纯', level: '基础',
+      accent: '#4aa9de', apparatus: 'distillation',
+      intro: '利用水与无机盐的沸点差，把粗盐水中的水蒸馏出来，得到纯净的馏出液。',
+      headline: '沸点差让水纯净馏出！',
+      equation: 'NaCl(aq) + H₂O(l) →（加热蒸馏） H₂O(l) 馏出 + NaCl(s) 残留<br><b>原理：利用沸点差进行物理分离，沸石防暴沸</b>',
+      outcome: '你完成了加液与沸石 → 装温度计 → 加热沸腾 → 冷凝收集的规范蒸馏流程。',
+      knowledge: '温度计水银球应与蒸馏烧瓶支管口下沿齐平；冷凝水须下进上出，才能充满夹层充分冷凝。',
+      stations: [
+        { name: '粗盐水与沸石', short: 'NaCl(aq)', color: 0x4aa9de, prop: 'beaker', liquid: 0x8ccbe8 },
+        { name: '温度计', short: '100 ℃', color: 0xe07b53, prop: 'thermometer', liquid: 0xe8613c },
+        { name: '酒精灯', short: 'Δ', color: 0xe8613c, prop: 'flame', liquid: 0xf2a13b },
+        { name: '冷凝接收', short: 'H₂O', color: 0x63c49a, prop: 'condenser', liquid: 0x59c2eb }
+      ],
+      steps: [
+        { id: 'fill', title: '加入粗盐水与沸石', station: 0, act: 'pour', desc: '向蒸馏烧瓶加入粗盐水与几粒沸石，液体不超过容积的 2/3。', wrong: '蒸馏烧瓶还是空的。先加入粗盐水与沸石，防止加热时暴沸。' },
+        { id: 'thermo', title: '安装温度计', station: 1, act: 'insert', desc: '装好温度计，使水银球上沿与蒸馏烧瓶支管口下沿齐平。', wrong: '先安装温度计并校准位置，才能准确测量馏出蒸气的温度。' },
+        { id: 'heat', title: '点燃酒精灯加热', station: 2, act: 'heat', apiOn: true, desc: '先通冷凝水，再点燃酒精灯加热至沸腾，观察温度计示数稳定在约 100 ℃。', wrong: '还没开始加热，水不会汽化。应先通冷凝水，再点燃酒精灯。' },
+        { id: 'collect', title: '冷凝收集馏出液', station: 3, act: 'collect', desc: '用牛角管与接收瓶收集冷凝后的纯净水，盐分留在烧瓶中。', wrong: '最后一步是收集：保持冷凝水流动，用洁净接收瓶接取馏出液。' }
+      ]
+    },
+    {
+      id: 'titration', name: '酸碱中和滴定', short: '中和滴定', icon: '🧪', category: '定量分析', level: '进阶',
+      accent: '#d16cb5', apparatus: 'titration',
+      intro: '用已知浓度的 NaOH 标准液滴定未知浓度盐酸，以酚酞变色判定终点并计算浓度。',
+      headline: '半滴之差，浓度见分晓！',
+      equation: 'HCl + NaOH = NaCl + H₂O<br><b>c(HCl) = c(NaOH) × V(NaOH) / V(HCl)</b>',
+      outcome: '你完成了移取待测液 → 装标准液 → 加指示剂滴定 → 读数计算的完整定量分析流程。',
+      knowledge: '酚酞在酸性中无色，恰好过量半滴 NaOH 时呈浅红色且 30 秒不褪，即为滴定终点。',
+      stations: [
+        { name: '待测盐酸', short: 'HCl', color: 0xe07b53, prop: 'flask', liquid: 0xf1c29b },
+        { name: 'NaOH 标准液', short: 'NaOH', color: 0x4aa9de, prop: 'burette', liquid: 0x59c2eb },
+        { name: '酚酞指示剂', short: '酚酞', color: 0xd16cb5, prop: 'bottle', liquid: 0xe37dc7 },
+        { name: '读数与计算', short: 'V', color: 0xf2b84a, prop: 'read', liquid: 0xf2b84a }
+      ],
+      steps: [
+        { id: 'pipette', title: '移取 20.00 mL 待测盐酸', station: 0, act: 'pour', desc: '用酸式滴定管或移液管准确移取 20.00 mL 待测盐酸于锥形瓶。', wrong: '锥形瓶还是空的。先准确移取定量待测盐酸，才能计算浓度。' },
+        { id: 'burette', title: '装 NaOH 标准液并排气泡', station: 1, act: 'insert', desc: '用标准液润洗碱式滴定管后装液，排尽尖嘴气泡并记录初读数。', wrong: '先装好 NaOH 标准液并排尽尖嘴气泡，否则读数会偏大。' },
+        { id: 'indicator', title: '加酚酞并滴定至终点', station: 2, act: 'drop', apiOn: true, desc: '滴入 2～3 滴酚酞，边滴边摇动锥形瓶，至溶液呈浅红色且 30 秒不褪。', wrong: '还要先加酚酞指示剂，再逐滴滴定，凭颜色突变判断终点。' },
+        { id: 'record', title: '记录终读数并计算', station: 3, act: 'read', desc: '平视凹液面最低处读终读数，按 1:1 中和关系求盐酸浓度。', wrong: '最后记录终点读数并计算，视线要与凹液面最低点相平。' }
+      ]
+    },
+    {
+      id: 'filtration', name: '粗盐提纯：溶解与过滤', short: '过滤提纯', icon: '🧂', category: '分离提纯', level: '基础',
+      accent: '#d9b46c', apparatus: 'filtration',
+      intro: '按「溶解 → 过滤 → 蒸发」三步除去粗盐中的泥沙，得到较纯净的食盐晶体。',
+      headline: '泥沙尽去，精盐析出！',
+      equation: '粗盐（NaCl + 泥沙）→（溶解·过滤·蒸发） NaCl 晶体<br><b>「一贴、二低、三靠」是过滤操作要领</b>',
+      outcome: '你完成了加水溶解 → 折叠滤纸 → 引流过滤 → 蒸发结晶的粗盐提纯流程。',
+      knowledge: '过滤时滤纸紧贴漏斗内壁、液面低于滤纸边缘；倾倒时烧杯尖嘴靠玻璃棒、玻璃棒靠三层滤纸、漏斗下端靠烧杯内壁。',
+      stations: [
+        { name: '粗盐与水', short: 'NaCl', color: 0xd9b46c, prop: 'beaker', liquid: 0xd9e8ea },
+        { name: '玻璃棒', short: '搅拌', color: 0x9aa7ae, prop: 'rod', liquid: 0x9aa7ae },
+        { name: '滤纸漏斗', short: '过滤', color: 0xe9e2cf, prop: 'filter', liquid: 0xf5efe0 },
+        { name: '蒸发皿', short: 'Δ', color: 0xe8613c, prop: 'flame', liquid: 0xf2a13b }
+      ],
+      steps: [
+        { id: 'dissolve', title: '加水溶解粗盐', station: 0, act: 'pour', desc: '在烧杯中加入粗盐和适量蒸馏水，用玻璃棒搅拌至食盐充分溶解。', wrong: '先加水溶解粗盐，让 NaCl 进入溶液、泥沙保持不溶。' },
+        { id: 'fold', title: '折叠滤纸放入漏斗', station: 1, act: 'fold', desc: '将圆形滤纸对折两次成圆锥，一边三层一边一层，润湿使其紧贴漏斗壁。', wrong: '要先折好滤纸并紧贴漏斗内壁，不能直接倾倒浑浊液。' },
+        { id: 'filter', title: '玻璃棒引流过滤', station: 2, act: 'filter', apiOn: true, desc: '沿玻璃棒缓慢倾倒悬浊液，液面始终低于滤纸边缘，滤液用烧杯承接。', wrong: '滤纸和漏斗还没就位。按「一贴二低三靠」完成过滤。' },
+        { id: 'evaporate', title: '蒸发滤液得到精盐', station: 3, act: 'heat', desc: '将滤液倒入蒸发皿加热，边加热边搅拌，出现较多固体时停止加热用余热蒸干。', wrong: '最后一步是蒸发滤液，析出精盐晶体，勿蒸至全干再停火。' }
+      ]
+    },
+    {
+      id: 'separatory', name: '碘水萃取与分液', short: '萃取分液', icon: '🫗', category: '分离提纯', level: '进阶',
+      accent: '#8a5cc9', apparatus: 'separatory',
+      intro: '用与水不互溶且对碘溶解能力更强的四氯化碳萃取碘水，再分液分离两层。',
+      headline: '紫红下层，萃取成功！',
+      equation: 'I₂(aq) ⇌ I₂(CCl₄)<br><b>CCl₄ 密度大于水，碘在其中呈紫红色，位于下层</b>',
+      outcome: '你完成了加碘水 → 加萃取剂 → 振荡放气 → 静置分液的萃取操作。',
+      knowledge: '萃取剂须与原溶剂不互溶、不与溶质反应且溶质在其中溶解度显著更大；振荡时倒置并反复旋开活塞放气。',
+      stations: [
+        { name: '碘水', short: 'I₂(aq)', color: 0x8a5cc9, prop: 'beaker', liquid: 0xb38ad8 },
+        { name: '四氯化碳', short: 'CCl₄', color: 0x63c49a, prop: 'bottle', liquid: 0x7fd4b0 },
+        { name: '振荡放气', short: '⇅', color: 0xf2b84a, prop: 'shake', liquid: 0xf2b84a },
+        { name: '分液漏斗', short: '分层', color: 0x4aa9de, prop: 'separatory', liquid: 0x8a5cc9 }
+      ],
+      steps: [
+        { id: 'iodine', title: '向分液漏斗加入碘水', station: 0, act: 'pour', desc: '检漏后向分液漏斗加入一定量碘水，呈棕黄色。', wrong: '先向分液漏斗加入碘水，再考虑萃取剂。' },
+        { id: 'solvent', title: '加入四氯化碳萃取剂', station: 1, act: 'pour', desc: '加入适量 CCl₄，它与水不互溶且碘在其中溶解度更大。', wrong: '还需加入与水不互溶的萃取剂 CCl₄，才能把碘转移到有机层。' },
+        { id: 'shake', title: '振荡并多次放气', station: 2, act: 'shake', desc: '盖紧塞子倒置振荡，间歇旋开活塞放气，使两相充分接触。', wrong: '加完两种液体后要倒置振荡并放气，碘才会充分转移到 CCl₄ 层。' },
+        { id: 'separate', title: '静置分层后分液', station: 3, act: 'separate', apiOn: true, desc: '静置至界面清晰：下层紫红色 CCl₄ 层由活塞放出，上层水相从上口倒出。', wrong: '最后静置分层再分液：下层从活塞放出，上层从上口倒出。' }
+      ]
+    },
+    {
+      id: 'reflux', name: '乙酸乙酯的制备与回流', short: '酯化回流', icon: '🧴', category: '有机合成', level: '挑战',
+      accent: '#e07b53', apparatus: 'reflux',
+      intro: '乙醇与冰乙酸在浓硫酸催化下加热酯化，用球形冷凝管回流减少挥发损失。',
+      headline: '果香酯化，回流守恒！',
+      equation: 'CH₃COOH + C₂H₅OH ⇌（浓 H₂SO₄，Δ） CH₃COOC₂H₅ + H₂O<br><b>可逆反应：冷凝回流与过量乙醇提高酯产率</b>',
+      outcome: '你完成了投料 → 加催化剂与沸石 → 装回流冷凝管 → 水浴加热回流的酯化操作。',
+      knowledge: '浓硫酸兼具催化与吸水作用；冷凝水由下口进、上口出；不能用明火直接加热易燃的乙醇与乙酸乙酯。',
+      stations: [
+        { name: '乙醇与乙酸', short: 'C₂H₅OH', color: 0xe07b53, prop: 'bottle', liquid: 0xf0b27a },
+        { name: '浓硫酸与沸石', short: 'H₂SO₄', color: 0xf2b84a, prop: 'bottle', liquid: 0xe8c05b },
+        { name: '回流冷凝管', short: '↺', color: 0x4aa9de, prop: 'condenser', liquid: 0x59c2eb },
+        { name: '水浴加热', short: 'Δ', color: 0xe8613c, prop: 'flame', liquid: 0xf2a13b }
+      ],
+      steps: [
+        { id: 'mix', title: '加入乙醇与冰乙酸', station: 0, act: 'pour', desc: '在圆底烧瓶中依次加入乙醇与冰乙酸，并投入几粒沸石。', wrong: '先加入乙醇与冰乙酸作为反应物，再考虑催化剂。' },
+        { id: 'catalyst', title: '缓慢加入浓硫酸', station: 1, act: 'pour', desc: '边振荡边沿壁缓慢加入浓硫酸，切勿一次猛加，防止剧烈放热飞溅。', wrong: '先加浓硫酸催化并吸水，且必须缓慢沿壁加入。' },
+        { id: 'condenser', title: '安装球形回流冷凝管', station: 2, act: 'insert', desc: '垂直装好球形冷凝管，夹子夹在中上部，冷凝水下进上出。', wrong: '要装好回流冷凝管，否则易挥发反应物会损失、产率下降。' },
+        { id: 'reflux', title: '水浴加热回流', station: 3, act: 'heat', apiOn: true, desc: '用水浴温和加热保持微沸约 15 分钟，观察冷凝管中不断有液滴回流。', wrong: '最后水浴加热回流，让酯化充分进行，禁止明火直烧。' }
+      ]
+    },
+    {
+      id: 'chromatography', name: '菠菜色素纸上层析', short: '色素层析', icon: '🍃', category: '分析化学', level: '进阶',
+      accent: '#4a9b65', apparatus: 'chromatography',
+      intro: '用毛细管在滤纸条上点样菠菜色素提取液，借展开剂分离出四条光合色素带。',
+      headline: '四条色带，层层分明！',
+      equation: '胡萝卜素（橙黄）· 叶黄素（黄）· 叶绿素 a（蓝绿）· 叶绿素 b（黄绿）<br><b>原理：溶解度与吸附力差异造成迁移速率不同</b>',
+      outcome: '你完成了剪滤纸划基线 → 毛细点样 → 悬挂层析缸 → 展开观察四条色素带的层析实验。',
+      knowledge: '点样斑点要小而浓，基线须高于展开剂液面；溶解度最大的胡萝卜素跑得最快，位于最上方。',
+      stations: [
+        { name: '滤纸与基线', short: '滤纸', color: 0xe9e2cf, prop: 'paper', liquid: 0xf5efe0 },
+        { name: '色素提取液', short: '色素', color: 0x4a9b65, prop: 'bottle', liquid: 0x5eae6f },
+        { name: '层析缸', short: '展开剂', color: 0x4aa9de, prop: 'jar', liquid: 0x8ccbe8 },
+        { name: '观察色带', short: '4 带', color: 0xd9a03b, prop: 'develop', liquid: 0xd9a03b }
+      ],
+      steps: [
+        { id: 'strip', title: '剪取滤纸条并划基线', station: 0, act: 'fold', desc: '将滤纸剪成长条，一端剪去两角，在距底端约 1 cm 处轻划铅笔基线。', wrong: '先准备好滤纸条与铅笔基线，不能用钢笔（墨水会随展开剂扩散）。' },
+        { id: 'spot', title: '毛细管点样', station: 1, act: 'spot', desc: '用毛细管蘸取菠菜色素提取液，在基线中央点样，干后重复 3～5 次使斑点浓小。', wrong: '还要用毛细管反复点样，斑点越细小、越浓，分离效果越好。' },
+        { id: 'hang', title: '悬挂滤纸于层析缸', station: 2, act: 'hang', desc: '将滤纸下端浸入展开剂但不没过基线，加盖密封防止展开剂挥发。', wrong: '先把滤纸悬挂进层析缸，且基线必须高于展开剂液面。' },
+        { id: 'develop', title: '展开并观察四条色素带', station: 3, act: 'develop', apiOn: true, desc: '待展开剂前沿接近顶端时取出滤纸，自上而下观察橙黄、黄、蓝绿、黄绿四条色带。', wrong: '最后让展开剂上行展开，才能把混合色素分离成四条色带。' }
+      ]
+    },
+    {
+      id: 'sublimation', name: '碘的升华与凝华', short: '碘的升华', icon: '💜', category: '物态变化', level: '基础',
+      accent: '#8a5cc9', apparatus: 'sublimation',
+      intro: '温和加热碘晶体，观察固态碘直接变为紫色蒸气，遇冷又凝华成闪亮晶簇。',
+      headline: '紫气升腾，凝华成晶！',
+      equation: 'I₂(s) ⇌（加热 / 冷却） I₂(g)<br><b>升华与凝华都是物理变化，可用于提纯易升华物质</b>',
+      outcome: '你完成了加碘晶体 → 盖冷表面皿 → 温水浴加热 → 观察紫色蒸气与凝华晶簇的实验。',
+      knowledge: '碘的熔点 113.5 ℃、沸点 184.4 ℃，水浴加热可避免熔化，让碘直接升华；冷水使表面皿底部凝华出针状晶簇。',
+      stations: [
+        { name: '碘晶体', short: 'I₂(s)', color: 0x8a5cc9, prop: 'crystal', liquid: 0x6e43a8 },
+        { name: '冷表面皿', short: '冷却', color: 0x9aa7ae, prop: 'watchglass', liquid: 0xbcc8cc },
+        { name: '温水浴', short: 'Δ', color: 0xe8613c, prop: 'flame', liquid: 0xf2a13b },
+        { name: '凝华晶簇', short: 'I₂(g)', color: 0xb47be0, prop: 'crystal', liquid: 0xb47be0 }
+      ],
+      steps: [
+        { id: 'iodine', title: '放入少量碘晶体', station: 0, act: 'pour', desc: '在蒸发皿中放入少量碘晶体，铺成薄层便于均匀受热。', wrong: '先在蒸发皿中放入碘晶体，才能观察后续升华现象。' },
+        { id: 'cover', title: '盖上盛冷水的表面皿', station: 1, act: 'cover', desc: '在蒸发皿上盖一只盛有冷水的表面皿，作为凝华冷面。', wrong: '要先盖好冷水表面皿，碘蒸气遇到冷面才会凝华成晶体。' },
+        { id: 'heat', title: '温水浴缓慢加热', station: 2, act: 'heat', apiOn: true, desc: '把蒸发皿置于热水浴上温和加热，观察紫色碘蒸气充满器皿。', wrong: '现在需要温水浴加热提供升华能量，温度不要超过碘的熔点。' },
+        { id: 'crystal', title: '观察凝华晶簇', station: 3, act: 'crystallize', desc: '停止加热，观察表面皿底部析出带金属光泽的针状碘晶簇。', wrong: '最后停止加热，观察冷面上凝华出的闪亮碘晶体。' }
+      ]
+    },
+    {
+      id: 'rotavap', name: '旋转蒸发浓缩提取液', short: '旋蒸浓缩', icon: '🌀', category: '有机实验', level: '挑战',
+      accent: '#4aa9de', apparatus: 'rotavap',
+      intro: '减压条件下旋转蒸发瓶形成薄膜，低温快速蒸除溶剂、浓缩热敏提取液。',
+      headline: '减压旋蒸，温和浓缩！',
+      equation: '减压 → 溶剂沸点降低 → 低温蒸出并冷凝回收<br><b>旋转成膜增大蒸发面积，适合热敏性天然产物</b>',
+      outcome: '你完成了装液 → 设定水浴与转速 → 开启真空 → 旋转蒸发收集浓缩液的规范流程。',
+      knowledge: '必须先建立真空再开始旋转加热，结束时先解除真空再停转，避免倒吸与暴沸。',
+      stations: [
+        { name: '蒸发瓶', short: '提取液', color: 0x4aa9de, prop: 'flask', liquid: 0x88b5d8 },
+        { name: '恒温水浴', short: '40 ℃', color: 0xe8613c, prop: 'flame', liquid: 0xf2a13b },
+        { name: '真空泵', short: '减压', color: 0x9aa7ae, prop: 'vacuum', liquid: 0x9aa7ae },
+        { name: '接收瓶', short: '浓缩', color: 0x63c49a, prop: 'flask', liquid: 0x63c49a }
+      ],
+      steps: [
+        { id: 'load', title: '装入待浓缩提取液', station: 0, act: 'pour', desc: '将提取液装入旋转蒸发瓶，不超过瓶容积的 1/2，并安装到位。', wrong: '先把待浓缩提取液装入蒸发瓶并夹紧接口，才能抽真空。' },
+        { id: 'bath', title: '设定水浴温度与转速', station: 1, act: 'insert', desc: '设定水浴约 40 ℃ 与适中转速，让瓶壁形成均匀液膜。', wrong: '先设定温和的水浴温度与转速，避免局部过热。' },
+        { id: 'vacuum', title: '开启真空泵降低沸点', station: 2, act: 'vacuum', desc: '缓慢开启真空泵至合适真空度，观察溶剂沸点降低、开始平稳蒸出。', wrong: '必须先建立减压环境，才能低温蒸出溶剂。' },
+        { id: 'spin', title: '旋转蒸发并收集浓缩液', station: 3, act: 'spin', apiOn: true, desc: '保持旋转至无明显馏出，先放气解除真空再停转，取下浓缩液。', wrong: '最后保持旋转蒸出溶剂，结束时先解除真空再停机，防止倒吸。' }
+      ]
+    },
+    {
+      id: 'crystallization', name: '硫酸铜晶体的制备', short: '胆矾结晶', icon: '🔵', category: '无机制备', level: '进阶',
+      accent: '#4a86e8', apparatus: null, custom: 'crystallization',
+      intro: '氧化铜溶于稀硫酸生成硫酸铜，经趁热过滤、蒸发浓缩与冷却结晶培养蓝色胆矾。',
+      headline: '蓝色胆矾，棱角生辉！',
+      equation: 'CuO + H₂SO₄ = CuSO₄ + H₂O<br><b>CuSO₄ + 5H₂O = CuSO₄·5H₂O（蓝色三斜晶体）</b>',
+      outcome: '你完成了酸溶 → 趁热过滤 → 蒸发浓缩 → 冷却结晶培养胆矾的完整无机制备流程。',
+      knowledge: '趁热过滤可防止 CuSO₄ 提前结晶损失；蒸发至表面出现晶膜即停，缓慢冷却才能长出大而完整的晶体。',
+      stations: [
+        { name: 'CuO 与稀硫酸', short: 'CuSO₄', color: 0x3aa7de, prop: 'beaker', liquid: 0x4a9bde },
+        { name: '趁热过滤', short: '滤杂', color: 0x9aa7ae, prop: 'filter', liquid: 0xe9e2cf },
+        { name: '蒸发浓缩', short: '晶膜', color: 0xe8613c, prop: 'flame', liquid: 0xf2a13b },
+        { name: '冷却结晶', short: 'CuSO₄·5H₂O', color: 0x4a86e8, prop: 'crystal', liquid: 0x3f7be0 }
+      ],
+      steps: [
+        { id: 'dissolve', title: '氧化铜溶于稀硫酸', station: 0, act: 'pour', desc: '在烧杯中加入 CuO 粉末并缓慢倒入稀硫酸，微热搅拌至黑色固体基本溶解，溶液呈蓝色。', wrong: '先让 CuO 与稀硫酸反应生成蓝色 CuSO₄ 溶液，才能进行后续提纯。' },
+        { id: 'hotfilter', title: '趁热过滤除去杂质', station: 1, act: 'filter', desc: '趁热过滤除去过量 CuO 与不溶杂质，滤液收集在洁净蒸发皿中。', wrong: '要趁热过滤，避免温度下降使 CuSO₄ 提前析出在滤纸上造成损失。' },
+        { id: 'concentrate', title: '蒸发浓缩至出现晶膜', station: 2, act: 'heat', desc: '加热蒸发滤液，边加热边搅拌，至液面出现薄晶膜时立即停止加热。', wrong: '先蒸发浓缩至近饱和（出现晶膜），浓度不足无法结晶。' },
+        { id: 'crystallize', title: '冷却并投晶种结晶', station: 3, act: 'crystallize', desc: '自然冷却后投入一小粒晶种，静置让蓝色 CuSO₄·5H₂O 晶体缓慢长大。', wrong: '最后缓慢冷却、投入晶种，才能培养出完整的大晶体。' }
+      ]
+    },
+    {
+      id: 'gas-prep', name: '二氧化碳的制取与检验', short: 'CO₂ 制取', icon: '🫧', category: '气体实验', level: '基础',
+      accent: '#63c49a', apparatus: null, custom: 'gas-prep',
+      intro: '用大理石与稀盐酸在常温制气，向上排空气收集 CO₂，并用澄清石灰水验证。',
+      headline: '石灰水变浑浊，CO₂ 确认！',
+      equation: 'CaCO₃ + 2HCl = CaCl₂ + H₂O + CO₂↑<br><b>CO₂ + Ca(OH)₂ = CaCO₃↓ + H₂O（石灰水变浑浊）</b>',
+      outcome: '你完成了装大理石 → 加稀盐酸 → 向上排空气收集 → 通入石灰水检验的气体实验流程。',
+      knowledge: 'CO₂ 密度比空气大且能溶于水，故用向上排空气法收集；不能用稀硫酸代替稀盐酸，否则生成微溶 CaSO₄ 覆盖大理石使反应停止。',
+      stations: [
+        { name: '大理石', short: 'CaCO₃', color: 0xd9c9a3, prop: 'spoon', liquid: 0xd9c9a3 },
+        { name: '稀盐酸', short: 'HCl', color: 0x4aa9de, prop: 'bottle', liquid: 0x9bd7ee },
+        { name: '集气瓶', short: 'CO₂', color: 0x63c49a, prop: 'jar', liquid: 0x63c49a },
+        { name: '澄清石灰水', short: 'Ca(OH)₂', color: 0xe9e2cf, prop: 'beaker', liquid: 0xeef3ee }
+      ],
+      steps: [
+        { id: 'marble', title: '装入大理石块', station: 0, act: 'pour', desc: '在锥形瓶中放入几块大理石（CaCO₃），装好带导管的双孔塞。', wrong: '先加入大理石固体并塞紧导管，再加酸，避免气体逸散。' },
+        { id: 'acid', title: '加入稀盐酸', station: 1, act: 'pour', desc: '经长颈漏斗加入稀盐酸至浸没下端管口，形成液封，观察持续冒出气泡。', wrong: '还需加入稀盐酸与 CaCO₃ 反应才能持续产生 CO₂，注意长颈漏斗下端要液封。' },
+        { id: 'collect', title: '向上排空气法收集', station: 2, act: 'collect', desc: '将导管伸到集气瓶底部，因 CO₂ 密度大于空气，用向上排空气法收集。', wrong: 'CO₂ 比空气重，要先把导管伸到集气瓶底部向上排空气收集。' },
+        { id: 'test', title: '通入澄清石灰水检验', station: 3, act: 'test', desc: '把气体通入澄清石灰水，生成白色 CaCO₃ 沉淀使溶液变浑浊，证明是 CO₂。', wrong: '最后把气体通入澄清石灰水，变浑浊才是 CO₂ 的特征检验。' }
+      ]
+    },
+    {
+      id: 'flame-test', name: '焰色反应与离子检验', short: '焰色反应', icon: '🔥', category: '离子检验', level: '进阶',
+      accent: '#f2b84a', apparatus: null, custom: 'flame-test',
+      intro: '用洁净铂丝分别蘸取钠盐、钾盐在酒精灯外焰灼烧，观察金属离子的特征焰色。',
+      headline: '钠黄钾紫，特征焰色！',
+      equation: 'Na⁺：黄色焰　｜　K⁺：紫色焰（透过蓝色钴玻璃滤去黄光）<br><b>原理：电子受热跃迁后回落，发射特征波长光（物理变化）</b>',
+      outcome: '你完成了盐酸洗丝灼烧 → 钠盐黄焰 → 钾盐紫焰 → 记录清洗的离子检验流程。',
+      knowledge: '每次蘸取样品前铂丝须用稀盐酸洗净并灼烧至火焰无色；观察钾的紫色焰必须透过蓝色钴玻璃滤去微量钠的黄光。',
+      stations: [
+        { name: '稀盐酸清洗', short: 'HCl', color: 0x4aa9de, prop: 'beaker', liquid: 0x9bd7ee },
+        { name: '铂丝与酒精灯', short: 'Pt', color: 0xe8613c, prop: 'wire', liquid: 0xf2a13b },
+        { name: '钠盐 NaCl', short: 'Na⁺', color: 0xf2b84a, prop: 'bottle', liquid: 0xffd35c },
+        { name: '钾盐与钴玻璃', short: 'K⁺', color: 0x8a5cc9, prop: 'glass', liquid: 0x7e6bd0 }
+      ],
+      steps: [
+        { id: 'clean', title: '铂丝盐酸洗净并灼烧至无色', station: 0, act: 'insert', desc: '将铂丝蘸稀盐酸后在酒精灯外焰反复灼烧，直至火焰恢复无色。', wrong: '先洗净铂丝并灼烧至无色，否则残留离子会干扰焰色判断。' },
+        { id: 'sodium', title: '蘸取 NaCl 灼烧观察黄焰', station: 1, act: 'ignite', desc: '用洁净铂丝蘸取 NaCl 溶液置于外焰，观察明亮的黄色火焰。', wrong: '先蘸取 NaCl 灼烧，钠离子的特征焰色是明亮的黄色。' },
+        { id: 'potassium', title: '蘸取 KCl 透过钴玻璃观察', station: 2, act: 'ignite', desc: '洗净铂丝后蘸 KCl 灼烧，透过蓝色钴玻璃滤去黄光，看到紫色火焰。', wrong: '检验钾离子要透过蓝色钴玻璃滤去钠的黄光，才能看清紫色焰。' },
+        { id: 'record', title: '记录焰色并清洗收尾', station: 3, act: 'read', desc: '记录 Na⁺ 黄色、K⁺ 紫色，实验结束用稀盐酸洗净铂丝并灼烧至无色。', wrong: '最后记录特征焰色并把铂丝洗净归位，完成检验。' }
+      ]
+    }
+  ];
+
   var egg = {
-    title: '蛋仔实验室', experiment: 'Zn–Cu 原电池',
-    intro: '控制蛋仔走近实验台，按正确顺序完成原电池组装。顺序错误会得到提示，并引导你回到正确步骤。',
-    steps: [
-      { id: 'acid', title: '加入稀硫酸', station: 0, desc: '走近「稀硫酸」试剂瓶，向烧杯中加入适量稀硫酸。', wrong: '烧杯还是空的。先加入稀硫酸，为溶液提供自由移动的 H⁺ 和 SO₄²⁻。' },
-      { id: 'zinc', title: '插入锌片', station: 1, desc: '取锌片插入稀硫酸中。锌比铜活泼，将作为负极。', wrong: '还要先放入较活泼的金属锌片，它才能作负极失去电子。' },
-      { id: 'copper', title: '插入铜片', station: 2, desc: '取铜片插入稀硫酸中，与锌片相对，铜作正极。', wrong: '现在还不能接通电路。按顺序，应在锌片之后放入铜片作正极。' },
-      { id: 'wire', title: '连接导线并闭合开关', station: 3, desc: '用导线和开关把锌片、铜片经电流表连成闭合回路，观察现象。', wrong: '外电路还没连好。先放入两种电极，再连接导线并闭合开关。' }
-    ]
+    title: '蛋仔实验室', experiment: eggScenes[0].name,
+    intro: eggScenes[0].intro,
+    steps: eggScenes[0].steps,
+    scenes: eggScenes
   };
 
   X.DATA = {
