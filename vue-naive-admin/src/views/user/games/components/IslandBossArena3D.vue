@@ -244,7 +244,7 @@ function buildArena() {
   }
 }
 
-/* ==================== 五位元素领主 3D 造型 ==================== */
+/* ==================== 六位元素领主 3D 造型 ==================== */
 function disposeBoss() {
   if (!bossRoot)
     return
@@ -742,12 +742,71 @@ function buildMoleBoss(_baseColor) {
   return g
 }
 
+/* 第六位领主：硅晶暴君（二氧化硅棱镜晶核 + 环轨碎晶 + 折射光环） */
+function buildCrystalBoss(_baseColor) {
+  const g = new T.Group()
+  const quartz = stdMat(0x0ea5e9, { roughness: 0.16, metalness: 0.45, emissive: safeColor('#0284c7'), emissiveIntensity: 0.42, flatShading: true })
+  const ice = stdMat(0xbae6fd, { roughness: 0.12, metalness: 0.25, emissive: safeColor('#7dd3fc'), emissiveIntensity: 0.5, transparent: true, opacity: 0.88, flatShading: true })
+  const violet = stdMat(0xa78bfa, { roughness: 0.18, metalness: 0.35, emissive: safeColor('#7c3aed'), emissiveIntensity: 0.35, flatShading: true })
+  const rock = stdMat(0x1e293b, { roughness: 0.9, metalness: 0.1, flatShading: true })
+  const coreMat = stdMat(0xf0f9ff, { emissive: safeColor('#e0f2fe'), emissiveIntensity: 2.2, roughness: 0.1 })
+  const prismGlow = glowMat(0x7dd3fc, 0.55)
+  const plinthGeo = new T.CylinderGeometry(5.4, 6.3, 1.4, 6)
+  const coreGeo = new T.CylinderGeometry(0, 2.5, 8.8, 6, 1)
+  const facetGeo = new T.ConeGeometry(2.5, 2.6, 6)
+  const shardGeo = new T.OctahedronGeometry(1, 0)
+  const ringGeo = new T.RingGeometry(5.6, 5.9, 48)
+  const sideGeo = new T.CylinderGeometry(0, 1.25, 4.6, 5, 1)
+  const eyeGeo = new T.SphereGeometry(0.62, 12, 9)
+  bossDisposables.push(quartz, ice, violet, rock, coreMat, prismGlow, plinthGeo, coreGeo, facetGeo, shardGeo, ringGeo, sideGeo, eyeGeo)
+
+  // 玄武岩六棱基座
+  mk(g, plinthGeo, rock, 0, 0.7, -4.8)
+  // 主晶核 + 尖端 + 内核之眼
+  const coreG = new T.Group()
+  coreG.position.set(0, 0, -4.8)
+  g.add(coreG)
+  mk(coreG, coreGeo, quartz, 0, 5.8, 0)
+  mk(coreG, facetGeo, ice, 0, 11.4, 0, Math.PI, 0, 0)
+  mk(coreG, eyeGeo, coreMat, 0, 6.6, 2.2)
+  // 两侧副晶柱
+  mk(coreG, sideGeo, ice, -3.1, 3.8, 0.3, 0, 0, 0.2)
+  mk(coreG, sideGeo, violet, 3.1, 3.4, 0.3, 0, 0, -0.2)
+  // 折射光环
+  const ringA = mk(coreG, ringGeo, prismGlow, 0, 6.4, 0, -Math.PI / 2 + 0.28, 0, 0)
+  const ringB = mk(coreG, ringGeo, prismGlow, 0, 6.4, 0, -Math.PI / 2 - 0.28, 0, 0, 0.82, 0.82, 0.82)
+  // 环绕碎晶（7 枚，受击时同步闪烁）
+  const shards = []
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2
+    const m = mk(coreG, shardGeo, i % 3 === 0 ? violet : ice, Math.cos(a) * 6.2, 3.4 + (i % 3) * 2.1, Math.sin(a) * 4.6, 0, a, 0.3, 0.62, 1.25, 0.62)
+    shards.push({ m, a, y: 3.4 + (i % 3) * 2.1, seed: i * 0.8 })
+  }
+
+  g.userData.hitY = 6.2
+  g.userData.update = (t) => {
+    coreG.position.y = 0.15 + Math.sin(t * 1.1) * 0.28
+    coreG.rotation.y = Math.sin(t * 0.35) * 0.14
+    ringA.rotation.z = t * 0.45
+    ringB.rotation.z = -t * 0.32
+    shards.forEach((s, i) => {
+      const a = s.a + t * 0.42
+      s.m.position.x = Math.cos(a) * 6.2
+      s.m.position.z = Math.sin(a) * 4.6
+      s.m.position.y = s.y + Math.sin(t * 1.7 + s.seed) * 0.45
+      s.m.rotation.y += 0.008 + (i % 2) * 0.004
+    })
+  }
+  return g
+}
+
 const BOSS_BUILDERS = {
   acid: buildAcidBoss,
   rust: buildRustBoss,
   flame: buildFlameBoss,
   thunder: buildThunderBoss,
   mole: buildMoleBoss,
+  crystal: buildCrystalBoss,
 }
 
 function buildBoss() {
@@ -1360,11 +1419,20 @@ function castBossSkill(effect) {
     spawnRing(bossPos, safeColor('#a3e635'), 12, 0.8)
     flashScreen('green')
   }
-  else if (effect === 'rust_plate') {
+  else if (effect === 'rust_plate' || effect === 'prism_refract') {
+    const isPrism = effect === 'prism_refract'
+    const color = safeColor(isPrism ? '#38bdf8' : '#fb923c')
+    const alt = safeColor(isPrism ? '#c4b5fd' : '#f97316')
     for (let i = 0; i < 4; i++)
-      spawnRing(bossPos, safeColor('#fb923c'), 8 + i * 2, 0.7 + i * 0.1, i % 2 === 0)
-    spawnBurst(bossPos, safeColor('#f97316'), 18, 5, 0.24, 0.9)
-    flashScreen('amber')
+      spawnRing(bossPos, i % 2 === 0 ? color : alt, 8 + i * 2, 0.7 + i * 0.1, i % 2 === 0)
+    spawnBurst(bossPos, color, isPrism ? 26 : 18, 5, 0.24, 0.9)
+    if (isPrism) {
+      const mouth = new T.Vector3(0, 6.6, -2.6)
+      const dest = new T.Vector3(-6.5, 1.4, 5.0)
+      spawnBeam(mouth, dest, safeColor('#7dd3fc'), 0.4, 0.9)
+      spawnRing(bossPos, safeColor('#e0f2fe'), 17, 0.9)
+    }
+    flashScreen(isPrism ? 'cyan' : 'amber')
   }
   else if (effect === 'mole_tide') {
     const from = new T.Vector3(0, 1.2, -6.0)

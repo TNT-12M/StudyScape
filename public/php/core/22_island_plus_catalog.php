@@ -5,8 +5,8 @@
  * 本文件只包含常量表与纯函数，不做任何数据库访问与顶层副作用：
  * - 36 种元素卡牌（前四周期）：稀有度 / 档案 / 出战属性 / 星级成长
  * - 8 条元素羁绊（真实化学反应）：出战队伍满足组合条件即激活
- * - 5 位每日轮换元素领主（Boss）：血量 / 弱点元素 / 技能 / 背景
- * - 35 种炼金物质 + 32 条真实配平化学方程式（含多路线合成与副产物）
+ * - 6 位每日轮换元素领主（Boss）：血量 / 弱点元素 / 技能 / 背景
+ * - 41 种炼金物质 + 38 条真实配平化学方程式（含多路线合成与副产物）
  */
 
 // ===================== 元素卡牌（原子序数 1..36） =====================
@@ -397,10 +397,17 @@ function islandPlusBosses(): array {
             'skill_name' => '阿伏伽德罗洪流', 'desc' => '背负元素周期表方块的星云巨鲲，摆尾间闪现 6.02×10²³ 的星光。',
             'lore' => '它由最基础的氢、碳、氮有机生命元素凝聚而成，只有掌握物质的量才能算清它的弱点。',
         ],
+        [
+            'id' => 'crystal', 'name' => '硅晶暴君', 'title' => '棱镜晶核', 'element' => '晶体结构', 'color' => '#0ea5e9', 'icon' => '💠',
+            'max_hp' => 1900, 'armor_max' => 150, 'armor_break_bonus' => 40, 'weak_elements' => [11, 19, 9, 17],
+            'weak_label' => '强碱与卤素：钠 Na、钾 K、氟 F、氯 Cl',
+            'skill_name' => '棱镜折射', 'desc' => '整座由二氧化硅棱镜堆成的晶核暴君，把一切攻击折射成漫天碎光。',
+            'lore' => '它的晶甲硬度堪比石英，强碱能蚀开硅氧骨架、活泼卤素能撬动共价键——带上它们去敲碎棱镜！',
+        ],
     ];
 }
 
-/** 按北京时间日期取当天轮换 Boss 定义（确定性地覆全 5 位，不依赖随机数） */
+/** 按北京时间日期取当天轮换 Boss 定义（确定性地覆全 6 位，不依赖随机数） */
 function islandPlusTodayBoss(?string $date = null): array {
     $date = $date ?: platformChinaDate();
     $ts = strtotime($date . ' 12:00:00 UTC');
@@ -416,7 +423,7 @@ function islandPlusAlchemyBaseIds(): array {
     return ['h2', 'o2', 'c', 'n2', 's', 'cl2', 'na', 'fe', 'ca'];
 }
 
-/** 全部 35 种物质：[id => [name, unicode formula, ascii formula, cat, color, fact, buff, buff_text]] */
+/** 全部 41 种物质：[id => [name, unicode formula, ascii formula, cat, color, fact, buff, buff_text]] */
 function islandPlusSubstances(): array {
     return [
         'h2' => ['氢气', 'H₂', 'H2', '单质', '#7dd3fc', '最轻的气体，燃烧产物只有水；点燃前一定要先检验纯度！', [], ''],
@@ -455,11 +462,17 @@ function islandPlusSubstances(): array {
         'naclo' => ['次氯酸钠', 'NaClO', 'NaClO', '盐', '#bef264', '84 消毒液的有效成分，强氧化性可杀菌漂白；切勿与洁厕灵（盐酸）混用！', ['boss_pct' => 6], '领主伤害 +6%'],
         'no2' => ['二氧化氮', 'NO₂', 'NO2', '氧化物', '#f97316', '红棕色有刺激性气味的气体；无色的一氧化氮遇氧气立即变成它。', ['boss_pct' => 6], '领主伤害 +6%'],
         'hno3' => ['硝酸', 'HNO₃', 'HNO3', '酸', '#fb7185', '雷雨发庄稼的最后一环：NO₂ 溶于雨水生成硝酸，随雨水进入土壤成为氮肥。', ['boss_pct' => 8, 'dust_pct' => 4], '领主伤害 +8% · 星尘收益 +4%'],
+        'fes' => ['硫化亚铁', 'FeS', 'FeS', '盐', '#a8a29e', '铁与硫加热化合生成黑色固体；这个反应放出大量热，是「湿法不能制」的经典对照。', ['boss_pct' => 3], '领主伤害 +3%'],
+        'h2s' => ['硫化氢', 'H₂S', 'H2S', '其他', '#fbbf24', '有臭鸡蛋气味的剧毒气体（闻气味务必用扇闻法！）；可燃，不完全燃烧会析出硫单质。', ['dust_pct' => 3], '星尘收益 +3%'],
+        'h2so3' => ['亚硫酸', 'H₂SO₃', 'H2SO3', '酸', '#fca5a5', 'SO₂ 溶于水的产物，不稳定易分解，比碳酸略强的中强酸；酸性雨水的「元凶」之一。', ['dust_pct' => 4], '星尘收益 +4%'],
+        'cacl2' => ['氯化钙', 'CaCl₂', 'CaCl2', '盐', '#38bdf8', '常用干燥剂（不能干燥氨气）；也是路面融雪剂与豆腐凝固剂的主要成分。', ['dust_pct' => 4], '星尘收益 +4%'],
+        'feso4' => ['硫酸亚铁', 'FeSO₄', 'FeSO4', '盐', '#34d399', '铁与稀硫酸反应制得，溶液呈浅绿色；补血剂「富马酸亚铁」的近亲，农业上可治果树黄叶病。', ['boss_pct' => 4], '领主伤害 +4%'],
+        'nahso3' => ['亚硫酸氢钠', 'NaHSO₃', 'NaHSO3', '盐', '#a3e635', '工业用 NaOH 溶液吸收 SO₂ 尾气的产物；印染工业的还原剂与漂白剂。', ['dust_pct' => 4], '星尘收益 +4%'],
     ];
 }
 
 /**
- * 32 条真实配平配方。
+ * 38 条真实配平配方。
  * 每条：a/b 为原料物质 id，ca/cb/cp 为系数（ca 对应 a，cb 对应 b，cp 对应主产物），
  * extra 为副产物列表 [['coef'=>n, 'formula'=>'Ca(OH)2']]，cond 为反应条件，arrow 为 '=' 或 '⇌'。
  */
@@ -502,6 +515,14 @@ function islandPlusRecipes(): array {
         ['a' => 'h2so4', 'b' => 'nacl', 'ca' => 1, 'cb' => 1, 'cp' => 1, 'product' => 'hcl', 'cond' => '微热', 'extra' => [['coef' => 1, 'formula' => 'NaHSO4']]],
         ['a' => 'hcl', 'b' => 'na2co3', 'ca' => 2, 'cb' => 1, 'cp' => 1, 'product' => 'co2', 'cond' => '', 'extra' => [['coef' => 2, 'formula' => 'NaCl'], ['coef' => 1, 'formula' => 'H2O']]],
         ['a' => 'h2o', 'b' => 'no2', 'ca' => 1, 'cb' => 3, 'cp' => 2, 'product' => 'hno3', 'cond' => '', 'extra' => [['coef' => 1, 'formula' => 'NO']]],
+
+        // —— 第 16 轮扩容（6 条：硫化物 / 亚硫酸体系 / 氯化钙 / 硫酸亚铁）——
+        ['a' => 'fe', 'b' => 's', 'ca' => 1, 'cb' => 1, 'cp' => 1, 'product' => 'fes', 'cond' => '加热', 'extra' => []],
+        ['a' => 'h2', 'b' => 's', 'ca' => 1, 'cb' => 1, 'cp' => 1, 'product' => 'h2s', 'cond' => '加热', 'extra' => []],
+        ['a' => 'so2', 'b' => 'h2o', 'ca' => 1, 'cb' => 1, 'cp' => 1, 'product' => 'h2so3', 'cond' => '', 'arrow' => '⇌', 'extra' => []],
+        ['a' => 'ca', 'b' => 'cl2', 'ca' => 1, 'cb' => 1, 'cp' => 1, 'product' => 'cacl2', 'cond' => '点燃', 'extra' => []],
+        ['a' => 'fe', 'b' => 'h2so4', 'ca' => 1, 'cb' => 1, 'cp' => 1, 'product' => 'feso4', 'cond' => '', 'extra' => [['coef' => 1, 'formula' => 'H2']]],
+        ['a' => 'naoh', 'b' => 'so2', 'ca' => 1, 'cb' => 1, 'cp' => 1, 'product' => 'nahso3', 'cond' => '', 'extra' => []],
     ];
 }
 
@@ -583,7 +604,7 @@ function islandPlusSkillDefs(): array {
     ];
 }
 
-/** 五位领主各自的回合技能（steps 为 1 起始题号，避开第 1 题保证新手首题节奏稳定） */
+/** 六位领主各自的回合技能（steps 为 1 起始题号，避开第 1 题保证新手首题节奏稳定） */
 function islandPlusBossCombatSkills(): array {
     return [
         'acid' => [
@@ -610,6 +631,11 @@ function islandPlusBossCombatSkills(): array {
             'boss_id' => 'mole', 'name' => '阿伏伽德罗洪流', 'badge' => '摩尔洪流', 'effect' => 'mole_tide', 'bonus_dmg' => 120,
             'steps' => [6, 10],
             'desc' => '洪流冲击：答对额外造成 120 点真实伤害（无视护甲）；答错被洪流冲击多扣 1 颗爱心',
+        ],
+        'crystal' => [
+            'boss_id' => 'crystal', 'name' => '棱镜折射', 'badge' => '棱镜护盾', 'effect' => 'prism_refract',
+            'steps' => [4, 8],
+            'desc' => '棱镜折射：本题答对伤害 -30%，但折射充能额外回复 1⚡ 能量',
         ],
     ];
 }
@@ -643,14 +669,14 @@ function islandPlusBossSkillHeartPenalty(?array $skill): int {
     return in_array($skill['effect'], ['acid_burn', 'flame_breath', 'mole_tide'], true) ? 1 : 0;
 }
 
-/** 领主技能对「答对伤害/能量」的修正（纯函数，便于单测覆盖全部五位领主） */
+/** 领主技能对「答对伤害/能量」的修正（纯函数，便于单测覆盖全部六位领主） */
 function islandPlusBossSkillModifyDamage(string $effect, int $damage, int $elapsedMs): array {
     $out = ['damage' => max(1, $damage), 'true_bonus' => 0, 'energy_bonus' => 0, 'triggered' => false, 'note' => ''];
-    if ($effect === 'rust_plate') {
+    if ($effect === 'rust_plate' || $effect === 'prism_refract') {
         $out['damage'] = max(1, (int)round($damage * 0.7));
         $out['energy_bonus'] = 1;
         $out['triggered'] = true;
-        $out['note'] = '铁锈硬化：伤害 -30%，破锈充能 +1⚡';
+        $out['note'] = $effect === 'prism_refract' ? '棱镜折射：伤害 -30%，折射充能 +1⚡' : '铁锈硬化：伤害 -30%，破锈充能 +1⚡';
     } elseif ($effect === 'flame_breath') {
         if ($elapsedMs <= 12000) {
             $out['damage'] = max(1, (int)round($damage * 1.4));
@@ -788,7 +814,7 @@ function islandPlusGuideStageDefs(): array {
 
 // ===================== 第 11 轮 · 元素秘境（3D 晶洞共鸣） =====================
 
-/** 晶洞里的 9 种元素水晶（对应炼金工坊的 9 种单质原料，覆盖全部 35 种物质的化学式） */
+/** 晶洞里的 9 种元素水晶（对应炼金工坊的 9 种单质原料，覆盖全部 41 种物质的化学式） */
 function islandPlusRealmElements(): array {
     return [
         ['symbol' => 'H', 'name' => '氢', 'no' => 1, 'color' => '#7dd3fc'],

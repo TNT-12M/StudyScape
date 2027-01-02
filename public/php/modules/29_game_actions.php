@@ -11,7 +11,7 @@ function gameActionHandles(string $action): bool {
 }
 
 function gameRequirePostForWrite(string $action): void {
-    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get', 'game_island_cards_bootstrap', 'game_island_pull_history', 'game_island_alchemy_bootstrap', 'game_island_boss_bootstrap', 'game_island_boss_leaderboard', 'game_island_visit', 'game_island_quests', 'game_island_runs_active', 'game_island_realm_bootstrap', 'game_island_realm_leaderboard'];
+    static $read = ['game_island_bootstrap', 'game_island_leaderboard', 'game_island_daily_bootstrap', 'game_island_daily_leaderboard', 'game_island_questions', 'game_island_wrong_list', 'game_pk_questions', 'game_pk_stats', 'game_pk_challenge_get', 'game_island_cards_bootstrap', 'game_island_pull_history', 'game_island_alchemy_bootstrap', 'game_island_boss_bootstrap', 'game_island_boss_leaderboard', 'game_island_visit', 'game_island_quests', 'game_island_runs_active', 'game_island_realm_bootstrap', 'game_island_realm_leaderboard', 'game_island_tower_leaderboard'];
     if (in_array($action, $read, true)) return;
     if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') jsonOut(false, '请使用 POST');
 }
@@ -97,6 +97,7 @@ function gameAction($db, string $action): void {
                 'checkin_days' => gameIslandCheckinDays($db, $uid),
                 'recommendation' => $recommendation,
                 'build' => gameIslandBuildState($db, $uid),
+                'tower' => gameIslandTowerState($db, $uid),
                 'daily' => [
                     'today' => $today,
                     'record' => dbFetchOne($db, 'SELECT challenge_date, score, best_score, attempts, points_awarded FROM game_island_daily WHERE user_id=? AND challenge_date=?', [$uid, $today]),
@@ -108,15 +109,16 @@ function gameAction($db, string $action): void {
         }
 
         case 'game_island_questions': {
-            // 小岛取题（服务端权威战局，不下发答案）：mode=level 关卡 / daily 每日试炼 / boss 元素领主
+            // 小岛取题（服务端权威战局，不下发答案）：mode=level 关卡 / daily 每日试炼 / boss 元素领主 / tower 题塔挑战
             if (!isLoggedIn()) jsonOut(false, '请先登录');
             $uid = (int)getUid();
             if (!siteRateAllowed('game_island_questions_' . $uid, 20, 60)) jsonOut(false, '取题过于频繁，请稍后再试');
             $mode = trim((string)platformReq('mode', 'level'));
-            if (!in_array($mode, ['level', 'daily', 'boss'], true)) $mode = 'level';
+            if (!in_array($mode, ['level', 'daily', 'boss', 'tower'], true)) $mode = 'level';
             $nodeKey = $mode === 'level' ? trim((string)platformReq('node', '')) : '';
             $level = $mode === 'level' ? max(1, min(3, platformReqInt('level', 1))) : 1;
-            $count = max(3, min(10, platformReqInt('count', $mode === 'boss' ? 10 : 5)));
+            // 题塔固定 20 层大题包（服务端权威，忽略客户端传参），其余模式沿用原有数量上限
+            $count = $mode === 'tower' ? 20 : max(3, min(10, platformReqInt('count', $mode === 'boss' ? 10 : 5)));
             $bossId = '';
 
             if ($mode === 'level') {
@@ -137,6 +139,22 @@ function gameAction($db, string $action): void {
             elseif ($mode === 'daily') {
                 $pick = gameIslandPickDailyQuestions($db, $count, platformChinaDate());
                 if (!$pick['items']) jsonOut(false, '题库暂时没有可用的每日试炼题，请稍后再试');
+            }
+            elseif ($mode === 'tower') {
+                // 题塔：全岛化学题池混编 20 题，按难度升序排成「越爬越难」的递进题包
+                $pick = gameIslandPickQuestions($db, [], [1, 2, 3], 20);
+                if (!$pick['items']) jsonOut(false, '题库暂时没有可用的题塔题目，请稍后再试');
+                $items = $pick['items'];
+                usort($items, static fn($a, $b) => (int)$a['difficulty'] <=> (int)$b['difficulty']);
+                $reItems = [];
+                $reAnswers = [];
+                foreach ($items as $i => $it) {
+                    $oldKey = (string)$it['question_id'];
+                    $it['question_id'] = $i;
+                    $reItems[] = $it;
+                    $reAnswers[(string)$i] = $pick['answers'][$oldKey];
+                }
+                $pick = ['items' => $reItems, 'answers' => $reAnswers, 'source' => 'StudyScape 题库 · 题塔挑战'];
             }
             else {
                 $boss = islandPlusTodayBoss(platformChinaDate());
@@ -576,6 +594,23 @@ function gameAction($db, string $action): void {
                 'leaderboard' => array_slice($board, 0, $limit),
                 'my_rank' => $rank,
                 'streak' => gameIslandDailyStreak($db, $uid),
+            ]);
+            break;
+        }
+
+        case 'game_island_tower_leaderboard': {
+            if (!isLoggedIn()) jsonOut(false, '请先登录');
+            $uid = (int)getUid();
+            $limit = max(1, min(50, platformReqInt('limit', 20)));
+            $range = platformReq('range') === 'week' ? 'week' : 'all';
+            $board = gameIslandTowerLeaderboard($db, 1000, $range);
+            $rank = 0;
+            foreach ($board as $i => $row) { if ((int)$row['user_id'] === $uid) { $rank = $i + 1; break; } }
+            jsonOut(true, '', [
+                'leaderboard' => array_slice($board, 0, $limit),
+                'my_rank' => $rank,
+                'me' => gameIslandTowerState($db, $uid),
+                'range' => $range,
             ]);
             break;
         }

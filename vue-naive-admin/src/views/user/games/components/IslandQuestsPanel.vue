@@ -142,7 +142,7 @@
         </div>
       </div>
       <div v-if="stateData.guide?.all_claimed" class="guide-done-banner">
-        🏆 恭喜完成全部成长手册！接下来就是每天做委托、收星尘、攒保底抽 SSR、合成全部 35 种物质、冲击讨伐榜啦！
+        🏆 恭喜完成全部成长手册！接下来就是每天做委托、收星尘、攒保底抽 SSR、合成全部 41 种物质、冲击讨伐榜啦！
       </div>
     </template>
   </n-card>

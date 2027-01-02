@@ -8,7 +8,7 @@
           </div>
           <div class="hub-hero-body">
             <h2>学习小游戏</h2>
-            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 3D 立体舞台随时开打，化学小岛 3D 领主战场、元素战队、元素祈愿（流星许愿 · 心愿定轨 · 星魂觉醒）与「元素秘境 · 3D 晶洞共鸣」等你探秘。</p>
+            <p>把刷题、复习和同伴互动变成一局游戏：PK 擂台赛 3D 立体舞台随时开打，化学小岛 3D 领主战场、元素战队、元素祈愿（流星许愿 · 心愿定轨 · 星魂觉醒）、20 层题塔挑战与「元素秘境 · 3D 晶洞共鸣」等你探秘。</p>
             <n-space class="hub-quick" wrap>
               <n-button size="small" type="success" @click="$router.push('/app/games/chemistry-island?realm=1')">
                 💎 元素秘境
@@ -21,6 +21,9 @@
               </n-button>
               <n-button size="small" type="primary" @click="$router.push('/app/games/chemistry-island?daily=1')">
                 {{ island?.dailyCleared ? '✅ 今日试炼已达标 · 再刷一次' : '⚡ 今日岛主试炼' }}
+              </n-button>
+              <n-button size="small" secondary type="error" @click="$router.push('/app/games/chemistry-island?tower=1')">
+                🗼 题塔挑战
               </n-button>
               <n-button size="small" secondary type="info" @click="$router.push('/app/games/chemistry-island?quests=1')">
                 📋 今日委托<template v-if="questClaimable">
@@ -107,6 +110,9 @@
                 </n-tag>
                 <n-tag v-if="resumeCount" size="small" type="info">
                   ▶️ {{ resumeCount }} 局可续玩
+                </n-tag>
+                <n-tag v-if="island?.towerBestFloor" size="small" type="error">
+                  🗼 最佳 {{ island.towerBestFloor }} 层
                 </n-tag>
               </n-space>
               <n-button type="primary" size="small" @click="$router.push('/app/games/chemistry-island')">
@@ -205,12 +211,17 @@ function goRecommend() {
 
 const highlights = computed(() => [
   { icon: '⚔️', title: '四种对战模式', text: '双人同屏抢答、人机对战、好友挑战与 60 秒限时冲刺，每 5 回合触发双倍得分。' },
-  { icon: '💎', title: '元素秘境 · 3D 晶洞共鸣', text: '在 3D 晶洞中点击 9 种元素水晶，按化学式原子个数合成 H₂SO₄、Ca(OH)₂ 等 26 种化合物；5 题 120 秒，连击加分、全对拼手速，每日首胜领星尘精华，还能冲总榜/周榜。' },
-  { icon: '🐉', title: '实时 3D 领主战场', text: '五位领主各有程序化 3D 造型与动画：元素精灵按连击发射元素弹、催化护盾泡、爆裂金球，领主狂暴护甲光环与酸雨/龙息/紫电/洪流技能演出，可拖动旋转视角。' },
+  { icon: '💎', title: '元素秘境 · 3D 晶洞共鸣', text: '在 3D 晶洞中点击 9 种元素水晶，按化学式原子个数合成 H₂SO₄、Ca(OH)₂ 等 32 种化合物；5 题 120 秒，连击加分、全对拼手速，每日首胜领星尘精华，还能冲总榜/周榜。' },
+  {
+    icon: '🗼',
+    title: '题塔挑战 · 20 层递进',
+    text: '站内化学题库（内置 328 道化学小岛精选题作离线兜底）混编 20 题越爬越难：每答对 1 题登 1 层、爱心用完即止，层数+连对+剩余爱心计入塔榜（总榜/本周）；首次突破 10 层 +15✦、登顶 20 层 +25✦，每日登至 10 层再领 +10✦ +2✨ 登塔礼。',
+  },
+  { icon: '🐉', title: '实时 3D 领主战场', text: '六位领主各有程序化 3D 造型与动画：元素精灵按连击发射元素弹、催化护盾泡、爆裂金球，领主狂暴护甲光环与酸雨/龙息/紫电/洪流/棱镜折射技能演出，可拖动旋转视角。' },
   { icon: '🧚', title: '出战元素精灵跟随', text: '编入战队的元素卡会在 3D 小岛上空化作发光水晶精灵环绕基地，点击可跳到元素图鉴；参观好友小岛时还能看到好友的出战队。' },
   { icon: '🔗', title: '好友挑战短链接', text: '挑战内容存在服务端，链接只带 8 位短码（24 小时内有效），不含题目与答案；好友打开即与你同题 PK，还能看到挑战人数与名次。' },
   { icon: '🏝️', title: '小岛建设与每日试炼', text: '通关与打卡得星尘：自动建成站点、用星尘升级建筑与研究基地，挂机产出星尘、每天还能捡一次漂流瓶。每天一套固定跨站 5 题，达标 60 分累计连胜。' },
-  { icon: '🔮', title: '祈愿战队 × 炼金工坊', text: '36 种元素卡抽卡保底，流星演出与 3D 逐张翻牌揭晓；心愿定轨、星魂觉醒盘活重复卡，「欧气实验室」免费模拟抽卡；32 条真实配平反应自由合成，答对攒能量释放催化护盾、生命药剂与元素爆裂战技。' },
+  { icon: '🔮', title: '祈愿战队 × 炼金工坊', text: '36 种元素卡抽卡保底，流星演出与 3D 逐张翻牌揭晓；心愿定轨、星魂觉醒盘活重复卡，「欧气实验室」免费模拟抽卡；38 条真实配平反应自由合成，答对攒能量释放催化护盾、生命药剂与元素爆裂战技。' },
   { icon: '📋', title: '每日委托 × 成长手册', text: '每天 4 条全维度委托送星尘精华，全勤再开宝箱拿祈愿券；六步成长手册带你零门槛上手，中途退出自动保留战局随时续玩。' },
   {
     icon: '📕',
@@ -238,6 +249,7 @@ onMounted(async () => {
         score: Number(res.data?.aggregate?.score || 0),
         dailyStreak: Number(res.data?.daily?.streak || 0),
         dailyCleared: Boolean(res.data?.daily?.record?.points_awarded),
+        towerBestFloor: Number(res.data?.tower?.best_floor || 0),
       }
       recommendation.value = res.data?.recommendation || null
     }),

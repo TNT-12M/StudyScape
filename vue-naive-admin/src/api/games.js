@@ -10,6 +10,7 @@ export const gameApi = {
   islandDailyBootstrap: () => get('game_island_daily_bootstrap'),
   islandDailySubmit: payload => post('game_island_daily_submit', payload),
   islandDailyLeaderboard: () => get('game_island_daily_leaderboard'),
+  islandTowerLeaderboard: payload => get('game_island_tower_leaderboard', payload),
   islandLeaderboard: payload => get('game_island_leaderboard', payload),
   islandQuestions: payload => get('game_island_questions', payload),
   islandAnswer: payload => post('game_island_answer', payload),

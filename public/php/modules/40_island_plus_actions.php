@@ -5,7 +5,7 @@
  * 由 api.php 在 29_game_actions.php 之后加载；gameAction() 入口拦截 game_island_* 新 action。
  * - 服务端权威战局：game_island_runs（题目/作答/爱心/道具/连击/得分全部服务端裁决）
  * - 元素祈愿与战队：36 张元素卡、保底与重复精华、出战 3 卡加成与羁绊
- * - 炼金工坊：32 条配平真实反应、多路线发现、工坊永久祝福、灵感线索
+ * - 炼金工坊：38 条配平真实反应、多路线发现、工坊永久祝福、灵感线索
  * - 每日元素领主：跨局累计 HP、弱点克制、击杀奖励、讨伐榜
  * - 好友小岛互访与每日祝福
  * - 第 10 轮：断点续玩/放弃战局、元素能量与主动战技、Boss 狂暴护甲与回合技能、每日委托与成长手册、祈愿券
@@ -816,6 +816,8 @@ function gameIslandRunSettle($db, int $uid, string $token): array {
         $data = gameIslandSettleDaily($db, $uid, $score, $correct, $total, $meta);
     } elseif ($mode === 'boss') {
         $data = gameIslandSettleBoss($db, $uid, (string)$row['boss_id'], $meta, $correct, $score, $total);
+    } elseif ($mode === 'tower') {
+        $data = gameIslandSettleTower($db, $uid, $meta, $correct, $total);
     }
     $payload = array_merge([
         'mode' => $mode, 'score' => $score, 'stars' => $stars, 'cleared' => $cleared,
@@ -957,6 +959,70 @@ function gameIslandSettleBoss($db, int $uid, string $bossId, array $meta, int $c
         ],
         'dust_awarded' => $grindDust, 'essence_awarded' => 0, 'grind_dust_left' => max(0, $grindCap - $alreadyGrind - $grindDust),
         'build' => gameIslandBuildState($db, $uid),
+    ];
+}
+
+/**
+ * 题塔结算：层数 = 答对题数；分数 = 层数×10 + 最高连对×5 + 剩余爱心×10（gameIslandTowerScore）。
+ * 星尘补给每答对 1 层 2✦、单局上限 20✦、每日 40✦ 封顶；首次突破 10 层 +15✦、首次登顶 20 层 +25✦（一次性）；
+ * 单局 ≥15 层再发 5✨ 精华。分数/星级/通关判定覆盖通用结算字段（payload 合并时后写优先）。
+ */
+function gameIslandSettleTower($db, int $uid, array $meta, int $correct, int $total): array {
+    $floor = max(0, min((int)$correct, (int)$total));
+    $maxCombo = max(0, (int)($meta['max_combo'] ?? 0));
+    $heartsLeft = max(0, (int)($meta['hearts_left'] ?? 0));
+    $score = function_exists('gameIslandTowerScore') ? gameIslandTowerScore($floor, $maxCombo, $heartsLeft) : ($floor * 10 + $maxCombo * 5 + $heartsLeft * 10);
+    $cleared = $total > 0 && $floor >= $total;
+    $stars = $cleared ? 3 : ($floor >= 15 ? 2 : ($floor >= 10 ? 1 : 0));
+
+    $prev = dbFetchOne($db, 'SELECT best_score, best_floor FROM game_island_tower WHERE user_id=?', [$uid]);
+    $prevBestFloor = (int)($prev['best_floor'] ?? 0);
+    $prevBestScore = (int)($prev['best_score'] ?? 0);
+    dbQuery($db, "INSERT INTO game_island_tower(user_id, best_score, best_floor, runs, updated_at)
+        VALUES(?,?,?,1,CURRENT_TIMESTAMP)
+        ON CONFLICT(user_id) DO UPDATE SET
+            best_score=MAX(game_island_tower.best_score, excluded.best_score),
+            best_floor=MAX(game_island_tower.best_floor, excluded.best_floor),
+            runs=game_island_tower.runs + 1,
+            updated_at=CURRENT_TIMESTAMP",
+        [$uid, $score, $floor]);
+    platformStatsBump('game_island_tower_run');
+
+    // 星尘补给：每层 2✦ 单局上限 20，每日 40 封顶（复用委托指标的当日计数口径）
+    $today = platformChinaDate();
+    $grindCap = 40;
+    $alreadyGrind = function_exists('islandQuestMetricValue') ? islandQuestMetricValue($db, $uid, 'tower_grind_dust', $today) : 0;
+    $rawGrind = min(20, $floor * 2);
+    $grindDust = max(0, min($rawGrind, $grindCap - $alreadyGrind));
+    if ($grindDust > 0) {
+        gameIslandAddDust($db, $uid, $grindDust);
+        if (function_exists('islandQuestBump')) islandQuestBump($db, $uid, 'tower_grind_dust', $grindDust, $today);
+    }
+    // 一次性里程碑：首次突破 10 层 +15✦、首次登顶 20 层 +25✦
+    $milestone = 0;
+    if ($prevBestFloor < 10 && $floor >= 10) $milestone += 15;
+    if ($prevBestFloor < 20 && $floor >= 20) $milestone += 25;
+    if ($milestone > 0) gameIslandAddDust($db, $uid, $milestone);
+    // 高层精华：单局 ≥15 层 +5✨
+    $essence = $floor >= 15 ? 5 : 0;
+    if ($essence > 0) {
+        gameIslandStateEnsure($db, $uid);
+        dbQuery($db, 'UPDATE game_island_state SET essence=essence+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?', [$essence, $uid]);
+    }
+    // 每日登塔礼：单局达到 10 层即可领一次 +10✦ +2✨（按北京时间刷新，走一次性台账防重）
+    $dailyBonus = 0;
+    if ($floor >= 10 && islandClaimOnce($db, $uid, 'tower_daily_' . $today, ['dust' => 10, 'essence' => 2])) {
+        $dailyBonus = 10;
+    }
+
+    return [
+        'mode' => 'tower', 'score' => $score, 'stars' => $stars, 'cleared' => $cleared,
+        'floor' => $floor, 'best_floor' => max($prevBestFloor, $floor),
+        'new_record' => $score > $prevBestScore,
+        'dust_awarded' => $grindDust + $milestone + $dailyBonus, 'milestone_awarded' => $milestone,
+        'daily_bonus' => $dailyBonus, 'essence_awarded' => $essence + ($dailyBonus ? 2 : 0),
+        'grind_dust_left' => max(0, $grindCap - $alreadyGrind - $grindDust),
+        'tower' => gameIslandTowerState($db, $uid), 'build' => gameIslandBuildState($db, $uid),
     ];
 }
 
@@ -2222,6 +2288,9 @@ function gameIslandRunPublicResume($db, array $row): array {
         $title = $nodeName . ' · 第' . $level . '关';
     } elseif ($mode === 'daily') {
         $title = '每日岛主试炼';
+    } elseif ($mode === 'tower') {
+        $nodeName = '';
+        $title = '🗼 题塔挑战 · ' . $total . ' 层题包';
     } else {
         $boss = islandPlusBossById((string)$row['boss_id']) ?: islandPlusTodayBoss(platformChinaDate());
         $nodeName = (string)($boss['name'] ?? '元素领主');

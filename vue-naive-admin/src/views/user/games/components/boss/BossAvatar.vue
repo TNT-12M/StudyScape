@@ -119,6 +119,50 @@
         <circle cx="146" cy="66" r="2" fill="#fef08a" class="spark s2" />
       </g>
 
+      <!-- 硅晶暴君 · 棱镜晶核 -->
+      <g v-else-if="bossId === 'crystal'" class="boss-art boss-crystal">
+        <!-- 折射光束 -->
+        <path d="M100 96 L28 42 L44 62 Z" fill="#7dd3fc" opacity="0.28" class="prism-ray" />
+        <path d="M100 96 L174 46 L156 66 Z" fill="#c4b5fd" opacity="0.26" class="prism-ray r2" />
+        <path d="M100 96 L154 166 L124 152 Z" fill="#67e8f9" opacity="0.22" class="prism-ray r3" />
+        <!-- 棱镜光环 -->
+        <ellipse cx="100" cy="112" rx="72" ry="22" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="7 6" opacity="0.7" transform="rotate(-16 100 112)" class="prism-orbit" />
+        <ellipse cx="100" cy="112" rx="62" ry="18" fill="none" stroke="#a5f3fc" stroke-width="1.5" opacity="0.55" transform="rotate(24 100 112)" />
+        <!-- 悬浮碎晶 -->
+        <g class="prism-shard s1">
+          <path d="M36 92 L46 70 L56 92 L46 112 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="1.6" />
+          <path d="M46 70 L46 112 L56 92 Z" fill="#bae6fd" opacity="0.6" />
+        </g>
+        <g class="prism-shard s2">
+          <path d="M144 86 L156 62 L168 86 L156 110 Z" fill="#7dd3fc" stroke="#0369a1" stroke-width="1.6" />
+          <path d="M156 62 L156 110 L168 86 Z" fill="#e0f2fe" opacity="0.6" />
+        </g>
+        <g class="prism-shard s3">
+          <path d="M62 140 L70 124 L78 140 L70 154 Z" fill="#a5f3fc" stroke="#0369a1" stroke-width="1.3" />
+        </g>
+        <g class="prism-shard s4">
+          <path d="M124 144 L132 128 L140 144 L132 158 Z" fill="#c4b5fd" stroke="#6d28d9" stroke-width="1.3" />
+        </g>
+        <!-- 玄武岩基座 -->
+        <path d="M62 158 L82 146 L118 146 L138 158 L128 180 L72 180 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2.2" />
+        <path d="M82 146 L118 146 L112 158 L88 158 Z" fill="#334155" />
+        <!-- 主晶核（六方石英柱） -->
+        <path d="M100 34 L126 58 L126 130 L100 152 L74 130 L74 58 Z" fill="#0ea5e9" stroke="#0369a1" stroke-width="2.4" stroke-linejoin="round" />
+        <path d="M100 34 L100 152 L74 130 L74 58 Z" fill="#38bdf8" opacity="0.72" />
+        <path d="M100 34 L126 58 L100 72 L74 58 Z" fill="#e0f2fe" opacity="0.82" />
+        <path d="M74 58 L100 72 L100 152 L74 130 Z" fill="#7dd3fc" opacity="0.5" />
+        <path d="M126 58 L100 72 L100 152 L126 130 Z" fill="#0284c7" opacity="0.55" />
+        <!-- 晶核裂纹与核心之眼 -->
+        <path d="M88 86 L100 96 L112 84 M92 116 L100 106 L110 118" fill="none" stroke="#e0f2fe" stroke-width="1.8" opacity="0.8" class="prism-crack" />
+        <circle cx="100" cy="100" r="12" fill="#e0f2fe" opacity="0.55" class="prism-core" />
+        <path d="M100 92 L106 100 L100 108 L94 100 Z" fill="#f0f9ff" class="prism-eye" />
+        <circle cx="100" cy="100" r="3" fill="#0284c7" />
+        <!-- 侧翼晶尖 -->
+        <path d="M74 126 L58 104 L62 148 L74 158 Z" fill="#38bdf8" stroke="#0369a1" stroke-width="1.8" />
+        <path d="M126 126 L142 104 L138 148 L126 158 Z" fill="#7dd3fc" stroke="#0369a1" stroke-width="1.8" />
+        <text x="100" y="188" text-anchor="middle" font-size="12" font-weight="800" fill="#bae6fd" font-family="ui-monospace, Consolas, monospace">SiO₂</text>
+      </g>
+
       <!-- 摩尔深渊巨鲲 -->
       <g v-else class="boss-art boss-mole">
         <!-- 星云底 -->
@@ -294,6 +338,45 @@ function gid(name) {
   animation: orbPulse 0.8s ease-in-out infinite alternate;
   transform-origin: 100px 100px;
 }
+.prism-core {
+  animation: orbPulse 1.5s ease-in-out infinite alternate;
+  transform-origin: 100px 100px;
+}
+.prism-eye {
+  animation: prismGleam 1.2s ease-in-out infinite alternate;
+  transform-origin: 100px 100px;
+}
+.prism-crack {
+  animation: arcFlicker 1.6s ease-in-out infinite;
+}
+.prism-ray {
+  animation: prismShine 2.4s ease-in-out infinite alternate;
+  transform-origin: 100px 96px;
+}
+.r2 {
+  animation-delay: 0.6s;
+}
+.r3 {
+  animation-delay: 1.2s;
+}
+.prism-shard {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: crystalFloat 2.8s ease-in-out infinite alternate;
+}
+.prism-shard.s2 {
+  animation-delay: 0.7s;
+}
+.prism-shard.s3 {
+  animation-delay: 1.3s;
+}
+.prism-shard.s4 {
+  animation-delay: 0.35s;
+}
+.prism-orbit {
+  transform-origin: 100px 112px;
+  animation: spinSlow 14s linear infinite;
+}
 .arc {
   animation: arcFlicker 0.9s steps(2, end) infinite;
 }
@@ -452,6 +535,26 @@ function gid(name) {
     transform: rotate(-4deg);
   }
 }
+@keyframes prismGleam {
+  from {
+    transform: scale(0.9) rotate(-12deg);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.18) rotate(12deg);
+    opacity: 1;
+  }
+}
+@keyframes prismShine {
+  from {
+    opacity: 0.14;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0.42;
+    transform: scale(1.04);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .boss-art,
   .boss-halo,
@@ -464,6 +567,12 @@ function gid(name) {
   .rust-eye,
   .dragon-breath,
   .ember,
+  .prism-core,
+  .prism-eye,
+  .prism-crack,
+  .prism-ray,
+  .prism-shard,
+  .prism-orbit,
   .plasma-orb,
   .plasma-core,
   .arc,

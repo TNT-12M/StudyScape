@@ -359,6 +359,64 @@ _runOnce($db, 61, '化学小岛卡面种类：祈愿流水记录标准/闪光/�
     }
 });
 
+// 第 16 轮：题塔挑战记录。每人一行保留历史最佳（best_score/best_floor），runs 记累计挑战次数。
+_runOnce($db, 62, '化学小岛题塔挑战：最佳层数/分数与游玩次数台账', function () use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS game_island_tower (
+        user_id INTEGER PRIMARY KEY,
+        best_score INTEGER NOT NULL DEFAULT 0,
+        best_floor INTEGER NOT NULL DEFAULT 0,
+        runs INTEGER NOT NULL DEFAULT 0,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_game_island_tower_board ON game_island_tower(best_score DESC, best_floor DESC, updated_at ASC)');
+});
+
+// ===================== 化学小岛题塔 =====================
+
+/** 我的题塔摘要（bootstrap 随包下发，也用于结算后的最新状态） */
+function gameIslandTowerState($db, int $uid): array {
+    $row = dbFetchOne($db, 'SELECT best_score, best_floor, runs, updated_at FROM game_island_tower WHERE user_id=?', [$uid]);
+    return [
+        'best_score' => (int)($row['best_score'] ?? 0),
+        'best_floor' => (int)($row['best_floor'] ?? 0),
+        'runs' => (int)($row['runs'] ?? 0),
+        'updated_at' => platformUtcToChina($row['updated_at'] ?? null),
+    ];
+}
+
+/** 题塔榜（总榜 / 本周榜）：按最佳分数排序，同分先到先得 */
+function gameIslandTowerLeaderboard($db, int $limit = 50, string $range = 'all'): array {
+    $limit = max(1, min(1000, $limit));
+    $weekly = $range === 'week';
+    $cutoff = gmdate('Y-m-d H:i:s', time() - 6 * 86400);
+    $where = $weekly ? 'WHERE t.updated_at>=?' : '';
+    $args = $weekly ? [$cutoff, $limit] : [$limit];
+    $rows = dbFetchAll($db, "SELECT t.user_id, u.username, u.nickname, u.avatar,
+            t.best_score, t.best_floor, t.runs, t.updated_at
+        FROM game_island_tower t JOIN users u ON u.id=t.user_id
+        {$where}
+        ORDER BY t.best_score DESC, t.best_floor DESC, t.updated_at ASC, t.user_id ASC
+        LIMIT ?", $args);
+    $out = [];
+    foreach ($rows as $r) {
+        $out[] = [
+            'user_id' => (int)$r['user_id'],
+            'best_score' => (int)$r['best_score'],
+            'best_floor' => (int)$r['best_floor'],
+            'runs' => (int)$r['runs'],
+            'name' => (string)(($r['nickname'] ?? '') ?: ($r['username'] ?? '')),
+            'avatar' => (string)($r['avatar'] ?? ''),
+            'updated_at' => platformUtcToChina($r['updated_at'] ?? null),
+        ];
+    }
+    return $out;
+}
+
+/** 题塔计分（纯函数，便于单测）：层数×10 + 最高连对×5 + 剩余爱心×10 */
+function gameIslandTowerScore(int $floor, int $maxCombo, int $heartsLeft): int {
+    return max(0, $floor) * 10 + max(0, $maxCombo) * 5 + max(0, $heartsLeft) * 10;
+}
+
 // ===================== 化学小岛节点 =====================
 function gameIslandNodes(): array {
     return [
@@ -711,6 +769,10 @@ function gameIslandAchievements($db, int $uid): array {
     $squadCount = is_array($squad) ? count($squad) : 0;
     $bossKills = (int)($stateRow['boss_kills'] ?? 0);
     $threeStarLevels = (int)(dbFetchOne($db, "SELECT COUNT(*) AS c FROM game_progress WHERE user_id=? AND game_key='island' AND status='cleared' AND stars>=3", [$uid])['c'] ?? 0);
+    $towerBestFloor = (int)(dbFetchOne($db, 'SELECT best_floor FROM game_island_tower WHERE user_id=?', [$uid])['best_floor'] ?? 0);
+    $realmCleared = (int)(dbFetchOne($db, 'SELECT cleared_runs FROM game_island_realm_scores WHERE user_id=?', [$uid])['cleared_runs'] ?? 0);
+    $ssrOwned = (int)(dbFetchOne($db, 'SELECT COUNT(*) AS c FROM game_island_cards WHERE user_id=? AND element_no IN (1,6,8,26)', [$uid])['c'] ?? 0);
+    $bossKinds = (int)(dbFetchOne($db, 'SELECT COUNT(DISTINCT boss_id) AS c FROM game_island_boss_daily WHERE user_id=? AND cleared=1', [$uid])['c'] ?? 0);
     $defs = [
         ['key' => 'first_step',  'name' => '登岛第一步', 'desc' => '通关任意 1 关',      'icon' => '🌱', 'done' => $agg['cleared'] >= 1],
         ['key' => 'three_star',  'name' => '三星旅人',   'desc' => '任意一站 3 关全通',  'icon' => '⭐', 'done' => $threeStarNodes >= 1],
@@ -725,6 +787,11 @@ function gameIslandAchievements($db, int $uid): array {
         ['key' => 'alchemy5',    'name' => '炼金学徒',   'desc' => '发现 5 条炼金配方',     'icon' => '⚗️', 'done' => $alchemyFound >= 5],
         ['key' => 'alchemy15',   'name' => '炼金大师',   'desc' => '发现 15 条炼金配方',    'icon' => '🧫', 'done' => $alchemyFound >= 15],
         ['key' => 'boss_slayer', 'name' => '屠龙勇士',   'desc' => '讨伐 1 次元素领主',     'icon' => '🐉', 'done' => $bossKills >= 1],
+        ['key' => 'tower10',     'name' => '层塔先锋',   'desc' => '题塔挑战达到 10 层',   'icon' => '🗼', 'done' => $towerBestFloor >= 10],
+        ['key' => 'realm1',      'name' => '秘境旅人',   'desc' => '完成 1 次元素秘境',    'icon' => '💎', 'done' => $realmCleared >= 1],
+        ['key' => 'ssr_all',     'name' => '四相归一',   'desc' => '集齐 H/C/O/Fe 四张 SSR 卡', 'icon' => '🧿', 'done' => $ssrOwned >= 4],
+        ['key' => 'boss_kinds5', 'name' => '猎场大师',   'desc' => '讨伐过 5 种不同元素领主', 'icon' => '🏹', 'done' => $bossKinds >= 5],
+        ['key' => 'alchemy25',   'name' => '炼金宗师',   'desc' => '发现 25 条炼金配方',   'icon' => '📜', 'done' => $alchemyFound >= 25],
     ];
     $earned = 0;
     foreach ($defs as $d) { if ($d['done']) $earned++; }
