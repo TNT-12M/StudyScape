@@ -1,7 +1,7 @@
 {
   "name": "xuebu-3d-book",
   "version": "1.2.0",
-  "builtAt": "2027-01-02T14:59:50.984Z",
+  "builtAt": "2027-01-02T15:46:16.404Z",
   "quiz": {
     "moduleVersion": "legacy-warmup-2027.01",
     "legacySourceInstances": 3894,
@@ -118,12 +118,12 @@
     "file": "sw.js"
   },
   "html": {
-    "bytes": 106082,
-    "sha256": "2e0c74dbefc6c8b8c4483c06a07e8808e6e50336f6b87e32b90f874ce47dc235"
+    "bytes": 125477,
+    "sha256": "21d213aff82af29f5d5dbf7c806bd57071f40891d1440763ee026af67112cf28"
   },
   "app": {
-    "file": "assets/app.dfff4e53.js",
-    "bytes": 870877,
-    "sha256": "dfff4e53ab6579b3f941f6cba0e45a0be777cb2f12203c280094c21fa18e25a5"
+    "file": "assets/app.93692643.js",
+    "bytes": 960998,
+    "sha256": "93692643b7055605599f1b985470b10d269a07fcf20d482ef61808665d718ae2"
   }
 }

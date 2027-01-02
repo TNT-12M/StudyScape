@@ -147,6 +147,11 @@
       <div class="egg-brand"><span class="egg-logo">蛋</span><div><strong>蛋仔实验室</strong><span id="eggSceneName">Zn–Cu 原电池 · 3D 角色任务</span></div></div>
       <div class="egg-top-actions">
         <span id="eggRecState" class="egg-rec-state hidden">● REC 00:00</span>
+        <div id="eggModeSwitch" class="egg-mode-switch" role="group" aria-label="实验模式">
+          <button id="eggModePractice" class="egg-mode-btn active" type="button" aria-pressed="true">练习</button>
+          <button id="eggModeExam" class="egg-mode-btn" type="button" aria-pressed="false">考核</button>
+        </div>
+        <button id="eggInspectBtn" class="egg-btn egg-inspect-btn" type="button" aria-pressed="false">🔍 仪器特写</button>
         <button id="eggCatalogBtn" class="egg-btn egg-catalog-btn" type="button">📋 实验目录</button>
         <button id="eggMuteBtn" class="egg-btn egg-mute" type="button" aria-label="切换音效">🔊 <span class="egg-mute-txt">音效</span></button>
         <button id="eggRecordBtn" class="egg-btn egg-record"><span class="rec-idle">●</span>录制全过程</button>
@@ -160,6 +165,7 @@
           <button id="eggCatalogClose" class="egg-btn egg-catalog-close" type="button" aria-label="关闭实验目录">✕ 关闭</button>
         </div>
         <div class="egg-catalog-progress"><i id="eggCatalogBar"></i></div>
+        <div id="eggAchieveStrip" class="egg-achieve-strip"></div>
         <div id="eggCatalogCats" class="egg-catalog-cats"></div>
         <div id="eggCatalogGrid" class="egg-catalog-grid"></div>
       </div>
@@ -171,6 +177,38 @@
       <p id="eggTaskDesc">走近实验台，按正确顺序完成操作。</p>
       <ol id="eggStepList" class="egg-step-list"></ol>
       <div class="egg-progress-track"><i id="eggProgressFill"></i></div>
+    </div>
+    <aside id="eggInstrument" class="egg-instrument" aria-live="polite">
+      <div class="egg-ins-head"><span>📈 实时观测仪表</span><span id="eggHazardTag" class="egg-hazard-tag" title="安全提示">⚠️</span><button id="eggInsToggle" class="egg-ins-toggle" type="button" aria-expanded="false">展开</button></div>
+      <div class="egg-ins-readout"><strong id="eggObsValue">0.00</strong><span id="eggObsUnit">mA</span></div>
+      <div class="egg-ins-label" id="eggObsLabel">电流表 I</div>
+      <div class="egg-ins-bar"><i id="eggObsBar"></i></div>
+      <p id="eggObsNote" class="egg-ins-note">准备开始实验。</p>
+      <div class="egg-micro-head"><span id="eggMicroTitle">微观机理</span><button id="eggMicroToggle" type="button" aria-pressed="true">收起</button></div>
+      <canvas id="eggMicroCanvas" class="egg-micro-canvas" width="520" height="164" aria-label="微观机理动画示意"></canvas>
+      <div id="eggCheckStatus" class="egg-check-status">练习模式：关键操作会弹出判定卡，作答正确可得安全加分</div>
+    </aside>
+    <div id="eggCheckCard" class="egg-check-card hidden" role="dialog" aria-modal="false" aria-label="关键操作判定">
+      <div class="egg-check-head"><strong id="eggCheckTitle">关键操作判定</strong><span id="eggCheckTimer"></span></div>
+      <p id="eggCheckPrompt"></p>
+      <div id="eggCheckOptions" class="egg-check-options"></div>
+      <div class="egg-check-foot"><span id="eggCheckFeedback"></span><button id="eggCheckClose" class="egg-check-close" type="button">收起</button></div>
+    </div>
+    <div id="eggInspectOverlay" class="egg-inspect-overlay hidden">
+      <div class="egg-inspect-bar"><strong>🔍 仪器特写 · 拖动旋转 / 滚轮缩放</strong><button id="eggInspectExit" class="egg-btn egg-inspect-exit" type="button">✕ 返回全景</button></div>
+      <div id="eggInspectLabels" class="egg-inspect-labels"></div>
+    </div>
+    <div id="eggReport" class="egg-report hidden" role="dialog" aria-modal="true" aria-label="实验报告">
+      <div class="egg-report-card">
+        <div class="egg-report-head">
+          <div><div class="egg-catalog-kicker">实验报告 · 自动记录</div><h2 id="eggReportTitle"></h2></div>
+          <button id="eggReportClose" class="egg-btn egg-catalog-close" type="button">✕ 关闭</button>
+        </div>
+        <div id="eggReportMeta" class="egg-report-meta"></div>
+        <div id="eggReportTable" class="egg-report-table"></div>
+        <div id="eggReportBody" class="egg-report-body"></div>
+        <div class="egg-success-actions"><button id="eggReportExport" class="egg-btn egg-record" type="button">⬇ 导出实验报告</button><button id="eggReportCopy" class="egg-btn egg-retry" type="button">📋 复制文本</button></div>
+      </div>
     </div>
     <div class="egg-help" id="eggHelp"><b>操作方式</b><br>WASD / 方向键移动蛋仔；走近发光圆环后按 <kbd>E</kbd> 互动，也可以直接点击台面上的道具；按 <kbd>1</kbd>–<kbd>4</kbd> 可直达对应实验台。顺序点错会得到提示，点「前往正确步骤」可自动导航。</div>
     <div class="egg-toast" id="eggToast"></div>
@@ -191,7 +229,7 @@
         <h2 id="eggSuccessTitle">闭合回路，电流产生了！</h2>
         <div id="eggSuccessEq" class="egg-equation">Zn − 2e⁻ = Zn²⁺　｜　2H⁺ + 2e⁻ = H₂↑<br><b>总反应：Zn + 2H⁺ = Zn²⁺ + H₂↑</b></div>
         <p id="eggSuccessSub"></p>
-        <div class="egg-success-actions"><button id="eggRetryBtn" class="egg-btn egg-retry">再次挑战</button><button id="eggNextBtn" class="egg-btn egg-retry">下一个实验 →</button><button id="eggSuccessClose" class="egg-btn egg-record">带回立体书 · 完成</button></div>
+        <div class="egg-success-actions"><button id="eggReportBtn" class="egg-btn egg-catalog-btn">📄 实验报告</button><button id="eggRetryBtn" class="egg-btn egg-retry">再次挑战</button><button id="eggNextBtn" class="egg-btn egg-retry">下一个实验 →</button><button id="eggSuccessClose" class="egg-btn egg-record">带回立体书 · 完成</button></div>
       </div>
     </div>
   </div>

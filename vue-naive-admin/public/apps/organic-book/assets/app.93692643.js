@@ -646,11 +646,340 @@
     }
   ];
 
+  // 蛋仔实验室 v2：真实观测量、关键操作安全判定、仪器特写标注与实验报告。
+  // 全部为分步对应的教学观测值（非实验测定值），与 3D 动画、仪表盘与实验报告同源。
+  var eggV2 = {
+    galvanic: {
+      hazard: '稀硫酸具有腐蚀性，操作时佩戴护目镜；接线前先断开开关',
+      observables: [
+        { label: '电流表 I', value: '0.00', unit: 'mA', note: '烧杯中尚无电解质溶液，离子不能定向迁移', level: 0 },
+        { label: 'Zn 电极', value: '−0.76', unit: 'V', note: '锌比氢活泼，将作负极失电子：Zn − 2e⁻ → Zn²⁺', level: 0.25 },
+        { label: '开路电动势', value: '0.76', unit: 'V', note: '两极已插入稀硫酸，但外电路未闭合，无持续电流', level: 0.5 },
+        { label: '电流表 I', value: '0.82', unit: 'mA', note: '闭合回路形成：电子由 Zn 经外电路流向 Cu，铜片表面析出 H₂ 气泡', level: 0.82 }
+      ],
+      check: {
+        at: 3, title: '⚡ 外电路接线判定', danger: true,
+        prompt: '用导线与电流表连接 Zn 片、Cu 片时，哪种接法规范且安全？',
+        options: [
+          { label: '先断开开关，Zn 接电流表负接线柱、Cu 接正接线柱后闭合', ok: true, why: '电子由负极 Zn 流出，电流由正极 Cu 经外电路流回；先断开再接线可防短路打火。' },
+          { label: '不分极性直接把电流表并到烧杯两端', ok: false, why: '电流表应串联在外电路中，并联会造成短路并烧坏电表。' },
+          { label: '带电接线，指针反偏不影响读数', ok: false, why: '指针反偏说明正负接线柱接反，须断开后对调，不可带电操作。' }
+        ]
+      },
+      inspect: [
+        { name: '稀硫酸电解质', text: 'H₂SO₄ 电离出自由移动的 H⁺ 与 SO₄²⁻，构成内电路' },
+        { name: '锌片（负极）', text: 'Zn − 2e⁻ = Zn²⁺，发生氧化反应，锌片逐渐溶解' },
+        { name: '铜片（正极）', text: '2H⁺ + 2e⁻ = H₂↑，发生还原反应，表面有气泡' },
+        { name: '电流表与开关', text: '外电路闭合后指针偏转；断开时电流立即归零' }
+      ],
+      micro: { title: '原电池微观机理', flow: 'Zn → 2e⁻ → 外电路 → Cu；H⁺ 在 Cu 表面得电子', notes: ['负极 Zn 失电子溶解为 Zn²⁺', '电子沿导线定向移动形成电流', '正极 H⁺ 得电子生成 H₂ 气泡'] },
+      report: { principle: '较活泼金属作负极发生氧化反应，较不活泼金属作正极发生还原反应，化学能转化为电能。', calc: '理论关系：每溶解 65.4 g Zn 放出 22.4 L H₂（标准状况）；本实验电流表读数 0.82 mA。', safety: '稀硫酸有腐蚀性；接线前断开开关，电流表串联且不得超量程。', conclusion: '闭合回路，电流产生了！' }
+    },
+    distillation: {
+      hazard: '加热与玻璃仪器高温烫伤风险；冷凝水须先通后热、下进上出',
+      observables: [
+        { label: '烧瓶液位', value: '60', unit: '%', note: '粗盐水与沸石加入量不超过容积 2/3，沸石防止暴沸', level: 0.6 },
+        { label: '水银球位置', value: '支管口', unit: '齐平', note: '水银球上沿与支管口下沿齐平，测馏出蒸气温度', level: 0.55 },
+        { label: '蒸气温度', value: '100.0', unit: '℃', note: '水沸腾后温度稳定在 100 ℃ 左右，冷凝水下进上出充满夹层', level: 0.9 },
+        { label: '馏出液体积', value: '25.0', unit: 'mL', note: 'NaCl 不挥发留在烧瓶，接收瓶中得到纯净水', level: 1 }
+      ],
+      check: {
+        at: 2, title: '💧 冷凝水方向判定', danger: true,
+        prompt: '点灯加热前，冷凝水应该怎么接、怎么开？',
+        options: [
+          { label: '下口进水、上口出水，先通冷凝水再点灯', ok: true, why: '下进上出可让夹层充满水并逆流换热；先通水避免热蒸气骤然进入干冷管导致炸裂与逸散。' },
+          { label: '上口进水、下口出水，先点灯再开水', ok: false, why: '上进下出夹层下半部会留空气，冷凝面积骤减，且热蒸气先到易烫伤。' },
+          { label: '只要注满一次冷凝水即可，不必持续流通', ok: false, why: '水会迅速升温失去冷凝能力，必须持续流动带走热量。' }
+        ]
+      },
+      inspect: [
+        { name: '蒸馏烧瓶与沸石', text: '液体不超过 2/3；沸石提供汽化中心防止暴沸' },
+        { name: '温度计水银球', text: '上沿与蒸馏烧瓶支管口下沿齐平，读的是蒸气温度' },
+        { name: '冷凝水进出口', text: '下口进、上口出，保证夹层充满水并充分换热' },
+        { name: '牛角管与接收瓶', text: '馏出液顺牛角管流入洁净接收瓶，盐分留在烧瓶' }
+      ],
+      micro: { title: '蒸馏微观机理', flow: 'H₂O(l) → H₂O(g) →（冷凝）H₂O(l)；NaCl 留在烧瓶', notes: ['加热使水分子克服分子间作用力汽化', 'Na⁺、Cl⁻ 不挥发，留在残液中', '蒸气在冷凝夹层放热液化'] },
+      report: { principle: '利用液态混合物各组分沸点差进行分离，水的沸点 100 ℃，NaCl 沸点约 1465 ℃。', calc: '温度计稳定在 100.0 ℃ 表明馏出物为水；25.0 mL 馏出液中不含 NaCl。', safety: '先通冷凝水后点灯，下进上出；不可蒸干，防烧瓶炸裂。', conclusion: '沸点差让水纯净馏出！' }
+    },
+    titration: {
+      hazard: 'NaOH 具强腐蚀性；滴定时控制半滴终点并平视凹液面读数',
+      observables: [
+        { label: '待测液 V(HCl)', value: '20.00', unit: 'mL', note: '移液管准确移取；锥形瓶内残留少量蒸馏水不影响物质的量', level: 0.4 },
+        { label: '滴定管初读数', value: '0.00', unit: 'mL', note: '碱式滴定管先用标准液润洗，尖嘴气泡已排尽', level: 0 },
+        { label: '终点 pH', value: '8.35', unit: 'pH', note: '酚酞呈浅红色且 30 秒不褪，恰好达到滴定终点', level: 0.84 },
+        { label: '计算 c(HCl)', value: '0.1000', unit: 'mol/L', note: '消耗 0.1000 mol/L NaOH 20.00 mL，1:1 中和', level: 0.9 }
+      ],
+      check: {
+        at: 2, title: '🧪 滴定终点判定', danger: false,
+        prompt: '接近滴定终点（溶液局部刚现浅红）时，规范操作是？',
+        options: [
+          { label: '放慢为半滴加入，冲洗锥形瓶内壁并摇匀，浅红 30 s 不褪即停', ok: true, why: '半滴控制防止过量；冲洗内壁确保附着液滴参与反应，30 s 不褪是真终点判据。' },
+          { label: '一次快速加到深红色，颜色越明显越好', ok: false, why: '深红说明 NaOH 过量，会导致测定浓度偏高。' },
+          { label: '尖嘴气泡不必排，最后读数相减即可', ok: false, why: '气泡排出时会被误计为消耗体积，造成系统误差。' }
+        ]
+      },
+      inspect: [
+        { name: '碱式滴定管', text: '标准液润洗 2～3 次，排尽尖嘴气泡，初读数平视凹液面最低点' },
+        { name: '锥形瓶与酚酞', text: '酸性无色，过量半滴 NaOH 即呈浅红色且 30 s 不褪' },
+        { name: '滴定台与白纸', text: '锥形瓶下垫白纸便于准确辨认颜色突变' },
+        { name: '刻度读数', text: '视线与凹液面最低处相平，读到 0.01 mL' }
+      ],
+      micro: { title: '中和反应微观机理', flow: 'H⁺ + OH⁻ → H₂O；Na⁺、Cl⁻ 留在溶液中', notes: ['酚酞在 pH < 8.2 时无色', '终点时 OH⁻ 略过量使 pH 跃升至约 8.3', '每 1 mol H⁺ 恰好消耗 1 mol OH⁻'] },
+      report: { principle: '强酸强碱按 1:1 完全中和，以酚酞颜色突跃指示终点。', calc: 'c(HCl) = c(NaOH) × V(NaOH) / V(HCl) = 0.1000 × 20.00 / 20.00 = 0.1000 mol/L。', safety: 'NaOH 具腐蚀性，滴定时佩戴护目镜；读数平视凹液面最低处。', conclusion: '半滴之差，浓度见分晓！' }
+    },
+    filtration: {
+      hazard: '蒸发皿与热滤液高温；过滤严禁液面高于滤纸边缘',
+      observables: [
+        { label: 'NaCl 溶解率', value: '86', unit: '%', note: '加水并用玻璃棒搅拌，NaCl 进入溶液，泥沙不溶', level: 0.86 },
+        { label: '滤纸状态', value: '紧贴', unit: '无气泡', note: '对折两次成圆锥，一边三层一边一层，润湿贴壁', level: 0.5 },
+        { label: '滤液浊度', value: '0.5', unit: 'NTU', note: '遵守「一贴二低三靠」，滤液澄清透明无泥沙', level: 0.95 },
+        { label: '精盐收率', value: '91', unit: '%', note: '出现较多固体时停火，利用余热蒸干避免飞溅', level: 0.91 }
+      ],
+      check: {
+        at: 2, title: '🧂 过滤「三靠」判定', danger: false,
+        prompt: '向漏斗倾倒悬浊液时，哪项符合「一贴二低三靠」？',
+        options: [
+          { label: '烧杯尖嘴靠玻璃棒、玻璃棒靠三层滤纸、漏斗下端靠烧杯内壁', ok: true, why: '玻璃棒引流防外洒，三层滤纸一侧更厚不易破，漏斗下端贴壁防液滴飞溅。' },
+          { label: '玻璃棒抵一层滤纸、漏斗悬空滴落，液面可略高于滤纸', ok: false, why: '一层滤纸易被戳破，液面高于滤纸会让泥沙从缝隙直接漏下。' },
+          { label: '直接快速倾倒，不需要玻璃棒', ok: false, why: '直接倾倒容易溅出并使液面超过滤纸边缘，过滤失败。' }
+        ]
+      },
+      inspect: [
+        { name: '滤纸与漏斗', text: '滤纸紧贴漏斗壁，液面低于滤纸边缘，滤纸边缘低于漏斗边缘' },
+        { name: '玻璃棒引流', text: '烧杯尖嘴靠玻璃棒，玻璃棒轻靠三层滤纸一侧' },
+        { name: '漏斗颈与承接烧杯', text: '漏斗下端管口紧贴烧杯内壁，防止滤液飞溅' },
+        { name: '蒸发皿与余热', text: '出现较多固体时停止加热，用余热蒸干' }
+      ],
+      micro: { title: '过滤微观机理', flow: 'NaCl(aq) + 泥沙 → 滤纸孔隙 → 澄清 NaCl(aq)；泥沙被截留', notes: ['滤纸孔隙允许水合离子通过', '泥沙颗粒大于孔隙被截留', '蒸发时水分子逸出，Na⁺ 与 Cl⁻ 结晶为 NaCl'] },
+      report: { principle: '利用溶解性差异与滤纸孔径筛分实现固液分离，再蒸发结晶回收食盐。', calc: '本轮精盐收率 91%，滤液浊度 0.5 NTU，泥沙去除完全。', safety: '热滤液转移防烫伤；蒸发出现较多固体即停火，用余热蒸干。', conclusion: '泥沙尽去，精盐析出！' }
+    },
+    separatory: {
+      hazard: 'CCl₄ 挥发有毒且密度大；振荡后必须及时倒置放气',
+      observables: [
+        { label: '水相颜色', value: '棕黄', unit: 'I₂(aq)', note: '碘在水中溶解度较小，呈棕黄色', level: 0.3 },
+        { label: '萃取剂密度', value: '1.59', unit: 'g/cm³', note: 'CCl₄ 与水不互溶且密度大于水，位于下层', level: 0.6 },
+        { label: '振荡放气', value: '3', unit: '次', note: '倒置振荡并间歇旋开活塞泄压，防止塞子冲出', level: 0.75 },
+        { label: '分层结果', value: '紫红下层', unit: 'CCl₄', note: 'I₂ 在 CCl₄ 中溶解度约为水中的 85 倍，上层水相近乎无色', level: 1 }
+      ],
+      check: {
+        at: 2, title: '🫗 萃取放气安全判定', danger: true,
+        prompt: '盖紧分液漏斗倒置振荡时，为什么要间歇旋开活塞？',
+        options: [
+          { label: '释放 CCl₄ 挥发造成的内压，防止玻璃塞被冲出', ok: true, why: '振荡使挥发加剧，漏斗内压升高；倒置朝向无人处旋开活塞放气是标准安全操作。' },
+          { label: '让空气进入以便再补加水相', ok: false, why: '萃取过程不需要补加水，放气是为了泄压。' },
+          { label: '让两相混合得更浑浊以加快萃取', ok: false, why: '放气与混合无关，过度浑浊反而延长静置分层时间。' }
+        ]
+      },
+      inspect: [
+        { name: '玻璃塞与漏斗口', text: '检漏后使用；倒置振荡时一手压紧玻璃塞、一手托住活塞' },
+        { name: '活塞与放气方向', text: '倒置后朝向无人处旋开活塞放气，避免正对他人' },
+        { name: '下层 CCl₄ 相', text: '密度 1.59 g/cm³ 大于水，溶有 I₂ 呈紫红色，由活塞放出' },
+        { name: '上层水相', text: '密度小位于上层，分液后应从上口倒出，不可经活塞放出' }
+      ],
+      micro: { title: '萃取分配微观机理', flow: 'I₂(aq) ⇌ I₂(CCl₄)；分配系数 K ≈ 85', notes: ['I₂ 在两相间动态分配', 'CCl₄ 与水不互溶、密度更大', '多次少量萃取比一次大量萃取更高效'] },
+      report: { principle: '利用溶质在两种互不相溶溶剂中溶解度差异实现转移与分离。', calc: 'K = c(I₂ in CCl₄) / c(I₂ in H₂O) ≈ 85；下层紫红 CCl₄ 相由活塞放出，上层水相从上口倒出。', safety: 'CCl₄ 有毒且易挥发，在通风橱操作；倒置振荡朝向无人处放气。', conclusion: '紫红下层，萃取成功！' }
+    },
+    reflux: {
+      hazard: '乙醇与乙酸乙酯易燃，严禁明火直烧；浓硫酸缓慢沿壁加入',
+      observables: [
+        { label: '反应物配比', value: '乙醇过量', unit: '投料', note: '乙醇过量推动酯化平衡向右移动，提高乙酸转化率', level: 0.35 },
+        { label: '浓硫酸用量', value: '2.0', unit: 'mL', note: '沿烧瓶壁缓慢加入并不断振荡，防剧烈放热飞溅', level: 0.45 },
+        { label: '回流冷凝水', value: '下进上出', unit: '持续', note: '球形冷凝管增大冷凝面积， volatile 组分回流不损失', level: 0.7 },
+        { label: '水浴温度', value: '80', unit: '℃', note: '温和保持微沸 15 min，无明火，冷凝液滴持续回流', level: 0.85 }
+      ],
+      check: {
+        at: 3, title: '🧴 易燃体系加热判定', danger: true,
+        prompt: '加热含乙醇、乙酸乙酯的反应液，哪种方式安全规范？',
+        options: [
+          { label: '水浴加热（≤80 ℃）并保持冷凝水流通，严禁明火', ok: true, why: '乙醇与乙酸乙酯蒸气易燃，水浴控温均匀且无明火；持续冷凝可防止挥发损失。' },
+          { label: '用酒精灯直接灼烧烧瓶底部，升温更快', ok: false, why: '易燃蒸气遇明火可能引燃或爆燃，严禁直火加热。' },
+          { label: '关闭冷凝水让蒸气逸出，减少回流', ok: false, why: '反应物和产物会大量挥发损失，产率下降且污染空气。' }
+        ]
+      },
+      inspect: [
+        { name: '圆底烧瓶与沸石', text: '投料后加沸石防暴沸；浓硫酸须沿壁缓慢加入' },
+        { name: '球形冷凝管', text: '垂直安装夹在中上部，冷凝水下进上出' },
+        { name: '水浴锅', text: '温和均匀加热，避免明火直烧易燃有机物' },
+        { name: '回流液滴', text: '蒸气冷凝后流回烧瓶，减少乙醇与乙酸乙酯损失' }
+      ],
+      micro: { title: '酯化平衡微观机理', flow: 'CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O', notes: ['浓硫酸兼作催化剂与吸水剂', '过量乙醇推动可逆平衡右移', '冷凝回流减少挥发损失'] },
+      report: { principle: '羧酸与醇在酸催化下发生可逆酯化反应，浓硫酸催化并吸水，冷凝回流提高产率。', calc: '可逆平衡：增大乙醇浓度与不断回流 volatile 组分均使平衡向生成乙酸乙酯方向移动。', safety: '浓硫酸沿壁缓加；乙醇与乙酸乙酯易燃，必须水浴加热并禁明火。', conclusion: '果香酯化，回流守恒！' }
+    },
+    chromatography: {
+      hazard: '展开剂易燃易挥发，层析缸须加盖密封并远离火源',
+      observables: [
+        { label: '铅笔基线', value: '1.0', unit: 'cm', note: '距滤纸底端 1 cm，须高于展开剂液面；不可用钢笔', level: 0.2 },
+        { label: '点样斑点', value: '2', unit: 'mm', note: '毛细管点样，干后重复 3～5 次，斑点小而浓', level: 0.4 },
+        { label: '展开剂液面', value: '< 基线', unit: '密封', note: '层析缸加盖防挥发，展开剂不能没过基线', level: 0.65 },
+        { label: '色素带顺序', value: '橙黄→黄→蓝绿→黄绿', unit: '4 带', note: '自上而下：胡萝卜素、叶黄素、叶绿素 a、叶绿素 b', level: 1 }
+      ],
+      check: {
+        at: 2, title: '🍃 层析基线判定', danger: false,
+        prompt: '把滤纸条悬挂进层析缸时，为什么基线必须高于展开剂液面？',
+        options: [
+          { label: '防止色素直接溶解到展开剂槽中，确保随前沿上行分离', ok: true, why: '若基线被浸入，色素会直接扩散进缸底溶剂，滤纸上无法形成清晰色带。' },
+          { label: '防止滤纸被浸湿后变软撕裂', ok: false, why: '滤纸下端本来就要浸入展开剂，关键是斑点不能浸入。' },
+          { label: '让展开剂更快挥发到顶端', ok: false, why: '层析依靠毛细上升与密封饱和蒸气，而非挥发。' }
+        ]
+      },
+      inspect: [
+        { name: '铅笔基线', text: '距底端约 1 cm；石墨不溶于展开剂，钢笔墨水会扩散' },
+        { name: '毛细点样斑', text: '斑点小而浓，干后重复点样，避免拖尾' },
+        { name: '层析缸与密封盖', text: '展开剂液面低于基线，加盖保持缸内蒸气饱和' },
+        { name: '四条色素带', text: '胡萝卜素溶解度最大跑最远，叶绿素 b 吸附最强最慢' }
+      ],
+      micro: { title: '纸上层析微观机理', flow: '固定相（滤纸吸附水）/ 流动相（展开剂）；溶解度 × 吸附力决定 Rf', notes: ['溶解度大、吸附弱 → Rf 大、迁移快', '胡萝卜素（橙黄）Rf 最大', '叶绿素 b（黄绿）Rf 最小'] },
+      report: { principle: '各色素在固定相与流动相间的分配与吸附能力不同，随展开剂上行速度不同而分离。', calc: '迁移顺序：胡萝卜素 > 叶黄素 > 叶绿素 a > 叶绿素 b；观察到自上而下四条清晰色带。', safety: '展开剂挥发易燃，层析缸加盖密封并远离火源。', conclusion: '四条色带，层层分明！' }
+    },
+    sublimation: {
+      hazard: '水浴温度必须低于碘熔点 113.5 ℃；碘蒸气有刺激性',
+      observables: [
+        { label: '碘晶体用量', value: '0.2', unit: 'g', note: '薄层铺开便于均匀受热，减少飞溅损失', level: 0.25 },
+        { label: '冷面温度', value: '18', unit: '℃', note: '表面皿盛冷水作凝华面，温差驱动碘蒸气沉积', level: 0.4 },
+        { label: '水浴温度', value: '85', unit: '℃', note: '低于碘熔点 113.5 ℃，保证固态直接变为蒸气', level: 0.75 },
+        { label: '凝华产物', value: '针状晶簇', unit: 'I₂(s)', note: '表面皿底部出现带金属光泽的紫黑色针状晶体', level: 1 }
+      ],
+      check: {
+        at: 2, title: '💜 升华温控判定', danger: false,
+        prompt: '加热碘晶体时，为什么选择温水浴而不是酒精灯直接灼烧？',
+        options: [
+          { label: '水浴温度低于碘熔点 113.5 ℃，避免熔化，保证直接升华', ok: true, why: '控制温度低于熔点是观察「固→气→固」相变的关键，直火会局部超过熔点。' },
+          { label: '直火能让碘熔化得更快，便于观察紫气', ok: false, why: '熔化后是液态碘沸腾，不再是升华现象，且有碘蒸气骤然逸散风险。' },
+          { label: '水浴能让碘与氧气反应生成紫色气体', ok: false, why: '升华与凝华都是物理变化，紫色气体是 I₂(g)，并非新物质。' }
+        ]
+      },
+      inspect: [
+        { name: '蒸发皿与碘层', text: '碘晶体薄层铺开，受热均匀' },
+        { name: '冷水表面皿', text: '作为凝华冷面，底部温度低使 I₂(g) 直接变为针状晶体' },
+        { name: '温水浴', text: '温度控制在 85 ℃ 左右，低于碘的熔点 113.5 ℃' },
+        { name: '凝华晶簇', text: '具金属光泽的紫黑色针状 I₂ 晶体，可用于提纯易升华物质' }
+      ],
+      micro: { title: '升华与凝华微观机理', flow: 'I₂(s) →（吸热）I₂(g) →（遇冷放热）I₂(s)', notes: ['碘分子从晶格直接逸出成为气体', '跳过液态，属于物理变化', '冷水表面皿提供凝华成核界面'] },
+      report: { principle: '碘在低于熔点的温度下蒸气压已足够高，可直接升华，遇冷凝华提纯。', calc: '水浴 85 ℃ < 熔点 113.5 ℃，排除熔化路径；冷面 18 ℃ 促使针状晶簇析出。', safety: '碘蒸气有刺激性，在通风处操作；勿用明火直烧。', conclusion: '紫气升腾，凝华成晶！' }
+    },
+    rotavap: {
+      hazard: '减压玻璃器皿须检漏；结束时先解除真空再停机以防倒吸',
+      observables: [
+        { label: '蒸发瓶装液', value: '≤ 1/2', unit: '容积', note: '不超过半满，防止旋转时液体冲入冷凝管', level: 0.45 },
+        { label: '水浴 / 转速', value: '40 / 120', unit: '℃ / rpm', note: '温和加热并旋转成膜，增大蒸发面积保护热敏成分', level: 0.5 },
+        { label: '真空度', value: '−0.09', unit: 'MPa', note: '减压使溶剂沸点显著下降，可在低温平稳蒸出', level: 0.85 },
+        { label: '浓缩体积', value: '50 → 8', unit: 'mL', note: '无明显馏出后先放气解除真空再停转，防倒吸', level: 0.95 }
+      ],
+      check: {
+        at: 3, title: '🌀 旋蒸停机顺序判定', danger: true,
+        prompt: '旋转蒸发结束时的规范停机顺序是？',
+        options: [
+          { label: '先缓慢放气解除真空，再停止旋转与水浴加热', ok: true, why: '带真空直接停转易导致溶剂倒吸或压力突变引起玻璃件脱落。' },
+          { label: '先停转停热，再慢慢放气', ok: false, why: '真空状态下静止易暴沸、倒吸，且瓶内残液可能冲入冷凝管。' },
+          { label: '直接拔掉真空管，立刻取下蒸发瓶', ok: false, why: '骤然进气与热瓶口有烫伤和玻璃破损风险。' }
+        ]
+      },
+      inspect: [
+        { name: '旋转蒸发瓶', text: '不超过半满，倾斜旋转在瓶壁形成均匀液膜' },
+        { name: '恒温水浴锅', text: '约 40 ℃ 温和加热，适合热敏性天然产物' },
+        { name: '真空表与放气阀', text: '先建立真空再加热；结束时先放气解除真空' },
+        { name: '冷凝回收瓶', text: '蒸出的溶剂经冷凝回收，避免进入实验室空气' }
+      ],
+      micro: { title: '减压旋蒸微观机理', flow: '低压 → 沸点下降 → 液膜低温汽化 → 冷凝回收', notes: ['旋转成膜增大气液接触面积', '真空降低外界压强，沸点随之下降', '先放气再停转避免倒吸'] },
+      report: { principle: '减压降低溶剂沸点，旋转形成薄膜增大蒸发面积，实现热敏提取液的低温快速浓缩。', calc: '体积由 50 mL 浓缩至 8 mL（浓缩约 6.3 倍），真空度 −0.09 MPa，水浴 40 ℃。', safety: '玻璃接口先检漏并涂真空脂；结束时先解除真空再停转。', conclusion: '减压旋蒸，温和浓缩！' }
+    },
+    crystallization: {
+      hazard: '热溶液与蒸发皿高温；蒸发至晶膜出现即停，勿蒸干',
+      observables: [
+        { label: 'CuSO₄ 溶液', value: '蓝色', unit: 'Cu²⁺', note: 'CuO + H₂SO₄ = CuSO₄ + H₂O，Cu²⁺ 水合呈蓝色', level: 0.35 },
+        { label: '趁热过滤', value: '70', unit: '℃', note: '除去过量 CuO 与不溶杂质，防止 CuSO₄ 提前结晶损失', level: 0.55 },
+        { label: '液面晶膜', value: '出现', unit: '近饱和', note: '蒸发浓缩至表面刚出现薄晶膜即停止加热', level: 0.8 },
+        { label: '培养晶体', value: 'CuSO₄·5H₂O', unit: '三斜', note: '缓慢冷却并投入晶种，长出大而完整的蓝色胆矾', level: 1 }
+      ],
+      check: {
+        at: 2, title: '🔵 蒸发终点判定', danger: false,
+        prompt: '蒸发浓缩 CuSO₄ 滤液时，应在什么时候停止加热？',
+        options: [
+          { label: '液面刚出现薄晶膜即停热，缓慢冷却再投晶种', ok: true, why: '此时接近饱和，缓慢冷却可长出完整大晶体；蒸干会失去结晶水并导致飞溅。' },
+          { label: '蒸到完全干燥，得到蓝色粉末', ok: false, why: '蒸干会使晶体细小、失去结晶水变成白色无水 CuSO₄，且易飞溅。' },
+          { label: '一沸腾就立刻倒出冷却，无需浓缩', ok: false, why: '浓度远未达到饱和，冷却后几乎不会析晶。' }
+        ]
+      },
+      inspect: [
+        { name: '酸溶烧杯', text: 'CuO 与稀硫酸反应生成蓝色 CuSO₄ 溶液' },
+        { name: '趁热过滤', text: '滤去过量 CuO，避免温度下降使产品提前析出在滤纸上' },
+        { name: '蒸发皿晶膜', text: '液面出现薄晶膜表明接近饱和，应立即停热' },
+        { name: '晶种与三斜晶体', text: '缓慢冷却并投晶种，培养 CuSO₄·5H₂O 蓝色大晶体' }
+      ],
+      micro: { title: '结晶微观机理', flow: 'Cu²⁺ + SO₄²⁻ + 5H₂O → CuSO₄·5H₂O(s)', notes: ['浓缩使离子积超过溶度积', '缓慢冷却利于晶核长大而非爆发成核', '晶种提供规整成核界面'] },
+      report: { principle: '先酸溶制备 CuSO₄，再趁热过滤、蒸发浓缩、冷却结晶培养五水硫酸铜。', calc: 'CuO + H₂SO₄ = CuSO₄ + H₂O；CuSO₄ + 5H₂O = CuSO₄·5H₂O（蓝色三斜晶体）。', safety: '趁热过滤防烫；蒸发至出现晶膜即停火，严禁蒸干。', conclusion: '蓝色胆矾，棱角生辉！' }
+    },
+    'gas-prep': {
+      hazard: '稀盐酸具刺激性；长颈漏斗下端必须液封，导气管畅通',
+      observables: [
+        { label: '大理石质量', value: '10.0', unit: 'g', note: '先装固体并塞紧带导管的双孔塞，再经漏斗加酸', level: 0.3 },
+        { label: '长颈漏斗', value: '液封', unit: '浸没', note: '下端管口浸入液面以下，防止 CO₂ 从漏斗口逸出', level: 0.55 },
+        { label: '收集方式', value: '向上排空气', unit: 'CO₂', note: 'CO₂ 密度 1.98 g/L 大于空气且能溶于水，导管伸至集气瓶底', level: 0.8 },
+        { label: '石灰水检验', value: '变浑浊', unit: 'CaCO₃↓', note: 'CO₂ + Ca(OH)₂ = CaCO₃↓ + H₂O，生成白色沉淀', level: 1 }
+      ],
+      check: {
+        at: 1, title: '🫧 气密与液封判定', danger: false,
+        prompt: '经长颈漏斗加入稀盐酸时，为什么漏斗下端必须浸没在液面以下？',
+        options: [
+          { label: '形成液封，防止生成的 CO₂ 从漏斗口逸散', ok: true, why: '若下端露出液面，容器内正压会把气体从漏斗口推出，集气瓶中收集不到 CO₂。' },
+          { label: '让盐酸与大理石反应更慢一些', ok: false, why: '反应速率由酸浓度与接触面积决定，与液封无关。' },
+          { label: '便于观察大理石的颜色变化', ok: false, why: '液封的目的是保证装置气密，与颜色观察无关。' }
+        ]
+      },
+      inspect: [
+        { name: '锥形瓶与大理石', text: 'CaCO₃ 固体先装，塞紧双孔塞后再加稀盐酸' },
+        { name: '长颈漏斗液封', text: '下端管口必须浸没液面以下，阻断气体逸出通道' },
+        { name: '集气瓶与导管', text: '导管伸到集气瓶底部，向上排空气收集密度较大的 CO₂' },
+        { name: '澄清石灰水', text: '通入 CO₂ 生成 CaCO₃ 白色沉淀，溶液变浑浊' }
+      ],
+      micro: { title: '制气与检验微观机理', flow: 'CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑；CO₂ + Ca(OH)₂ → CaCO₃↓ + H₂O', notes: ['不能用稀硫酸代替盐酸：CaSO₄ 微溶覆膜会阻止反应', 'CO₂ 密度大于空气且能溶于水，故向上排空气收集', 'CaCO₃ 白色沉淀是 CO₂ 的特征检验'] },
+      report: { principle: '块状大理石与稀盐酸常温反应制 CO₂，向上排空气收集并用澄清石灰水检验。', calc: 'CaCO₃ + 2HCl = CaCl₂ + H₂O + CO₂↑；CO₂ + Ca(OH)₂ = CaCO₃↓ + H₂O。', safety: '稀盐酸具刺激性，加酸防飞溅；检查装置气密性与长颈漏斗液封。', conclusion: '石灰水变浑浊，CO₂ 确认！' }
+    },
+    'flame-test': {
+      hazard: '灼烧铂丝防烫伤；透过蓝色钴玻璃观察钾焰以滤去钠黄光',
+      observables: [
+        { label: '铂丝灼烧', value: '无色焰', unit: '洁净', note: '稀盐酸洗净后灼烧至火焰恢复无色，排除残留离子干扰', level: 0.15 },
+        { label: 'Na⁺ 特征焰', value: '黄色', unit: '589 nm', note: '钠离子受热发射特征黄光，火焰明亮', level: 0.6 },
+        { label: 'K⁺ 特征焰', value: '紫色', unit: '钴玻璃', note: '透过蓝色钴玻璃滤去微量钠黄光，可见钾的紫色焰', level: 0.85 },
+        { label: '检验结论', value: 'Na 黄 / K 紫', unit: '物理变化', note: '电子受热跃迁后回落发射特征波长光，无新物质生成', level: 1 }
+      ],
+      check: {
+        at: 2, title: '🔥 钴玻璃使用判定', danger: false,
+        prompt: '观察钾盐的紫色焰色时，为什么要透过蓝色钴玻璃？',
+        options: [
+          { label: '滤去微量钠离子产生的强黄光，避免掩盖钾的紫色焰', ok: true, why: '钠的黄色焰极灵敏且强度高，钴玻璃选择性吸收黄光，使钾的紫色可见。' },
+          { label: '让酒精灯外焰温度更高', ok: false, why: '钴玻璃不改变火焰温度，只起滤光作用。' },
+          { label: '防止铂丝被烧断', ok: false, why: '铂丝耐高温，与是否使用钴玻璃无关。' }
+        ]
+      },
+      inspect: [
+        { name: '酒精灯外焰', text: '外焰温度最高、燃烧充分，用于灼烧铂丝' },
+        { name: '洁净铂丝', text: '每次蘸样前用稀盐酸洗净并灼烧至火焰无色' },
+        { name: '蓝色钴玻璃', text: '滤去钠的 589 nm 黄光，便于观察钾的紫色焰' },
+        { name: '特征焰色', text: 'Na⁺ 黄色、K⁺ 紫色，属原子发射光谱现象（物理变化）' }
+      ],
+      micro: { title: '焰色反应微观机理', flow: '离子受热 → 电子跃迁至激发态 → 回落基态 → 发射特征波长光子', notes: ['Na⁺ 发射 589 nm 附近黄光', 'K⁺ 紫色焰易被微量钠黄光掩盖', '无新物质生成，属物理变化'] },
+      report: { principle: '金属离子中电子受热跃迁后回落，发射特征波长的光，可用于阳离子定性检验。', calc: 'Na⁺：明亮黄色（589 nm）；K⁺：紫色（透过蓝色钴玻璃滤黄光后观察）。', safety: '灼烧后的铂丝与灯芯高温防烫；每次换样前须盐酸洗丝并灼烧至无色。', conclusion: '钠黄钾紫，特征焰色！' }
+    }
+  };
+  eggScenes.forEach(function (sc) {
+    var v2 = eggV2[sc.id];
+    if (v2) Object.assign(sc, v2);
+  });
+
   var egg = {
     title: '蛋仔实验室', experiment: eggScenes[0].name,
     intro: eggScenes[0].intro,
     steps: eggScenes[0].steps,
-    scenes: eggScenes
+    scenes: eggScenes,
+    achievements: [
+      { id: 'first', icon: '🥚', name: '初入实验室', desc: '完成任意 1 个实验' },
+      { id: 'clean', icon: '🛡️', name: '零失误规范操作', desc: '任意实验 0 顺序错误完成' },
+      { id: 'safety', icon: '⚠️', name: '安全之星', desc: '考核模式 3 次关键操作全部判定正确' },
+      { id: 'half', icon: '🔬', name: '半程研究员', desc: '完成 6 个不同实验' },
+      { id: 'all', icon: '🏆', name: '实验全能王', desc: '完成全部 12 个实验' },
+      { id: 's_rank', icon: '⭐', name: 'S 级实验家', desc: '任意实验获得 S 评级' }
+    ]
   };
 
   X.DATA = {
@@ -3395,19 +3724,42 @@
       }
       return this._blank;
     }
-    // 原书位图尚未渲染完成时的共享占位页：轻量 550×786 纹理（一次创建，所有未就绪页共用）
+    // 原书位图尚未渲染完成时的共享占位页：轻量半分辨率纹理（一次创建，所有未就绪页共用）
     _getLoading() {
       if (!this._loading) {
         var cw = Math.max(256, Math.round(X.PageRenderer.CW * 0.5)), ch = Math.max(366, Math.round(X.PageRenderer.CH * 0.5));
         var bc = document.createElement('canvas'); bc.width = cw; bc.height = ch;
         var bg = bc.getContext('2d');
-        bg.fillStyle = '#f7f1e2'; bg.fillRect(0, 0, cw, ch);
-        bg.strokeStyle = 'rgba(160,132,86,0.35)'; bg.lineWidth = 2; bg.strokeRect(10, 10, cw - 20, ch - 20);
-        bg.fillStyle = '#1e6259'; bg.textAlign = 'center'; bg.textBaseline = 'middle';
-        bg.font = '700 ' + Math.round(ch * 0.042) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
-        bg.fillText('正在铺开原书页面…', cw / 2, ch / 2 - ch * 0.02);
-        bg.font = '500 ' + Math.round(ch * 0.026) + 'px "Microsoft YaHei",sans-serif'; bg.fillStyle = '#5b7b73';
-        bg.fillText('原书矢量页渲染中', cw / 2, ch / 2 + ch * 0.045);
+        function lrr(x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2);
+          bg.beginPath(); bg.moveTo(x + r, y); bg.arcTo(x + w, y, x + w, y + h, r); bg.arcTo(x + w, y + h, x, y + h, r); bg.arcTo(x, y + h, x, y, r); bg.arcTo(x, y, x + w, y, r); bg.closePath();
+        }
+        // 纸面底色 + 正文骨架示意（确定性伪随机长度，模拟原书排版栏目）
+        bg.fillStyle = '#fbf7ec'; bg.fillRect(0, 0, cw, ch);
+        bg.fillStyle = 'rgba(31,84,74,0.07)';
+        for (var li = 0; li < 10; li++) {
+          var lw = (cw - 110) * (0.42 + ((li * 137 + 53) % 100) / 100 * 0.5);
+          lrr(55, 80 + li * (ch * 0.052), lw, Math.max(9, ch * 0.012), Math.max(5, ch * 0.006)); bg.fill();
+        }
+        // 中央状态卡：柔和投影 + 卡体 + 双弧线 + 胶囊文字 + 提示行
+        var cardW = Math.min(cw * 0.78, 350), cardH = Math.max(120, ch * 0.2), cx = cw / 2, cy = ch * 0.45;
+        bg.fillStyle = 'rgba(24,58,50,0.13)'; lrr(cx - cardW / 2, cy - cardH / 2 + 6, cardW, cardH, 18); bg.fill();
+        bg.fillStyle = '#fffdf6'; lrr(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 18); bg.fill();
+        bg.strokeStyle = 'rgba(22,128,111,0.3)'; bg.lineWidth = 2; lrr(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 18); bg.stroke();
+        bg.lineCap = 'round';
+        var rr0 = Math.max(12, cardH * 0.14);
+        bg.strokeStyle = 'rgba(30,98,89,0.16)'; bg.lineWidth = Math.max(4, rr0 * 0.26); bg.beginPath(); bg.arc(cx, cy - cardH * 0.26, rr0, 0, 6.283); bg.stroke();
+        bg.strokeStyle = '#1e6259'; bg.beginPath(); bg.arc(cx, cy - cardH * 0.26, rr0, -1.57, 2.6); bg.stroke();
+        bg.textAlign = 'center'; bg.textBaseline = 'middle';
+        bg.fillStyle = 'rgba(14,104,95,0.92)';
+        var pw = cardW * 0.72, ph = Math.max(24, cardH * 0.2);
+        lrr(cx - pw / 2, cy - ph * 0.28, pw, ph, ph / 2); bg.fill();
+        bg.fillStyle = '#fffaf0';
+        bg.font = '700 ' + Math.round(ph * 0.52) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+        bg.fillText('正在铺开原书页面…', cx, cy - ph * 0.28 + ph / 2 + 1);
+        bg.font = '400 ' + Math.round(ch * 0.02) + 'px "Microsoft YaHei",sans-serif';
+        bg.fillStyle = 'rgba(92,112,106,0.8)';
+        bg.fillText('矢量渲染中 · 全书分块按需加载', cx, cy + cardH * 0.3);
         var bt = new THREE.CanvasTexture(bc); bt.encoding = THREE.sRGBEncoding; bt.anisotropy = Math.min(4, this.maxAniso || 4);
         this._loading = { canvas: bc, ctx: bg, texture: bt, hits: [], figHits: [], linkHits: [], quizRect: null, anchor: { u: 0.5, v: 0.3 }, loading: true };
       }
@@ -3848,6 +4200,11 @@
         arr[(a + 1) * 3] = rootX + x; arr[(a + 1) * 3 + 1] = Math.max(-0.008, y) + lift; arr[(a + 1) * 3 + 2] = LEAF_H / 2;
       }
       leaf.posAttr.needsUpdate = true;
+      // 翻页明暗：叶片越接近竖直（θ≈90°）越难被顶部主光照到，双面轻微压暗，落页时恢复本色。
+      // 只改材质颜色（颜色会乘到纹理上），无几何/纹理开销，翻到 90° 时最深约 -14%。
+      var shade = 1 - 0.14 * Math.abs(Math.sin(theta));
+      if (leaf.matF.color && leaf.matF.color.setRGB) leaf.matF.color.setRGB(shade, shade, shade * 0.995);
+      if (leaf.matB.color && leaf.matB.color.setRGB) leaf.matB.color.setRGB(shade, shade, shade * 0.995);
       // 叶片材质是 MeshBasicMaterial（不需要法线），每帧省去两次 computeVertexNormals + computeBoundingSphere
       this._dirty = true;
     }
@@ -4024,6 +4381,10 @@
     zoomIn() {
       this.hasUserCamera = true;
       this.cam.tR = clamp(this.cam.tR * 0.72, this.cam.minR, this.cam.maxR);
+    }
+    zoomOut() {
+      this.hasUserCamera = true;
+      this.cam.tR = clamp(this.cam.tR * 1.38, this.cam.minR, this.cam.maxR);
     }
     topView() {
       this.hasUserCamera = true;
@@ -4592,7 +4953,15 @@
   var ZONE_Z = 0.34;
   var BENCH_TOP = 0.76;
   var PROGRESS_KEY = 'xuebu-egg-scenes-v1';
+  var V2_KEY = 'xuebu-egg-v2-v1';
   var STATION_X4 = [-2.05, -1.05, 1.05, 2.05];
+  function loadV2() {
+    try { return JSON.parse(localStorage.getItem(V2_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveV2(v) {
+    try { localStorage.setItem(V2_KEY, JSON.stringify(v)); } catch (e) { }
+  }
+  var RANK_ORDER = { B: 1, A: 2, S: 3 };
   // 各 3D 装置的动态部件：初始隐藏，随对应步骤渐进显现并驱动 api.update
   var DYNAMIC_PARTS = {
     distillation: ['flame', 'drops', 'bubbles', 'receiverLiquidPivot'],
@@ -5044,12 +5413,15 @@
       this.sceneIndex = 0;
       this.steps = this.scenes[0].steps;
       this.progress = loadProgress();
+      this.v2 = loadV2();
+      this.mode = this.v2.mode === 'exam' ? 'exam' : 'practice';
       this.keys = {};
       this.state = {
         step: 0, errors: 0, completed: false, busy: false, time: 0, doneStations: [],
         eggPos: new THREE.Vector3(0, 0, 2.05), facing: Math.PI, targetFacing: Math.PI,
         movingTo: null, pendingStation: null, pendingScene: null, guideStation: null, anims: [],
-        recording: false, recStart: 0, recAutoStop: null, guide: false, apparatusActive: false
+        recording: false, recStart: 0, recAutoStop: null, guide: false, apparatusActive: false,
+        inspect: false, inspectAngle: 0, inspectDist: 2.9, safetyViolations: 0, safetyCorrect: 0, checkDone: -1
       };
       this.eggRoot = null; this.galv = null; this.activeApparatus = null; this.sceneGroup = null; this.camDist = 5;
       this.dom = {};
@@ -5077,7 +5449,18 @@
         sceneIcon: $('eggSceneIcon'), sceneTag: $('eggSceneTag'), progressFill: $('eggProgressFill'), successBadge: $('eggSuccessBadge'), successMeta: $('eggSuccessMeta'),
         catalogBtn: $('eggCatalogBtn'), catalog: $('eggCatalog'), catalogClose: $('eggCatalogClose'),
         catalogGrid: $('eggCatalogGrid'), catalogCats: $('eggCatalogCats'), catalogStat: $('eggCatalogStat'),
-        catalogBar: $('eggCatalogBar'), nextBtn: $('eggNextBtn'), muteBtn: $('eggMuteBtn'), hoverTip: $('eggHoverTip')
+        catalogBar: $('eggCatalogBar'), nextBtn: $('eggNextBtn'), muteBtn: $('eggMuteBtn'), hoverTip: $('eggHoverTip'),
+        modePractice: $('eggModePractice'), modeExam: $('eggModeExam'), inspectBtn: $('eggInspectBtn'),
+        inspectOverlay: $('eggInspectOverlay'), inspectLabels: $('eggInspectLabels'), inspectExit: $('eggInspectExit'),
+        instrument: $('eggInstrument'), insToggle: $('eggInsToggle'), hazardTag: $('eggHazardTag'),
+        obsValue: $('eggObsValue'), obsUnit: $('eggObsUnit'), obsLabel: $('eggObsLabel'), obsBar: $('eggObsBar'), obsNote: $('eggObsNote'),
+        microTitle: $('eggMicroTitle'), microToggle: $('eggMicroToggle'), microCanvas: $('eggMicroCanvas'),
+        checkStatus: $('eggCheckStatus'), checkCard: $('eggCheckCard'), checkTitle: $('eggCheckTitle'),
+        checkPrompt: $('eggCheckPrompt'), checkOptions: $('eggCheckOptions'), checkFeedback: $('eggCheckFeedback'),
+        checkTimer: $('eggCheckTimer'), checkClose: $('eggCheckClose'), achieveStrip: $('eggAchieveStrip'),
+        report: $('eggReport'), reportTitle: $('eggReportTitle'), reportMeta: $('eggReportMeta'),
+        reportTable: $('eggReportTable'), reportBody: $('eggReportBody'), reportClose: $('eggReportClose'),
+        reportExport: $('eggReportExport'), reportCopy: $('eggReportCopy'), reportBtn: $('eggReportBtn')
       };
       this.canvas = this.dom.canvas;
       // 性能档位（与立体书共用 X.DATA.renderProfile）：手机/低端设备降低像素比、关闭抗锯齿与软阴影，
@@ -5106,8 +5489,15 @@
       this.raycaster = new THREE.Raycaster();
       this.buildScene();
       this.buildEgg();
+      // loadScene 会调用 resetExperiment 清除断点，先留存再恢复
+      var savedSession = (this.v2.session || {})[this.currentScene().id];
       this.loadScene(0);
       this.bindDom();
+      if (savedSession) {
+        this.v2.session = this.v2.session || {};
+        this.v2.session[this.currentScene().id] = savedSession;
+        this.restoreSession();
+      }
       this.resize();
       window.addEventListener('resize', this._resize);
       this.lastT = performance.now();
@@ -5162,6 +5552,89 @@
       [[0, 0.48, 0], [-0.12, 0.56, 0.05], [0.13, 0.54, -0.03], [0.03, 0.68, 0.02]].forEach(function (p) {
         var leaf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), leafMat); leaf.scale.set(1, 1.25, 0.8); leaf.position.set(2.95 + p[0], BENCH_TOP + p[1], -2.35 + p[2]); leaf.castShadow = true; bench.add(leaf);
       });
+      this.buildLabEnvironment();
+    }
+
+    // ---------- 实验室环境建模强化：通风橱 / 试剂架 / 铁架台 / 洗眼器 / 天平 ----------
+    buildLabEnvironment() {
+      var env = new THREE.Group(); this.scene.add(env);
+      var metal = std(0x8fa39d, { metalness: 0.62, roughness: 0.34 });
+      var darkMetal = std(0x3d514d, { metalness: 0.5, roughness: 0.42 });
+      var glassPane = new THREE.MeshPhongMaterial({ color: 0xd9f1f4, transparent: true, opacity: 0.16, shininess: 160, depthWrite: false, side: THREE.DoubleSide });
+      // 通风橱：立柱 + 顶罩 + 排风管 + 下沿玻璃移门 + 照明灯带
+      var hood = new THREE.Group(); hood.position.set(0, 0, -3.18); env.add(hood);
+      [-2.45, 2.45].forEach(function (x) {
+        var post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 4.5, 0.10), metal); post.position.set(x, 2.25, 0); hood.add(post);
+      });
+      var canopy = new THREE.Mesh(new THREE.BoxGeometry(5.05, 0.48, 0.42), std(0x275f57, { roughness: 0.55 }));
+      canopy.position.set(0, 4.42, 0.14); hood.add(canopy);
+      var duct = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.6, 16), metal);
+      duct.position.set(0, 5.35, 0.14); hood.add(duct);
+      var sash = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.15), glassPane);
+      sash.position.set(0, 3.72, 0.16); hood.add(sash);
+      var sashHandle = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.045, 0.04), metal);
+      sashHandle.position.set(0, 3.15, 0.18); hood.add(sashHandle);
+      var hoodLight = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.035, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }));
+      hoodLight.position.set(0, 4.16, 0.30); hood.add(hoodLight);
+      // 试剂架与带标签的试剂瓶（随主题色点缀，装饰不参与拾取）
+      var shelf = new THREE.Group(); env.add(shelf);
+      [-1, 1].forEach(function (side) {
+        var board = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.05, 0.32), std(0xd5cbb4, { roughness: 0.75 }));
+        board.position.set(side * 3.35, 1.78, -3.02); shelf.add(board);
+        var brackets = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.04, 0.04), darkMetal);
+        brackets.position.set(side * 3.35, 1.66, -3.14); shelf.add(brackets);
+        var labels = side < 0 ? ['HCl', 'NaOH', 'H₂SO₄', 'I₂'] : ['CCl₄', 'CuSO₄', 'NaCl', 'KMnO₄'];
+        var cols = [0x9bd7ee, 0x59c2eb, 0xf3df9b, 0x8a5cc9];
+        var n = this.lowPower ? 3 : 4;
+        for (var k = 0; k < n; k++) {
+          var bx = side * 3.35 - 0.54 + k * 0.36;
+          var bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.32, 12), glassMat());
+          bottle.position.set(bx, 1.97, -3.0); shelf.add(bottle);
+          var liq = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.14, 12), liquidMat(cols[k], 0.72));
+          liq.position.set(bx, 1.90, -3.0); shelf.add(liq);
+          var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 10), darkMetal);
+          cap.position.set(bx, 2.15, -3.0); shelf.add(cap);
+          if (!this.lowPower) {
+            var lb = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.085), new THREE.MeshBasicMaterial({ map: tagTex(labels[k], '#f7f2e3', '#173f39'), transparent: true }));
+            lb.position.set(bx, 1.98, -2.89); shelf.add(lb);
+          }
+        }
+      }, this);
+      // 铁架台与十字夹（实验台左后方）
+      var stand = new THREE.Group(); stand.position.set(-3.05, BENCH_TOP, -2.35); env.add(stand);
+      var sBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.32), darkMetal); sBase.position.y = 0.025; stand.add(sBase);
+      var sPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.15, 10), metal); sPole.position.y = 0.60; stand.add(sPole);
+      var boss = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.08), darkMetal); boss.position.set(0.05, 0.88, 0); stand.add(boss);
+      var clamp = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 8, 22, Math.PI * 1.45), metal);
+      clamp.position.set(0.22, 0.88, 0); clamp.rotation.z = 0.3; stand.add(clamp);
+      // 水槽与洗眼器（实验台右侧）
+      var sink = new THREE.Group(); sink.position.set(3.25, BENCH_TOP, -1.92); env.add(sink);
+      var basin = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.18, 0.48), std(0xb9c9c4, { metalness: 0.65, roughness: 0.3 }));
+      basin.position.y = 0.09; sink.add(basin);
+      var water = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.38), liquidMat(0x7ec7e0, 0.62));
+      water.rotation.x = -Math.PI / 2; water.position.y = 0.182; sink.add(water);
+      var faucet = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.016, 8, 18, Math.PI), metal);
+      faucet.position.set(0, 0.30, -0.18); sink.add(faucet);
+      var eyewash = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 12), std(0x56c4a4, { roughness: 0.45 }));
+      eyewash.position.set(-0.38, 0.11, -0.05); sink.add(eyewash);
+      // 电子天平（带数字屏）
+      var balance = new THREE.Group(); balance.position.set(-3.15, BENCH_TOP, -1.72); env.add(balance);
+      var bBody = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.38), std(0xe9ece6, { roughness: 0.5 }));
+      bBody.position.y = 0.05; balance.add(bBody);
+      var bPan = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.025, 20), metal);
+      bPan.position.set(0, 0.115, -0.04); balance.add(bPan);
+      var bScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.09), new THREE.MeshBasicMaterial({ map: canvasTex(256, 100, function (g, w, h) {
+        g.fillStyle = '#173a34'; rr(g, 2, 2, w - 4, h - 4, 8); g.fill();
+        g.fillStyle = '#8cf0c0'; g.font = '700 54px Consolas,monospace'; g.textAlign = 'right';
+        g.fillText('0.00 g', w - 18, 68);
+      }) }));
+      bScreen.position.set(0, 0.055, 0.192); balance.add(bScreen);
+      // 灭火器（安全规范提示）
+      var ext = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.42, 14), std(0xc94536, { roughness: 0.45 }));
+      ext.position.set(3.55, 0.21, -2.95); env.add(ext);
+      var extTop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.08, 12), darkMetal);
+      extTop.position.set(3.55, 0.46, -2.95); env.add(extTop);
+      this.labEnv = env;
     }
 
     updateSign(scene) {
@@ -5284,6 +5757,20 @@
       });
       var smile = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.017, 8, 20, Math.PI), std(0x4b2b1e, { roughness: 0.5 }));
       smile.position.set(0, 0.685, 0.472); smile.rotation.z = Math.PI; g.add(smile);
+      // 实验护目镜（真实实验安全装备）+ 胸前实验室徽章
+      var goggleMat = new THREE.MeshPhongMaterial({ color: 0xcbeaf2, transparent: true, opacity: 0.36, shininess: 180, depthWrite: false });
+      var goggleFrame = std(0x1b8a80, { roughness: 0.45 });
+      [-1, 1].forEach(function (s) {
+        var lens = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), goggleMat);
+        lens.scale.set(1.0, 0.78, 0.36); lens.position.set(s * 0.18, 0.87, 0.485); g.add(lens);
+        var rimG = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 20), goggleFrame);
+        rimG.scale.set(1, 0.78, 1); rimG.position.set(s * 0.18, 0.87, 0.49); g.add(rimG);
+      });
+      var strap = new THREE.Mesh(new THREE.TorusGeometry(0.485, 0.018, 8, 32), goggleFrame);
+      strap.rotation.x = Math.PI / 2; strap.position.y = 0.87; g.add(strap);
+      var badge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.07, 0.012), std(0xf2b84a, { metalness: 0.5, roughness: 0.3 }));
+      badge.position.set(0.24, 0.50, 0.47); g.add(badge);
+      this.eggBadge = badge;
       var cap = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), white);
       cap.scale.set(1, 0.62, 0.95); cap.position.set(0.07, 1.235, -0.01); cap.rotation.z = -0.13; cap.castShadow = true; g.add(cap);
       var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.035, 24), std(0x1b8a80, { roughness: 0.5 }));
@@ -5443,6 +5930,21 @@
       this.showcase = buildShowcase(sc);
       this.showcase.group.position.set(0, BENCH_TOP + 1.68, -1.86);
       this.showcase.group.visible = false; this.showcaseT = 0; grp.add(this.showcase.group);
+      // 沉淀 / 浑浊粒子云：由实验步骤驱动显现（石灰水浑浊、晶体析出等）
+      var precip = new THREE.Group(); precip.visible = false; precip.position.set(0, BENCH_TOP + 0.18, -1.86);
+      for (var q = 0; q < 14; q++) {
+        var dot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.018 + (q % 3) * 0.006, 0),
+          new THREE.MeshBasicMaterial({ color: 0xf4f1e4, transparent: true, opacity: 0.82 }));
+        dot.position.set(Math.cos(q * 2.4) * (0.08 + (q % 4) * 0.035), (q % 5) * 0.045, Math.sin(q * 1.9) * (0.07 + (q % 3) * 0.03));
+        precip.add(dot);
+      }
+      this.precipitate = precip; grp.add(precip);
+      // 仪器特写标注锚点（围绕中央装置）
+      this.callouts = (sc.inspect || []).map(function (item, idx) {
+        var ang = (-0.9 + idx * 0.6);
+        return { name: item.name, text: item.text,
+          pos: new THREE.Vector3(Math.sin(ang) * 0.62, BENCH_TOP + 0.30 + (idx % 2) * 0.32, -1.86 + Math.cos(ang) * 0.28) };
+      });
       this.resetExperiment();
       if (this.dom.catalogGrid) this.renderCatalog();
     }
@@ -5492,6 +5994,7 @@
       if (this.bubbleOk) this.bubbleOk.visible = false;
       if (this.bubbleWarn) this.bubbleWarn.visible = false;
       if (this.eggStars) this.eggStars.visible = false;
+      if (this.precipitate) this.precipitate.visible = false;
       if (this.fx) this.fx.hideAll();
       if (this.bottle) this.bottle.rotation.z = 0;
     }
@@ -5505,6 +6008,31 @@
     bindDom() {
       var self = this;
       this.updateMuteUI();
+      this.updateModeUI();
+      if (this.dom.modePractice) this.dom.modePractice.addEventListener('click', function () { self.setMode('practice'); });
+      if (this.dom.modeExam) this.dom.modeExam.addEventListener('click', function () { self.setMode('exam'); });
+      if (this.dom.inspectBtn) this.dom.inspectBtn.addEventListener('click', function () { self.toggleInspect(!self.state.inspect); });
+      if (this.dom.inspectExit) this.dom.inspectExit.addEventListener('click', function () { self.toggleInspect(false); });
+      if (this.dom.inspectLabels) this.dom.inspectLabels.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-callout]'); if (!b) return;
+        var c = self.callouts && self.callouts[Number(b.getAttribute('data-callout'))];
+        if (c) self.showToast(c.name + '：' + c.text, 'info');
+      });
+      if (this.dom.insToggle) this.dom.insToggle.addEventListener('click', function () {
+        var el = self.dom.instrument, on = !el.classList.contains('expanded');
+        el.classList.toggle('expanded', on); self.dom.insToggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+        self.dom.insToggle.textContent = on ? '收起' : '展开';
+      });
+      if (this.dom.microToggle) this.dom.microToggle.addEventListener('click', function () {
+        var el = self.dom.instrument, off = !el.classList.contains('micro-off');
+        el.classList.toggle('micro-off', off); self.dom.microToggle.setAttribute('aria-pressed', off ? 'false' : 'true');
+        self.dom.microToggle.textContent = off ? '展开' : '收起';
+      });
+      if (this.dom.checkClose) this.dom.checkClose.addEventListener('click', function () { self.hideCheckCard(); });
+      if (this.dom.reportBtn) this.dom.reportBtn.addEventListener('click', function () { self.showReport(); });
+      if (this.dom.reportClose) this.dom.reportClose.addEventListener('click', function () { self.closeReport(); });
+      if (this.dom.reportExport) this.dom.reportExport.addEventListener('click', function () { self.exportReport(); });
+      if (this.dom.reportCopy) this.dom.reportCopy.addEventListener('click', function () { self.copyReport(); });
       if (this.dom.muteBtn) this.dom.muteBtn.addEventListener('click', function () {
         EggAudio.toggle(); self.updateMuteUI(); if (!EggAudio.muted) EggAudio.play('click');
       });
@@ -5540,6 +6068,7 @@
       });
       this.canvas.addEventListener('pointerdown', function (e) {
         if (!self.openState || self.state.busy) return;
+        if (self.state.inspect) { self._dragInspect = { x: e.clientX, y: e.clientY }; return; }
         var r = self.canvas.getBoundingClientRect();
         var nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = -((e.clientY - r.top) / r.height) * 2 + 1;
         self.raycaster.setFromCamera({ x: nx, y: ny }, self.camera);
@@ -5553,11 +6082,25 @@
       // 鼠标悬停站点：高亮 + 名称提示
       this.canvas.addEventListener('pointermove', function (e) {
         if (!self.openState) return;
+        if (self.state.inspect && self._dragInspect) {
+          var dxI = e.clientX - self._dragInspect.x;
+          self.state.inspectAngle = clamp(self.state.inspectAngle - dxI * 0.008, -1.15, 1.15);
+          self._dragInspect = { x: e.clientX, y: e.clientY };
+          return;
+        }
         self._hoverXY = { x: e.clientX, y: e.clientY };
         if (self._hoverRaf) return;
         self._hoverRaf = requestAnimationFrame(function () { self._hoverRaf = 0; self.updateHover(); });
       });
-      this.canvas.addEventListener('pointerleave', function () { self._hoverXY = null; self.setHoverStation(-1); });
+      var endInspectDrag = function () { self._dragInspect = null; };
+      this.canvas.addEventListener('pointerup', endInspectDrag);
+      this.canvas.addEventListener('pointercancel', endInspectDrag);
+      this.canvas.addEventListener('pointerleave', function () { endInspectDrag(); self._hoverXY = null; self.setHoverStation(-1); });
+      this.canvas.addEventListener('wheel', function (e) {
+        if (!self.openState || !self.state.inspect) return;
+        e.preventDefault();
+        self.state.inspectDist = clamp(self.state.inspectDist + Math.sign(e.deltaY) * 0.18, 1.6, 4.2);
+      }, { passive: false });
       this._keydown = function (e) {
         if (!self.openState) return;
         var code = e.code || e.key;
@@ -5618,6 +6161,7 @@
       this.renderer.setSize(w, h, false);
       var aspect = w / h;
       var fov = aspect < 0.9 ? 48 : 44;
+      this.baseFov = fov;
       this.camera.fov = fov; this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
       var needW = aspect < 0.9 ? 2.3 : 3.05;
       this.camDist = Math.max(6.2, needW / (Math.tan(fov * Math.PI / 360) * Math.max(0.42, aspect)));
@@ -5641,23 +6185,442 @@
       d.catalogStat.textContent = '已完成 ' + done + ' / ' + this.scenes.length + ' 个实验';
       d.catalogBar.style.width = Math.round(done / this.scenes.length * 100) + '%';
       var self = this;
+      if (d.achieveStrip) {
+        var ach = self.computeAchievements();
+        var defs = (X.DATA.egg && X.DATA.egg.achievements) || [];
+        d.achieveStrip.innerHTML = defs.map(function (a) {
+          var got = !!ach[a.id];
+          return '<span class="egg-achieve-chip' + (got ? ' got' : '') + '" title="' + a.desc + '">' + a.icon + ' ' + a.name + '</span>';
+        }).join('');
+      }
       var list = this.scenes.map(function (s, i) { return { s: s, i: i }; })
         .filter(function (o) { return self.catalogCategory === '全部' || o.s.category === self.catalogCategory; });
       d.catalogGrid.innerHTML = list.map(function (o) {
-        var s = o.s, rec = self.progress[s.id];
+        var s = o.s, rec = self.progress[s.id], vrec = (self.v2.progress || {})[s.id];
+        var sess = (self.v2.session || {})[s.id];
+        var badge = rec ? ('✓ 最少 ' + rec.errors + ' 错') : (o.i === self.sceneIndex ? '进行中' : '进入 →');
+        var rank = vrec && vrec.rank ? '<span class="esc-rank">' + vrec.rank + ' 级</span>' : '';
+        var resume = (!rec && sess && sess.step > 0) ? '<span class="esc-rank">续玩 ' + sess.step + '/4</span>' : '';
         return '<button type="button" class="egg-scene-card' + (o.i === self.sceneIndex ? ' active' : '') + (rec ? ' cleared' : '') + '" data-scene="' + o.i + '">' +
           '<span class="esc-icon" style="--esc:' + (s.accent || '#3aa7de') + '">' + (s.icon || '🧪') + '</span>' +
           '<span class="esc-main"><strong>' + s.name + '</strong><small>' + s.category + ' · ' + s.level + ' · ' + s.steps.length + ' 步</small></span>' +
-          '<span class="esc-badge">' + (rec ? ('✓ 最少 ' + rec.errors + ' 错') : (o.i === self.sceneIndex ? '进行中' : '进入 →')) + '</span>' +
+          '<span class="esc-badge">' + badge + '</span>' + rank + resume +
           '</button>';
       }).join('');
     }
     selectScene(index) {
-      this.closeCatalog(); EggAudio.play('click');
+      this.closeCatalog(); this.hideCheckCard(); this.closeReport();
+      if (this.state.inspect) this.toggleInspect(false);
+      EggAudio.play('click');
       // 已完成实验正在等待自动停录时切场景，仍应导出录像；中途放弃则不导出
       if (this.state.recording) this.stopRecording(this.state.completed);
       this.loadScene(index);
-      this.showToast('已切换到「' + this.currentScene().name + '」：' + this.currentScene().intro, 'info');
+      var restored = this.restoreSession();
+      this.showToast(restored
+        ? '已恢复「' + this.currentScene().name + '」上次进度：第 ' + (this.state.step + 1) + ' 步。'
+        : '已切换到「' + this.currentScene().name + '」：' + this.currentScene().intro, 'info');
+    }
+
+    // ---------- v2：模式 · 仪表 · 决策卡 · 仪器特写 · 实验报告 · 续玩 ----------
+    setMode(mode) {
+      this.mode = mode === 'exam' ? 'exam' : 'practice';
+      this.v2.mode = this.mode; saveV2(this.v2);
+      this.updateModeUI();
+      this.showToast(this.mode === 'exam'
+        ? '已切换考核模式：关键操作须先判定，安全违规计入实验评级。'
+        : '已切换练习模式：关键操作判定不阻断实验，作答正确得安全加分。', 'info');
+    }
+    updateModeUI() {
+      if (!this.dom.modePractice) return;
+      var exam = this.mode === 'exam';
+      this.dom.modePractice.classList.toggle('active', !exam);
+      this.dom.modeExam.classList.toggle('active', exam);
+      this.dom.modePractice.setAttribute('aria-pressed', String(!exam));
+      this.dom.modeExam.setAttribute('aria-pressed', String(exam));
+      if (this.dom.checkStatus && this.state.step === 0) {
+        this.dom.checkStatus.className = 'egg-check-status';
+        this.dom.checkStatus.textContent = exam
+          ? '考核模式：关键步骤须先完成安全判定，违规计入评级'
+          : '练习模式：关键操作弹出判定卡，作答正确得安全加分';
+      }
+    }
+    updateInstrument() {
+      var sc = this.currentScene(), s = this.state, d = this.dom;
+      if (!d.obsValue || !sc.observables) return;
+      var ob = sc.observables[clamp(s.step - 1, 0, sc.observables.length - 1)];
+      d.obsValue.textContent = ob.value; d.obsUnit.textContent = ob.unit;
+      d.obsLabel.textContent = ob.label;
+      if (d.obsNote) d.obsNote.textContent = ob.note;
+      if (d.obsBar) d.obsBar.style.width = Math.round((ob.level || 0) * 100) + '%';
+      if (d.hazardTag) d.hazardTag.title = sc.hazard || '安全提示';
+      if (d.microTitle && sc.micro) d.microTitle.textContent = sc.micro.title;
+      this.drawMicro();
+    }
+    toggleInspect(on) {
+      if (!this.inited) return;
+      this.state.inspect = !!on;
+      this._dragInspect = null;
+      if (this.dom.inspectBtn) {
+        this.dom.inspectBtn.setAttribute('aria-pressed', String(this.state.inspect));
+        this.dom.inspectBtn.textContent = this.state.inspect ? '🔍 退出特写' : '🔍 仪器特写';
+      }
+      if (this.dom.inspectOverlay) this.dom.inspectOverlay.classList.toggle('hidden', !this.state.inspect);
+      if (this.dom.instrument) this.dom.instrument.style.opacity = this.state.inspect ? '0.35' : '';
+      if (this.dom.inspectLabels) {
+        this.dom.inspectLabels.innerHTML = this.state.inspect ? (this.callouts || []).map(function (c, i) {
+          return '<div class="egg-callout" data-callout="' + i + '" title="' + c.text + '"><b>' + (i + 1) + '</b>' + c.name + '</div>';
+        }).join('') : '';
+      }
+      if (this.state.inspect) this.showToast('仪器特写：拖动旋转视角、滚轮缩放；点击编号标注查看结构要点。', 'info');
+    }
+    updateCalloutPositions() {
+      if (!this.dom.inspectLabels || !this.state.inspect) return;
+      var els = this.dom.inspectLabels.querySelectorAll('[data-callout]');
+      for (var i = 0; i < els.length; i++) {
+        var c = this.callouts[i]; if (!c) continue;
+        var v = c.pos.clone().project(this.camera);
+        els[i].style.left = clamp((v.x * 0.5 + 0.5) * 100, 8, 92) + '%';
+        els[i].style.top = clamp((-v.y * 0.5 + 0.5) * 100, 14, 86) + '%';
+      }
+    }
+    showCheckCard(stepIndex) {
+      var sc = this.currentScene(), ck = sc.check, s = this.state;
+      if (!ck || ck.at !== stepIndex || s.checkDone === stepIndex || !this.dom.checkCard) return;
+      s.checkDone = stepIndex;
+      this.dom.checkTitle.textContent = ck.title;
+      this.dom.checkPrompt.textContent = ck.prompt;
+      this.dom.checkTimer.textContent = ck.danger ? '⚠️ 安全关键' : '关键操作';
+      this.dom.checkFeedback.textContent = '';
+      this.dom.checkOptions.innerHTML = ck.options.map(function (o, k) {
+        return '<button type="button" class="egg-check-opt" data-opt="' + k + '"><b>' + String.fromCharCode(65 + k) + '</b><span>' + o.label + '</span></button>';
+      }).join('');
+      this.dom.checkCard.classList.remove('hidden');
+      var self = this;
+      Array.prototype.forEach.call(this.dom.checkOptions.querySelectorAll('[data-opt]'), function (btn) {
+        btn.addEventListener('click', function () { self.answerCheck(Number(btn.getAttribute('data-opt')), btn); });
+      });
+      if (this._checkHideTimer) clearTimeout(this._checkHideTimer);
+      this._checkHideTimer = setTimeout(function () { self.hideCheckCard(); }, this.mode === 'exam' ? 16000 : 10000);
+    }
+    hideCheckCard() {
+      if (this._checkHideTimer) { clearTimeout(this._checkHideTimer); this._checkHideTimer = null; }
+      var s = this.state;
+      if (s && s.pendingStepAfterCheck >= 0) {
+        var pending = s.pendingStepAfterCheck; s.pendingStepAfterCheck = -1;
+        s.safetyViolations++; s.errors++;
+        if (this.dom.checkStatus) {
+          this.dom.checkStatus.className = 'egg-check-status fail';
+          this.dom.checkStatus.textContent = '⚠ 安全判定未完成，已计入违规并继续实验。';
+        }
+        s.busy = false;
+        this.updateHUD(); this.saveSession();
+        if (EggAudio) EggAudio.play('warn');
+        this.runStep(pending);
+      }
+      if (this.dom.checkCard) this.dom.checkCard.classList.add('hidden');
+    }
+    answerCheck(k, btn) {
+      var ck = this.currentScene().check, opt = ck && ck.options[k], s = this.state;
+      if (!opt || !this.dom.checkOptions) return;
+      Array.prototype.forEach.call(this.dom.checkOptions.querySelectorAll('[data-opt]'), function (b) {
+        var o = ck.options[Number(b.getAttribute('data-opt'))];
+        b.classList.toggle('ok', !!o.ok);
+        if (b === btn && !o.ok) b.classList.add('bad');
+      });
+      this.dom.checkFeedback.textContent = (opt.ok ? '✓ 判定正确：' : '✕ 判定有误：') + opt.why;
+      if (opt.ok) {
+        s.safetyCorrect++; EggAudio.play('good');
+        this.dom.checkStatus.className = 'egg-check-status pass';
+        this.dom.checkStatus.textContent = '✓ 安全判定正确：' + opt.why;
+      } else {
+        s.safetyViolations++; s.errors++; EggAudio.play('warn');
+        this.dom.checkStatus.className = 'egg-check-status fail';
+        this.dom.checkStatus.textContent = '⚠ 安全违规已记录：' + opt.why;
+        this.updateHUD();
+      }
+      var pending = s.pendingStepAfterCheck;
+      s.pendingStepAfterCheck = -1;
+      this.saveSession();
+      var self = this;
+      setTimeout(function () { self.hideCheckCard(); }, 2200);
+      if (pending >= 0) {
+        s.busy = false;
+        EggAudio.play('act');
+        this.runStep(pending);
+      }
+    }
+    // 装置真实状态联动：把每一步的化学变化映射到 3D 装置的液面、颜色、温度柱、指针与沉淀
+    syncApparatusState(i, step) {
+      var sc = this.currentScene(), p = (this.activeApparatus && this.activeApparatus.parts) || null;
+      var sid = sc.id, act = step.act;
+      // 装置部件可能是单个 Object3D，也可能是粒子数组，统一安全处理
+      function setVis(o, v) {
+        if (!o) return;
+        if (Array.isArray(o)) o.forEach(function (x) { if (x) x.visible = v; });
+        else if (o.visible !== undefined) o.visible = v;
+      }
+      function setScale(o, s) {
+        if (o && o.scale && o.scale.setScalar) o.scale.setScalar(s);
+      }
+      if (sid === 'galvanic' && p) {
+        if (p.needlePivot) p.needlePivot.rotation.z = i >= 3 ? -0.72 : 0;
+        if (p.leverPivot) p.leverPivot.rotation.z = i >= 3 ? -0.35 : 0;
+        setVis(p.bubbles, i >= 3);
+      } else if (sid === 'distillation' && p) {
+        if (p.thermoColumn) p.thermoColumn.scale.y = i === 0 ? 0.18 : (i === 1 ? 0.45 : 1.0);
+        if (p.receiverLiquidPivot) p.receiverLiquidPivot.scale.y = i >= 3 ? 0.82 : 0.02;
+        setVis(p.flame, i >= 2);
+      } else if (sid === 'titration' && p) {
+        if (p.flaskLiquidMat && i >= 2) p.flaskLiquidMat.color.setHex(i >= 3 ? 0xf092b4 : 0xef7fa8);
+        if (p.buretteLiquid) { p.buretteLiquid.scale.y = i >= 3 ? 0.20 : (i >= 1 ? 0.88 : 1); p.buretteLiquid.position.y = i >= 3 ? 0.82 : 1.34; }
+        if (p.buretteMeniscus && i >= 3) p.buretteMeniscus.position.y = 0.98;
+        if (p.leverPivot) p.leverPivot.rotation.z = i >= 2 ? -0.32 : 0;
+      } else if (sid === 'separatory' && p) {
+        if (p.lower && p.lower.material) p.lower.material.color.setHex(0x8a5cc9);
+        if (p.upper && p.upper.material) p.upper.material.color.setHex(i >= 3 ? 0xe4dbb8 : 0xb38ad8);
+        if (p.handle) p.handle.rotation.z = i >= 3 ? 0.5 : 0;
+        setVis(p.collected, i >= 3);
+      } else if (sid === 'reflux' && p) {
+        setVis(p.clamp, i >= 2);
+        setVis(p.glow, i >= 3);
+      } else if (sid === 'filtration' && p) {
+        setScale(p.cake, i >= 2 ? 1 : 0.01);
+        setVis(p.filt, i >= 2);
+      } else if (sid === 'rotavap' && p) {
+        // 接收瓶液位与蒸气粒子由装置 api.update 按进度驱动，此处不覆盖其尺度动画
+        setVis(p.water, i >= 1);
+      } else if (sid === 'sublimation' && p) {
+        // 凝华晶体与碘蒸气由装置 api.update 逐粒显现
+        setVis(p.hot, i >= 2);
+      } else if (sid === 'chromatography' && p) {
+        setVis(p.solvent, i >= 2);
+      }
+      // 沉淀 / 浑浊粒子云：石灰水检验、胆矾结晶、粗盐过滤
+      if (this.precipitate) {
+        var showPrecip = (sid === 'gas-prep' && i >= 3) || (sid === 'crystallization' && i >= 3) || (sid === 'filtration' && i >= 2);
+        this.precipitate.visible = showPrecip;
+        if (showPrecip) {
+          this.precipitate.children.forEach(function (d) {
+            d.material.color.setHex(sid === 'crystallization' ? 0x4a86e8 : 0xf4f1e4);
+          });
+        }
+      }
+    }
+    computeRank() {
+      var s = this.state, sc = this.currentScene();
+      var sec = Math.max(1, Math.round((performance.now() - (s.startTime || performance.now())) / 1000));
+      var score = 100 - s.errors * 15 - s.safetyViolations * 20 + (this.mode === 'exam' && sc.check && s.safetyCorrect > 0 ? 5 : 0);
+      score = clamp(score, 0, 100);
+      var rank = (score >= 95 && sec <= 60 && s.safetyViolations === 0) ? 'S' : (score >= 80 ? 'A' : (score >= 55 ? 'B' : 'C'));
+      return { rank: rank, sec: sec, score: score };
+    }
+    computeAchievements() {
+      var self = this;
+      var cleared = this.scenes.filter(function (s) { return !!self.progress[s.id]; }).length;
+      var recs = Object.keys(this.v2.progress || {}).map(function (k) { return self.v2.progress[k]; });
+      return {
+        first: cleared >= 1,
+        clean: recs.some(function (r) { return r.errors === 0; }),
+        safety: recs.some(function (r) { return !!r.safetyPerfect; }),
+        half: cleared >= 6,
+        all: cleared >= 12,
+        s_rank: recs.some(function (r) { return r.rank === 'S'; })
+      };
+    }
+    saveSession() {
+      if (!this.inited || this.state.completed) return;
+      var id = this.currentScene().id, s = this.state;
+      this.v2.session = this.v2.session || {};
+      this.v2.session[id] = { step: s.step, errors: s.errors, safetyViolations: s.safetyViolations, safetyCorrect: s.safetyCorrect, checkDone: s.checkDone };
+      saveV2(this.v2);
+    }
+    clearSession() {
+      var id = this.currentScene().id;
+      if (this.v2.session && this.v2.session[id]) { delete this.v2.session[id]; saveV2(this.v2); }
+    }
+    restoreSession() {
+      var sess = (this.v2.session || {})[this.currentScene().id];
+      if (!sess || !sess.step || sess.step >= this.steps.length) return false;
+      var s = this.state;
+      s.step = clamp(sess.step | 0, 0, this.steps.length - 1);
+      s.errors = sess.errors || 0; s.safetyViolations = sess.safetyViolations || 0;
+      s.safetyCorrect = sess.safetyCorrect || 0; s.checkDone = -1; s.doneStations = [];
+      for (var k = 0; k < s.step; k++) {
+        var st = this.steps[k].station;
+        if (s.doneStations.indexOf(st) < 0) s.doneStations.push(st);
+        this.applyStepOutcome(k, this.steps[k]);
+        this.syncApparatusState(k, this.steps[k]);
+      }
+      var target = this.stations[this.steps[s.step].station];
+      if (target) s.eggPos.copy(target.zone);
+      if (this.eggRoot) this.eggRoot.position.set(s.eggPos.x, 0, s.eggPos.z);
+      this.updateHUD(); this.updateInstrument();
+      return true;
+    }
+    // 微观机理动画（2D 示意画布，低开销，随步骤推进）
+    drawMicro() {
+      var d = this.dom, sc = this.currentScene(), s = this.state;
+      if (!d.microCanvas || !sc.micro) return;
+      if (this.dom.instrument.classList.contains('micro-off')) return;
+      var now = performance.now();
+      if (this._microLast && now - this._microLast < 90) return;
+      this._microLast = now;
+      var g = d.microCanvas.getContext('2d'), w = d.microCanvas.width, h = d.microCanvas.height, t = s.time || 0;
+      g.clearRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(140,220,196,0.10)'; g.lineWidth = 1;
+      for (var gx = 0; gx < w; gx += 32) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, h); g.stroke(); }
+      for (var gy = 0; gy < h; gy += 32) { g.beginPath(); g.moveTo(0, gy); g.lineTo(w, gy); g.stroke(); }
+      var sid = sc.id;
+      function dot(x, y, r, col, alpha) {
+        g.globalAlpha = alpha === undefined ? 1 : alpha; g.fillStyle = col;
+        g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.globalAlpha = 1;
+      }
+      function label(txt, x, y, col) {
+        g.fillStyle = col || '#c9eadc'; g.font = '600 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center'; g.fillText(txt, x, y);
+      }
+      if (sid === 'galvanic') {
+        g.strokeStyle = '#ffd37a'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(110, 50); g.quadraticCurveTo(260, 12, 410, 50); g.stroke();
+        g.fillStyle = '#8b9ea8'; g.fillRect(88, 62, 44, 70); g.fillStyle = '#c26022'; g.fillRect(388, 62, 44, 70);
+        label('Zn −', 110, 155); label('Cu +', 410, 155);
+        for (var e = 0; e < 5; e++) {
+          var ph = (t * 0.5 + e * 0.2) % 1;
+          dot(110 + ph * 300, 50 - Math.sin(ph * Math.PI) * 30, 5, '#ffe08a');
+        }
+        for (var z = 0; z < 3; z++) dot(140 + ((t * 30 + z * 20) % 60), 95 + z * 14, 5, '#9dc2cf', 0.8);
+        if (s.step >= 3) for (var b = 0; b < 4; b++) dot(410 + Math.sin(t * 3 + b) * 8, 62 - ((t * 28 + b * 22) % 48), 5, '#ffffff', 0.85);
+        label('e⁻ 由 Zn 流向 Cu', 260, 135, '#ffe08a');
+      } else if (sid === 'distillation' || sid === 'reflux' || sid === 'rotavap') {
+        g.strokeStyle = '#8fd0e8'; g.lineWidth = 3;
+        g.strokeRect(70, 96, 120, 48); g.strokeRect(330, 96, 120, 48);
+        g.beginPath(); g.moveTo(190, 78); g.lineTo(330, 78); g.stroke();
+        g.fillStyle = 'rgba(88,194,235,0.45)'; g.fillRect(74, 118, 112, 23);
+        for (var v = 0; v < 6; v++) {
+          var vp = (t * 0.55 + v * 0.17) % 1;
+          dot(190 + vp * 140, 78 + Math.sin(vp * 9) * 4, 4, '#bfe8f5');
+        }
+        for (var dr = 0; dr < 3; dr++) dot(340 + dr * 22, 96 + ((t * 38 + dr * 24) % 55), 4, '#59c2eb');
+        label(sid === 'rotavap' ? '减压·低温汽化' : '汽化 → 冷凝', 260, 152, '#bfe8f5');
+      } else if (sid === 'titration') {
+        g.fillStyle = s.step >= 2 ? 'rgba(239,127,168,0.40)' : 'rgba(241,194,155,0.35)';
+        g.beginPath(); g.moveTo(190, 82); g.lineTo(330, 82); g.lineTo(300, 142); g.lineTo(220, 142); g.closePath(); g.fill();
+        g.strokeStyle = '#bfe8f5'; g.lineWidth = 3; g.stroke();
+        for (var h1 = 0; h1 < 5; h1++) dot(214 + (h1 * 24), 104 + Math.sin(t * 2 + h1) * 6, 6, '#f08c6a');
+        for (var oh = 0; oh < (s.step >= 2 ? 5 : 2); oh++) {
+          var oph = (t * 0.6 + oh * 0.2) % 1;
+          dot(260, 20 + oph * 60, 6, '#59c2eb');
+        }
+        label('H⁺ + OH⁻ → H₂O', 260, 156, '#ffd6e4');
+      } else if (sid === 'filtration') {
+        g.strokeStyle = '#d9c9a3'; g.lineWidth = 5;
+        g.beginPath(); g.moveTo(60, 86); g.lineTo(460, 86); g.stroke();
+        for (var p = 0; p < 9; p++) {
+          g.clearRect(90 + p * 40, 84, 8, 5);
+          dot(90 + p * 40, 60 + ((t * 20 + p * 9) % 20), 7, '#b99a68');
+          dot(90 + p * 40, 96 + ((t * 34 + p * 13) % 46), 4, '#7fd4e8');
+        }
+        label('离子通过 · 泥沙截留', 260, 156, '#d9e8ea');
+      } else if (sid === 'separatory') {
+        g.strokeStyle = '#bfe8f5'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(190, 24); g.lineTo(330, 24); g.lineTo(305, 142); g.lineTo(215, 142); g.closePath(); g.stroke();
+        g.fillStyle = s.step >= 2 ? 'rgba(138,92,201,0.55)' : 'rgba(179,138,216,0.45)';
+        g.beginPath(); g.moveTo(222, 92); g.lineTo(298, 92); g.lineTo(305, 142); g.lineTo(215, 142); g.closePath(); g.fill();
+        for (var i2 = 0; i2 < 7; i2++) {
+          var ip = s.step >= 2 ? Math.min(1, t * 0.5 + i2 * 0.12) : (i2 * 0.12);
+          dot(230 + (i2 % 4) * 20, 42 + ip * 76, 4, '#e0b6ff');
+        }
+        label('I₂(aq) → I₂(CCl₄)', 260, 158, '#e0b6ff');
+      } else if (sid === 'chromatography') {
+        g.fillStyle = 'rgba(247,242,230,0.9)'; g.fillRect(234, 18, 52, 124);
+        var cols = ['#e88a34', '#e6c84b', '#3b9b76', '#6db35c'];
+        cols.forEach(function (c, k) {
+          var kk = s.step >= 3 ? 1 : Math.max(0.12, t * 0.4 - k * 0.06) % 1;
+          dot(260, 128 - kk * (60 + (3 - k) * 16), 8, c);
+        });
+        label('溶解度大 → 迁移快', 260, 158, '#d9e8a8');
+      } else if (sid === 'sublimation' || sid === 'crystallization') {
+        g.strokeStyle = '#bfe8f5'; g.lineWidth = 3; g.strokeRect(160, 108, 200, 32);
+        var cc = sid === 'sublimation' ? 0x9b6bd0 : 0x4a86e8;
+        for (var q2 = 0; q2 < 9; q2++) {
+          var qp = (t * 0.45 + q2 * 0.11) % 1;
+          dot(180 + (q2 % 5) * 35, 118 - qp * 82, 5, cc, 0.9 - qp * 0.3);
+        }
+        for (var cr2 = 0; cr2 < 4; cr2++) dot(205 + cr2 * 36, 34 + Math.sin(t * 2 + cr2) * 3, 6, cc, s.step >= 3 ? 1 : 0.25);
+        label(sid === 'sublimation' ? 'I₂(s) ⇌ I₂(g)' : 'CuSO₄·5H₂O 晶格', 260, 158, '#c9d8ff');
+      } else if (sid === 'gas-prep') {
+        g.fillStyle = '#d9c9a3'; g.fillRect(70, 100, 60, 36);
+        g.strokeStyle = '#bfe8f5'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(130, 90); g.quadraticCurveTo(260, 40, 360, 90); g.stroke();
+        g.strokeRect(360, 96, 100, 42);
+        for (var co2 = 0; co2 < 6; co2++) {
+          var cp = (t * 0.55 + co2 * 0.16) % 1;
+          dot(130 + cp * 230, 90 - Math.sin(cp * Math.PI) * 45, 5, '#eef3ee');
+        }
+        if (s.step >= 3) for (var ppt = 0; ppt < 6; ppt++) dot(376 + (ppt % 3) * 28, 116 + Math.floor(ppt / 3) * 12, 5, '#fffdf5');
+        label('CO₂ + Ca(OH)₂ → CaCO₃↓', 260, 158, '#c8f0dc');
+      } else if (sid === 'flame-test') {
+        g.strokeStyle = '#8fd0e8'; g.lineWidth = 2;
+        [40, 80, 120].forEach(function (yy) { g.beginPath(); g.moveTo(190, yy); g.lineTo(330, yy); g.stroke(); });
+        var isK = s.step >= 2, col = isK ? '#c07bff' : '#ffd23a';
+        var ep = (t * 0.9) % 1;
+        dot(260, 120 - ep * 80, 7, '#8cf0c0');
+        if (ep > 0.7) { dot(260, 120, 6, col, (ep - 0.7) * 3); label(isK ? 'K⁺ 紫色 · 钴玻璃' : 'Na⁺ 黄色 589 nm', 260, 156, col); }
+      }
+      if (sc.micro && sc.micro.flow) {
+        g.fillStyle = 'rgba(200,234,220,0.75)'; g.font = '600 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+        g.fillText(sc.micro.flow, 12, 18);
+      }
+    }
+    reportText() {
+      var sc = this.currentScene(), s = this.state, info = this.computeRank(), d = new Date();
+      var lines = ['学补 · 蛋仔实验室 实验报告', '实验：' + sc.name + '（' + sc.category + ' · ' + sc.level + '）',
+        '日期：' + d.toLocaleString(), '模式：' + (this.mode === 'exam' ? '考核模式' : '练习模式') +
+        '　用时：' + info.sec + ' 秒　顺序错误：' + s.errors + ' 次　安全违规：' + s.safetyViolations + ' 次　评级：' + info.rank, '', '【分步观测记录】'];
+      sc.observables.forEach(function (o, k) {
+        lines.push((k + 1) + '. ' + sc.steps[k].title + ' → ' + o.label + '：' + o.value + ' ' + o.unit + '　｜ ' + o.note);
+      });
+      lines.push('', '【化学方程式 / 原理】', sc.equation.replace(/<br\s*\/?>/g, '\n').replace(/<\/?b>/g, ''));
+      lines.push('', '【原理说明】' + sc.report.principle);
+      lines.push('【数据处理】' + sc.report.calc);
+      lines.push('【安全规范】' + sc.report.safety);
+      return lines.join('\n');
+    }
+    showReport() {
+      var sc = this.currentScene(), s = this.state, info = this.computeRank(), d = this.dom;
+      if (!d.report) return;
+      d.reportTitle.textContent = sc.icon + ' ' + sc.name;
+      d.reportMeta.innerHTML = '<span>' + sc.category + ' · ' + sc.level + '</span><span>⏱ ' + info.sec + ' 秒</span><span>✕ ' + s.errors + ' 次错误</span><span>🛡️ ' + s.safetyViolations + ' 次违规</span><span>评级 ' + info.rank + '</span>';
+      d.reportTable.innerHTML = '<div class="rth">实验步骤</div><div class="rth">观测量</div><div class="rth">现象与解释</div>' +
+        sc.observables.map(function (o, k) {
+          return '<div>' + (k + 1) + '. ' + sc.steps[k].title + '</div><div class="rval">' + o.value + ' ' + o.unit + '<br><small>' + o.label + '</small></div><div>' + o.note + '</div>';
+        }).join('');
+      d.reportBody.innerHTML = '<section><h4>化学方程式与原理</h4>' + sc.equation + '<div>' + sc.report.principle + '</div></section>' +
+        '<section><h4>数据处理与结论</h4>' + sc.report.calc + '</section>' +
+        '<section class="safety"><h4>⚠️ 安全规范</h4>' + sc.report.safety + '</section>';
+      d.report.classList.remove('hidden');
+    }
+    closeReport() { if (this.dom.report) this.dom.report.classList.add('hidden'); }
+    exportReport() {
+      var sc = this.currentScene(), txt = this.reportText();
+      try {
+        var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+        this._downloadUrl(URL.createObjectURL(blob), '学补_实验报告_' + sc.short + '.txt');
+        this.showToast('实验报告已导出为文本文件。', 'good');
+      } catch (e) { this.showToast('导出失败，可改用「复制文本」。', 'warn'); }
+    }
+    copyReport() {
+      var txt = this.reportText(), self = this;
+      var ok = function () { self.showToast('实验报告已复制到剪贴板。', 'good'); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function () { fallback(); });
+        else fallback();
+      } catch (e) { fallback(); }
+      function fallback() {
+        try {
+          var ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok();
+        } catch (err) { self.showToast('复制失败，可改用「导出实验报告」。', 'warn'); }
+      }
     }
 
     // ---------- 流程控制 ----------
@@ -5667,12 +6630,16 @@
       if (s.recAutoStop) { clearTimeout(s.recAutoStop); s.recAutoStop = null; }
       s.step = 0; s.errors = 0; s.completed = false; s.busy = false; s.anims = []; s.movingTo = null; s.startTime = performance.now();
       s.pendingStation = null; s.guideStation = null; s.guide = false; s.doneStations = [];
+      s.safetyViolations = 0; s.safetyCorrect = 0; s.checkDone = -1; s.pendingStepAfterCheck = -1;
+      s.inspect = false; s.inspectAngle = 0; s.inspectDist = 2.9;
       s.eggPos.set(0, 0, 2.05); s.facing = Math.PI; s.targetFacing = Math.PI;
       this.applyInitialVisibility();
+      this.hideCheckCard(); this.closeReport(); this.toggleInspect(false);
+      this.clearSession();
       this.setHoverStation(-1);
       if (this.dom.success) this.dom.success.classList.add('hidden');
       this.hideToast();
-      this.updateHUD();
+      this.updateHUD(); this.updateInstrument(); this.updateModeUI();
       this.updateRecUI();
       if (this.eggRoot) { this.eggRoot.position.set(s.eggPos.x, 0, s.eggPos.z); this.eggRoot.rotation.y = Math.PI; }
     }
@@ -5708,13 +6675,23 @@
     }
     hideToast() { if (this.dom.toast) this.dom.toast.className = 'egg-toast'; if (this.dom.guideBtn) this.dom.guideBtn.classList.add('hidden'); }
     showSuccess() {
-      var s = this.state, sc = this.currentScene();
-      if (this.dom.successBadge) this.dom.successBadge.textContent = (sc.icon || '✓') + ' ' + sc.short + ' · 实验完成';
+      var s = this.state, sc = this.currentScene(), info = this.computeRank();
+      this.clearSession();
+      this.v2.progress = this.v2.progress || {};
+      var prev = this.v2.progress[sc.id];
+      var bestRank = !prev || (RANK_ORDER[info.rank] || 0) > (RANK_ORDER[prev.rank] || 0) ? info.rank : prev.rank;
+      this.v2.progress[sc.id] = {
+        errors: prev ? Math.min(prev.errors, s.errors) : s.errors,
+        rank: bestRank, sec: prev ? Math.min(prev.sec, info.sec) : info.sec,
+        safetyPerfect: !!prev && prev.safetyPerfect ? true : (s.safetyViolations === 0 && s.safetyCorrect > 0),
+        mode: this.mode, clearedAt: new Date().toISOString()
+      };
+      saveV2(this.v2);
+      if (this.eggBadge && this.computeAchievements().s_rank) this.eggBadge.material.color.setHex(0xffd23a);
+      if (this.dom.successBadge) this.dom.successBadge.textContent = (sc.icon || '✓') + ' ' + sc.short + ' · 实验完成 · ' + info.rank + ' 级';
       if (this.dom.successMeta) {
-        var sec = Math.max(1, Math.round((performance.now() - (s.startTime || performance.now())) / 1000));
-        var rank = (s.errors === 0 && sec <= 45) ? 'S' : (s.errors <= 1 ? 'A' : 'B');
-        this.dom.successMeta.className = 'egg-success-meta rank-' + rank;
-        this.dom.successMeta.innerHTML = '<span>⏱ ' + sec + ' 秒</span><span>✕ ' + s.errors + ' 次错误</span><strong>评级 ' + rank + '</strong>';
+        this.dom.successMeta.className = 'egg-success-meta rank-' + info.rank;
+        this.dom.successMeta.innerHTML = '<span>⏱ ' + info.sec + ' 秒</span><span>✕ ' + s.errors + ' 次错误</span><span>🛡️ ' + s.safetyViolations + ' 次违规</span><strong>评级 ' + info.rank + '</strong>';
       }
       if (this.dom.successTitle) this.dom.successTitle.textContent = sc.headline;
       if (this.dom.successEq) this.dom.successEq.innerHTML = sc.equation;
@@ -5755,6 +6732,14 @@
         return;
       }
       s.guideStation = null; s.guide = false; this.hideToast();
+      var ck = this.currentScene().check;
+      if (this.mode === 'exam' && ck && ck.at === s.step && s.checkDone !== s.step) {
+        s.busy = true;
+        s.pendingStepAfterCheck = s.step;
+        this.showCheckCard(s.step);
+        return;
+      }
+      this.showCheckCard(s.step);
       this.runStep(s.step);
     }
     addAnim(duration, update, complete) {
@@ -5923,7 +6908,10 @@
     finishStep(i, msg) {
       var s = this.state, step = this.steps[i];
       this.applyStepOutcome(i, step);
+      this.syncApparatusState(i, step);
       s.busy = false; s.acting = false; s.targetFacing = Math.PI; s.step = i + 1;
+      this.updateInstrument();
+      if (!s.completed) this.saveSession();
       s.bubbleType = 'ok'; s.bubbleTimer = 1.0;
       this.spawnBurst(step.station);
       if (s.doneStations.indexOf(step.station) < 0) s.doneStations.push(step.station);
@@ -5977,11 +6965,17 @@
         g.fillStyle = '#ff6a5e'; g.beginPath(); g.arc(cw - 168, 68, 6, 0, 6.283); g.fill();
         g.fillStyle = '#ffffff'; g.font = '600 19px "Microsoft YaHei",sans-serif'; g.fillText('REC  ' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(Math.floor(sec % 60)).padStart(2, '0'), cw - 28, 74);
       }
-      var bg = g.createLinearGradient(0, ch - 96, 0, ch); bg.addColorStop(0, 'rgba(8,38,34,0)'); bg.addColorStop(1, 'rgba(8,38,34,0.9)');
-      g.fillStyle = bg; g.fillRect(0, ch - 96, cw, 96);
+      var bg = g.createLinearGradient(0, ch - 116, 0, ch); bg.addColorStop(0, 'rgba(8,38,34,0)'); bg.addColorStop(1, 'rgba(8,38,34,0.92)');
+      g.fillStyle = bg; g.fillRect(0, ch - 116, cw, 116);
       g.textAlign = 'left'; g.fillStyle = '#fff8ea'; g.font = '700 24px "Microsoft YaHei",sans-serif';
-      var caption = s.completed ? ('实验完成：' + recSc.short) : ('当前任务：' + (this.steps[s.step] ? this.steps[s.step].desc : ''));
-      g.fillText(caption.length > 43 ? caption.slice(0, 42) + '…' : caption, 28, ch - 24);
+      var caption = s.completed ? ('实验完成：' + recSc.short + ' · ' + (this.mode === 'exam' ? '考核模式' : '练习模式')) : ('当前任务：' + (this.steps[s.step] ? this.steps[s.step].desc : ''));
+      g.fillText(caption.length > 43 ? caption.slice(0, 42) + '…' : caption, 28, ch - 60);
+      var scObs = this.currentScene(), recObs = (scObs.observables || [])[clamp(s.step - 1, 0, (scObs.observables || []).length - 1)];
+      var obsLine = s.completed
+        ? ('评级 ' + this.computeRank().rank + ' · 安全违规 ' + s.safetyViolations + ' 次 · ' + (scObs.report ? scObs.report.conclusion : ''))
+        : (recObs ? ('实时观测 · ' + recObs.label + '：' + recObs.value + ' ' + recObs.unit + ' · ' + recObs.note) : '');
+      g.font = '500 18px "Microsoft YaHei","PingFang SC",sans-serif'; g.fillStyle = '#a8e6cf';
+      g.fillText(obsLine.length > 56 ? obsLine.slice(0, 55) + '…' : obsLine, 28, ch - 24);
     }
     startRecording() {
       this.ensureRecorderCanvas();
@@ -6306,17 +7300,30 @@
         this.showcase.item.rotation.y = t * 1.4;
         this.showcase.group.position.y = BENCH_TOP + 1.68 + Math.sin(t * 2.4) * 0.06;
       }
-      var focus = s.acting ? (s.focusX || 0) : 0;
-      var camY = 2.55 + this.camDist * 0.14 - (s.acting ? 0.10 : 0);
-      var txCam = s.eggPos.x * 0.48 + focus * 0.32, tzCam = s.eggPos.z + this.camDist - (s.acting ? 0.55 : 0);
-      var k = 1 - Math.exp(-dt * (s.acting ? 4.6 : 3.4));
-      this.camera.position.x = lerp(this.camera.position.x, txCam, k);
-      this.camera.position.y = lerp(this.camera.position.y, camY, k);
-      this.camera.position.z = lerp(this.camera.position.z, tzCam, k);
-      this.camLook.x = lerp(this.camLook.x, s.eggPos.x * 0.30 + focus * 0.40, k);
-      this.camLook.y = lerp(this.camLook.y, 1.02 + (s.acting ? 0.12 : 0), k);
-      this.camLook.z = lerp(this.camLook.z, -1.25 - (s.acting ? 0.15 : 0), k);
-      this.camera.lookAt(this.camLook);
+      if (s.inspect) {
+        // 仪器特写：围绕中央装置环绕观察，拖动改角度、滚轮调距离
+        var ang = s.inspectAngle || 0, dist = s.inspectDist || 2.9;
+        var ki = 1 - Math.exp(-dt * 9);
+        this.camera.position.x = lerp(this.camera.position.x, Math.sin(ang) * dist, ki);
+        this.camera.position.y = lerp(this.camera.position.y, BENCH_TOP + 0.92 + dist * 0.15, ki);
+        this.camera.position.z = lerp(this.camera.position.z, -1.86 + Math.cos(ang) * dist, ki);
+        this.camLook.x = lerp(this.camLook.x, 0, ki);
+        this.camLook.y = lerp(this.camLook.y, BENCH_TOP + 0.62, ki);
+        this.camLook.z = lerp(this.camLook.z, -1.86, ki);
+        this.camera.lookAt(this.camLook);
+      } else {
+        var focus = s.acting ? (s.focusX || 0) : 0;
+        var camY = 2.55 + this.camDist * 0.14 - (s.acting ? 0.10 : 0);
+        var txCam = s.eggPos.x * 0.48 + focus * 0.32, tzCam = s.eggPos.z + this.camDist - (s.acting ? 0.55 : 0);
+        var k = 1 - Math.exp(-dt * (s.acting ? 4.6 : 3.4));
+        this.camera.position.x = lerp(this.camera.position.x, txCam, k);
+        this.camera.position.y = lerp(this.camera.position.y, camY, k);
+        this.camera.position.z = lerp(this.camera.position.z, tzCam, k);
+        this.camLook.x = lerp(this.camLook.x, s.eggPos.x * 0.30 + focus * 0.40, k);
+        this.camLook.y = lerp(this.camLook.y, 1.02 + (s.acting ? 0.12 : 0), k);
+        this.camLook.z = lerp(this.camLook.z, -1.25 - (s.acting ? 0.15 : 0), k);
+        this.camera.lookAt(this.camLook);
+      }
       if (s.recording && this.dom.recState) {
         var sec = Math.floor((performance.now() - s.recStart) / 1000);
         this.dom.recState.textContent = '● REC  ' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
@@ -6329,7 +7336,7 @@
       if (s.movingTo || this.keys.up || this.keys.down || this.keys.left || this.keys.right) return true;
       if (s.bubbleTimer > 0 || s.starTimer > 0) return true;
       if (this.showcase && this.showcase.group.visible) return true;
-      if (s.completed) return true;
+      if (s.completed || s.inspect) return true;
       return false;
     }
     animate(now) {
@@ -6347,6 +7354,8 @@
       this.state.time += Math.min(0.05, dt);
       this.update(dt);
       this.renderer.render(this.scene, this.camera);
+      this.drawMicro();
+      if (this.state.inspect) this.updateCalloutPositions();
       if (this.state.recording) {
         try { this.drawComposite(); } catch (e) { }
       }
@@ -8822,10 +9831,19 @@
           return;
         }
         if (!$('tocModal').classList.contains('hidden')) { if (e.key === 'Escape') self.closeModal($('tocModal')); return; }
+        var keysModal = $('keysModal');
+        if (keysModal && !keysModal.classList.contains('hidden')) { if (e.key === 'Escape' || e.key === '?') self.toggleKeysHelp(); return; }
         if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); self.goNext(); }
         else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); self.goPrev(); }
         else if (e.key === '+' || e.key === '=') { stage.zoomIn(); }
+        else if (e.key === '-' || e.key === '_') { if (stage.zoomOut) stage.zoomOut(); else stage.zoomIn(); }
         else if (e.key === '0') { stage.resetView(); }
+        else if (e.key === 'p' || e.key === 'P') { if (self._pdfToggleOnePage) self._pdfToggleOnePage(); }
+        else if (e.key === '[') { e.preventDefault(); if (self.chapterJump) self.chapterJump(-1); }
+        else if (e.key === ']') { e.preventDefault(); if (self.chapterJump) self.chapterJump(1); }
+        else if (e.key === 'Home') { e.preventDefault(); if (self.jumpEdge) self.jumpEdge(0); }
+        else if (e.key === 'End') { e.preventDefault(); if (self.jumpEdge) self.jumpEdge(1); }
+        else if (e.key === '?' || (e.key === '/' && e.shiftKey)) { e.preventDefault(); self.toggleKeysHelp(); }
       });
       window.addEventListener('resize', function () { self.applyLayout(); requestAnimationFrame(function () { stage.resize(); }); });
     },
@@ -8933,6 +9951,40 @@
     closeModal: function (el) {
       el.classList.add('hidden');
       try { if (this._modalReturn && this._modalReturn.focus) this._modalReturn.focus(); } catch (e) { }
+    },
+    // 键盘快捷键帮助（? 呼出；全书模式额外显示跳章/首末页等条目）
+    toggleKeysHelp: function () {
+      var modal = $('keysModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'keysModal'; modal.className = 'modal hidden';
+        modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', '键盘快捷键帮助');
+        modal.innerHTML = '<div class="keys-card"><div class="modal-head"><div><span class="eyebrow">SHORTCUTS</span><h2>键盘快捷键</h2></div><button class="icon-close" data-keys-close aria-label="关闭快捷键帮助">✕</button></div><div class="keys-grid" id="keysGrid"></div><div class="keys-note" id="keysNote"></div></div>';
+        document.body.appendChild(modal);
+        modal.addEventListener('click', function (e) { if (e.target === modal || e.target.closest('[data-keys-close]')) self_closeKeys(); });
+        function self_closeKeys() { App.closeModal($('keysModal')); }
+      }
+      if (!modal.classList.contains('hidden')) { this.closeModal(modal); return; }
+      var pdf = !!(D && D.isPDFBook);
+      var rows = [
+        ['← / →', '上一页 / 下一页'],
+        ['PageUp / PageDown', '翻页（同方向键）'],
+        ['+ / −', '放大 / 缩小视角'],
+        ['0', '复位视角'],
+        ['拖右下页角', '手动翻页'],
+        ['T', '文字阅读版（无障碍）'],
+        ['?', '打开本帮助']
+      ];
+      if (pdf) {
+        rows.push(['[ / ]', '上一章 / 下一章起始页']);
+        rows.push(['Home / End', '全书第一页 / 最后一页']);
+        rows.push(['P', '单页近读开关']);
+      }
+      $('keysGrid').innerHTML = rows.map(function (r) {
+        return '<div class="keys-row"><span class="keys-keys">' + r[0].split(' / ').map(function (k) { return '<kbd>' + esc(k) + '</kbd>'; }).join('') + '</span><span class="keys-desc">' + esc(r[1]) + '</span></div>';
+      }).join('');
+      $('keysNote').textContent = pdf ? '提示：点击顶部阅读进度条或底部页码条可快速跳页；左栏章节列表直达任意章节。' : '提示：全书模式下还支持 [ ] 跳章、Home / End 首末页与顶部阅读进度条快速定位。';
+      this.openModal(modal);
     },
     showToast: function (msg, ms) {
       var t = $('toast'); if (!t) return;
@@ -9755,13 +10807,31 @@
       }
     }
     else {
-      ctx.fillStyle = '#fbf8ee'; ctx.fillRect(0, 0, CW, CH);
-      ctx.fillStyle = '#eef3ec'; rr(ctx, 70, 70, CW - 140, CH - 140, 26); ctx.fill();
-      ctx.fillStyle = '#1e6259'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '700 44px "Microsoft YaHei","PingFang SC",sans-serif';
-      ctx.fillText('正在铺开原书第 ' + (index + 1) + ' 页…', CW / 2, CH / 2 - 30);
-      ctx.font = '500 24px "Microsoft YaHei",sans-serif'; ctx.fillStyle = '#5b7b73';
-      ctx.fillText(String(page.chapter || '').slice(0, 30), CW / 2, CH / 2 + 30);
+      // 未就绪占位页（观感升级）：纸面底色 + 正文骨架示意 + 中央状态卡（弧线/页码胶囊/章节/提示）
+      ctx.fillStyle = '#fbf7ec'; ctx.fillRect(0, 0, CW, CH);
+      ctx.fillStyle = 'rgba(31,84,74,0.065)';
+      var pseed = (index * 7919) % 9973;
+      for (var li = 0; li < 16; li++) {
+        var lw = (CW - 260) * (0.42 + ((pseed + li * 137) % 100) / 100 * 0.5);
+        rr(ctx, 130, 200 + li * 108, lw, 24, 12); ctx.fill();
+      }
+      var cardW = Math.min(CW * 0.7, 640), cardH = 236, cx = CW / 2, cy = CH / 2;
+      ctx.fillStyle = 'rgba(24,58,50,0.14)'; rr(ctx, cx - cardW / 2, cy - cardH / 2 + 12, cardW, cardH, 26); ctx.fill();
+      ctx.fillStyle = '#fffdf6'; rr(ctx, cx - cardW / 2, cy - cardH / 2, cardW, cardH, 26); ctx.fill();
+      ctx.strokeStyle = 'rgba(22,128,111,0.28)'; ctx.lineWidth = 2; rr(ctx, cx - cardW / 2, cy - cardH / 2, cardW, cardH, 26); ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(30,98,89,0.16)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(cx, cy - 62, 26, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = '#1e6259'; ctx.beginPath(); ctx.arc(cx, cy - 62, 26, -1.57, 2.6); ctx.stroke();
+      var pgLabel = '正在铺开第 ' + (index + 1) + ' 页';
+      ctx.font = '700 26px "Microsoft YaHei","PingFang SC",sans-serif';
+      var pw = Math.min(cardW - 60, ctx.measureText(pgLabel).width + 44);
+      ctx.fillStyle = 'rgba(14,104,95,0.92)'; rr(ctx, cx - pw / 2, cy - 16, pw, 44, 22); ctx.fill();
+      ctx.fillStyle = '#fffaf0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pgLabel, cx, cy + 7);
+      ctx.font = '500 22px "Microsoft YaHei","PingFang SC",sans-serif'; ctx.fillStyle = '#4f6f67';
+      ctx.fillText(String(page.chapter || '').slice(0, 34), cx, cy + 58);
+      ctx.font = '400 18px "Microsoft YaHei",sans-serif'; ctx.fillStyle = 'rgba(92,112,106,0.8)';
+      ctx.fillText('原书矢量渲染中 · 全书分块按需加载', cx, cy + 94);
       PDFRender.ensureRaw(index);
     }
     var ready = !!raw;
@@ -10249,6 +11319,7 @@
       var foot = document.querySelector('.toc-foot span'); if (foot) foot.textContent = '1298 页原书 · ' + curatedN + ' 个精编 3D 模型 · ' + PDFBook.allFiguresCount().toLocaleString() + ' 个干净矢量骨架 · ' + warmupN + ' 道概念热身（旧版模板题）';
     };
     App.updateNav = function () {
+      if (this.syncProgress) this.syncProgress();
       var s = this.stage.spread;
       Array.prototype.forEach.call(document.querySelectorAll('#railList [data-page]'), function (el) {
         var pg = D.pages[+el.getAttribute('data-page')]; var cur = D.pages[this.state.activePage];
@@ -10599,24 +11670,152 @@
       }, 180);
     });
 
-    // ---------- 舞台工具：原图对照 / 页码直达 ----------
+    // ---------- 舞台工具：阅读进度条 / 跳页弹窗 / 原图对照 / 章节跳转 ----------
+    function mainChapters() {
+      return (D.pdfMeta.chapters || []).filter(function (ch) { return /^(\d+|1e50)\s/.test(ch.title); });
+    }
+    function curChapterIndex() {
+      var arr = mainChapters(), pg = App.state.activePage, best = -1;
+      for (var i = 0; i < arr.length; i++) { if (arr[i].page <= pg) best = i; else break; }
+      return best;
+    }
+    function submitJump(raw) {
+      var v = String(raw == null ? '' : raw).trim();
+      if (!v) return;
+      var num = parseInt(v, 10);
+      if (/^\d{1,4}$/.test(v) && num >= 1 && num <= D.pages.length) {
+        App.closeModal(document.getElementById('jumpModal'));
+        App.goToPage(num - 1, { toast: '已翻到 PDF 第 ' + num + ' 页 · ' + D.pages[num - 1].chapter });
+        return;
+      }
+      var q = v.toLowerCase();
+      for (var i = 0; i < D.pages.length; i++) { if ((D.pages[i].txt || '').toLowerCase().indexOf(q) >= 0) { App.closeModal(document.getElementById('jumpModal')); App.goToPage(i, { toast: '已定位到首次出现「' + v + '」的 PDF 第 ' + (i + 1) + ' 页' }); return; } }
+      for (var j = 0; j < D.pdfMeta.toc.length; j++) { if (D.pdfMeta.toc[j][1].indexOf(v) >= 0) { App.closeModal(document.getElementById('jumpModal')); App.goToPage(D.pdfMeta.toc[j][2], { toast: '已定位到章节：' + D.pdfMeta.toc[j][1] }); return; } }
+      App.showToast('没有找到「' + v + '」，可点右上角「目录」使用全文搜索。');
+    }
+    function buildJumpModal() {
+      var modal = document.createElement('div');
+      modal.id = 'jumpModal'; modal.className = 'modal hidden jump-modal';
+      modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', '跳页与页码直达');
+      modal.innerHTML =
+        '<div class="jump-card">' +
+          '<div class="modal-head"><div><span class="eyebrow">GO TO PAGE</span><h2>跳页 · 页码直达</h2></div><button id="jumpClose" class="icon-close" aria-label="关闭跳页">✕</button></div>' +
+          '<div class="pdf-search-row jump-row"><input id="jumpInput" class="pdf-search-input" type="text" autocomplete="off" placeholder=""><button id="jumpGo" class="btn-primary pdf-search-btn">跳转</button></div>' +
+          '<div id="jumpChips" class="jump-chips"></div>' +
+          '<div class="jump-hint">输入纯数字直达该 PDF 页；输入关键词自动定位全书首次出现页。也可用「目录」进行全文检索。</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal || e.target.closest('#jumpClose')) { App.closeModal(modal); return; }
+        var chip = e.target.closest('[data-jump-page]');
+        if (chip) { App.closeModal(modal); var pg = +chip.getAttribute('data-jump-page'); App.goToPage(pg, { toast: '已前往：' + D.pages[pg].chapter }); }
+      });
+      document.getElementById('jumpGo').addEventListener('click', function () { submitJump(document.getElementById('jumpInput').value); });
+      var inp = document.getElementById('jumpInput');
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); submitJump(inp.value); }
+        else if (e.key === 'Escape') { e.stopPropagation(); App.closeModal(modal); }
+      });
+    }
+    function openJumpModal() {
+      var modal = document.getElementById('jumpModal');
+      if (!modal) { buildJumpModal(); modal = document.getElementById('jumpModal'); }
+      var arr = mainChapters(), ci = curChapterIndex();
+      var chips = '';
+      if (ci > 0) chips += '<button class="pdf-model-chip" data-jump-page="' + arr[ci - 1].page + '" title="' + esc(arr[ci - 1].title) + '">⇤ 上一章 · P' + (arr[ci - 1].page + 1) + '</button>';
+      if (ci >= 0) chips += '<button class="pdf-model-chip" data-jump-page="' + arr[ci].page + '" title="' + esc(arr[ci].title) + '">◈ 本章起始 · P' + (arr[ci].page + 1) + '</button>';
+      if (ci >= 0 && ci < arr.length - 1) chips += '<button class="pdf-model-chip" data-jump-page="' + arr[ci + 1].page + '" title="' + esc(arr[ci + 1].title) + '">下一章 ⇥ · P' + (arr[ci + 1].page + 1) + '</button>';
+      document.getElementById('jumpChips').innerHTML = chips;
+      var inp = document.getElementById('jumpInput');
+      inp.value = '';
+      inp.placeholder = '页码 1–' + D.pages.length + '，或关键词（如：苯、回流、SN2）';
+      App.openModal(modal);
+      try { inp.focus(); } catch (e) { }
+    }
+    function injectProgressBar() {
+      var stageEl = document.getElementById('stage');
+      if (!stageEl || document.getElementById('pdfProgress')) return;
+      var wrap = document.createElement('div');
+      wrap.id = 'pdfProgress'; wrap.className = 'pdf-progress';
+      wrap.setAttribute('role', 'slider'); wrap.setAttribute('tabindex', '0');
+      wrap.setAttribute('aria-label', '全书阅读进度：点击或拖动快速定位页码，聚焦后可用方向键翻页');
+      wrap.setAttribute('aria-valuemin', '1'); wrap.setAttribute('aria-valuemax', String(D.pages.length));
+      wrap.innerHTML = '<div class="pp-track"><div class="pp-fill" id="ppFill"></div><div class="pp-ticks" id="ppTicks" aria-hidden="true"></div><div class="pp-knob" id="ppKnob" aria-hidden="true"></div></div><div class="pp-bubble hidden" id="ppBubble"></div>';
+      stageEl.appendChild(wrap);
+      var th = '';
+      mainChapters().forEach(function (ch) { th += '<i style="left:' + (ch.page / Math.max(1, D.pages.length - 1) * 100).toFixed(2) + '%"></i>'; });
+      wrap.querySelector('#ppTicks').innerHTML = th;
+      var track = wrap.querySelector('.pp-track'), fill = wrap.querySelector('#ppFill'), knob = wrap.querySelector('#ppKnob'), bubble = wrap.querySelector('#ppBubble');
+      var dragging = false;
+      function fracAt(clientX) {
+        var r = track.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+      }
+      function pageAt(frac) { return Math.max(0, Math.min(D.pages.length - 1, Math.round(frac * (D.pages.length - 1)))); }
+      function paintFrac(frac) {
+        var pct = (frac * 100).toFixed(2) + '%';
+        fill.style.width = pct; knob.style.left = pct;
+      }
+      function showBubble(frac, pg) {
+        var p = D.pages[pg];
+        bubble.innerHTML = '<b>PDF 第 ' + (pg + 1) + ' 页 / ' + D.pages.length + '</b><span>' + esc(p.chapter || '') + (p.title ? ' · ' + esc(p.title) : '') + '</span>';
+        bubble.style.left = Math.max(80, Math.min(track.clientWidth - 80, frac * track.clientWidth)) + 'px';
+        bubble.classList.remove('hidden');
+        wrap.setAttribute('aria-valuenow', String(pg + 1));
+        wrap.setAttribute('aria-valuetext', 'PDF 第 ' + (pg + 1) + ' 页 / 共 ' + D.pages.length + ' 页 · ' + (p.chapter || ''));
+      }
+      wrap.addEventListener('pointerdown', function (e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        dragging = true; wrap.classList.add('dragging');
+        try { wrap.setPointerCapture(e.pointerId); } catch (er) { }
+        var frac = fracAt(e.clientX);
+        paintFrac(frac); showBubble(frac, pageAt(frac));
+        e.preventDefault();
+      });
+      wrap.addEventListener('pointermove', function (e) {
+        var frac = fracAt(e.clientX), pg = pageAt(frac);
+        if (dragging) { paintFrac(frac); showBubble(frac, pg); }
+        else showBubble(frac, pg);
+      });
+      wrap.addEventListener('pointerleave', function () { if (!dragging) bubble.classList.add('hidden'); });
+      wrap.addEventListener('pointerup', function (e) {
+        if (!dragging) return;
+        dragging = false; wrap.classList.remove('dragging');
+        bubble.classList.add('hidden');
+        var frac = fracAt(e.clientX), pg = pageAt(frac);
+        paintFrac(frac);
+        App.goToPage(pg, { toast: '已定位到 PDF 第 ' + (pg + 1) + ' 页 · ' + D.pages[pg].chapter });
+      });
+      wrap.addEventListener('pointercancel', function () { dragging = false; wrap.classList.remove('dragging'); bubble.classList.add('hidden'); App.syncProgress(); });
+      wrap.addEventListener('keydown', function (e) {
+        var cur = App.state.activePage, tgt = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') tgt = cur + 1;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') tgt = cur - 1;
+        else if (e.key === 'Home') tgt = 0;
+        else if (e.key === 'End') tgt = D.pages.length - 1;
+        else if (e.key === 'Escape') { wrap.blur(); return; }
+        if (tgt < 0 || tgt > D.pages.length - 1) return;
+        e.preventDefault(); e.stopPropagation();
+        App.goToPage(tgt, { quiet: true, toast: '已定位到 PDF 第 ' + (tgt + 1) + ' 页 · ' + D.pages[tgt].chapter });
+      });
+      // 与 updateNav 同步：进度条反映当前阅读位置
+      App.syncProgress = function () {
+        var n = D.pages.length;
+        var pg = Math.max(0, Math.min(n - 1, this.state.activePage));
+        paintFrac(pg / Math.max(1, n - 1));
+        wrap.setAttribute('aria-valuenow', String(pg + 1));
+        wrap.setAttribute('aria-valuetext', 'PDF 第 ' + (pg + 1) + ' 页 / 共 ' + n + ' 页 · ' + (D.pages[pg].chapter || ''));
+      };
+      App.syncProgress();
+    }
     function injectTools() {
       var tools = document.querySelector('.view-tools');
       if (tools && !document.getElementById('btnOrig')) {
-        var jo = document.createElement('button'); jo.id = 'btnJump'; jo.className = 'view-btn'; jo.title = '输入 PDF 页码或关键词直接翻到该页';
+        injectProgressBar();
+        var jo = document.createElement('button'); jo.id = 'btnJump'; jo.className = 'view-btn'; jo.title = '打开跳页弹窗：输入 PDF 页码或关键词直接翻到该页';
         jo.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 5h14v14H5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 9h7M8.5 12h7M8.5 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>跳页</span>';
         tools.appendChild(jo);
-        jo.addEventListener('click', function () {
-          var cur = App.state.activePage + 1;
-          var v = window.prompt('输入 PDF 页码（1–' + D.pages.length + '）或关键词（如：苯、回流、立体化学）：', String(cur));
-          if (!v) return; v = v.trim();
-          var num = parseInt(v, 10);
-          if (/^\d{1,4}$/.test(v) && num >= 1 && num <= D.pages.length) { App.goToPage(num - 1, { toast: '已翻到 PDF 第 ' + num + ' 页' }); return; }
-          var q = v.toLowerCase();
-          for (var i = 0; i < D.pages.length; i++) { if ((D.pages[i].txt || '').toLowerCase().indexOf(q) >= 0) { App.goToPage(i, { toast: '已定位到首次出现「' + v + '」的 PDF 第 ' + (i + 1) + ' 页' }); return; } }
-          for (var j = 0; j < D.pdfMeta.toc.length; j++) { if (D.pdfMeta.toc[j][1].indexOf(v) >= 0) { App.goToPage(D.pdfMeta.toc[j][2], { toast: '已定位到章节：' + D.pdfMeta.toc[j][1] }); return; } }
-          App.showToast('没有找到「' + v + '」，可点右上角「目录」使用全文搜索。');
-        });
+        jo.addEventListener('click', function () { openJumpModal(); });
         var orig = document.createElement('button'); orig.id = 'btnOrig'; orig.className = 'view-btn'; orig.title = '切换查看原书二维插图与 3D 替换视图';
         orig.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 15l4.5-4 3.5 3 3-2.5L20 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>原图对照</span>';
         tools.appendChild(orig);
@@ -10627,22 +11826,55 @@
           App.stage.rerenderVisible(App.state.selectedId);
           App.showToast(D.pdfShowOriginal ? '已切换为原书二维插图对照（3D 模型仍悬浮可交互）' : '已切回 3D 智能替换视图', 2000);
         });
-        var one = document.createElement('button'); one.id = 'btnOnePage'; one.className = 'view-btn'; one.title = '放大居中阅读当前页原书矢量文字，再次点击返回双页立体视图';
+        var one = document.createElement('button'); one.id = 'btnOnePage'; one.className = 'view-btn'; one.title = '放大居中阅读当前页原书矢量文字，再次点击返回双页立体视图（快捷键 P）';
         one.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 4h12v16H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h6M9 11h6M9 14h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>单页近读</span>';
         tools.appendChild(one);
-        one.addEventListener('click', function () {
-          if (App.stage.focusMode) App.stage.clearPageFocus();
-          else App.stage.focusSinglePage(App.state.activePage, false);
-          App.syncOnePageBtn();
-          App.updateNav();
-        });
+        one.addEventListener('click', function () { App._pdfToggleOnePage(); });
         var btnReset = document.getElementById('btnReset');
         if (btnReset) btnReset.addEventListener('click', function () { setTimeout(function () { App.syncOnePageBtn(); App.updateNav(); }, 20); });
       }
+      // 底部页码条点击 → 跳页弹窗（页码直达的第二个入口）
+      var pmeta = document.querySelector('.page-dock .page-meta');
+      if (pmeta && !pmeta._jumpWired) {
+        pmeta._jumpWired = true;
+        pmeta.classList.add('page-meta-clickable');
+        pmeta.title = '点击打开跳页：输入页码直达，或拖动顶部阅读进度条快速定位';
+        pmeta.addEventListener('click', function () { openJumpModal(); });
+      }
+      var rt = document.querySelector('.rail-tip');
+      if (rt) rt.innerHTML = '<kbd>←</kbd><kbd>→</kbd> 翻页 · <kbd>[</kbd><kbd>]</kbd> 跳章<br><kbd>?</kbd> 全部快捷键 · 拖页角手动翻页';
       var stats = document.querySelector('.brand-sub'); if (stats) stats.textContent = 'Clayden《有机化学》第二版 · 1298 页原书 · 分子结构 3D 重建';
       var edition = document.querySelector('.brand-edition'); if (edition) edition.textContent = 'Clayden 有机化学 · 全书增强版';
       var hint = document.getElementById('stageHint'); if (hint) hint.innerHTML = '<span class="hint-dot"></span>拖拽旋转 · 滚轮缩放 · 点击 3D 模型或「3D」徽标展开 · 点击琥珀色高亮词/蓝色交叉引用跳转 · 拖右下页角翻页';
     }
+    // 章节级跳转（[ / ]）：上一章 / 下一章起始页；已在本章开头不足 4 页时再按 [ 直达上一章
+    App.chapterJump = function (dir) {
+      var arr = mainChapters();
+      if (!arr.length) { App.showToast('当前没有章节目录'); return; }
+      var ci = curChapterIndex();
+      if (dir < 0) {
+        if (ci < 0) { App.showToast('已经在第一章了'); return; }
+        var p = D.pages[App.state.activePage];
+        var tgt = (ci > 0 && p && (p.idx - arr[ci].page) < 4) ? ci - 1 : ci;
+        App.goToPage(arr[tgt].page, { toast: '已前往：' + arr[tgt].title });
+      } else {
+        if (ci >= arr.length - 1) { App.showToast('已经是最后一章了'); return; }
+        var next = arr[Math.max(0, ci + 1)];
+        App.goToPage(next.page, { toast: '已前往：' + next.title });
+      }
+    };
+    // Home / End：全书首末页
+    App.jumpEdge = function (which) {
+      var n = D.pages.length;
+      App.goToPage(which ? n - 1 : 0, { toast: which ? '已到全书最后一页（PDF 第 ' + n + ' 页）' : '已回到全书开篇（封面）' });
+    };
+    // 单页近读开关（按钮 / P 键共用）
+    App._pdfToggleOnePage = function () {
+      if (App.stage.focusMode) App.stage.clearPageFocus();
+      else App.stage.focusSinglePage(App.state.activePage, false);
+      App.syncOnePageBtn();
+      App.updateNav();
+    };
     // 安装完成后立即执行的 DOM 增强（待 App.init 前 DOM 已解析）
     injectTools();
     App._pdfInjected = true;
