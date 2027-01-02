@@ -552,7 +552,7 @@ function siteAction($db, string $action): void {
 
             case 'security_scan_force':
                 requireAdmin();
-                $result = triggerSecurityScan(true);
+                $result = triggerSecurityScan(true, true);
                 $lastScan = dbFetchOne($db, "SELECT * FROM security_scan_log WHERE scan_type='nginx_log' ORDER BY id DESC LIMIT 1");
 
                 // 额外的调试信息（帮助排查启动问题）

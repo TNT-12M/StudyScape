@@ -28,6 +28,12 @@
 - 化学小岛战队加成计算：`islandPlusSquadBonusesFrom` 此前将 `islandPlusCardsOwned` 返回的 `['level'=>, 'copies'=>]` 数组直接 `(int)` 强转（恒为 1），导致升级元素卡后实战闯关、领主战与「一键最强编队」的加成始终按 Lv.1 计算；现正确读取等级并叠加星魂（向后兼容标量等级表），升级后战力立即生效。
 - 祈愿动画「跳过动画」旧逻辑在接口尚未返回时直接切回 `idle` 但不复位 `pulling`、忽略返回结果，导致星尘已扣却看不到卡牌且必须关闭重开弹窗；现改为等待结果一到立即揭晓，保证不丢结果、不卡按钮状态。
 
+### 安全
+
+- `/api.php` 入口新增 action 白名单闸门（`public/php/core/00_action_gate.php` + `23_action_registry.php`）：未知 action 立即返回 HTTP 404 结构化 JSON，缺少/非法参数返回 400，不再走完会话、SQLite 迁移与日志扫描后才回 200「未知操作」；同时对未知探测按 IP 限流（默认 30 次/60s，超限 429）、加每 IP 并发上限（默认 8，防慢请求占满 PHP-FPM worker），慢请求（默认 ≥2s）写入 `runtime/logs/slow-requests.log`。白名单由 `tools/action-registry-check.php` 校验/生成，当前覆盖 361 个 action。
+- 安全扫描伪 Cron 不再在 Web 请求内同步降级：`triggerSecurityScan` 异步启动失败时（宝塔等禁用 `popen/shell_exec/exec/proc_open` 的环境）只记录失败并跳过，不再同步跑 `phpSecurityScan` 阻塞任意接口到超时；仅管理员显式「立即扫描」（`security_scan_force`）允许同步降级。
+- 部署配置收紧：`deploy/nginx-studyscape.conf` 将 `/api.php` 的 `fastcgi_read_timeout` 由 600s 降为 120s，增加 connect/send/body 超时与每 IP `limit_req`（20r/s，突发 60）/`limit_conn`（20）并返回 JSON 429/503；`deploy/php-fpm-www.conf` 注明超时分层，`server.env.example` 增加闸门相关可调项。
+
 ## [0.10.0] - 2027-01-01
 
 ### 新增

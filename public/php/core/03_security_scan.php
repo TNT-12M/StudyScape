@@ -3,7 +3,10 @@
 // 任意请求进来时检查上次扫描时间，超时则异步拉起 Python 脚本
 // 扫描间隔 30 分钟，避免频繁消耗服务器资源
 // 返回：['success' => bool, 'message' => string, 'scan_id' => int|null, 'skipped' => bool]
-function triggerSecurityScan(bool $force = false): array {
+// $allowSyncFallback：仅管理员显式强制扫描（security_scan_force）传 true 时，
+// 才允许在异步启动失败后同步降级跑 phpSecurityScan；Web 请求的伪 Cron 触发必须传 false，
+// 否则在 popen/shell_exec/exec/proc_open 被禁用的环境（如宝塔）会把任意请求阻塞到超时。
+function triggerSecurityScan(bool $force = false, bool $allowSyncFallback = false): array {
     global $db;
     if (!$db) return ['success' => false, 'message' => '数据库未连接', 'scan_id' => null, 'skipped' => false];
 
@@ -169,7 +172,18 @@ function triggerSecurityScan(bool $force = false): array {
 
     if (!$launched) {
         error_log('security scan trigger failed: ' . implode('; ', $errors));
-        // Python 启动失败，降级用纯 PHP 版扫描（同步执行，保证可用）
+        if (!$allowSyncFallback) {
+            // 不再在普通 Web 请求里同步降级跑整份 Nginx 日志扫描：扫描耗时不可控，
+            // 会把当前接口请求一直挂到 Nginx/PHP 超时，并占住 PHP-FPM worker。
+            // 记录失败后由下一次伪 Cron（30 分钟后）或管理员「立即扫描」/ 服务器 cron 处理。
+            dbQuery($db, "UPDATE security_scan_log SET status='failed', finished_at=?, result_info=? WHERE id=?", [
+                date('Y-m-d H:i:s'),
+                '异步启动失败（' . implode('; ', $errors) . '）；已跳过同步降级，避免阻塞 Web 请求',
+                $scanId
+            ]);
+            return ['success' => false, 'message' => '安全扫描后台启动失败（已跳过同步降级，避免阻塞请求）', 'scan_id' => $scanId, 'skipped' => false];
+        }
+        // 管理员显式强制扫描：允许同步降级用纯 PHP 版扫描（同步执行，保证可用）
         $phpResult = phpSecurityScan($logPath, $scanId);
         if ($phpResult['success']) {
             return ['success' => true, 'message' => '扫描完成（PHP模式，Python启动失败已自动降级）', 'scan_id' => $scanId, 'skipped' => false];

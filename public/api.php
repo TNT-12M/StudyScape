@@ -21,6 +21,7 @@ ini_set('display_errors', 0);
 
 require_once __DIR__ . '/php/core/00_bootstrap.php';         // autoloader (Gregwar/Captcha), display_errors=0
 require_once __DIR__ . '/php/core/01_security_rates.php';    // 4 类漏桶速率检测器
+require_once __DIR__ . '/php/core/00_action_gate.php';       // TOP: action 白名单闸门（未知动作 400/404/429，先于会话/数据库/日志扫描）
 require_once __DIR__ . '/php/core/02_session.php';           // session_start()
 require_once __DIR__ . '/php/core/04_config_and_auth.php';   // loadPasswordKey, encryptPassword, smtpConfigPath
 require_once __DIR__ . '/php/core/05_db_schema.php';         // TOP: new SQLite3 + CREATE TABLE (needs loadPasswordKey ✅)

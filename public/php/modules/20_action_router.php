@@ -84,7 +84,9 @@ if ($action) {
             materialAction($db, (string)$action);
             exit;
         }
-        jsonOut(false, '未知操作');
+        // 白名单闸门已拦截未知 action；若白名单与处理器不同步，这里也返回明确的 404
+        http_response_code(404);
+        jsonOut(false, '未知接口 action');
     } catch (Throwable $e) {
         // 详细信息只进日志；普通用户看到通用提示，管理员保留可排查的摘要
         error_log('action ' . (string)($action ?? '') . ' failed: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
