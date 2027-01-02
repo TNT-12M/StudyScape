@@ -58,7 +58,7 @@
             </template>
             <template v-else>
               <span class="slot-label">原料 A</span>
-              <span class="slot-empty muted">点击右侧/下方原料放入</span>
+              <span class="slot-empty muted">点击原料填入</span>
             </template>
           </button>
 
@@ -93,7 +93,7 @@
             </template>
             <template v-else>
               <span class="slot-label">原料 B</span>
-              <span class="slot-empty muted">点击右侧/下方原料放入</span>
+              <span class="slot-empty muted">点击原料填入</span>
             </template>
           </button>
         </div>
@@ -275,7 +275,7 @@
         </div>
       </div>
 
-      <details v-if="hintList.length" class="hint-list-panel" open>
+      <details v-if="hintList.length" class="hint-list-panel" :open="!isCompactViewport">
         <summary>💡 已获得线索（{{ hintList.length }}）</summary>
         <ul class="hint-ul">
           <li v-for="hint in hintList" :key="hint.pair_key" class="hint-item">
@@ -411,6 +411,8 @@ const emit = defineEmits(['dust-change', 'discovered', 'mixed'])
 const DUST_CHANGE_EVENT = 'dust-change'
 
 const loading = ref(true)
+// 窄屏下线索列表默认折叠，避免一长串线索把原料架推下屏幕；用户点开后再收拢不受影响
+const isCompactViewport = typeof window !== 'undefined' ? window.innerWidth < 768 : false
 const items = ref([])
 const discovered = ref({})
 const hints = ref({})
@@ -2129,4 +2131,12 @@ defineExpose({ reload })
     flex-basis: 100%;
   }
 }
+
+/* ==================== 化学小岛手机/窄容器适配 ==================== */
+
+/* 主操作「开始合成」独占一行大卡；随机灵感/清空/灵感线索三键等宽 */
+
+/* 分类胶囊单行横滑，不再占三行；搜索框 16px 字号避免 iOS 聚焦放大 */
+
+/* 原料架手机稳定 3 列：320px 小屏也不退化成两列 */
 </style>

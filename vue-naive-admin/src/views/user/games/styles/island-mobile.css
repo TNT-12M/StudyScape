@@ -1,6 +1,7 @@
 /* ==================== 化学小岛 · 手机端观感升级（scoped） ====================
- * 目标：首屏看到完整 3D 海岛 + 当前站点三关直达；卡片按“先玩、再养成”重排；
- * 仅作用于手机（.is-mobile-island），桌面布局保持原样。
+ * 作用域：.is-mobile-island（手机，以及内容列 <760px 的窄平板/分屏窗口）
+ * 目标：首屏看到完整 3D 海岛 + 当前站点三关直达；吸顶模块快捷导航一键直达；
+ *       触控目标 ≥36–44px；卡片按“先玩、再养成”重排；桌面布局保持原样。
  * ========================================================================== */
 .island-root {
   display: flex;
@@ -12,7 +13,7 @@
   display: none;
 }
 
-/* ---------- 两栏 / 多卡网格：手机 12px 紧凑节奏 ---------- */
+/* ---------- 吸顶模块导航：把 1 万像素长页变成一键直达 ---------- */
 .is-mobile-island .island-root {
   gap: 12px;
 }
@@ -20,6 +21,69 @@
   min-width: 0;
   order: 10;
 }
+.is-mobile-island .island-mobile-nav {
+  order: 0;
+  position: sticky;
+  top: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0 0;
+  padding: 6px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--n-border-color);
+  background: color-mix(in srgb, var(--n-color, #fff) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+.is-mobile-island .island-mobile-nav::-webkit-scrollbar {
+  display: none;
+}
+.is-mobile-island .island-mobile-nav .imn-chip {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--app-fill-soft, rgba(127, 127, 127, 0.08));
+  color: var(--n-text-color, inherit);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+  touch-action: manipulation;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.is-mobile-island .island-mobile-nav .imn-chip.active {
+  color: #fff;
+  background: rgb(var(--primary-color, 49, 108, 114));
+  border-color: transparent;
+  font-weight: 700;
+}
+.is-mobile-island .island-mobile-nav .imn-chip:focus-visible {
+  outline: 2px solid rgb(var(--primary-color, 49, 108, 114));
+  outline-offset: 2px;
+}
+/* 旧式半透明玻璃背景与 js 定位叠加时保证导航文字对比度 */
+html.dark .is-mobile-island .island-mobile-nav {
+  background: color-mix(in srgb, var(--n-color, #172629) 92%, transparent);
+}
+
+/* ---------- 两栏 / 多卡网格：手机 12px 紧凑节奏 ---------- */
 .is-mobile-island .island-root > :deep(.n-card) {
   --n-padding-top: 12px !important;
   --n-padding-bottom: 12px !important;
@@ -35,7 +99,7 @@
   min-width: 0;
 }
 
-/* ---------- 手机卡片顺序：先玩（海岛/闯关/每日/错题/秘境）→ 再养成（图鉴/炼金/委托/建设/成就） ---------- */
+/* ---------- 手机卡片顺序：先玩（海岛/闯关/每日/错题/秘境）→ 再养成（图鉴/领主/炼金/委托/建设/成就） ---------- */
 .is-mobile-island .island-card {
   order: 1;
 }
@@ -67,7 +131,7 @@
   order: 10;
 }
 
-/* ---------- 顶部信息：标题 + 4 个核心数值一行，操作单独一行，告别标签竖排 ---------- */
+/* ---------- 顶部信息：标题 + 4 个核心数值一行，三个操作等宽一行 ---------- */
 .is-mobile-island .island-card :deep(.n-card-header) {
   display: flex;
   flex-direction: column;
@@ -91,52 +155,77 @@
   margin-bottom: 2px;
 }
 .is-mobile-island .island-head-tags {
-  display: flex !important;
-  flex-wrap: wrap;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
   gap: 5px !important;
-}
-.is-mobile-island .island-head-tags > :deep(div:first-child) {
-  flex: 1 1 100%;
+  width: 100%;
 }
 .is-mobile-island .island-head-tags > :deep(div) {
   margin: 0 !important;
+  min-width: 0;
   max-width: 100%;
 }
+.is-mobile-island .island-head-tags > :deep(div:first-child) {
+  grid-column: 1 / -1;
+}
 .is-mobile-island .island-head-tags :deep(.n-tag) {
-  --n-height: 22px;
-  height: 22px;
-  padding: 0 7px;
+  --n-height: 24px;
+  width: 100%;
+  height: 24px;
+  padding: 0 4px;
   font-size: 11px;
-  border-radius: 7px;
+  border-radius: 8px;
+  justify-content: center;
+}
+.is-mobile-island .island-head-tags :deep(.n-tag__content) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
 }
 .is-mobile-island .island-tag-secondary {
   display: none !important;
 }
+/* n-space 包裹层也要隐藏，否则 grid 会留出空白格子 */
+.is-mobile-island .island-head-tags > :deep(div:has(> .island-tag-secondary)) {
+  display: none !important;
+}
 .is-mobile-island .island-head-actions {
-  display: flex !important;
-  flex-wrap: nowrap !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
+  justify-content: stretch !important;
   gap: 6px !important;
   width: 100%;
 }
 .is-mobile-island .island-head-actions > :deep(div) {
   margin: 0 !important;
   min-width: 0;
+  width: 100%;
 }
-.is-mobile-island .island-head-actions > :deep(div:last-child) {
-  margin-left: auto !important;
-}
-.is-mobile-island .island-head-actions :deep(.n-tag) {
-  height: 24px;
-  padding: 0 7px;
-  font-size: 11px;
+/* 连续打卡/试炼连胜等补充标签在手机收起（卡片内有完整信息），避免第二行再挤成两行 */
+.is-mobile-island .island-head-actions > :deep(div:has(> .n-tag)) {
+  display: none !important;
 }
 .is-mobile-island .island-head-actions :deep(.n-button) {
-  height: 34px;
-  padding: 0 10px;
-  font-size: 12px;
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 4px;
+  font-size: 12.5px;
   border-radius: 10px;
+  white-space: nowrap;
+}
+.is-mobile-island .island-head-actions :deep(.n-button__content) {
+  white-space: nowrap;
+  gap: 2px;
+}
+.is-mobile-island .island-head-actions :deep(.n-tag) {
+  height: 18px;
+  min-height: 18px;
+  padding: 0 4px;
+  font-size: 10px;
+  border-radius: 6px;
 }
 
 /* ---------- 3D 海岛容器：满宽竖屏，不再用 640px 画布横滑 ---------- */
@@ -155,13 +244,72 @@
 .is-mobile-island .island-scene-shell:has(.island-stage) {
   min-width: 640px !important;
 }
+/* 手机竖屏 3D 场景高度压到 30dvh，让当前站点三关直达在首屏就能露出 */
+.is-mobile-island .island-scene-shell:not(:has(.island-stage)) :deep(.scene3d-host) {
+  height: clamp(200px, 30dvh, 300px);
+}
 .is-mobile-island .island-map-hint {
   display: block;
   margin-top: 5px;
   text-align: center;
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.4;
   color: var(--app-text-3);
+}
+
+/* ---------- 3D 场景子组件（横屏/平板同样生效，不依赖子组件 767px 媒体查询） ---------- */
+.is-mobile-island :deep(.scene3d-wrap) {
+  border-radius: 14px;
+}
+.is-mobile-island :deep(.scene3d-toolbar) {
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+  -webkit-overflow-scrolling: touch;
+}
+.is-mobile-island :deep(.scene3d-toolbar::-webkit-scrollbar) {
+  display: none;
+}
+.is-mobile-island :deep(.t-btn) {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 4px 11px;
+  font-size: 12px;
+  border-radius: 999px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.is-mobile-island :deep(.scene3d-quickbar) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 7px 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.is-mobile-island :deep(.scene3d-quickbar::-webkit-scrollbar) {
+  display: none;
+}
+.is-mobile-island :deep(.q-btn) {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  gap: 4px;
+  touch-action: manipulation;
+}
+.is-mobile-island :deep(.s3d-label) {
+  font-size: 11px;
+  padding: 3px 7px;
+  gap: 4px;
+  border-radius: 9px;
 }
 
 /* ---------- 当前站点 · 三关直达（完整宽度的拇指按钮） ---------- */
@@ -215,13 +363,13 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  min-height: 46px;
+  min-height: 48px;
   padding: 5px 4px;
   border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.35);
   border-radius: 10px;
   background: rgba(var(--primary-color, 49, 108, 114), 0.1);
   color: var(--n-text-color);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
@@ -243,37 +391,62 @@
   transform: scale(0.97);
 }
 
-/* ---------- 图例：横向小字条，不再占两行 ---------- */
+/* ---------- 图例：手机自动换行显示全部条目，不把「今日领主」等藏到横向滚动外 ---------- */
 .is-mobile-island .island-legend {
-  flex-wrap: nowrap;
-  gap: 4px 12px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   margin-top: 6px;
-  overflow-x: auto;
-  white-space: nowrap;
-  font-size: 11px;
-  scrollbar-width: none;
-}
-.is-mobile-island .island-legend::-webkit-scrollbar {
-  display: none;
+  overflow: visible;
+  white-space: normal;
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
-/* ---------- 关卡挑战 / 榜单：更紧凑、可触控 ---------- */
+/* ---------- 关卡挑战 / 榜单：更紧凑、可触控、长文本可换行 ---------- */
+.is-mobile-island .island-levels-grid :deep(.n-card-header),
+.is-mobile-island .daily-card :deep(.n-card-header),
+.is-mobile-island .wrong-card :deep(.n-card-header),
+.is-mobile-island .island-board-card :deep(.n-card-header) {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.is-mobile-island .island-levels-grid :deep(.n-card-header__extra),
+.is-mobile-island .island-board-card :deep(.n-card-header__extra) {
+  width: 100%;
+  margin-left: 0 !important;
+}
+.is-mobile-island .island-levels-grid :deep(.n-card-header__extra .n-button) {
+  max-width: 100%;
+  min-height: 36px;
+  white-space: normal;
+  height: auto;
+  padding: 5px 10px;
+  text-align: left;
+}
+.is-mobile-island .island-levels-grid :deep(.n-card-header__extra .n-button__content) {
+  white-space: normal;
+  line-height: 1.3;
+}
 .is-mobile-island .island-levels-grid :deep(.n-card-header__main),
 .is-mobile-island .island-root > :deep(.n-card) :deep(.n-card-header__main) {
   font-size: 15px;
 }
 .is-mobile-island .level-row {
   padding: 9px 10px;
-  gap: 6px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.is-mobile-island .level-row :deep(.n-space) {
-  flex-wrap: nowrap;
+.is-mobile-island .level-row > :deep(.n-space) {
+  flex-wrap: wrap !important;
+  justify-content: flex-end;
   gap: 6px !important;
+  margin-left: auto;
 }
-.is-mobile-island .level-row :deep(.n-button) {
-  min-width: 64px;
-  min-height: 36px;
-  font-size: 12.5px;
+.is-mobile-island .level-row :deep(.n-space) .n-button {
+  min-width: 76px;
+  min-height: 40px;
+  font-size: 13px;
 }
 .is-mobile-island .quick-row {
   display: flex !important;
@@ -285,72 +458,71 @@
 .is-mobile-island .quick-row > :deep(div) {
   margin: 0 !important;
   max-width: 100% !important;
+  min-width: 0;
 }
 .is-mobile-island .daily-actions,
 .is-mobile-island .wrong-actions {
   display: flex !important;
-  flex-flow: row nowrap !important;
+  flex-flow: row wrap !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 7px !important;
+  gap: 8px !important;
   width: 100%;
 }
 .is-mobile-island .daily-actions > :deep(div),
 .is-mobile-island .wrong-actions > :deep(div) {
   margin: 0 !important;
   flex: 0 0 auto;
+  min-width: 0;
 }
-.is-mobile-island .daily-actions > :deep(div:last-child),
-.is-mobile-island .wrong-actions > :deep(div:last-child) {
-  flex: 1 1 auto;
+.is-mobile-island .daily-actions > :deep(.n-space-item:has(.n-button)),
+.is-mobile-island .wrong-actions > :deep(.n-space-item:has(.n-button)) {
+  flex: 1 1 0;
 }
 .is-mobile-island .daily-actions :deep(.n-button),
 .is-mobile-island .wrong-actions :deep(.n-button) {
   width: 100%;
-  min-height: 36px;
-}
-.is-mobile-island .daily-actions > :deep(div:nth-last-child(2)) {
-  flex: 1 1 auto;
-}
-.is-mobile-island .daily-actions > :deep(div:nth-last-child(2) .n-button) {
-  width: 100%;
-}
-.is-mobile-island .island-board-card :deep(.n-card-content) {
-  max-height: 190px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+  min-height: 40px;
+  font-size: 13px;
 }
 .is-mobile-island .island-board-card :deep(.n-card-header__extra .n-space) {
   gap: 6px !important;
   flex-wrap: wrap;
+  width: 100%;
+}
+.is-mobile-island .island-board-card :deep(.n-card-header__extra .n-space-item) {
+  margin: 0 !important;
 }
 .is-mobile-island .island-board-card :deep(.n-radio-group) {
   flex-wrap: nowrap;
 }
 .is-mobile-island .island-board-card :deep(.n-button) {
-  min-height: 34px;
+  min-height: 36px;
+  font-size: 12.5px;
+}
+.is-mobile-island .island-board-card :deep(.n-card-content) {
+  max-height: 250px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .is-mobile-island .island-board-card :deep(.n-list-item) {
-  padding: 6px 0;
-}
-.is-mobile-island .island-board-card .board-meta {
-  display: none;
+  padding: 7px 0;
 }
 .is-mobile-island .island-board-card :deep(.n-list-item .n-space) {
   display: flex !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 4px 6px !important;
   width: 100%;
   min-width: 0;
 }
-.is-mobile-island .island-board-card :deep(.n-list-item .n-space > div) {
+.is-mobile-island .island-board-card :deep(.n-list-item .n-space-item) {
   margin: 0 !important;
   flex: 0 0 auto;
 }
-.is-mobile-island .island-board-card :deep(.n-list-item .n-space > div:nth-child(3)) {
-  flex: 1 1 auto;
+.is-mobile-island .island-board-card :deep(.n-list-item .n-space-item:has(.board-name)) {
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
 }
@@ -358,57 +530,106 @@
   display: block;
   min-width: 0;
   width: 100%;
+  font-size: 13.5px;
 }
-.is-mobile-island .island-board-card :deep(.n-list-item .n-space > div:last-child) {
-  flex: 0 0 auto;
+.is-mobile-island .island-board-card .board-meta {
+  display: block;
+  flex: 1 1 100%;
+  order: 9;
+  padding-left: 58px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--app-text-3);
+  white-space: normal;
+}
+.is-mobile-island .island-board-card .visit-row-btn {
+  min-height: 34px;
+  min-width: 48px;
+  font-size: 12.5px;
 }
 
 /* ---------- 岛屿建设：行内按钮同宽铺满，拇指好点 ---------- */
+.is-mobile-island .build-base {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+}
+.is-mobile-island .build-base :deep(.n-button) {
+  width: 100%;
+  min-height: 42px;
+  font-size: 13px;
+}
 .is-mobile-island .build-row-item {
   flex-wrap: wrap;
   gap: 8px;
-  padding: 9px 0;
+  padding: 10px 0;
 }
 .is-mobile-island .build-meta {
   min-width: 0;
   flex: 1 1 100%;
 }
 .is-mobile-island .build-row-item :deep(.n-space) {
-  display: flex !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: 1 1 100%;
-  flex-wrap: nowrap !important;
   gap: 8px !important;
   width: 100%;
 }
 .is-mobile-island .build-row-item :deep(.n-space > div) {
-  flex: 1 1 0;
   margin: 0 !important;
   min-width: 0;
 }
 .is-mobile-island .build-row-item :deep(.n-button) {
   width: 100%;
-  min-height: 36px;
-  font-size: 12px;
+  min-height: 42px;
+  height: auto;
+  padding: 5px 6px;
+  font-size: 12.5px;
+  white-space: normal;
+  line-height: 1.25;
+}
+.is-mobile-island .build-row-item :deep(.n-button__content) {
+  white-space: normal;
+  line-height: 1.25;
+  text-align: center;
 }
 
-/* ---------- 成就 / 打卡 ---------- */
+/* ---------- 成就 / 打卡：14 天日历改成 7×2 网格，全部可见不用横滑 ---------- */
 .is-mobile-island .achievement {
-  padding: 9px;
+  padding: 9px 8px;
   gap: 7px;
+  align-items: flex-start;
 }
 .is-mobile-island .achievement .ach-icon {
-  font-size: 21px;
+  font-size: 20px;
+}
+.is-mobile-island .achievement .ach-main b {
+  font-size: 13px;
+  line-height: 1.3;
 }
 .is-mobile-island .achievement .ach-desc {
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.45;
 }
 .is-mobile-island .checkin-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
+  overflow: visible;
+  padding-bottom: 0;
 }
 .is-mobile-island .checkin-day {
-  width: 47px;
-  padding: 5px 3px;
+  width: auto;
+  min-width: 0;
+  padding: 5px 2px;
+  border-radius: 9px;
+  font-size: 10.5px;
+}
+.is-mobile-island .checkin-day .cd-label {
+  font-size: 10px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
 }
 
 /* ---------- 子组件小屏微调 :deep ---------- */
@@ -416,59 +637,243 @@
 .is-mobile-island :deep(.squad-side .n-space) {
   gap: 6px !important;
 }
+.is-mobile-island :deep(.squad-side .n-button) {
+  min-height: 38px;
+  font-size: 12.5px;
+}
 .is-mobile-island :deep(.ec-grid) {
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
 }
 .is-mobile-island :deep(.alchemy-head-space),
 .is-mobile-island :deep(.alchemy-card .n-card-header__main) {
   max-width: 100%;
 }
 
-/* ---------- 手机横屏（isMobile=true 但宽度 700–1024、高度 ≤500）紧凑头 + 矮场景 ---------- */
+/* ---------- 手机竖屏短屏（如 320×568）：再压一档，确保 3D 场景 + 三关直达同屏 ---------- */
+@media (max-height: 640px) and (orientation: portrait) {
+  .is-mobile-island .island-mobile-nav {
+    padding: 4px 5px;
+  }
+  .is-mobile-island .island-mobile-nav .imn-chip {
+    min-height: 32px;
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .is-mobile-island .island-card :deep(.n-card-header) {
+    gap: 5px;
+  }
+  .is-mobile-island .island-title {
+    font-size: 16.5px;
+  }
+  .is-mobile-island .island-head-actions :deep(.n-button) {
+    height: 36px;
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .is-mobile-island .island-card :deep(.n-card-content) {
+    padding: 5px 6px 6px !important;
+  }
+  .is-mobile-island .island-scene-shell:not(:has(.island-stage)) :deep(.scene3d-host) {
+    height: clamp(158px, 27dvh, 208px);
+  }
+  .is-mobile-island :deep(.scene3d-quickbar) {
+    padding: 5px 6px;
+  }
+  .is-mobile-island :deep(.q-btn) {
+    min-height: 32px;
+    font-size: 12px;
+    padding: 3px 9px;
+  }
+  .is-mobile-island .island-map-hint {
+    font-size: 10.5px;
+    margin-top: 3px;
+  }
+  .is-mobile-island .mobile-level-bar {
+    margin-top: 6px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .is-mobile-island .mlb-icon {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  .is-mobile-island .mlb-text small {
+    font-size: 10.5px;
+  }
+  .is-mobile-island .mlb-btn {
+    min-height: 42px;
+    font-size: 12.5px;
+  }
+}
+/* 超矮屏（568px 高）：隐藏操作提示重复句与站点副提示，让三关直达完整进首屏 */
+@media (max-height: 600px) and (orientation: portrait) {
+  .is-mobile-island .island-map-hint,
+  .is-mobile-island .mlb-text small {
+    display: none;
+  }
+  .is-mobile-island .island-scene-shell:not(:has(.island-stage)) :deep(.scene3d-host) {
+    height: 146px;
+  }
+  .is-mobile-island :deep(.t-btn) {
+    min-height: 32px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+  .is-mobile-island .island-card :deep(.n-card-header) {
+    --n-padding-top: 8px !important;
+  }
+  .is-mobile-island .island-root > :deep(.island-card) {
+    --n-padding-top: 9px !important;
+  }
+}
+
+/* ---------- 手机横屏（isMobile=true 但是 width 700–1024、高度 ≤500）紧凑头 + 单行站点条 + 横向三关栏 ---------- */
 @media (max-height: 500px) and (orientation: landscape) {
+  .is-mobile-island .island-root {
+    gap: 8px;
+  }
+  .is-mobile-island .island-mobile-nav {
+    padding: 4px 6px;
+  }
+  .is-mobile-island .island-mobile-nav .imn-chip {
+    min-height: 30px;
+    font-size: 12px;
+    padding: 0 9px;
+  }
   .is-mobile-island .island-card :deep(.n-card-header) {
     flex-direction: row;
     align-items: center;
     flex-wrap: wrap;
-    gap: 4px 10px;
+    gap: 2px 8px;
+    padding-bottom: 4px !important;
   }
   .is-mobile-island .island-card :deep(.n-card-header__main),
   .is-mobile-island .island-card :deep(.n-card-header__extra) {
     width: auto;
     flex: 1 1 auto;
   }
+  .is-mobile-island .island-head-tags {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 4px !important;
+    width: auto;
+  }
+  .is-mobile-island .island-head-tags > :deep(div:first-child) {
+    flex: 0 0 auto;
+  }
+  .is-mobile-island .island-head-tags :deep(.n-tag) {
+    width: auto;
+    padding: 0 6px;
+  }
   .is-mobile-island .island-title {
     display: inline;
     font-size: 15px;
     margin-right: 6px;
   }
-  .is-mobile-island .island-head-tags {
-    display: inline-flex !important;
+  .is-mobile-island .island-head-actions {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     flex-wrap: nowrap !important;
+    justify-content: stretch !important;
+    align-items: center;
+    width: auto;
+    flex: 1 1 auto;
+    max-width: 60%;
     gap: 4px !important;
   }
-  .is-mobile-island .island-head-tags > :deep(div:first-child) {
-    flex: 0 0 auto;
-  }
-  .is-mobile-island .island-head-actions {
-    flex-wrap: nowrap !important;
-    justify-content: flex-end;
+  .is-mobile-island .island-head-actions :deep(.n-space-item) {
+    flex: 1 1 0;
+    min-width: 0;
     width: auto;
   }
-  .is-mobile-island .island-head-actions :deep(.n-tag),
-  .is-mobile-island .island-head-actions .island-head-streak {
+  .is-mobile-island .island-head-actions :deep(.n-button) {
+    width: 100% !important;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 11.5px;
+  }
+  .is-mobile-island .island-head-actions :deep(.n-button__content) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .is-mobile-island .island-head-actions :deep(.n-tag) {
     display: none;
   }
+  .is-mobile-island .island-head-actions :deep(.n-button) {
+    width: 100% !important;
+    height: 34px;
+    min-height: 34px;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
   .is-mobile-island .island-scene-shell:not(:has(.island-stage)) :deep(.scene3d-host) {
-    height: clamp(126px, 32dvh, 176px) !important;
+    height: clamp(88px, 23dvh, 120px) !important;
+  }
+  .is-mobile-island .island-map-hint {
+    display: none;
+  }
+  .is-mobile-island .mobile-level-bar {
+    margin-top: 4px;
+    padding: 5px 7px;
+  }
+  .is-mobile-island .mlb-btn {
+    min-height: 38px;
   }
   .is-mobile-island .island-legend {
     display: none;
   }
   .is-mobile-island .island-card :deep(.n-card-content) {
-    padding: 6px !important;
+    padding: 5px 6px 6px !important;
   }
   .is-mobile-island .island-map-scroll {
     border-radius: 12px;
+  }
+  /* 横屏：站点名 + 三关按钮压成一行，保证首屏能直接点关开战 */
+  .is-mobile-island .mobile-level-bar {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 6px 8px;
+  }
+  .is-mobile-island .mlb-site {
+    flex: 0 0 auto;
+    max-width: 42%;
+  }
+  .is-mobile-island .mlb-icon {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  .is-mobile-island .mlb-text b {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .is-mobile-island .mlb-text small {
+    display: none;
+  }
+  .is-mobile-island .mlb-levels {
+    flex: 1 1 auto;
+    gap: 5px;
+  }
+  .is-mobile-island .mlb-btn {
+    min-height: 40px;
+    font-size: 12.5px;
+    padding: 3px 4px;
+  }
+  .is-mobile-island .island-root > :deep(.n-card) {
+    --n-padding-top: 8px !important;
+    --n-padding-bottom: 8px !important;
+    --n-padding-left: 10px !important;
+    --n-padding-right: 10px !important;
+  }
+  .is-mobile-island .island-head-tags :deep(.n-tag) {
+    height: 22px;
+    font-size: 10.5px;
   }
 }

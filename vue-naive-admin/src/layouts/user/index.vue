@@ -5,6 +5,7 @@
       'is-mobile': isMobile,
       'is-tablet': isTablet,
       'is-immersive': isImmersiveMobile,
+      'is-game-compact': isGameCompact,
       'is-book-view': route.path.startsWith('/app/books/'),
     }"
     :style="prefs.wallpaperUrl ? { '--ss-wallpaper': `url(${prefs.wallpaperUrl})` } : undefined"
@@ -242,7 +243,13 @@ const isImmersiveMobile = computed(() =>
   && (IMMERSIVE_MOBILE_PATHS.includes(route.path)
     || IMMERSIVE_MOBILE_PREFIXES.some(p => route.path.startsWith(p))),
 )
-const hideMobileAiBall = computed(() => isImmersiveMobile.value || (isMobile.value && route.path === '/app/games'))
+const GAME_PATHS = ['/app/games', '/app/games/chemistry-island', '/app/games/pk']
+const isGameCompact = computed(() =>
+  viewportWidth.value < 1024 && GAME_PATHS.includes(route.path),
+)
+const hideMobileAiBall = computed(() =>
+  isImmersiveMobile.value || ((isMobile.value || isTablet.value) && GAME_PATHS.includes(route.path)),
+)
 
 const notifications = ref([])
 const unreadCount = ref(0)
@@ -265,21 +272,33 @@ function onDesktopNotifyToggle(show) {
 }
 
 /* 跳过导航：把焦点交给主内容区（hash 路由下不能改 location.hash） */
+function getInnerScrollers() {
+  return [...document.querySelectorAll('#user-main-content, #user-main-content .app-page.cus-scroll')]
+    .filter(el => el.scrollHeight > el.clientHeight + 4)
+}
+
 function jumpToMain() {
   const el = document.getElementById('user-main-content')
   if (!el)
     return
   el.focus({ preventScroll: true })
   window.scrollTo({ top: 0, behavior: 'auto' })
+  getInnerScrollers().forEach(s => s.scrollTo({ top: 0, behavior: 'auto' }))
 }
 
 function backToTop() {
   const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  const behaviorFor = distance => (reduce || distance > 1400 ? 'auto' : 'smooth')
+  const winDistance = Math.abs(window.scrollY)
+  if (winDistance)
+    window.scrollTo({ top: 0, behavior: behaviorFor(winDistance) })
+  // html/body 固定 overflow:hidden 时，真正滚动的是内层 .app-page 容器
+  getInnerScrollers().forEach(s => s.scrollTo({ top: 0, behavior: behaviorFor(Math.abs(s.scrollTop)) }))
 }
 
 function onWindowScroll() {
-  showBackTop.value = window.scrollY > 600
+  const innerScrolled = getInnerScrollers().some(s => s.scrollTop > 600)
+  showBackTop.value = window.scrollY > 600 || innerScrolled
 }
 
 const navGroups = computed(() => visibleNavGroups(platform, session))
@@ -375,13 +394,14 @@ onMounted(() => {
   platform.load()
   loadPmUnread()
   pmTimer = window.setInterval(loadPmUnread, 60000)
-  window.addEventListener('scroll', onWindowScroll, { passive: true })
+  // capture: true 同时捕获 .app-page 等内层滚动容器的非冒泡 scroll 事件
+  window.addEventListener('scroll', onWindowScroll, { passive: true, capture: true })
   onWindowScroll()
 })
 
 onUnmounted(() => {
   clearInterval(pmTimer)
-  window.removeEventListener('scroll', onWindowScroll)
+  window.removeEventListener('scroll', onWindowScroll, { capture: true })
 })
 
 watch(() => route.path, () => {
@@ -858,6 +878,15 @@ async function logout() {
 @media (max-width: 1024px) and (max-height: 500px) and (orientation: landscape) {
   .user-shell.is-immersive .user-content--mobile {
     padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+/* 平板竖屏 / 窄窗口游戏页（有左侧栏时内容列变窄）：收紧外层留白，让游戏主区吃满可用宽度 */
+@media (max-width: 1023px) {
+  .user-shell.is-game-compact:not(.is-mobile) .user-content {
+    padding: 10px 10px 24px !important;
+  }
+  .user-shell.is-game-compact:not(.is-mobile) .user-content :deep(.app-page-body) {
+    margin: 0 !important;
   }
 }
 </style>

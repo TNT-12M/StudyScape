@@ -1,7 +1,23 @@
 <template>
-  <AppPage :class="{ 'is-mobile-island': isMobile }">
+  <AppPage ref="islandPageRef" :class="{ 'is-mobile-island': compactUi }">
     <div class="island-root">
-      <n-card :bordered="false" class="island-card">
+      <!-- 手机/窄容器：近万像素长页一键直达导航（吸顶于内层滚动容器顶部） -->
+      <nav v-if="compactUi" ref="mobileNavRef" class="island-mobile-nav" aria-label="化学小岛模块快速导航">
+        <button
+          v-for="item in mobileNavItems"
+          :key="item.key"
+          type="button"
+          class="imn-chip"
+          :data-key="item.key"
+          :class="{ active: activeNavKey === item.key }"
+          :aria-current="activeNavKey === item.key ? 'true' : undefined"
+          @click="jumpToModule(item.key)"
+        >
+          {{ item.label }}
+        </button>
+      </nav>
+
+      <n-card :bordered="false" class="island-card" data-module="island">
         <template #header>
           <n-space align="center" size="small" wrap class="island-head-tags">
             <span class="island-title">🏝️ 化学小岛</span>
@@ -36,12 +52,12 @@
             <n-tag v-if="daily.streak" size="small" type="info">
               ⚡ 试炼连胜 {{ daily.streak }} 天
             </n-tag>
-            <n-button size="small" quaternary class="quest-top-btn" title="查看今日委托与成长手册" @click="scrollToQuests">
+            <n-button size="small" :secondary="compactUi" :quaternary="!compactUi" class="quest-top-btn" title="查看今日委托与成长手册" @click="scrollToQuests">
               📋 委托<n-tag v-if="questBadge > 0" size="tiny" type="error" class="quest-top-badge" style="margin-left:4px">
                 {{ questBadge }}
               </n-tag>
             </n-button>
-            <n-button size="small" quaternary :aria-pressed="soundOn" :title="soundOn ? '关闭音效' : '开启音效'" @click="toggleSound">
+            <n-button size="small" :secondary="compactUi" :quaternary="!compactUi" class="sound-top-btn" :aria-pressed="soundOn" :title="soundOn ? '关闭音效' : '开启音效'" @click="toggleSound">
               {{ soundOn ? '🔊 音效' : '🔇 静音' }}
             </n-button>
             <n-button
@@ -98,7 +114,7 @@
             />
           </div>
         </div>
-        <div v-if="isMobile && selected" class="mobile-level-bar">
+        <div v-if="compactUi && selected" class="mobile-level-bar">
           <div class="mlb-site">
             <span class="mlb-icon" :style="{ background: `${selected.color}22`, borderColor: selected.color }">{{ selected.icon }}</span>
             <div class="mlb-text">
@@ -119,7 +135,7 @@
           </div>
         </div>
         <div class="island-map-hint">
-          {{ isMobile ? '👆 拖动旋转 · 双指缩放 · 点站点或下方标签选站' : '← 左右滑动查看全岛 →' }}
+          {{ compactUi ? '👆 左右拖动转视角 · 双指缩放 · 点站点选关' : '← 左右滑动查看全岛 →' }}
         </div>
         <div class="island-legend">
           <span>✦ 星尘 <b>{{ build.dust }}</b></span>
@@ -159,8 +175,8 @@
       </n-card>
 
       <!-- 元素图鉴战队 + 元素领主 -->
-      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16" class="island-cards-grid">
-        <n-gi>
+      <n-grid :cols="compactUi ? 1 : 2" :x-gap="16" :y-gap="16" class="island-cards-grid">
+        <n-gi data-module="cards">
           <IslandElementCards
             ref="cardsRef"
             :dust="build.dust"
@@ -170,7 +186,7 @@
             @squad-updated="onSquadUpdated"
           />
         </n-gi>
-        <n-gi>
+        <n-gi data-module="boss">
           <IslandBossPanel ref="bossRef" @fight="startBoss" @status="onBossStatus" />
         </n-gi>
       </n-grid>
@@ -312,7 +328,7 @@
         </n-space>
       </n-card>
 
-      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16" class="island-levels-grid">
+      <n-grid :cols="compactUi ? 1 : 2" :x-gap="16" :y-gap="16" class="island-levels-grid">
         <n-gi>
           <n-card title="关卡挑战" :bordered="false">
             <template #header-extra>
@@ -440,7 +456,7 @@
             已获得 {{ achievements.earned }} / {{ achievements.total }}
           </n-tag>
         </template>
-        <n-grid :cols="isMobile ? 2 : 4" :x-gap="12" :y-gap="12">
+        <n-grid :cols="isMobile ? 2 : 4" :x-gap="compactUi ? 8 : 12" :y-gap="compactUi ? 8 : 12">
           <n-gi v-for="item in achievements.items" :key="item.key">
             <div class="achievement" :class="{ done: item.done }">
               <span class="ach-icon">{{ item.icon }}</span>
@@ -475,7 +491,7 @@
         </n-button>
       </template>
       <template v-if="!quiz.done">
-        <n-space align="center" justify="space-between" style="margin-bottom:12px" wrap>
+        <n-space align="center" justify="space-between" style="margin-bottom:12px" wrap class="quiz-status-row">
           <n-tag size="small" type="info">
             第 {{ quiz.index + 1 }} / {{ quiz.questions.length }} 题
           </n-tag>
@@ -590,7 +606,7 @@
         <div class="quiz-content" :class="{ 'is-wrong-shake': wrongShake }">
           {{ currentQuestion?.content }}
         </div>
-        <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap>
+        <n-space v-if="!quiz.answered" size="small" style="margin-top:12px" wrap class="quiz-power-row">
           <n-button size="tiny" class="power-eliminate-btn" :disabled="quiz.eliminate <= 0 || quiz.eliminated.length > 0 || powerBusy || currentJamLocked" :loading="powerBusy" @click="useIslandPower('eliminate')">
             🔍 排除两项 ×{{ quiz.eliminate }}
           </n-button>
@@ -602,7 +618,7 @@
             ⏭️ 换一题 ×{{ quiz.swaps }}
           </n-button>
         </n-space>
-        <n-space vertical style="margin-top:14px">
+        <n-space vertical style="margin-top:14px" class="quiz-options">
           <n-button
             v-for="(opt, i) in currentQuestion?.options || []" :key="i"
             class="quiz-option-btn" :data-opt="i"
@@ -743,7 +759,7 @@
       </template>
     </n-modal>
 
-    <n-modal v-model:show="dailyBoard.show" preset="card" title="🏆 每日岛主试炼榜" style="width:min(520px,94vw)">
+    <n-modal v-model:show="dailyBoard.show" preset="card" class="island-list-modal" title="🏆 每日岛主试炼榜" style="width:min(520px,94vw)">
       <div class="muted" style="margin-bottom:10px">
         按连续达标天数、累计达标天数、最好成绩依次排名；达标线 60 分。
       </div>
@@ -768,7 +784,7 @@
     </n-modal>
 
     <!-- 串门候选列表 -->
-    <n-modal v-model:show="visitListShow" preset="card" title="🏝️ 串门 · 去好友的小岛看看" style="width:min(600px,94vw)">
+    <n-modal v-model:show="visitListShow" preset="card" class="island-list-modal" title="🏝️ 串门 · 去好友的小岛看看" style="width:min(600px,94vw)">
       <div class="muted visit-rules">
         参观好友真实建设进度的小岛，为 TA 送祝福：你 +{{ visitMeta.rules.visitor_dust }} ✦ 星尘，岛主 +{{ visitMeta.rules.host_dust }} ✦（岛主每日最多收 {{ visitMeta.dailyCap }} 份星尘祝福）。今日你已收到 {{ visitMeta.myReceivedToday }} / {{ visitMeta.dailyCap }} 份祝福。
       </div>
@@ -808,7 +824,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -1060,6 +1076,26 @@ const NODE_TIPS = {
 }
 
 const { isMobile } = useIsMobile()
+
+/* 窄容器（平板竖屏带侧栏时内容列常只有 480–640px）同样启用手机紧凑小岛布局 */
+const islandPageRef = ref(null)
+const compactIsland = ref(false)
+const compactUi = computed(() => isMobile.value || compactIsland.value)
+let islandPageObserver = null
+
+function getIslandScroller() {
+  const root = islandPageRef.value?.$el || document.querySelector('.app-page.is-mobile-island, .app-page')
+  if (root instanceof HTMLElement && root.scrollHeight > root.clientHeight + 4)
+    return root
+  let el = root instanceof HTMLElement ? root.parentElement : null
+  while (el && el !== document.body) {
+    if (el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY))
+      return el
+    el = el.parentElement
+  }
+  return null
+}
+
 const loading = ref(false)
 const nodes = ref([])
 const aggregate = reactive({ cleared: 0, score: 0, checkins: 0 })
@@ -1147,14 +1183,140 @@ function collectGift() {
   }
   return runBuildAction('gift', () => gameApi.islandGift())
 }
+/* 精确滚动到内层滚动容器：避开顶部吸顶导航与底部 tabbar，兼容 .app-page 内滚与 window 滚 */
+const mobileNavRef = ref(null)
+
+function scrollToInPage(el, { center = false, extraOffset = 0 } = {}) {
+  if (!el)
+    return
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const navEl = mobileNavRef.value
+  const navOffset = compactUi.value && navEl ? navEl.offsetHeight + 12 : 16
+  const scroller = getIslandScroller()
+  const navTop = navEl ? navEl.getBoundingClientRect().top : 0
+  // 长距离跳转直接瞬时到位：平滑滚动跨越数千像素既慢又容易被滚动监听打断
+  const pickBehavior = distance => (reduce || distance > 1400 ? 'auto' : 'smooth')
+  if (scroller) {
+    const sRect = scroller.getBoundingClientRect()
+    const eRect = el.getBoundingClientRect()
+    const targetTop = center
+      ? scroller.scrollTop + (eRect.top - sRect.top) - Math.max(0, (scroller.clientHeight - eRect.height - navOffset) / 2)
+      : scroller.scrollTop + (eRect.top - sRect.top) - navOffset - extraOffset
+    const safeTop = Math.max(0, targetTop)
+    const distance = Math.abs(safeTop - scroller.scrollTop)
+    if (distance < 3)
+      return
+    scroller.scrollTo({ top: safeTop, behavior: pickBehavior(distance) })
+    return
+  }
+  const winTop = Math.max(0, window.scrollY + el.getBoundingClientRect().top - (compactUi.value ? (navEl ? navTop + 60 : 70) : 76))
+  window.scrollTo({ top: winTop, behavior: pickBehavior(Math.abs(winTop - window.scrollY)) })
+}
+
+const activeNavKey = ref('island')
+const mobileNavItems = [
+  { key: 'island', label: '🏝️ 海岛', selector: '.island-card' },
+  { key: 'levels', label: '⚔️ 闯关', selector: '.island-levels-grid' },
+  { key: 'daily', label: '⚡ 试炼', selector: '.daily-card' },
+  { key: 'realm', label: '💎 秘境', selector: '[data-testid="island-realm"]' },
+  { key: 'cards', label: '🃏 图鉴战队', selector: '[data-module="cards"]' },
+  { key: 'boss', label: '🐉 领主', selector: '[data-module="boss"]' },
+  { key: 'alchemy', label: '⚗️ 炼金', selector: '.alchemy-card' },
+  { key: 'quests', label: '📋 委托', selector: '#island-quests-card' },
+  { key: 'build', label: '🏗️ 建设', selector: '#island-build-card' },
+  { key: 'achievements', label: '🏆 成就', selector: '.island-achievements-card' },
+]
+
+function moduleTarget(key) {
+  const item = mobileNavItems.find(i => i.key === key)
+  return item ? document.querySelector(item.selector) : null
+}
+
+function centerNavChip(key) {
+  const navEl = mobileNavRef.value
+  const chip = navEl?.querySelector(`.imn-chip[data-key="${key}"]`)
+  if (!navEl || !chip)
+    return
+  // 只做横向滚动居中，不能用 scrollIntoView（会把内层 .app-page 垂直滚回导航条位置）
+  const left = chip.offsetLeft - (navEl.clientWidth - chip.offsetWidth) / 2
+  navEl.scrollTo({ left: Math.max(0, left), behavior: 'auto' })
+}
+
+let navJumping = false
+let navJumpTimer = 0
+function jumpToModule(key) {
+  activeNavKey.value = key
+  centerNavChip(key)
+  navJumping = true
+  clearTimeout(navJumpTimer)
+  navJumpTimer = window.setTimeout(() => {
+    navJumping = false
+  }, 900)
+  if (key === 'island') {
+    const scroller = getIslandScroller()
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const distance = scroller ? scroller.scrollTop : window.scrollY
+    const behavior = reduce || distance > 1400 ? 'auto' : 'smooth'
+    if (scroller)
+      scroller.scrollTo({ top: 0, behavior })
+    else
+      window.scrollTo({ top: 0, behavior })
+    return
+  }
+  scrollToInPage(moduleTarget(key))
+}
+
+function scrollQuizContentTop() {
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      const content = document.querySelector('.island-quiz-modal .n-card-content')
+      if (content)
+        content.scrollTop = 0
+    })
+  })
+}
+
+let navSpyRaf = 0
+function syncNavSpy() {
+  cancelAnimationFrame(navSpyRaf)
+  navSpyRaf = requestAnimationFrame(() => {
+    if (!compactUi.value || navJumping)
+      return
+    const navEl = mobileNavRef.value
+    const anchorY = (navEl ? navEl.getBoundingClientRect().bottom : 64) + 36
+    let bestKey = 'island'
+    let bestTop = -Infinity
+    for (const item of mobileNavItems) {
+      const el = document.querySelector(item.selector)
+      if (!el)
+        continue
+      const top = el.getBoundingClientRect().top
+      if (top <= anchorY && top > bestTop) {
+        bestTop = top
+        bestKey = item.key
+      }
+    }
+    // 页面已接近最底部时高亮最后一个可见模块（如成就），避免它总在高处被压过
+    const scroller = getIslandScroller()
+    const atBottom = scroller
+      ? scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 40
+      : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40
+    if (atBottom)
+      bestKey = mobileNavItems[mobileNavItems.length - 1].key
+    if (bestKey !== activeNavKey.value) {
+      activeNavKey.value = bestKey
+      centerNavChip(bestKey)
+    }
+  })
+}
+
 function scrollToBuild() {
   if (visiting.value) {
     $message.info('这是好友的小岛，回到自己的小岛再查看建设吧')
     return
   }
   const el = document.getElementById('island-build-card')
-  if (el && el.scrollIntoView)
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  scrollToInPage(el, { center: !compactUi.value })
 }
 
 /* 错题本：答错自动收录、重练答对自动移出；本机 localStorage 缓存 + 账号云端同步 */
@@ -1287,7 +1449,8 @@ const bossCleared = ref(false)
 const bossStateInfo = reactive({ hp_left: 0, max_hp: 1 })
 const bossArenaRef = ref(null)
 const bossArenaFallback = ref(false)
-const arenaCollapsed = ref(false)
+// 手机与窄容器默认收起 3D 领主战场：优先露出题干与四个选项，想看 3D 动画可一键展开
+const arenaCollapsed = ref(typeof window !== 'undefined' && (window.innerWidth < 1024 || window.innerHeight < 680))
 const mySquad = ref([])
 const visitListShow = ref(false)
 const visitList = ref([])
@@ -1378,8 +1541,7 @@ function onGuideCta(kind) {
   }
   else if (kind === 'alchemy') {
     const el = document.querySelector('.alchemy-card')
-    if (el && el.scrollIntoView)
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    scrollToInPage(el, { center: !compactUi.value })
   }
   else {
     openRecommendation()
@@ -1388,9 +1550,7 @@ function onGuideCta(kind) {
 function scrollToQuests() {
   questsRef.value?.reload(true)
   nextTick(() => {
-    const el = document.getElementById('island-quests-card')
-    if (el && el.scrollIntoView)
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToInPage(document.getElementById('island-quests-card'))
   })
 }
 function closeQuizToQuests() {
@@ -1635,8 +1795,7 @@ function onSummonPulled(data) {
 }
 function scrollToCards() {
   const el = document.querySelector('.element-cards-card')
-  if (el && el.scrollIntoView)
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  scrollToInPage(el, { center: !compactUi.value })
 }
 function applyPowerLeft(pl) {
   if (!pl)
@@ -1706,8 +1865,7 @@ async function visitIsland(userId) {
     visitListShow.value = false
     await nextTick()
     const el = document.querySelector('.island-map-scroll')
-    if (el && el.scrollIntoView)
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToInPage(el)
   }
   catch (e) {
     $message.info(e.message || '暂时无法参观这座小岛')
@@ -1739,6 +1897,7 @@ async function blessHost() {
 async function startBoss() {
   if (startingKey.value)
     return
+  arenaCollapsed.value = window.innerWidth < 1024 || window.innerHeight < 680
   visiting.value = null
   startingKey.value = 'boss'
   try {
@@ -2619,6 +2778,7 @@ async function nextQuestion() {
   quiz.lastSkillNote = ''
   quiz.jamLocked = false
   quiz.questionStartedAt = Date.now()
+  scrollQuizContentTop()
 }
 
 function triggerResultFx(cleared) {
@@ -2803,18 +2963,16 @@ async function applyRouteStart() {
   const q = route.query || {}
   if (q.realm === '1') {
     nextTick(() => {
-      const el = document.querySelector('[data-testid="island-realm"]')
-      if (el && el.scrollIntoView)
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      activeNavKey.value = 'realm'
+      scrollToInPage(document.querySelector('[data-testid="island-realm"]'))
     })
     return
   }
   if (q.quests === '1') {
     questsRef.value?.reload(true)
     nextTick(() => {
-      const el = document.getElementById('island-quests-card')
-      if (el && el.scrollIntoView)
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      activeNavKey.value = 'quests'
+      scrollToInPage(document.getElementById('island-quests-card'))
     })
     return
   }
@@ -2869,6 +3027,20 @@ onMounted(async () => {
   }
   catch { /* 本地存储不可用时默认开启 */ }
   window.addEventListener('keydown', onQuizKeydown)
+  // 内层滚动容器监听 + 捕获 window 滚动（passive 不影响触控流畅度）
+  const scroller = getIslandScroller()
+  if (scroller)
+    scroller.addEventListener('scroll', syncNavSpy, { passive: true })
+  window.addEventListener('scroll', syncNavSpy, { passive: true, capture: true })
+  window.addEventListener('resize', syncNavSpy)
+  if (scroller && typeof ResizeObserver !== 'undefined') {
+    islandPageObserver = new ResizeObserver(() => {
+      compactIsland.value = scroller.clientWidth > 0 && scroller.clientWidth < 760
+      syncNavSpy()
+    })
+    islandPageObserver.observe(scroller)
+    compactIsland.value = scroller.clientWidth > 0 && scroller.clientWidth < 760
+  }
   speedTimer = setInterval(() => {
     nowTick.value = Date.now()
   }, 150)
@@ -2880,8 +3052,25 @@ onMounted(async () => {
   applyRouteStart()
 })
 
+watch(() => quiz.show, (show) => {
+  if (show)
+    scrollQuizContentTop()
+})
+watch(() => quiz.done, () => {
+  if (quiz.show)
+    scrollQuizContentTop()
+})
+
 onUnmounted(() => {
   window.removeEventListener('keydown', onQuizKeydown)
+  const scroller = getIslandScroller()
+  if (scroller)
+    scroller.removeEventListener('scroll', syncNavSpy)
+  window.removeEventListener('scroll', syncNavSpy, { capture: true })
+  window.removeEventListener('resize', syncNavSpy)
+  islandPageObserver?.disconnect()
+  cancelAnimationFrame(navSpyRaf)
+  clearTimeout(navJumpTimer)
   if (speedTimer)
     clearInterval(speedTimer)
 })
@@ -3705,3 +3894,6 @@ onUnmounted(() => {
 <style scoped src="./styles/island-mobile.css"></style>
 
 <style src="./styles/island-mobile-global.css"></style>
+
+<!-- 子组件在 .is-mobile-island 作用域内的手机/窄容器覆盖（unscoped） -->
+<style src="./styles/island-children-mobile.css"></style>

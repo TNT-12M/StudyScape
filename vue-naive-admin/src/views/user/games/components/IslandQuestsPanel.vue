@@ -463,6 +463,9 @@ onMounted(() => {
     min-height: 0;
   }
 }
+
+/* ==================== 化学小岛手机/窄容器适配 ==================== */
+
 @media (prefers-color-scheme: dark) {
   .qi-reward {
     color: #fbbf24;

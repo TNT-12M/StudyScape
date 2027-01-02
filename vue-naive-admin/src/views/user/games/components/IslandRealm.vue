@@ -1,7 +1,7 @@
 <template>
   <n-card class="realm-card" :bordered="false" data-testid="island-realm">
     <template #header>
-      <n-space align="center" size="small" wrap>
+      <n-space align="center" size="small" wrap class="realm-head-space">
         <span class="realm-title">💎 元素秘境 · 3D 晶洞共鸣</span>
         <n-tag v-if="best.best_score" size="small" type="success">
           最佳 {{ best.best_score }} 分
@@ -75,6 +75,9 @@
                 </div>
                 <span class="realm-timer-text">{{ secondsLeft }}s</span>
               </div>
+              <button type="button" class="realm-quit-btn" @click="quitRun">
+                放弃本轮
+              </button>
             </div>
           </div>
 
@@ -82,12 +85,6 @@
             <span class="rc-label">已收集</span>
             <b class="rc-value" data-testid="realm-collected">{{ collectedText || '—' }}</b>
             <span v-if="hintMsg" class="realm-hint-msg" :class="{ bad: hintBad }" role="status" aria-live="polite">{{ hintMsg }}</span>
-          </div>
-
-          <div class="realm-stage-actions">
-            <button type="button" class="realm-quit-btn" @click="quitRun">
-              放弃本轮
-            </button>
           </div>
         </template>
       </div>
@@ -176,7 +173,7 @@
     </div>
 
     <!-- 秘境榜 -->
-    <n-modal v-model:show="boardShow" preset="card" title="🏆 元素秘境榜" style="width:min(560px,94vw)">
+    <n-modal v-model:show="boardShow" preset="card" class="island-list-modal" title="🏆 元素秘境榜" style="width:min(560px,94vw)">
       <div class="board-head">
         <span class="muted">按最佳得分 → 全对用时更短 → 累计合成数排序。</span>
         <n-radio-group v-model:value="boardRange" size="small" @update:value="loadBoard">
@@ -992,14 +989,15 @@ defineExpose({ start, reload: loadBootstrap })
   z-index: 3;
 }
 .realm-quit-btn {
+  pointer-events: auto;
   border: 1px solid rgba(148, 163, 184, 0.4);
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(15, 23, 42, 0.78);
   color: #cbd5e1;
   font-size: 11.5px;
   padding: 4px 10px;
   border-radius: 8px;
   cursor: pointer;
-  min-height: 28px;
+  min-height: 32px;
 }
 .realm-quit-btn:hover {
   background: rgba(51, 65, 85, 0.85);
@@ -1279,10 +1277,10 @@ defineExpose({ start, reload: loadBootstrap })
 }
 @media (max-width: 767px) {
   .realm-stage {
-    height: 300px;
+    height: 250px;
   }
   .realm-elements {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .realm-target {
     max-width: 68%;
@@ -1298,10 +1296,6 @@ defineExpose({ start, reload: loadBootstrap })
     bottom: 8px;
     font-size: 11.5px;
     padding: 4px 10px;
-  }
-  .realm-stage-actions {
-    right: 6px;
-    bottom: 44px;
   }
   .realm-timer-track {
     width: 56px;
@@ -1333,4 +1327,10 @@ defineExpose({ start, reload: loadBootstrap })
     transition: none;
   }
 }
+
+/* ==================== 化学小岛手机/窄容器适配 ==================== */
+
+/* 舞台压到 30dvh：目标 + 3D 水晶 + 9 个元素钮尽量同屏 */
+
+/* 3×3 大水晶按钮：好按、对称、数量始终可见 */
 </style>

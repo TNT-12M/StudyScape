@@ -38,7 +38,7 @@
         </div>
       </n-card>
 
-      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
+      <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16" class="hub-games-grid">
         <n-gi>
           <n-card :bordered="false" class="game-card">
             <div class="game-cover pk-cover">
@@ -325,40 +325,53 @@ onMounted(async () => {
     --n-padding-left: 12px !important;
     --n-padding-right: 12px !important;
   }
+  /* 标题行（图标 + 标题）与下方说明/快捷按钮拆开：快捷按钮吃满整张卡片宽度，不再被左侧图标挤成窄两列 */
   .hub-hero-inner {
-    align-items: flex-start;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .hub-hero-body {
+    display: contents;
   }
   .hub-badge {
-    flex: 0 0 auto;
-    font-size: 30px;
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 28px;
     line-height: 1.15;
-    margin-top: 0;
   }
   .hub-hero h2 {
-    margin: 0 0 3px;
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
     font-size: 20px;
     line-height: 1.3;
   }
   .hub-hero p {
+    grid-column: 1 / -1;
+    grid-row: 2;
     font-size: 12.5px;
     line-height: 1.6;
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .hub-quick {
+    grid-column: 1 / -1;
+    grid-row: 3;
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px !important;
+    gap: 8px !important;
     width: 100%;
-    margin-top: 10px;
+    margin-top: 4px;
   }
   .hub-quick > :deep(div) {
     width: 100%;
     min-width: 0;
     max-width: 100% !important;
+    margin: 0 !important;
   }
   .hub-quick > :deep(div:last-child:nth-child(odd)) {
     grid-column: 1 / -1;
@@ -366,11 +379,11 @@ onMounted(async () => {
   .hub-quick :deep(.n-button) {
     width: 100%;
     margin: 0 !important;
-    min-height: 42px;
+    min-height: 44px;
     height: auto;
-    padding: 5px 7px;
+    padding: 6px 8px;
     border-radius: 11px;
-    font-size: 12px;
+    font-size: 12.5px;
   }
   .hub-quick :deep(.n-button__content) {
     display: block;
@@ -455,32 +468,36 @@ onMounted(async () => {
   .hub-games-grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
+  /* 玩法速览改回单行列卡：图标在左、标题与说明在右，字号 ≥12px 不挤小字 */
   .hub-highlights-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 7px !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
   }
   .hub-highlights-grid :deep(.n-gi) {
     min-width: 0;
   }
   .highlight {
-    flex-direction: column;
+    flex-direction: row;
     align-items: flex-start;
-    gap: 5px;
-    padding: 8px 9px;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: 12px;
   }
   .hl-icon {
-    font-size: 17px;
+    font-size: 19px;
+    flex: 0 0 auto;
+    line-height: 1.25;
   }
   .hl-main b {
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.35;
   }
   .hl-main p {
-    margin-top: 2px;
-    font-size: 11px;
-    line-height: 1.5;
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.55;
     display: -webkit-box;
-    -webkit-line-clamp: 4;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }

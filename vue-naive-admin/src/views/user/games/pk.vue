@@ -1,5 +1,5 @@
 <template>
-  <AppPage class="pk-page" :class="{ 'is-mobile-pk': isMobile }">
+  <AppPage ref="pkPageRef" class="pk-page" :class="{ 'is-mobile-pk': compactUi }">
     <n-card :bordered="false" class="pk-main-card" :class="{ 'is-focus': focusMode }">
       <template #header>
         <span>做题 PK 擂台赛</span>
@@ -16,7 +16,22 @@
       </template>
 
       <div class="pk-mode-bar">
-        <n-radio-group v-model:value="mode" size="small" class="pk-mode-tabs" @update:value="applyMode">
+        <!-- 手机/窄容器用原生按钮网格分段：规避 radio-group 的 __splitor 与边框圆角错位，触控区规整 -->
+        <div v-if="compactUi" class="pk-mode-grid" role="radiogroup" aria-label="对战模式">
+          <button
+            v-for="m in mobileModeOptions"
+            :key="m.value"
+            type="button"
+            role="radio"
+            class="pk-mode-btn"
+            :class="{ active: mode === m.value }"
+            :aria-checked="mode === m.value"
+            @click="mode = m.value; applyMode(m.value)"
+          >
+            {{ m.label }}
+          </button>
+        </div>
+        <n-radio-group v-else v-model:value="mode" size="small" class="pk-mode-tabs" @update:value="applyMode">
           <n-radio-button value="local">
             双人同屏
           </n-radio-button>
@@ -31,18 +46,27 @@
           </n-radio-button>
         </n-radio-group>
         <n-select v-if="mode === 'ai'" v-model:value="aiLevel" :options="aiLevelOptions" class="pk-ai-select" style="width:130px" @update:value="applyAiLevel" />
-        <div v-if="isMobile" class="pk-mobile-tools">
-          <n-button size="small" quaternary class="pk-settings-btn" :aria-expanded="settingsOpen" aria-label="题库与挑战设置" @click="settingsOpen = !settingsOpen">
-            ⚙️
+        <div v-if="compactUi" class="pk-mobile-tools">
+          <n-button
+            size="small"
+            secondary
+            class="pk-settings-btn"
+            :type="settingsOpen ? 'primary' : 'default'"
+            :aria-expanded="settingsOpen"
+            aria-label="题库与挑战设置"
+            title="题库与挑战设置"
+            @click="settingsOpen = !settingsOpen"
+          >
+            ⚙️ 题库
           </n-button>
-          <n-button size="small" quaternary :disabled="!iframeReady" aria-label="复制挑战链接" title="复制挑战链接" @click="copyChallenge">
-            🔗
+          <n-button size="small" secondary :disabled="!iframeReady" aria-label="复制挑战链接" title="复制挑战链接" @click="copyChallenge">
+            🔗 分享
           </n-button>
-          <n-button size="small" quaternary :aria-label="focusMode ? '退出全屏擂台' : '全屏擂台'" :title="focusMode ? '退出全屏' : '全屏对战'" @click="focusMode = !focusMode">
-            {{ focusMode ? '✕' : '⛶' }}
+          <n-button size="small" secondary :type="focusMode ? 'warning' : 'default'" :aria-label="focusMode ? '退出全屏查看战绩' : '全屏擂台'" :title="focusMode ? '退出全屏（Esc）查看战绩' : '全屏对战'" @click="focusMode = !focusMode">
+            {{ focusMode ? '✕ 退出' : '⛶ 全屏' }}
           </n-button>
         </div>
-        <n-button v-if="!isMobile" size="small" :disabled="!iframeReady" @click="copyChallenge">
+        <n-button v-if="!compactUi" size="small" :disabled="!iframeReady" @click="copyChallenge">
           🔗 复制挑战链接
         </n-button>
       </div>
@@ -89,7 +113,7 @@
         </n-space>
       </div>
 
-      <iframe ref="iframeRef" :src="src" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" @load="onIframeLoad" />
+      <iframe ref="iframeRef" :src="src" :style="frameStyle" class="pk-frame" title="做题 PK 擂台赛" allow="autoplay" allowfullscreen @load="onIframeLoad" />
       <div class="muted pk-help-muted">
         内置 176 道九大学科精选题，可在擂台内按学科/难度筛选；支持双人抢答、人机对战、好友挑战与 60 秒限时冲刺，每局还有排除两项/冻结对手道具、双倍回合与 S/A/B/C 评级。
         快捷键：Q/P 抢答、数字 1–8 或字母 A–H 选项、Esc 暂停（暂停会遮住题目，切出页面也会自动暂停）。
@@ -97,7 +121,7 @@
       </div>
     </n-card>
 
-    <n-grid :cols="isMobile ? 1 : 2" :x-gap="16" :y-gap="16">
+    <n-grid :cols="isMobile || compactPk ? 1 : 2" :x-gap="16" :y-gap="16">
       <n-gi>
         <n-card title="我的 PK 战绩" :bordered="false">
           <template #header-extra>
@@ -188,7 +212,7 @@
           已获得 {{ achievements.earned }} / {{ achievements.total }}
         </n-tag>
       </template>
-      <n-grid :cols="isMobile ? 2 : 3" :x-gap="12" :y-gap="12">
+      <n-grid :cols="isMobile || compactPk ? 2 : 3" :x-gap="12" :y-gap="12">
         <n-gi v-for="item in achievements.items" :key="item.key">
           <div class="achievement" :class="{ done: item.done }">
             <span class="ach-icon">{{ item.icon }}</span>
@@ -206,7 +230,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { gameApi } from '@/api/games'
 import { phpQuestionsApi } from '@/api/php-modules'
@@ -215,6 +239,18 @@ import { useSessionStore } from '@/store'
 import { copyToClipboard as copyText } from '@/utils/clipboard'
 
 const { isMobile } = useIsMobile()
+
+/* 窄容器（平板竖屏带侧栏时内容列常只有 480–600px）同样启用手机紧凑擂台外壳 */
+const pkPageRef = ref(null)
+const compactPk = ref(false)
+const compactUi = computed(() => isMobile.value || compactPk.value)
+let pageResizeObserver = null
+let frameResizeObserver = null
+
+function pageScrollerEl() {
+  const root = pkPageRef.value?.$el || document.querySelector('.pk-page.app-page')
+  return root instanceof HTMLElement ? root : null
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -244,12 +280,71 @@ const challengeResult = ref('')
 const challengeExpiresAt = ref('')
 const shareLink = ref('')
 const settingsOpen = ref(false)
-const focusMode = ref(false)
+// 手机端进入擂台默认沉浸对战（铺满视口，避免外层顶栏+底栏挤掉一半答题高度），点「退出」即可看战绩与排行榜
+const focusMode = ref(isMobile.value)
+const frameHeightPx = ref(0)
+const frameStyle = computed(() => (
+  compactUi.value && !focusMode.value && frameHeightPx.value > 0
+    ? { height: `${frameHeightPx.value}px` }
+    : undefined
+))
+
+function updateFrameHeight() {
+  if (!compactUi.value || focusMode.value) {
+    frameHeightPx.value = 0
+    return
+  }
+  nextTick(() => {
+    const el = iframeRef.value
+    if (!el)
+      return
+    const rect = el.getBoundingClientRect()
+    const tabbar = document.querySelector('.mobile-tabbar')
+    const tabRect = tabbar && getComputedStyle(tabbar).display !== 'none' ? tabbar.getBoundingClientRect() : null
+    const bottomLimit = tabRect && tabRect.top > rect.top ? tabRect.top : window.innerHeight
+    const h = Math.floor(bottomLimit - rect.top - 8)
+    // 横屏矮视口允许到 220px，竖屏至少 260px，避免超高内容被压缩在 iframe 内部
+    const minH = window.innerHeight > window.innerWidth ? 260 : 210
+    const nextH = Math.max(minH, h)
+    if (Math.abs(nextH - frameHeightPx.value) > 1)
+      frameHeightPx.value = nextH
+  })
+}
+
+let frameMeasureRaf = 0
+function scheduleFrameMeasure() {
+  cancelAnimationFrame(frameMeasureRaf)
+  frameMeasureRaf = requestAnimationFrame(updateFrameHeight)
+}
+
+function onPkKeydown(e) {
+  if (e.key === 'Escape' && focusMode.value) {
+    e.preventDefault()
+    focusMode.value = false
+  }
+}
+
+watch([settingsOpen, compactUi, focusMode], () => {
+  nextTick(() => {
+    scheduleFrameMeasure()
+    const scroller = pageScrollerEl()
+    if (scroller)
+      scroller.style.overflow = focusMode.value ? 'hidden' : ''
+    if (focusMode.value)
+      window.scrollTo({ top: 0 })
+  })
+})
 const challengeStats = reactive({ attempts: 0, best_score: 0, my_best: null, my_rank: 0 })
 const stats = reactive({ games: 0, wins: 0, draws: 0, losses: 0, best_score: 0, avg_score: 0, sprint_best: 0, recent: [] })
 const achievements = reactive({ items: [], earned: 0, total: 0 })
 
 const modeNames = { local: '双人同屏', ai: '人机对战', challenge: '好友挑战', sprint: '限时冲刺' }
+const mobileModeOptions = [
+  { value: 'local', label: '双人同屏' },
+  { value: 'ai', label: '人机对战' },
+  { value: 'challenge', label: '好友挑战' },
+  { value: 'sprint', label: '限时冲刺' },
+]
 const resultNames = { win: '胜', lose: '负', draw: '平', done: '完成' }
 const modeName = value => modeNames[value] || '对局'
 const resultLabel = value => resultNames[value] || '完成'
@@ -533,6 +628,7 @@ function applyChallengeIfReady() {
 
 function onIframeLoad() {
   iframeReady.value = true
+  scheduleFrameMeasure()
   const api = iframeApi()
   if (!api)
     return
@@ -547,6 +643,23 @@ function onIframeLoad() {
 
 onMounted(async () => {
   window.addEventListener('message', onMessage)
+  window.addEventListener('keydown', onPkKeydown)
+  window.addEventListener('resize', scheduleFrameMeasure)
+  const rootEl = pageScrollerEl()
+  if (rootEl && typeof ResizeObserver !== 'undefined') {
+    pageResizeObserver = new ResizeObserver(() => {
+      compactPk.value = rootEl.clientWidth > 0 && rootEl.clientWidth < 820
+      scheduleFrameMeasure()
+    })
+    pageResizeObserver.observe(rootEl)
+    const modeBar = rootEl.querySelector('.pk-mode-grid') || rootEl.querySelector('.pk-mode-bar')
+    if (modeBar) {
+      frameResizeObserver = new ResizeObserver(scheduleFrameMeasure)
+      frameResizeObserver.observe(modeBar)
+    }
+    compactPk.value = rootEl.clientWidth > 0 && rootEl.clientWidth < 820
+  }
+  scheduleFrameMeasure()
   if (session.defaultEducationLevel)
     filters.education_level = session.defaultEducationLevel
   await Promise.all([loadSubjects(), loadStats()])
@@ -598,7 +711,17 @@ onMounted(async () => {
   }
 })
 
-onUnmounted(() => window.removeEventListener('message', onMessage))
+onUnmounted(() => {
+  window.removeEventListener('message', onMessage)
+  window.removeEventListener('keydown', onPkKeydown)
+  window.removeEventListener('resize', scheduleFrameMeasure)
+  pageResizeObserver?.disconnect()
+  frameResizeObserver?.disconnect()
+  cancelAnimationFrame(frameMeasureRaf)
+  const scroller = pageScrollerEl()
+  if (scroller)
+    scroller.style.overflow = ''
+})
 </script>
 
 <style scoped>
@@ -730,7 +853,7 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   font-size: 12px;
   margin-top: 2px;
 }
-/* 手机端：模式切换单排分段，筛选/分享收纳进可折叠面板，擂台本体占据主体屏幕 */
+/* 手机/窄容器端：模式切换独占满宽一行（四个按钮好按不省略），工具胶囊一行，筛选/分享收进可折叠面板 */
 .is-mobile-pk .pk-main-card {
   --n-padding-top: 8px !important;
   --n-padding-bottom: 8px !important;
@@ -748,48 +871,100 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
 }
 .is-mobile-pk .pk-mode-bar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 7px 6px;
   margin-bottom: 6px;
   min-width: 0;
 }
-.is-mobile-pk .pk-mode-bar :deep(.n-radio-group) {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
-  overflow: hidden;
+.is-mobile-pk .pk-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 1 1 100%;
+  width: 100%;
+  height: 42px;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid rgba(var(--primary-color, 49, 108, 114), 0.24);
+  border-radius: 12px;
+  background: var(--app-fill-soft, rgba(127, 127, 127, 0.08));
+  box-sizing: border-box;
 }
-.is-mobile-pk .pk-mode-bar :deep(.n-radio-button) {
-  flex: 1 1 0;
+.is-mobile-pk .pk-mode-btn {
+  appearance: none;
   min-width: 0;
-  padding-left: 3px !important;
-  padding-right: 3px !important;
-  font-size: 12px;
+  height: 34px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--app-text-2, var(--n-text-color));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
-  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+.is-mobile-pk .pk-mode-btn.active {
+  background: rgb(var(--primary-color, 49, 108, 114));
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(var(--primary-color, 49, 108, 114), 0.28);
+}
+.is-mobile-pk .pk-mode-btn:focus-visible {
+  outline: 2px solid rgb(var(--primary-color, 49, 108, 114));
+  outline-offset: 1px;
 }
 .is-mobile-pk .pk-mode-bar :deep(.n-radio-button .n-radio-button__label) {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  text-align: center;
 }
 .is-mobile-pk .pk-ai-select {
-  flex: 0 0 104px;
-  width: 104px !important;
-  min-width: 0;
+  flex: 1 1 104px;
+  width: auto !important;
+  min-width: 100px;
+  max-width: 150px;
 }
 .is-mobile-pk .pk-mobile-tools {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 0;
+  justify-content: flex-end;
+  gap: 6px !important;
+  margin-left: auto;
+}
+.is-mobile-pk .pk-mobile-tools > :deep(div) {
+  margin: 0 !important;
 }
 .is-mobile-pk .pk-mobile-tools :deep(.n-button) {
-  min-width: 30px;
-  width: 30px;
-  padding: 0;
-  font-size: 13px;
+  min-width: 58px;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 370px) {
+  .is-mobile-pk .pk-mobile-tools :deep(.n-button) {
+    min-width: 52px;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+  .is-mobile-pk .pk-ai-select {
+    min-width: 96px;
+  }
+  .is-mobile-pk .pk-mode-bar :deep(.n-radio-button) {
+    font-size: 12px;
+  }
 }
 .is-mobile-pk .pk-advanced {
   display: none;
@@ -805,10 +980,15 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
 .is-mobile-pk .pk-advanced .pk-challenge-tags {
   margin-bottom: 6px;
 }
+.is-mobile-pk .pk-advanced :deep(.n-tag) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
 .is-mobile-pk .pk-filter-bar {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px !important;
+  gap: 8px !important;
   margin-bottom: 0 !important;
   align-items: center !important;
 }
@@ -828,12 +1008,33 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
 }
 .is-mobile-pk .pk-filter-bar :deep(.n-button) {
   width: 100%;
-  min-height: 34px;
+  min-height: 38px;
 }
 .is-mobile-pk .pk-frame {
-  height: calc(100dvh - 52px - 58px - 12px - 54px - 12px);
-  min-height: 380px;
+  height: 380px;
+  min-height: 0;
   border-radius: 10px;
+}
+/* 手机端战绩与成就小卡不挤字 */
+.is-mobile-pk .stat-box {
+  padding: 8px 4px;
+}
+.is-mobile-pk .stat-box b {
+  font-size: 19px;
+}
+.is-mobile-pk .stat-box span {
+  font-size: 11.5px;
+}
+.is-mobile-pk .board-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-mobile-pk .board-meta {
+  flex: 0 0 auto;
+  font-size: 11.5px;
 }
 .is-mobile-pk .pk-main-card.is-focus {
   position: fixed;
@@ -864,10 +1065,37 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
   min-height: 0;
   border-radius: 0;
 }
+/* 手机横屏：模式分段与工具按钮并成一排，把高度留给擂台 */
 @media (max-height: 500px) and (orientation: landscape) {
+  .is-mobile-pk .pk-mode-bar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .is-mobile-pk .pk-mode-grid {
+    flex: 1 1 auto;
+    height: 36px;
+    padding: 2px;
+  }
+  .is-mobile-pk .pk-mode-btn {
+    height: 30px;
+    font-size: 12px;
+  }
+  .is-mobile-pk .pk-ai-select {
+    flex: 0 0 96px;
+    min-width: 96px;
+  }
+  .is-mobile-pk .pk-mobile-tools {
+    flex: 0 0 auto;
+    gap: 4px !important;
+  }
+  .is-mobile-pk .pk-mobile-tools :deep(.n-button) {
+    min-width: 48px;
+    height: 34px;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
   .is-mobile-pk .pk-frame {
-    height: calc(100dvh - 44px - 44px - 8px - 44px);
-    min-height: 240px;
+    min-height: 0;
   }
   .is-mobile-pk .pk-main-card.is-focus .pk-frame {
     min-height: 0;
