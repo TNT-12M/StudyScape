@@ -68,6 +68,7 @@ require_once __DIR__ . '/php/modules/38_material_actions.php';       // 资料�
 require_once __DIR__ . '/php/modules/39_study_actions.php';          // 今日学习台 · study_*（只读聚合）
 require_once __DIR__ . '/php/modules/41_book_actions.php';           // 学科工具书 · book_*（立体书进度云同步）
 require_once __DIR__ . '/php/modules/41_free_paper_actions.php';      // 自由组卷 / 疯狂刷题接口
+require_once __DIR__ . '/php/modules/43_lab_recordings.php';          // 蛋仔实验室录像上传 / HTTP 下载
 
 // 登录用户活跃时间（在线人数统计，60 秒限频）
 if (isLoggedIn()) touchUserPresence();

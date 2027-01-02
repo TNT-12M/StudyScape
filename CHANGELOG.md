@@ -25,6 +25,10 @@
 
 ### 修复
 
+- 错题本兼容历史库：新增迁移 v59 幂等补建 `wrong_book` 表与索引，修复旧库「no such table: wrong_book」导致今日学习台报错。
+- 化学小岛题库题统一按白名单 HTML + KaTeX 渲染（题干、选项、解析、回顾），修复元素领主战直接显示 `<p>`、`$\rm{...}$` 源码；选项自动去掉重复的 `A．`/`B.` 前缀，OCR 语料里的公式可正常显示（含 XSS 消毒）。
+- 蛋仔实验室录屏导出：微信内置浏览器把 `<a download="blob:...">` 保存成 0 字节文件；新增 `lab_record_upload`（走 `upload.php` 50MB 入口、登录 + CSRF + 魔数校验）与 `lab_record_download`（随机 token 凭证、支持 Range、附件/内联两种 Content-Disposition）。手机端改为上传后走普通 HTTP 下载，上传失败不再自动点 blob 链接，改为内嵌视频预览；桌面端保留本地 blob 下载。同步更新 xuebu-3d-book 构建产物。
+- 蛋仔实验室方向键在微信内易触发文字选择/复制：按键与遮罩增加 `-webkit-user-select:none`、`-webkit-touch-callout:none`，方向键改用 pointer capture 并拦截 `contextmenu/selectstart/dragstart`，滑出按键或取消时也能正确松开，不再卡方向键。
 - 化学小岛战队加成计算：`islandPlusSquadBonusesFrom` 此前将 `islandPlusCardsOwned` 返回的 `['level'=>, 'copies'=>]` 数组直接 `(int)` 强转（恒为 1），导致升级元素卡后实战闯关、领主战与「一键最强编队」的加成始终按 Lv.1 计算；现正确读取等级并叠加星魂（向后兼容标量等级表），升级后战力立即生效。
 - 祈愿动画「跳过动画」旧逻辑在接口尚未返回时直接切回 `idle` 但不复位 `pulling`、忽略返回结果，导致星尘已扣却看不到卡牌且必须关闭重开弹窗；现改为等待结果一到立即揭晓，保证不丢结果、不卡按钮状态。
 
