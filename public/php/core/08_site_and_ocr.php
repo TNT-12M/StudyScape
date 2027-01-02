@@ -19,7 +19,7 @@ function ensureVisitorCookie(): string {
     $value = $_COOKIE[$name] ?? '';
     if (!is_string($value) || !preg_match('/^[a-f0-9]{32}$/', $value)) {
         try { $value = bin2hex(random_bytes(16)); } catch (Throwable $e) { $value = md5(uniqid('', true)); }
-        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        $secure = studyscapeIsHttps();
         setcookie($name, $value, [
             'expires' => time() + 31536000,
             'path' => '/',

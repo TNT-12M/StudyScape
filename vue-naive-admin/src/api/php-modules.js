@@ -209,10 +209,10 @@ export const phpOcrApi = {
   setMeta: data => phpAction('ocr_batch_set_meta', data),
   // 下载 AI 提示词纯文本 (返回文件下载, 不走 phpAction JSON 封装)
   export: (batch_id) => {
-    const token = localStorage.getItem('token') || ''
     const baseURL = `${import.meta.env.VITE_API_BASE || '/api.php'}?action=ocr_batch_export`
-    const url = `${baseURL}&batch_id=${batch_id}&token=${encodeURIComponent(token)}&t=${Date.now()}`
-    window.location.href = url // 直接触发浏览器下载
+    const url = `${baseURL}&batch_id=${encodeURIComponent(batch_id)}&t=${Date.now()}`
+    // 管理员会话由浏览器随同源导航自动携带（HttpOnly Cookie），不把任何令牌放进 URL。
+    window.location.href = url
     return Promise.resolve()
   },
 }

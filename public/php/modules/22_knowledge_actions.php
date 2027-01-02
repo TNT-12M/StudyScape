@@ -721,7 +721,10 @@ function wrongBookAdd($db): void {
     dbQuery($db,
         "INSERT INTO wrong_book (user_id, question_id, knowledge_id, source, student_answer)
          VALUES (?,?,?,?,?)
-         ON CONFLICT(user_id, question_id) DO UPDATE SET knowledge_id=excluded.knowledge_id, source=excluded.source",
+         ON CONFLICT(user_id, question_id) DO UPDATE SET
+           knowledge_id=CASE WHEN excluded.knowledge_id > 0 THEN excluded.knowledge_id ELSE wrong_book.knowledge_id END,
+           source=excluded.source,
+           student_answer=excluded.student_answer",
         [$uid, $qid, $kid, $source, $ans]);
     jsonOut(true, '已加入错题本', ['question_id' => $qid]);
 }
@@ -734,30 +737,45 @@ function wrongBookAddAll($db): void {
         "SELECT question_id, knowledge_point_id, student_answer FROM knowledge_answers
          WHERE user_id=? AND is_correct=0", [$uid]);
     $n = 0;
-    foreach ($rows as $r) {
-        dbQuery($db,
-            "INSERT INTO wrong_book (user_id, question_id, knowledge_id, source, student_answer)
-             VALUES (?,?,?,?,?)
-             ON CONFLICT(user_id, question_id) DO NOTHING",
-            [$uid, (int)$r['question_id'], (int)$r['knowledge_point_id'], 'knowledge', (string)$r['student_answer']]);
-        $n++;
-    }
-    // 刷题/考试的错题
-    if (_findTableSchema($db, 'exam_answers') && _findTableSchema($db, 'exam_attempts')) {
-        $rows2 = dbFetchAll($db,
-            "SELECT ea.question_id, ea.student_answer FROM exam_answers ea
-             JOIN exam_attempts et ON et.id=ea.attempt_id
-             WHERE et.user_id=? AND (ea.auto_correct=0 OR ea.self_correct=0)", [$uid]);
-        foreach ($rows2 as $r) {
+    $skipped = 0;
+    try {
+        $db->exec('BEGIN');
+        foreach ($rows as $r) {
             dbQuery($db,
                 "INSERT INTO wrong_book (user_id, question_id, knowledge_id, source, student_answer)
                  VALUES (?,?,?,?,?)
                  ON CONFLICT(user_id, question_id) DO NOTHING",
-                [$uid, (int)$r['question_id'], 0, 'practice', (string)$r['student_answer']]);
-            $n++;
+                [$uid, (int)$r['question_id'], (int)$r['knowledge_point_id'], 'knowledge', (string)$r['student_answer']]);
+            if ($db->changes() > 0) $n++; else $skipped++;
         }
+        // 刷题/考试的错题：只认系统自动判分结果；主观题才看自评。
+        // 已自动判对的题即使残留旧自评也不算错题，避免「答对却被加入错题本」。
+        if (_findTableSchema($db, 'exam_answers') && _findTableSchema($db, 'exam_attempts')) {
+            $rows2 = dbFetchAll($db,
+                "SELECT ea.question_id, ea.student_answer FROM exam_answers ea
+                 JOIN exam_attempts et ON et.id=ea.attempt_id
+                 WHERE et.user_id=? AND et.status='submitted'
+                   AND (
+                     (ea.auto_correct IS NOT NULL AND ea.auto_correct=0)
+                     OR (ea.auto_correct IS NULL AND ea.self_correct=0)
+                   )
+                 ORDER BY ea.id ASC", [$uid]);
+            foreach ($rows2 as $r) {
+                dbQuery($db,
+                    "INSERT INTO wrong_book (user_id, question_id, knowledge_id, source, student_answer)
+                     VALUES (?,?,?,?,?)
+                     ON CONFLICT(user_id, question_id) DO NOTHING",
+                    [$uid, (int)$r['question_id'], 0, 'practice', (string)$r['student_answer']]);
+                if ($db->changes() > 0) $n++; else $skipped++;
+            }
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        @$db->exec('ROLLBACK');
+        jsonOut(false, '加入错题本失败：' . $e->getMessage());
     }
-    jsonOut(true, "已把 $n 道错题加入错题本", ['count' => $n]);
+    $message = $n > 0 ? "已把 $n 道错题加入错题本" : '没有新的错题需要加入';
+    jsonOut(true, $message, ['count' => $n, 'skipped' => $skipped]);
 }
 
 function wrongBookList($db): void {

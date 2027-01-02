@@ -14,6 +14,8 @@ export function createAxios(options = {}) {
   const defaultOptions = {
     baseURL: import.meta.env.VITE_AXIOS_BASE_URL,
     timeout: 12000,
+    // 登录态只保存在服务端下发的 HttpOnly 会话 Cookie 中。
+    withCredentials: true,
   }
   const service = axios.create({
     ...defaultOptions,

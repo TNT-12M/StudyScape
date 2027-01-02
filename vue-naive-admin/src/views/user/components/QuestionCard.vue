@@ -115,6 +115,9 @@
         </template>
       </n-alert>
 
+      <!-- 答题完成后仍展示完整选项：正确项标绿，选错的项标红 -->
+      <ReviewOptions :question="question" />
+
       <n-alert
         v-if="
           !answerIsFilled(question, { [question.id]: question.student_answer })
@@ -131,7 +134,8 @@
       <div class="review-row">
         <b>参考答案：</b><span v-html="renderAnswer(question, question.correct_answer)" />
       </div>
-      <n-space align="center" class="grade-row">
+      <!-- 系统已自动判分的客观题不再显示自评；只有主观题/无标准答案题才需要自评 -->
+      <n-space v-if="canSelfGrade" align="center" class="grade-row">
         <span>自评：</span>
         <n-select
           v-model:value="grade.correct"
@@ -165,6 +169,7 @@ import {
   renderOption,
   renderQuestionContent,
 } from './question-utils'
+import ReviewOptions from './ReviewOptions.vue'
 
 const props = defineProps({
   question: { type: Object, required: true },
@@ -183,6 +188,10 @@ const gradeOptions = [
   { label: '正确', value: 1 },
   { label: '错误', value: 0 },
 ]
+const canSelfGrade = computed(() => {
+  const auto = props.question?.auto_correct
+  return auto === null || auto === undefined
+})
 const maxPoints = computed(() =>
   Number(
     props.question.max_points || props.points || props.question.points || 1,
@@ -191,12 +200,15 @@ const maxPoints = computed(() =>
 
 watch(
   () => [grade.correct, grade.score],
-  () =>
+  () => {
+    if (!canSelfGrade.value)
+      return
     emit('update:grade', {
       question_id: props.question.id,
       self_correct: grade.correct ?? null,
       self_score: grade.score ?? null,
-    }),
+    })
+  },
   { deep: true },
 )
 watch(

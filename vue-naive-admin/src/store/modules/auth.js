@@ -10,16 +10,7 @@ import { defineStore } from 'pinia'
 import { usePermissionStore, useRouterStore, useTabStore, useUserStore } from '@/store'
 
 export const useAuthStore = defineStore('auth', {
-  state: () => ({
-    accessToken: undefined,
-  }),
   actions: {
-    setToken({ accessToken }) {
-      this.accessToken = accessToken
-    },
-    resetToken() {
-      this.$reset()
-    },
     toLogin() {
       const { router, route } = useRouterStore()
       router.replace({
@@ -27,10 +18,9 @@ export const useAuthStore = defineStore('auth', {
         query: route.query,
       })
     },
-    async switchCurrentRole(data) {
+    async switchCurrentRole() {
       this.resetLoginState()
       await nextTick()
-      this.setToken(data)
     },
     resetLoginState() {
       const { resetUser } = useUserStore()
@@ -45,15 +35,10 @@ export const useAuthStore = defineStore('auth', {
       resetPermission()
       // 重置Tabs
       resetTabs()
-      // 重置token
-      this.resetToken()
     },
     async logout() {
       this.resetLoginState()
       this.toLogin()
     },
-  },
-  persist: {
-    key: 'vue-naivue-admin_auth',
   },
 })

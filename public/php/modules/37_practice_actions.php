@@ -455,39 +455,13 @@ function practiceAction($db, string $action): void {
                 $gradesRaw = $_POST['grades'] ?? '';
                 $grades = json_decode($gradesRaw, true);
                 if (!is_array($grades) || count($grades) === 0) jsonOut(false, "请提供自评数据");
-
-                $nowDT = gmdate('Y-m-d H:i:s');
-                $total = 0.0;
-                $allowedQuestionPoints = examB_attemptQuestionPoints($db, $att);
-                $gradeMap = [];
-                foreach ($grades as $g) {
-                    if (!is_array($g) || !isset($g['question_id'])) continue;
-                    $qid = (int)$g['question_id'];
-                    if (!array_key_exists($qid, $allowedQuestionPoints)) jsonOut(false, '自评中包含不属于本次作答的题目');
-                    $corr = isset($g['self_correct']) ? (int)$g['self_correct'] : null;
-                    $score = isset($g['self_score']) ? (float)$g['self_score'] : null;
-                    if ($corr !== null && $corr !== 0 && $corr !== 1) $corr = null;
-                    if ($score !== null && ($score < 0 || $score > $allowedQuestionPoints[$qid])) jsonOut(false, '自评分数超出题目分值');
-                    $gradeMap[$qid] = ['correct' => $corr, 'score' => $score];
-                }
-                try {
-                    $db->exec('BEGIN');
-                    foreach ($gradeMap as $qid => $grade) {
-                        $corr = $grade['correct'];
-                        $score = $grade['score'];
-                        dbQuery($db,
-                            "UPDATE exam_answers SET self_correct=?, self_score=?, judged_at=? WHERE attempt_id=? AND question_id=?",
-                            [$corr, $score, $nowDT, $aid, $qid]
-                        );
-                        if ($score !== null) $total += $score;
-                    }
-                    dbQuery($db, "UPDATE exam_attempts SET self_score_total=? WHERE id=?", [$total, $aid]);
-                    $db->exec('COMMIT');
-                } catch (Exception $e) {
-                    @$db->exec('ROLLBACK');
-                    jsonOut(false, "自评失败：" . $e->getMessage());
-                }
-                jsonOut(true, "已保存自评", ['attempt_id' => $aid, 'self_score_total' => $total]);
+                // 仅保存主观题自评；已自动判分的客观题忽略，不再参与自评总分
+                $saved = examB_saveSelfGrades($db, $aid, $grades);
+                jsonOut(true, "已保存自评", [
+                    'attempt_id' => $aid,
+                    'self_score_total' => $saved['self_score_total'],
+                    'self_graded_count' => $saved['saved'],
+                ]);
                 break;
 
             // ---------- 我的 attempt 历史（B1+B2 共用） ----------
@@ -760,38 +734,13 @@ function practiceAction($db, string $action): void {
                 $gradesRaw = $_POST['grades'] ?? '';
                 $grades = json_decode($gradesRaw, true);
                 if (!is_array($grades) || count($grades) === 0) jsonOut(false, "请提供自评数据");
-                $nowDT = gmdate('Y-m-d H:i:s');
-                $total = 0.0;
-                $allowedQuestionPoints = examB_attemptQuestionPoints($db, $att);
-                $gradeMap = [];
-                foreach ($grades as $g) {
-                    if (!is_array($g) || !isset($g['question_id'])) continue;
-                    $qid = (int)$g['question_id'];
-                    if (!array_key_exists($qid, $allowedQuestionPoints)) jsonOut(false, '自评中包含不属于本次作答的题目');
-                    $corr = isset($g['self_correct']) ? (int)$g['self_correct'] : null;
-                    $score = isset($g['self_score']) ? (float)$g['self_score'] : null;
-                    if ($corr !== null && $corr !== 0 && $corr !== 1) $corr = null;
-                    if ($score !== null && ($score < 0 || $score > $allowedQuestionPoints[$qid])) jsonOut(false, '自评分数超出题目分值');
-                    $gradeMap[$qid] = ['correct' => $corr, 'score' => $score];
-                }
-                try {
-                    $db->exec('BEGIN');
-                    foreach ($gradeMap as $qid => $grade) {
-                        $corr = $grade['correct'];
-                        $score = $grade['score'];
-                        dbQuery($db,
-                            "UPDATE exam_answers SET self_correct=?, self_score=?, judged_at=? WHERE attempt_id=? AND question_id=?",
-                            [$corr, $score, $nowDT, $aid, $qid]
-                        );
-                        if ($score !== null) $total += $score;
-                    }
-                    dbQuery($db, "UPDATE exam_attempts SET self_score_total=? WHERE id=?", [$total, $aid]);
-                    $db->exec('COMMIT');
-                } catch (Exception $e) {
-                    @$db->exec('ROLLBACK');
-                    jsonOut(false, "自评失败：" . $e->getMessage());
-                }
-                jsonOut(true, "已保存自评", ['attempt_id' => $aid, 'self_score_total' => $total]);
+                // 仅保存主观题自评；已自动判分的客观题忽略，不再参与自评总分
+                $saved = examB_saveSelfGrades($db, $aid, $grades);
+                jsonOut(true, "已保存自评", [
+                    'attempt_id' => $aid,
+                    'self_score_total' => $saved['self_score_total'],
+                    'self_graded_count' => $saved['saved'],
+                ]);
                 break;
 
             // =====================================================

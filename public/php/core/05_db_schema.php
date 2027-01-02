@@ -796,3 +796,39 @@ _runOnce($db, 56, '疯狂刷题自定义分值', function() use ($db) {
         $db->exec("ALTER TABLE exam_attempts ADD COLUMN point_overrides TEXT NOT NULL DEFAULT ''");
     }
 });
+
+// v62: 补建全站错题本 wrong_book。
+// wrong_book 原先写在 v15 的建表闭包里；已经跑过 v15 的旧库不会再次执行 v15，
+// 于是出现「已显示自动判分结果，但加入错题本报 no such table: wrong_book」。
+// 这里用新的、未被占用的版本号单独补建，建表语句幂等，新库/已有表的库执行无副作用。
+// 编号说明：安全交付包原用 v57/v58，但对最新 main 复核发现 19_games.php 已占用
+// v57/v58/v60/v61（游戏第 10/11 轮与祈愿进阶），同号 _runOnce 仅其一执行，故顺延为 v62/v63。
+_runOnce($db, 62, '全站错题本 wrong_book 表（补建历史库缺失的表）', function() use ($db) {
+    $db->exec("CREATE TABLE IF NOT EXISTS wrong_book (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        question_id INTEGER NOT NULL,
+        knowledge_id INTEGER DEFAULT 0,
+        source TEXT NOT NULL DEFAULT '',
+        student_answer TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, question_id)
+    )");
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_wrong_book_user ON wrong_book(user_id, created_at DESC)");
+});
+
+// v63: 已由系统自动判分的题目不再保留/统计学生自评，只统计真正需要人工自评的主观题。
+// 清掉历史遗留的客观题自评数据，并按「仅未自动判分题」重算各次作答的自评总分。
+_runOnce($db, 63, '清理已自动判分题目的旧自评记录并重算自评总分', function() use ($db) {
+    $db->exec("UPDATE exam_answers SET self_correct=NULL, self_score=NULL
+        WHERE auto_correct IS NOT NULL AND (self_correct IS NOT NULL OR self_score IS NOT NULL)");
+    $db->exec("UPDATE exam_attempts SET self_score_total = (
+            SELECT CASE WHEN SUM(CASE WHEN ea.self_score IS NOT NULL THEN 1 ELSE 0 END) > 0
+                        THEN ROUND(SUM(ea.self_score), 1) ELSE NULL END
+            FROM exam_answers ea
+            WHERE ea.attempt_id=exam_attempts.id AND ea.auto_correct IS NULL
+        )
+        WHERE EXISTS (
+            SELECT 1 FROM exam_answers ea WHERE ea.attempt_id=exam_attempts.id AND ea.auto_correct IS NOT NULL
+        )");
+});

@@ -752,11 +752,15 @@ function examB_buildResult($db, int $aid, int $uid, bool $isExam): array {
 
     $maxPossible = 0.0;
     $answeredCount = 0;
-    $graded = 0;   // 已自评题数（self_correct 非空）
-    $correctCount = 0;  // 自评正确数
+    $graded = 0;   // 已自评题数（仅主观题：未自动判分且 self_correct 非空）
+    $correctCount = 0;  // 自评正确数（仅主观题）
+    $selfScoreTotal = 0.0; // 自评总分（仅主观题）
+    $selfScoreGraded = 0;  // 有自评分的题数（仅主观题）
     $autoGraded = 0;    // 已自动判题数
     $autoCorrect = 0;   // 自动判正确数
-    $autoScoreTotal = 0.0; // 自动判总分
+    $autoWrong = 0;     // 自动判错误数
+    $autoScoreTotal = 0.0; // 自动判得分合计
+    $autoMaxScore = 0.0;   // 自动判题目满分合计
     foreach ($questionsOrdered as &$q) {
         $qid = (int)$q['id'];
         $a = $ansMap[$qid] ?? null;
@@ -775,18 +779,34 @@ function examB_buildResult($db, int $aid, int $uid, bool $isExam): array {
         $q['max_points']     = (float)($q['paper_points'] ?? $q['points'] ?? 1.0);
         $maxPossible += $q['max_points'];
         if ($sa !== null && $sa !== '' && $sa !== []) $answeredCount++;
-        if ($q['self_correct'] !== null) {
-            $graded++;
-            if ($q['self_correct'] === 1) $correctCount++;
-        }
+
+        // 系统已自动判分的客观题只认自动判分结果：不再展示、不再统计自评，
+        // 即使旧数据里残留 self_correct / self_score 也不参与汇总。
         if ($q['auto_correct'] !== null) {
+            $q['self_correct'] = null;
+            $q['self_score'] = null;
             $autoGraded++;
+            $autoMaxScore += $q['max_points'];
             if ($q['auto_correct'] === 1) {
                 $autoCorrect++;
                 $autoScoreTotal += $q['auto_score'] ?? 0.0;
+            } else {
+                $autoWrong++;
+            }
+        }
+        else {
+            // 主观题 / 无标准答案题：才允许并统计学生自评
+            if ($q['self_correct'] !== null) {
+                $graded++;
+                if ($q['self_correct'] === 1) $correctCount++;
+            }
+            if ($q['self_score'] !== null) {
+                $selfScoreGraded++;
+                $selfScoreTotal += (float)$q['self_score'];
             }
         }
     }
+    unset($q);
 
     return [
         'attempt'           => $attempt,
@@ -798,13 +818,73 @@ function examB_buildResult($db, int $aid, int $uid, bool $isExam): array {
             'graded_count'      => $graded,
             'correct_count'     => $correctCount,
             'max_possible'      => $maxPossible,
-            'self_score_total'  => $attempt['self_score_total'],
+            'self_score_total'  => $selfScoreGraded > 0 ? round($selfScoreTotal, 1) : null,
             // ★ 自动判统计
             'auto_graded_count' => $autoGraded,
             'auto_correct_count'=> $autoCorrect,
+            'auto_wrong_count'  => $autoWrong,
             'auto_score_total'  => round($autoScoreTotal, 1),
+            'auto_max_score'    => round($autoMaxScore, 1),
         ],
     ];
+}
+
+/**
+ * 保存学生自评（考试 / 自由刷题共用）。
+ *
+ * 只有「未被系统自动判分」的主观题才允许自评并计入 self_score_total；
+ * 已被 auto_correct 判定的客观题会被忽略（兼容旧前端的全量提交），
+ * 避免自动判分与自评重复计分、互相覆盖。
+ */
+function examB_saveSelfGrades($db, int $aid, $grades): array {
+    if (!is_array($grades) || count($grades) === 0) jsonOut(false, "请提供自评数据");
+    $att = examB_getAttemptRow($db, $aid);
+    if (!$att) jsonOut(false, "无权限或作答不存在");
+    $allowedQuestionPoints = examB_attemptQuestionPoints($db, $att);
+    // 读取每题自动判分状态：auto_correct 非空 = 系统已判分，不接受自评
+    $autoGradedMap = [];
+    foreach (dbFetchAll($db, "SELECT question_id, auto_correct FROM exam_answers WHERE attempt_id=?", [$aid]) as $row) {
+        $autoGradedMap[(int)$row['question_id']] = $row['auto_correct'] !== null;
+    }
+    $gradeMap = [];
+    $skippedAuto = 0;
+    foreach ($grades as $g) {
+        if (!is_array($g) || !isset($g['question_id'])) continue;
+        $qid = (int)$g['question_id'];
+        if (!array_key_exists($qid, $allowedQuestionPoints)) jsonOut(false, '自评中包含不属于本次作答的题目');
+        if (!empty($autoGradedMap[$qid])) { $skippedAuto++; continue; }
+        $corr = isset($g['self_correct']) ? (int)$g['self_correct'] : null;
+        $score = isset($g['self_score']) && $g['self_score'] !== '' ? (float)$g['self_score'] : null;
+        if ($corr !== null && $corr !== 0 && $corr !== 1) $corr = null;
+        if ($score !== null && ($score < 0 || $score > $allowedQuestionPoints[$qid])) jsonOut(false, '自评分数超出题目分值');
+        $gradeMap[$qid] = ['correct' => $corr, 'score' => $score];
+    }
+    if (!$gradeMap) jsonOut(false, '本次作答均为系统自动判分题，无需自评');
+
+    $nowDT = gmdate('Y-m-d H:i:s');
+    try {
+        $db->exec('BEGIN');
+        foreach ($gradeMap as $qid => $grade) {
+            dbQuery($db,
+                "UPDATE exam_answers SET self_correct=?, self_score=?, judged_at=?
+                 WHERE attempt_id=? AND question_id=? AND auto_correct IS NULL",
+                [$grade['correct'], $grade['score'], $nowDT, $aid, $qid]
+            );
+        }
+        // 从数据库重新汇总，仅统计主观题，避免旧数据或部分提交导致总分不准
+        $sum = dbFetchOne($db,
+            "SELECT COUNT(self_score) AS c, COALESCE(SUM(self_score), 0) AS s
+             FROM exam_answers WHERE attempt_id=? AND auto_correct IS NULL",
+            [$aid]
+        );
+        $total = ((int)($sum['c'] ?? 0)) > 0 ? round((float)($sum['s'] ?? 0), 1) : null;
+        dbQuery($db, "UPDATE exam_attempts SET self_score_total=? WHERE id=?", [$total, $aid]);
+        $db->exec('COMMIT');
+    } catch (Exception $e) {
+        @$db->exec('ROLLBACK');
+        jsonOut(false, "自评失败：" . $e->getMessage());
+    }
+    return ['saved' => count($gradeMap), 'ignored_auto' => $skippedAuto, 'self_score_total' => $total];
 }
 
 // =====================================================

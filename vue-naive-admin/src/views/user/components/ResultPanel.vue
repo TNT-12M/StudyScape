@@ -20,21 +20,19 @@
           <n-button @click="$emit('back')">
             返回列表
           </n-button>
-          <n-button type="primary" :loading="saving" @click="saveGrades">
+          <n-button v-if="hasSelfGradable" type="primary" :loading="saving" @click="saveGrades">
             保存自评
           </n-button>
         </n-space>
       </div>
-      <n-grid :cols="7" :x-gap="12" :y-gap="12" responsive="screen" item-responsive class="summary-grid">
-        <n-gi v-for="item in summaryItems" :key="item.label" span="7 l:1">
-          <div class="summary-item">
-            <div class="muted">
-              {{ item.label }}<span v-if="item.hint" class="summary-hint">（{{ item.hint }}）</span>
-            </div>
-            <strong>{{ item.value }}</strong>
+      <div class="summary-grid">
+        <div v-for="item in summaryItems" :key="item.label" class="summary-item">
+          <div class="muted">
+            {{ item.label }}<span v-if="item.hint" class="summary-hint">（{{ item.hint }}）</span>
           </div>
-        </n-gi>
-      </n-grid>
+          <strong>{{ item.value }}</strong>
+        </div>
+      </div>
     </n-card>
     <div v-for="(question, index) in questions" :key="question.id" class="result-item">
       <QuestionCard
@@ -163,17 +161,40 @@ async function startSimilar() {
   finally { similar.starting = false }
 }
 const grades = ref({})
-const summaryItems = computed(() => [
-  { label: '总题数', value: props.summary.total_count || 0 },
-  { label: '已作答', value: props.summary.answered_count || 0 },
-  // ★ 自动判题统计（优先展示，客观题直接出结果）
-  { label: '自动判对', value: props.summary.auto_correct_count ?? '—', hint: `已自动判 ${props.summary.auto_graded_count || 0} 题` },
-  { label: '自动总分', value: props.summary.auto_score_total ?? '—' },
-  // 自评统计（人工补充/修正主观题）
-  { label: '已自评', value: props.summary.graded_count || 0 },
-  { label: '自评正确', value: props.summary.correct_count || 0 },
-  { label: '自评总分', value: props.summary.self_score_total ?? '—' },
-])
+const selfGradableQuestions = computed(() => props.questions.filter(isSelfGradable))
+const hasSelfGradable = computed(() => selfGradableQuestions.value.length > 0)
+const autoGradedQuestions = computed(() => props.questions.filter(isAutoGraded))
+
+const summaryItems = computed(() => {
+  const summary = props.summary || {}
+  const items = [
+    { label: '总题数', value: summary.total_count ?? props.questions.length ?? 0 },
+    { label: '已作答', value: summary.answered_count ?? 0 },
+  ]
+  const autoGradedCount = summary.auto_graded_count ?? autoGradedQuestions.value.length
+  if (autoGradedCount > 0) {
+    const autoCorrect = Number(summary.auto_correct_count) || 0
+    const autoWrong = summary.auto_wrong_count ?? Math.max(autoGradedCount - autoCorrect, 0)
+    items.push(
+      { label: '自动判对', value: autoCorrect, hint: `共自动判 ${autoGradedCount} 题` },
+      { label: '自动判错', value: autoWrong },
+      {
+        label: '自动得分',
+        value: summary.auto_score_total ?? '—',
+        hint: summary.auto_max_score !== undefined ? `满分 ${summary.auto_max_score}` : '',
+      },
+    )
+  }
+  // 自评只针对系统无法自动判分的主观题；全为客观题时不展示自评统计
+  if (hasSelfGradable.value) {
+    items.push(
+      { label: '已自评', value: summary.graded_count || 0, hint: `需自评 ${selfGradableQuestions.value.length} 题` },
+      { label: '自评正确', value: summary.correct_count || 0 },
+      { label: '自评总分', value: summary.self_score_total ?? '—' },
+    )
+  }
+  return items
+})
 function updateGrade(grade) {
   grades.value = { ...grades.value, [grade.question_id]: grade }
 }
@@ -181,8 +202,17 @@ function updateGrade(grade) {
 const addingId = ref(null)
 const addingAll = ref(false)
 const addedIds = ref([])
+function isAutoGraded(q) {
+  return q.auto_correct !== null && q.auto_correct !== undefined
+}
+function isSelfGradable(q) {
+  return !isAutoGraded(q)
+}
 function isWrong(q) {
-  return q.auto_correct === 0 || q.self_correct === 0 || q.is_correct === 0
+  // 系统已自动判分的题只认 auto_correct，不受历史自评数据影响
+  if (isAutoGraded(q))
+    return q.auto_correct === 0
+  return q.self_correct === 0 || q.is_correct === 0
 }
 async function addOne(q) {
   addingId.value = q.id
@@ -208,6 +238,8 @@ async function addAllCurrent() {
   }
   addingAll.value = true
   let n = 0
+  let failed = 0
+  let firstError = ''
   for (const q of wrongs) {
     try {
       await phpWrongBookApi.add({ question_id: q.id, knowledge_id: q.knowledge_id || 0, source: 'practice', student_answer: typeof q.student_answer === 'string' ? q.student_answer : JSON.stringify(q.student_answer ?? '') })
@@ -215,17 +247,35 @@ async function addAllCurrent() {
         addedIds.value.push(q.id)
       n++
     }
-    catch { /* 单条失败不中断 */ }
+    catch (err) {
+      // 单条失败不中断其余错题，但必须如实反馈失败，不能把 0 道说成“已加入”
+      failed++
+      if (!firstError)
+        firstError = err?.message || '加入失败'
+    }
   }
-  window.$message?.success(`已把 ${n} 道错题加入错题本`)
   addingAll.value = false
+  if (!failed) {
+    window.$message?.success(`已把 ${n} 道错题加入错题本`)
+  }
+  else if (n > 0) {
+    window.$message?.warning(`已加入 ${n} 道错题，${failed} 道失败：${firstError}`)
+  }
+  else {
+    window.$message?.error(`加入错题本失败：${firstError}`)
+  }
 }
 function saveGrades() {
-  const values = props.questions.map(question => grades.value[question.id] || {
+  // 只提交需要人工自评的主观题；已自动判分的客观题不参与自评
+  const values = selfGradableQuestions.value.map(question => grades.value[question.id] || {
     question_id: question.id,
     self_correct: question.self_correct ?? null,
     self_score: question.self_score ?? null,
   })
+  if (!values.length) {
+    window.$message?.info('本次题目均由系统自动判分，无需自评')
+    return
+  }
   emit('save', values)
 }
 </script>
@@ -253,6 +303,9 @@ function saveGrades() {
 }
 .summary-grid {
   margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
 }
 .summary-item {
   padding: 12px;

@@ -76,6 +76,8 @@
         </template>
         <span v-if="question.is_correct === null" class="muted">该题为开放题，请对照参考答案自查。</span>
       </n-alert>
+      <!-- 作答完成后仍展示完整选项，方便对照解析复盘 -->
+      <ReviewOptions :question="question" />
       <div class="review-row">
         <b>你的答案：</b><span v-html="renderAnswer(question, question.student_answer)" />
       </div>
@@ -115,6 +117,7 @@ import {
   renderQuestionContent,
   renderRichText,
 } from '@/views/user/components/question-utils'
+import ReviewOptions from '@/views/user/components/ReviewOptions.vue'
 
 const props = defineProps({
   question: { type: Object, required: true },

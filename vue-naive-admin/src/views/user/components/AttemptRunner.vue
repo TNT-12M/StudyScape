@@ -84,7 +84,7 @@
             :height="6"
             :border-radius="6"
           />
-          <span class="muted">提交后可查看参考答案并自评</span>
+          <span class="muted">提交后可查看参考答案与解析；客观题自动判分，主观题可自评</span>
         </n-card>
       </n-gi>
       <n-gi span="5 m:4">

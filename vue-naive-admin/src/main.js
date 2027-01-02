@@ -15,6 +15,7 @@ import { setupDirectives } from './directives'
 import { setupRouter } from './router'
 import { setupStore } from './store'
 import { setupNaiveDiscreteApi } from './utils'
+import { purgeLegacyAuthStorage } from './utils/legacy-auth-storage'
 import { applyFavicon } from './utils/site-icon'
 import '@/styles/reset.css'
 import '@/styles/global.css'
@@ -22,6 +23,8 @@ import '@/styles/glass.css'
 import 'uno.css'
 
 async function bootstrap() {
+  // 升级前版本曾把 Bearer 令牌写入浏览器存储；启动时立即清掉遗留令牌。
+  purgeLegacyAuthStorage()
   const app = createApp(App)
   setupStore(app)
   setupDirectives(app)

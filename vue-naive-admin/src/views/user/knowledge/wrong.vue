@@ -72,6 +72,8 @@
               <span v-if="item.chapter" class="muted">{{ item.textbook_version }} · {{ item.chapter }}</span>
             </div>
             <div class="question-content" v-html="renderQuestionContent(item)" />
+            <!-- 错题回顾同样展示完整选项，避免只看到字母答案 -->
+            <ReviewOptions :question="item" />
             <div class="review-row wrong-answer">
               <b>你的答案：</b><span v-html="renderAnswer(item, item.student_answer)" />
             </div>
@@ -125,6 +127,7 @@ import {
   renderQuestionContent,
   renderRichText,
 } from '@/views/user/components/question-utils'
+import ReviewOptions from '@/views/user/components/ReviewOptions.vue'
 
 const router = useRouter()
 const loading = ref(false)

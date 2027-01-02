@@ -363,8 +363,7 @@ function authAction($db, string $action): void {
             // ==================== 退出登录 ====================
             case 'logout':
                 if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') jsonOut(false, '请使用 POST 退出登录');
-                $_SESSION = [];
-                session_destroy();
+                invalidateSession();
                 jsonOut(true, "已退出登录");
                 break;
 

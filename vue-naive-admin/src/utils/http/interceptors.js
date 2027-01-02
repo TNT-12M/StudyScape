@@ -7,7 +7,6 @@
  * Copyright © 2023 Ronnie Zhang(大脸怪) | https://isme.top
  **********************************/
 
-import { useAuthStore } from '@/store'
 import { resolveResError } from './helpers'
 
 export function setupInterceptors(axiosInstance) {
@@ -30,27 +29,7 @@ export function setupInterceptors(axiosInstance) {
     return Promise.resolve(data ?? response)
   }
 
-  axiosInstance.interceptors.request.use(reqResolve, reqReject)
   axiosInstance.interceptors.response.use(resResolve, resReject)
-}
-
-function reqResolve(config) {
-  // 处理不需要token的请求
-  if (config.needToken === false) {
-    return config
-  }
-
-  const { accessToken } = useAuthStore()
-  if (accessToken) {
-    // token: Bearer + xxx
-    config.headers.Authorization = `Bearer ${accessToken}`
-  }
-
-  return config
-}
-
-function reqReject(error) {
-  return Promise.reject(error)
 }
 
 async function resReject(error) {
