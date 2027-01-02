@@ -650,19 +650,42 @@
       }
       return this._blank;
     }
-    // 原书位图尚未渲染完成时的共享占位页：轻量 550×786 纹理（一次创建，所有未就绪页共用）
+    // 原书位图尚未渲染完成时的共享占位页：轻量半分辨率纹理（一次创建，所有未就绪页共用）
     _getLoading() {
       if (!this._loading) {
         var cw = Math.max(256, Math.round(X.PageRenderer.CW * 0.5)), ch = Math.max(366, Math.round(X.PageRenderer.CH * 0.5));
         var bc = document.createElement('canvas'); bc.width = cw; bc.height = ch;
         var bg = bc.getContext('2d');
-        bg.fillStyle = '#f7f1e2'; bg.fillRect(0, 0, cw, ch);
-        bg.strokeStyle = 'rgba(160,132,86,0.35)'; bg.lineWidth = 2; bg.strokeRect(10, 10, cw - 20, ch - 20);
-        bg.fillStyle = '#1e6259'; bg.textAlign = 'center'; bg.textBaseline = 'middle';
-        bg.font = '700 ' + Math.round(ch * 0.042) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
-        bg.fillText('正在铺开原书页面…', cw / 2, ch / 2 - ch * 0.02);
-        bg.font = '500 ' + Math.round(ch * 0.026) + 'px "Microsoft YaHei",sans-serif'; bg.fillStyle = '#5b7b73';
-        bg.fillText('原书矢量页渲染中', cw / 2, ch / 2 + ch * 0.045);
+        function lrr(x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2);
+          bg.beginPath(); bg.moveTo(x + r, y); bg.arcTo(x + w, y, x + w, y + h, r); bg.arcTo(x + w, y + h, x, y + h, r); bg.arcTo(x, y + h, x, y, r); bg.arcTo(x, y, x + w, y, r); bg.closePath();
+        }
+        // 纸面底色 + 正文骨架示意（确定性伪随机长度，模拟原书排版栏目）
+        bg.fillStyle = '#fbf7ec'; bg.fillRect(0, 0, cw, ch);
+        bg.fillStyle = 'rgba(31,84,74,0.07)';
+        for (var li = 0; li < 10; li++) {
+          var lw = (cw - 110) * (0.42 + ((li * 137 + 53) % 100) / 100 * 0.5);
+          lrr(55, 80 + li * (ch * 0.052), lw, Math.max(9, ch * 0.012), Math.max(5, ch * 0.006)); bg.fill();
+        }
+        // 中央状态卡：柔和投影 + 卡体 + 双弧线 + 胶囊文字 + 提示行
+        var cardW = Math.min(cw * 0.78, 350), cardH = Math.max(120, ch * 0.2), cx = cw / 2, cy = ch * 0.45;
+        bg.fillStyle = 'rgba(24,58,50,0.13)'; lrr(cx - cardW / 2, cy - cardH / 2 + 6, cardW, cardH, 18); bg.fill();
+        bg.fillStyle = '#fffdf6'; lrr(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 18); bg.fill();
+        bg.strokeStyle = 'rgba(22,128,111,0.3)'; bg.lineWidth = 2; lrr(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 18); bg.stroke();
+        bg.lineCap = 'round';
+        var rr0 = Math.max(12, cardH * 0.14);
+        bg.strokeStyle = 'rgba(30,98,89,0.16)'; bg.lineWidth = Math.max(4, rr0 * 0.26); bg.beginPath(); bg.arc(cx, cy - cardH * 0.26, rr0, 0, 6.283); bg.stroke();
+        bg.strokeStyle = '#1e6259'; bg.beginPath(); bg.arc(cx, cy - cardH * 0.26, rr0, -1.57, 2.6); bg.stroke();
+        bg.textAlign = 'center'; bg.textBaseline = 'middle';
+        bg.fillStyle = 'rgba(14,104,95,0.92)';
+        var pw = cardW * 0.72, ph = Math.max(24, cardH * 0.2);
+        lrr(cx - pw / 2, cy - ph * 0.28, pw, ph, ph / 2); bg.fill();
+        bg.fillStyle = '#fffaf0';
+        bg.font = '700 ' + Math.round(ph * 0.52) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+        bg.fillText('正在铺开原书页面…', cx, cy - ph * 0.28 + ph / 2 + 1);
+        bg.font = '400 ' + Math.round(ch * 0.02) + 'px "Microsoft YaHei",sans-serif';
+        bg.fillStyle = 'rgba(92,112,106,0.8)';
+        bg.fillText('矢量渲染中 · 全书分块按需加载', cx, cy + cardH * 0.3);
         var bt = new THREE.CanvasTexture(bc); bt.encoding = THREE.sRGBEncoding; bt.anisotropy = Math.min(4, this.maxAniso || 4);
         this._loading = { canvas: bc, ctx: bg, texture: bt, hits: [], figHits: [], linkHits: [], quizRect: null, anchor: { u: 0.5, v: 0.3 }, loading: true };
       }
@@ -1103,6 +1126,11 @@
         arr[(a + 1) * 3] = rootX + x; arr[(a + 1) * 3 + 1] = Math.max(-0.008, y) + lift; arr[(a + 1) * 3 + 2] = LEAF_H / 2;
       }
       leaf.posAttr.needsUpdate = true;
+      // 翻页明暗：叶片越接近竖直（θ≈90°）越难被顶部主光照到，双面轻微压暗，落页时恢复本色。
+      // 只改材质颜色（颜色会乘到纹理上），无几何/纹理开销，翻到 90° 时最深约 -14%。
+      var shade = 1 - 0.14 * Math.abs(Math.sin(theta));
+      if (leaf.matF.color && leaf.matF.color.setRGB) leaf.matF.color.setRGB(shade, shade, shade * 0.995);
+      if (leaf.matB.color && leaf.matB.color.setRGB) leaf.matB.color.setRGB(shade, shade, shade * 0.995);
       // 叶片材质是 MeshBasicMaterial（不需要法线），每帧省去两次 computeVertexNormals + computeBoundingSphere
       this._dirty = true;
     }
@@ -1279,6 +1307,10 @@
     zoomIn() {
       this.hasUserCamera = true;
       this.cam.tR = clamp(this.cam.tR * 0.72, this.cam.minR, this.cam.maxR);
+    }
+    zoomOut() {
+      this.hasUserCamera = true;
+      this.cam.tR = clamp(this.cam.tR * 1.38, this.cam.minR, this.cam.maxR);
     }
     topView() {
       this.hasUserCamera = true;

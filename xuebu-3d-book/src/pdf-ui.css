@@ -225,3 +225,54 @@ html.m-land .egg-dpad { width: 96px; height: 96px; bottom: 8px; left: 8px; }
 html.m-land .egg-act-btn { width: 66px; height: 66px; bottom: 10px; right: 10px; }
 html.m-land .egg-guide-btn { bottom: 10px; left: 50%; transform: translateX(-50%); }
 html.m-land .egg-toast { bottom: 62px; }
+
+/* ==================== 第 20 轮观感与实用性：阅读进度条 / 跳页弹窗 / 快捷键帮助 ==================== */
+/* 阅读进度条：顶栏下方，章节刻度 + 拖拽定位 + 页码气泡 */
+.pdf-progress { position: fixed; z-index: 21; top: 86px; left: calc(var(--rail-w) + 40px); right: calc(var(--panel-w) + 118px); height: 22px; cursor: pointer; touch-action: none; outline: none; }
+@media (max-width: 1219px) { .pdf-progress { left: 24px; right: calc(var(--panel-w) + 110px); } }
+.pp-track { position: relative; height: 4px; margin-top: 9px; border-radius: 999px; background: rgba(58,44,24,.18); box-shadow: inset 0 1px 2px rgba(58,44,24,.14); }
+.pdf-progress:focus-visible .pp-track, .pdf-progress:hover .pp-track { height: 6px; margin-top: 8px; }
+.pp-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; background: linear-gradient(90deg, #16806f 0%, #1f9484 62%, #d8ab58 100%); box-shadow: 0 0 8px rgba(22,128,111,.35); transition: width .14s ease-out; }
+.pdf-progress.dragging .pp-fill, .pdf-progress.dragging .pp-knob { transition: none; }
+.pp-ticks { position: absolute; inset: 0; pointer-events: none; }
+.pp-ticks i { position: absolute; top: -2px; width: 2px; height: 8px; border-radius: 1px; background: rgba(18,86,76,.42); transform: translateX(-1px); }
+.pp-knob { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; border-radius: 50%; background: #fffdf6; border: 2.5px solid #16806f; box-shadow: 0 2px 7px rgba(20,60,52,.32); transform: translate(-50%, -50%); transition: left .14s ease-out, box-shadow .16s; }
+.pdf-progress:hover .pp-knob, .pdf-progress:focus-visible .pp-knob { box-shadow: 0 0 0 6px rgba(22,128,111,.16), 0 2px 7px rgba(20,60,52,.32); }
+.pp-bubble { position: absolute; top: -36px; left: 0; transform: translateX(-50%); padding: 6px 12px 5px; border-radius: 11px; background: rgba(10,44,39,.92); color: #fff8e7; font: 400 11px/1.4 "Microsoft YaHei","PingFang SC",sans-serif; white-space: nowrap; box-shadow: 0 10px 24px rgba(8,38,33,.38); backdrop-filter: blur(6px); pointer-events: none; z-index: 6; }
+.pp-bubble b { display: block; font-size: 12.5px; font-weight: 800; color: #ffd98f; letter-spacing: .3px; }
+.pp-bubble span { display: block; max-width: 340px; overflow: hidden; text-overflow: ellipsis; opacity: .88; }
+.pp-bubble.hidden { display: none; }
+
+/* 底部页码条可点击直达跳页 */
+.page-meta.page-meta-clickable { cursor: pointer; border-radius: 12px; transition: background .16s, color .16s; }
+.page-meta.page-meta-clickable:hover .page-count, .page-meta.page-meta-clickable:focus-visible .page-count { color: #0d6e64; text-decoration: underline; text-underline-offset: 3px; }
+.page-meta.page-meta-clickable:focus-visible { outline: 2px solid rgba(22,128,111,.5); outline-offset: 2px; }
+
+/* 跳页弹窗（替代 window.prompt） */
+.jump-card { width: min(540px, 92vw); border-radius: 22px; padding: 18px 20px 15px; background: linear-gradient(165deg, #fffef9 0%, #f5f1e6 100%); border: 1px solid rgba(255,255,255,.8); box-shadow: 0 28px 68px rgba(28,38,30,.4); }
+.jump-row { margin-top: 14px; }
+.jump-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+.jump-chips:empty { display: none; }
+.jump-hint { margin-top: 11px; font-size: 11px; line-height: 1.7; color: #7a8a7e; }
+html.m-sheet .jump-card { width: 94vw; border-radius: 20px; }
+
+/* 快捷键帮助（? 呼出） */
+.keys-card { width: min(600px, 92vw); border-radius: 22px; padding: 18px 20px 15px; background: linear-gradient(165deg, #fffef9 0%, #f5f1e6 100%); border: 1px solid rgba(255,255,255,.8); box-shadow: 0 28px 68px rgba(28,38,30,.4); }
+.keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; margin-top: 14px; }
+.keys-row { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+.keys-keys { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-width: 118px; }
+.keys-desc { font-size: 12px; color: #2c4a42; }
+.keys-row kbd { display: inline-block; min-width: 21px; text-align: center; padding: 2.5px 7px; border-radius: 7px; background: #eef3ee; border: 1px solid rgba(30,75,66,.28); border-bottom-width: 2.5px; font: 700 11px/1.3 "Microsoft YaHei","PingFang SC",sans-serif; color: #174a40; }
+.keys-note { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(30,75,66,.18); font-size: 10.5px; line-height: 1.6; color: #8a978d; }
+html.m-sheet .keys-card { width: 94vw; }
+html.m-sheet .keys-grid { grid-template-columns: 1fr; }
+
+/* 手机竖屏：进度条悬浮在翻页条上方；横屏贴底收窄 */
+html.m-sheet .pdf-progress { position: absolute; top: auto; bottom: 64px; left: 14px; right: 14px; height: 20px; }
+html.m-sheet .pp-bubble { top: -34px; font-size: 10.5px; }
+html.m-sheet .pp-bubble span { max-width: 60vw; }
+html.m-land .pdf-progress { bottom: 52px; left: 10px; right: 10px; }
+html.m-land .pp-ticks i { height: 6px; }
+html.m-land .pp-bubble { top: -32px; }
+html.embed .pdf-progress { top: 78px; }
+html.m-sheet.embed .pdf-progress { top: auto; }

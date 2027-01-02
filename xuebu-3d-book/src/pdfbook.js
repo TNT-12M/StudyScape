@@ -557,13 +557,31 @@
       }
     }
     else {
-      ctx.fillStyle = '#fbf8ee'; ctx.fillRect(0, 0, CW, CH);
-      ctx.fillStyle = '#eef3ec'; rr(ctx, 70, 70, CW - 140, CH - 140, 26); ctx.fill();
-      ctx.fillStyle = '#1e6259'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '700 44px "Microsoft YaHei","PingFang SC",sans-serif';
-      ctx.fillText('正在铺开原书第 ' + (index + 1) + ' 页…', CW / 2, CH / 2 - 30);
-      ctx.font = '500 24px "Microsoft YaHei",sans-serif'; ctx.fillStyle = '#5b7b73';
-      ctx.fillText(String(page.chapter || '').slice(0, 30), CW / 2, CH / 2 + 30);
+      // 未就绪占位页（观感升级）：纸面底色 + 正文骨架示意 + 中央状态卡（弧线/页码胶囊/章节/提示）
+      ctx.fillStyle = '#fbf7ec'; ctx.fillRect(0, 0, CW, CH);
+      ctx.fillStyle = 'rgba(31,84,74,0.065)';
+      var pseed = (index * 7919) % 9973;
+      for (var li = 0; li < 16; li++) {
+        var lw = (CW - 260) * (0.42 + ((pseed + li * 137) % 100) / 100 * 0.5);
+        rr(ctx, 130, 200 + li * 108, lw, 24, 12); ctx.fill();
+      }
+      var cardW = Math.min(CW * 0.7, 640), cardH = 236, cx = CW / 2, cy = CH / 2;
+      ctx.fillStyle = 'rgba(24,58,50,0.14)'; rr(ctx, cx - cardW / 2, cy - cardH / 2 + 12, cardW, cardH, 26); ctx.fill();
+      ctx.fillStyle = '#fffdf6'; rr(ctx, cx - cardW / 2, cy - cardH / 2, cardW, cardH, 26); ctx.fill();
+      ctx.strokeStyle = 'rgba(22,128,111,0.28)'; ctx.lineWidth = 2; rr(ctx, cx - cardW / 2, cy - cardH / 2, cardW, cardH, 26); ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(30,98,89,0.16)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(cx, cy - 62, 26, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = '#1e6259'; ctx.beginPath(); ctx.arc(cx, cy - 62, 26, -1.57, 2.6); ctx.stroke();
+      var pgLabel = '正在铺开第 ' + (index + 1) + ' 页';
+      ctx.font = '700 26px "Microsoft YaHei","PingFang SC",sans-serif';
+      var pw = Math.min(cardW - 60, ctx.measureText(pgLabel).width + 44);
+      ctx.fillStyle = 'rgba(14,104,95,0.92)'; rr(ctx, cx - pw / 2, cy - 16, pw, 44, 22); ctx.fill();
+      ctx.fillStyle = '#fffaf0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pgLabel, cx, cy + 7);
+      ctx.font = '500 22px "Microsoft YaHei","PingFang SC",sans-serif'; ctx.fillStyle = '#4f6f67';
+      ctx.fillText(String(page.chapter || '').slice(0, 34), cx, cy + 58);
+      ctx.font = '400 18px "Microsoft YaHei",sans-serif'; ctx.fillStyle = 'rgba(92,112,106,0.8)';
+      ctx.fillText('原书矢量渲染中 · 全书分块按需加载', cx, cy + 94);
       PDFRender.ensureRaw(index);
     }
     var ready = !!raw;
@@ -1051,6 +1069,7 @@
       var foot = document.querySelector('.toc-foot span'); if (foot) foot.textContent = '1298 页原书 · ' + curatedN + ' 个精编 3D 模型 · ' + PDFBook.allFiguresCount().toLocaleString() + ' 个干净矢量骨架 · ' + warmupN + ' 道概念热身（旧版模板题）';
     };
     App.updateNav = function () {
+      if (this.syncProgress) this.syncProgress();
       var s = this.stage.spread;
       Array.prototype.forEach.call(document.querySelectorAll('#railList [data-page]'), function (el) {
         var pg = D.pages[+el.getAttribute('data-page')]; var cur = D.pages[this.state.activePage];
@@ -1401,24 +1420,152 @@
       }, 180);
     });
 
-    // ---------- 舞台工具：原图对照 / 页码直达 ----------
+    // ---------- 舞台工具：阅读进度条 / 跳页弹窗 / 原图对照 / 章节跳转 ----------
+    function mainChapters() {
+      return (D.pdfMeta.chapters || []).filter(function (ch) { return /^(\d+|1e50)\s/.test(ch.title); });
+    }
+    function curChapterIndex() {
+      var arr = mainChapters(), pg = App.state.activePage, best = -1;
+      for (var i = 0; i < arr.length; i++) { if (arr[i].page <= pg) best = i; else break; }
+      return best;
+    }
+    function submitJump(raw) {
+      var v = String(raw == null ? '' : raw).trim();
+      if (!v) return;
+      var num = parseInt(v, 10);
+      if (/^\d{1,4}$/.test(v) && num >= 1 && num <= D.pages.length) {
+        App.closeModal(document.getElementById('jumpModal'));
+        App.goToPage(num - 1, { toast: '已翻到 PDF 第 ' + num + ' 页 · ' + D.pages[num - 1].chapter });
+        return;
+      }
+      var q = v.toLowerCase();
+      for (var i = 0; i < D.pages.length; i++) { if ((D.pages[i].txt || '').toLowerCase().indexOf(q) >= 0) { App.closeModal(document.getElementById('jumpModal')); App.goToPage(i, { toast: '已定位到首次出现「' + v + '」的 PDF 第 ' + (i + 1) + ' 页' }); return; } }
+      for (var j = 0; j < D.pdfMeta.toc.length; j++) { if (D.pdfMeta.toc[j][1].indexOf(v) >= 0) { App.closeModal(document.getElementById('jumpModal')); App.goToPage(D.pdfMeta.toc[j][2], { toast: '已定位到章节：' + D.pdfMeta.toc[j][1] }); return; } }
+      App.showToast('没有找到「' + v + '」，可点右上角「目录」使用全文搜索。');
+    }
+    function buildJumpModal() {
+      var modal = document.createElement('div');
+      modal.id = 'jumpModal'; modal.className = 'modal hidden jump-modal';
+      modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', '跳页与页码直达');
+      modal.innerHTML =
+        '<div class="jump-card">' +
+          '<div class="modal-head"><div><span class="eyebrow">GO TO PAGE</span><h2>跳页 · 页码直达</h2></div><button id="jumpClose" class="icon-close" aria-label="关闭跳页">✕</button></div>' +
+          '<div class="pdf-search-row jump-row"><input id="jumpInput" class="pdf-search-input" type="text" autocomplete="off" placeholder=""><button id="jumpGo" class="btn-primary pdf-search-btn">跳转</button></div>' +
+          '<div id="jumpChips" class="jump-chips"></div>' +
+          '<div class="jump-hint">输入纯数字直达该 PDF 页；输入关键词自动定位全书首次出现页。也可用「目录」进行全文检索。</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal || e.target.closest('#jumpClose')) { App.closeModal(modal); return; }
+        var chip = e.target.closest('[data-jump-page]');
+        if (chip) { App.closeModal(modal); var pg = +chip.getAttribute('data-jump-page'); App.goToPage(pg, { toast: '已前往：' + D.pages[pg].chapter }); }
+      });
+      document.getElementById('jumpGo').addEventListener('click', function () { submitJump(document.getElementById('jumpInput').value); });
+      var inp = document.getElementById('jumpInput');
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); submitJump(inp.value); }
+        else if (e.key === 'Escape') { e.stopPropagation(); App.closeModal(modal); }
+      });
+    }
+    function openJumpModal() {
+      var modal = document.getElementById('jumpModal');
+      if (!modal) { buildJumpModal(); modal = document.getElementById('jumpModal'); }
+      var arr = mainChapters(), ci = curChapterIndex();
+      var chips = '';
+      if (ci > 0) chips += '<button class="pdf-model-chip" data-jump-page="' + arr[ci - 1].page + '" title="' + esc(arr[ci - 1].title) + '">⇤ 上一章 · P' + (arr[ci - 1].page + 1) + '</button>';
+      if (ci >= 0) chips += '<button class="pdf-model-chip" data-jump-page="' + arr[ci].page + '" title="' + esc(arr[ci].title) + '">◈ 本章起始 · P' + (arr[ci].page + 1) + '</button>';
+      if (ci >= 0 && ci < arr.length - 1) chips += '<button class="pdf-model-chip" data-jump-page="' + arr[ci + 1].page + '" title="' + esc(arr[ci + 1].title) + '">下一章 ⇥ · P' + (arr[ci + 1].page + 1) + '</button>';
+      document.getElementById('jumpChips').innerHTML = chips;
+      var inp = document.getElementById('jumpInput');
+      inp.value = '';
+      inp.placeholder = '页码 1–' + D.pages.length + '，或关键词（如：苯、回流、SN2）';
+      App.openModal(modal);
+      try { inp.focus(); } catch (e) { }
+    }
+    function injectProgressBar() {
+      var stageEl = document.getElementById('stage');
+      if (!stageEl || document.getElementById('pdfProgress')) return;
+      var wrap = document.createElement('div');
+      wrap.id = 'pdfProgress'; wrap.className = 'pdf-progress';
+      wrap.setAttribute('role', 'slider'); wrap.setAttribute('tabindex', '0');
+      wrap.setAttribute('aria-label', '全书阅读进度：点击或拖动快速定位页码，聚焦后可用方向键翻页');
+      wrap.setAttribute('aria-valuemin', '1'); wrap.setAttribute('aria-valuemax', String(D.pages.length));
+      wrap.innerHTML = '<div class="pp-track"><div class="pp-fill" id="ppFill"></div><div class="pp-ticks" id="ppTicks" aria-hidden="true"></div><div class="pp-knob" id="ppKnob" aria-hidden="true"></div></div><div class="pp-bubble hidden" id="ppBubble"></div>';
+      stageEl.appendChild(wrap);
+      var th = '';
+      mainChapters().forEach(function (ch) { th += '<i style="left:' + (ch.page / Math.max(1, D.pages.length - 1) * 100).toFixed(2) + '%"></i>'; });
+      wrap.querySelector('#ppTicks').innerHTML = th;
+      var track = wrap.querySelector('.pp-track'), fill = wrap.querySelector('#ppFill'), knob = wrap.querySelector('#ppKnob'), bubble = wrap.querySelector('#ppBubble');
+      var dragging = false;
+      function fracAt(clientX) {
+        var r = track.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+      }
+      function pageAt(frac) { return Math.max(0, Math.min(D.pages.length - 1, Math.round(frac * (D.pages.length - 1)))); }
+      function paintFrac(frac) {
+        var pct = (frac * 100).toFixed(2) + '%';
+        fill.style.width = pct; knob.style.left = pct;
+      }
+      function showBubble(frac, pg) {
+        var p = D.pages[pg];
+        bubble.innerHTML = '<b>PDF 第 ' + (pg + 1) + ' 页 / ' + D.pages.length + '</b><span>' + esc(p.chapter || '') + (p.title ? ' · ' + esc(p.title) : '') + '</span>';
+        bubble.style.left = Math.max(80, Math.min(track.clientWidth - 80, frac * track.clientWidth)) + 'px';
+        bubble.classList.remove('hidden');
+        wrap.setAttribute('aria-valuenow', String(pg + 1));
+        wrap.setAttribute('aria-valuetext', 'PDF 第 ' + (pg + 1) + ' 页 / 共 ' + D.pages.length + ' 页 · ' + (p.chapter || ''));
+      }
+      wrap.addEventListener('pointerdown', function (e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        dragging = true; wrap.classList.add('dragging');
+        try { wrap.setPointerCapture(e.pointerId); } catch (er) { }
+        var frac = fracAt(e.clientX);
+        paintFrac(frac); showBubble(frac, pageAt(frac));
+        e.preventDefault();
+      });
+      wrap.addEventListener('pointermove', function (e) {
+        var frac = fracAt(e.clientX), pg = pageAt(frac);
+        if (dragging) { paintFrac(frac); showBubble(frac, pg); }
+        else showBubble(frac, pg);
+      });
+      wrap.addEventListener('pointerleave', function () { if (!dragging) bubble.classList.add('hidden'); });
+      wrap.addEventListener('pointerup', function (e) {
+        if (!dragging) return;
+        dragging = false; wrap.classList.remove('dragging');
+        bubble.classList.add('hidden');
+        var frac = fracAt(e.clientX), pg = pageAt(frac);
+        paintFrac(frac);
+        App.goToPage(pg, { toast: '已定位到 PDF 第 ' + (pg + 1) + ' 页 · ' + D.pages[pg].chapter });
+      });
+      wrap.addEventListener('pointercancel', function () { dragging = false; wrap.classList.remove('dragging'); bubble.classList.add('hidden'); App.syncProgress(); });
+      wrap.addEventListener('keydown', function (e) {
+        var cur = App.state.activePage, tgt = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') tgt = cur + 1;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') tgt = cur - 1;
+        else if (e.key === 'Home') tgt = 0;
+        else if (e.key === 'End') tgt = D.pages.length - 1;
+        else if (e.key === 'Escape') { wrap.blur(); return; }
+        if (tgt < 0 || tgt > D.pages.length - 1) return;
+        e.preventDefault(); e.stopPropagation();
+        App.goToPage(tgt, { quiet: true, toast: '已定位到 PDF 第 ' + (tgt + 1) + ' 页 · ' + D.pages[tgt].chapter });
+      });
+      // 与 updateNav 同步：进度条反映当前阅读位置
+      App.syncProgress = function () {
+        var n = D.pages.length;
+        var pg = Math.max(0, Math.min(n - 1, this.state.activePage));
+        paintFrac(pg / Math.max(1, n - 1));
+        wrap.setAttribute('aria-valuenow', String(pg + 1));
+        wrap.setAttribute('aria-valuetext', 'PDF 第 ' + (pg + 1) + ' 页 / 共 ' + n + ' 页 · ' + (D.pages[pg].chapter || ''));
+      };
+      App.syncProgress();
+    }
     function injectTools() {
       var tools = document.querySelector('.view-tools');
       if (tools && !document.getElementById('btnOrig')) {
-        var jo = document.createElement('button'); jo.id = 'btnJump'; jo.className = 'view-btn'; jo.title = '输入 PDF 页码或关键词直接翻到该页';
+        injectProgressBar();
+        var jo = document.createElement('button'); jo.id = 'btnJump'; jo.className = 'view-btn'; jo.title = '打开跳页弹窗：输入 PDF 页码或关键词直接翻到该页';
         jo.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 5h14v14H5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 9h7M8.5 12h7M8.5 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>跳页</span>';
         tools.appendChild(jo);
-        jo.addEventListener('click', function () {
-          var cur = App.state.activePage + 1;
-          var v = window.prompt('输入 PDF 页码（1–' + D.pages.length + '）或关键词（如：苯、回流、立体化学）：', String(cur));
-          if (!v) return; v = v.trim();
-          var num = parseInt(v, 10);
-          if (/^\d{1,4}$/.test(v) && num >= 1 && num <= D.pages.length) { App.goToPage(num - 1, { toast: '已翻到 PDF 第 ' + num + ' 页' }); return; }
-          var q = v.toLowerCase();
-          for (var i = 0; i < D.pages.length; i++) { if ((D.pages[i].txt || '').toLowerCase().indexOf(q) >= 0) { App.goToPage(i, { toast: '已定位到首次出现「' + v + '」的 PDF 第 ' + (i + 1) + ' 页' }); return; } }
-          for (var j = 0; j < D.pdfMeta.toc.length; j++) { if (D.pdfMeta.toc[j][1].indexOf(v) >= 0) { App.goToPage(D.pdfMeta.toc[j][2], { toast: '已定位到章节：' + D.pdfMeta.toc[j][1] }); return; } }
-          App.showToast('没有找到「' + v + '」，可点右上角「目录」使用全文搜索。');
-        });
+        jo.addEventListener('click', function () { openJumpModal(); });
         var orig = document.createElement('button'); orig.id = 'btnOrig'; orig.className = 'view-btn'; orig.title = '切换查看原书二维插图与 3D 替换视图';
         orig.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 15l4.5-4 3.5 3 3-2.5L20 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>原图对照</span>';
         tools.appendChild(orig);
@@ -1429,22 +1576,55 @@
           App.stage.rerenderVisible(App.state.selectedId);
           App.showToast(D.pdfShowOriginal ? '已切换为原书二维插图对照（3D 模型仍悬浮可交互）' : '已切回 3D 智能替换视图', 2000);
         });
-        var one = document.createElement('button'); one.id = 'btnOnePage'; one.className = 'view-btn'; one.title = '放大居中阅读当前页原书矢量文字，再次点击返回双页立体视图';
+        var one = document.createElement('button'); one.id = 'btnOnePage'; one.className = 'view-btn'; one.title = '放大居中阅读当前页原书矢量文字，再次点击返回双页立体视图（快捷键 P）';
         one.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 4h12v16H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h6M9 11h6M9 14h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>单页近读</span>';
         tools.appendChild(one);
-        one.addEventListener('click', function () {
-          if (App.stage.focusMode) App.stage.clearPageFocus();
-          else App.stage.focusSinglePage(App.state.activePage, false);
-          App.syncOnePageBtn();
-          App.updateNav();
-        });
+        one.addEventListener('click', function () { App._pdfToggleOnePage(); });
         var btnReset = document.getElementById('btnReset');
         if (btnReset) btnReset.addEventListener('click', function () { setTimeout(function () { App.syncOnePageBtn(); App.updateNav(); }, 20); });
       }
+      // 底部页码条点击 → 跳页弹窗（页码直达的第二个入口）
+      var pmeta = document.querySelector('.page-dock .page-meta');
+      if (pmeta && !pmeta._jumpWired) {
+        pmeta._jumpWired = true;
+        pmeta.classList.add('page-meta-clickable');
+        pmeta.title = '点击打开跳页：输入页码直达，或拖动顶部阅读进度条快速定位';
+        pmeta.addEventListener('click', function () { openJumpModal(); });
+      }
+      var rt = document.querySelector('.rail-tip');
+      if (rt) rt.innerHTML = '<kbd>←</kbd><kbd>→</kbd> 翻页 · <kbd>[</kbd><kbd>]</kbd> 跳章<br><kbd>?</kbd> 全部快捷键 · 拖页角手动翻页';
       var stats = document.querySelector('.brand-sub'); if (stats) stats.textContent = 'Clayden《有机化学》第二版 · 1298 页原书 · 分子结构 3D 重建';
       var edition = document.querySelector('.brand-edition'); if (edition) edition.textContent = 'Clayden 有机化学 · 全书增强版';
       var hint = document.getElementById('stageHint'); if (hint) hint.innerHTML = '<span class="hint-dot"></span>拖拽旋转 · 滚轮缩放 · 点击 3D 模型或「3D」徽标展开 · 点击琥珀色高亮词/蓝色交叉引用跳转 · 拖右下页角翻页';
     }
+    // 章节级跳转（[ / ]）：上一章 / 下一章起始页；已在本章开头不足 4 页时再按 [ 直达上一章
+    App.chapterJump = function (dir) {
+      var arr = mainChapters();
+      if (!arr.length) { App.showToast('当前没有章节目录'); return; }
+      var ci = curChapterIndex();
+      if (dir < 0) {
+        if (ci < 0) { App.showToast('已经在第一章了'); return; }
+        var p = D.pages[App.state.activePage];
+        var tgt = (ci > 0 && p && (p.idx - arr[ci].page) < 4) ? ci - 1 : ci;
+        App.goToPage(arr[tgt].page, { toast: '已前往：' + arr[tgt].title });
+      } else {
+        if (ci >= arr.length - 1) { App.showToast('已经是最后一章了'); return; }
+        var next = arr[Math.max(0, ci + 1)];
+        App.goToPage(next.page, { toast: '已前往：' + next.title });
+      }
+    };
+    // Home / End：全书首末页
+    App.jumpEdge = function (which) {
+      var n = D.pages.length;
+      App.goToPage(which ? n - 1 : 0, { toast: which ? '已到全书最后一页（PDF 第 ' + n + ' 页）' : '已回到全书开篇（封面）' });
+    };
+    // 单页近读开关（按钮 / P 键共用）
+    App._pdfToggleOnePage = function () {
+      if (App.stage.focusMode) App.stage.clearPageFocus();
+      else App.stage.focusSinglePage(App.state.activePage, false);
+      App.syncOnePageBtn();
+      App.updateNav();
+    };
     // 安装完成后立即执行的 DOM 增强（待 App.init 前 DOM 已解析）
     injectTools();
     App._pdfInjected = true;

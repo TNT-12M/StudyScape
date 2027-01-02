@@ -769,10 +769,19 @@
           return;
         }
         if (!$('tocModal').classList.contains('hidden')) { if (e.key === 'Escape') self.closeModal($('tocModal')); return; }
+        var keysModal = $('keysModal');
+        if (keysModal && !keysModal.classList.contains('hidden')) { if (e.key === 'Escape' || e.key === '?') self.toggleKeysHelp(); return; }
         if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); self.goNext(); }
         else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); self.goPrev(); }
         else if (e.key === '+' || e.key === '=') { stage.zoomIn(); }
+        else if (e.key === '-' || e.key === '_') { if (stage.zoomOut) stage.zoomOut(); else stage.zoomIn(); }
         else if (e.key === '0') { stage.resetView(); }
+        else if (e.key === 'p' || e.key === 'P') { if (self._pdfToggleOnePage) self._pdfToggleOnePage(); }
+        else if (e.key === '[') { e.preventDefault(); if (self.chapterJump) self.chapterJump(-1); }
+        else if (e.key === ']') { e.preventDefault(); if (self.chapterJump) self.chapterJump(1); }
+        else if (e.key === 'Home') { e.preventDefault(); if (self.jumpEdge) self.jumpEdge(0); }
+        else if (e.key === 'End') { e.preventDefault(); if (self.jumpEdge) self.jumpEdge(1); }
+        else if (e.key === '?' || (e.key === '/' && e.shiftKey)) { e.preventDefault(); self.toggleKeysHelp(); }
       });
       window.addEventListener('resize', function () { self.applyLayout(); requestAnimationFrame(function () { stage.resize(); }); });
     },
@@ -880,6 +889,40 @@
     closeModal: function (el) {
       el.classList.add('hidden');
       try { if (this._modalReturn && this._modalReturn.focus) this._modalReturn.focus(); } catch (e) { }
+    },
+    // 键盘快捷键帮助（? 呼出；全书模式额外显示跳章/首末页等条目）
+    toggleKeysHelp: function () {
+      var modal = $('keysModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'keysModal'; modal.className = 'modal hidden';
+        modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', '键盘快捷键帮助');
+        modal.innerHTML = '<div class="keys-card"><div class="modal-head"><div><span class="eyebrow">SHORTCUTS</span><h2>键盘快捷键</h2></div><button class="icon-close" data-keys-close aria-label="关闭快捷键帮助">✕</button></div><div class="keys-grid" id="keysGrid"></div><div class="keys-note" id="keysNote"></div></div>';
+        document.body.appendChild(modal);
+        modal.addEventListener('click', function (e) { if (e.target === modal || e.target.closest('[data-keys-close]')) self_closeKeys(); });
+        function self_closeKeys() { App.closeModal($('keysModal')); }
+      }
+      if (!modal.classList.contains('hidden')) { this.closeModal(modal); return; }
+      var pdf = !!(D && D.isPDFBook);
+      var rows = [
+        ['← / →', '上一页 / 下一页'],
+        ['PageUp / PageDown', '翻页（同方向键）'],
+        ['+ / −', '放大 / 缩小视角'],
+        ['0', '复位视角'],
+        ['拖右下页角', '手动翻页'],
+        ['T', '文字阅读版（无障碍）'],
+        ['?', '打开本帮助']
+      ];
+      if (pdf) {
+        rows.push(['[ / ]', '上一章 / 下一章起始页']);
+        rows.push(['Home / End', '全书第一页 / 最后一页']);
+        rows.push(['P', '单页近读开关']);
+      }
+      $('keysGrid').innerHTML = rows.map(function (r) {
+        return '<div class="keys-row"><span class="keys-keys">' + r[0].split(' / ').map(function (k) { return '<kbd>' + esc(k) + '</kbd>'; }).join('') + '</span><span class="keys-desc">' + esc(r[1]) + '</span></div>';
+      }).join('');
+      $('keysNote').textContent = pdf ? '提示：点击顶部阅读进度条或底部页码条可快速跳页；左栏章节列表直达任意章节。' : '提示：全书模式下还支持 [ ] 跳章、Home / End 首末页与顶部阅读进度条快速定位。';
+      this.openModal(modal);
     },
     showToast: function (msg, ms) {
       var t = $('toast'); if (!t) return;
