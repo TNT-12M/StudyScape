@@ -74,6 +74,14 @@ const AI_API_KEY_MAX_LENGTH = 4096;
 const AI_BASE_URL_MAX_LENGTH = 2048;
 const AI_MODEL_MAX_LENGTH = 200;
 const AI_KEY_CIPHERTEXT_PREFIX = 'v1:';
+/** 当前唯一接入的上游平台：后台未填写 Base URL 时的缺省值 */
+const AI_DEFAULT_BASE_URL = 'https://ai.88wk.org/v1';
+const AI_DEFAULT_MODEL = 'gpt-6.1-sol';
+const AI_DEFAULT_USER_DAILY_TOKENS = 500;
+const AI_DEFAULT_VIP_DAILY_TOKENS = 1000;
+/** 单次请求内的 Key 明文缓存：解密结果在同一个请求生命周期内复用，避免流式回调反复解密 */
+const AI_KEY_CACHE_MAX = 4;
+$GLOBALS['ai_key_plain_cache'] = [];
 
 function aiEncryptionKey(): string {
     return sodium_crypto_generichash(
@@ -91,6 +99,9 @@ function aiEncryptApiKey(string $apiKey): string {
 
 function aiDecryptApiKey(string $encrypted): string {
     if ($encrypted === '') return '';
+    $cacheKey = hash('sha256', $encrypted);
+    $plainCache = &$GLOBALS['ai_key_plain_cache'];
+    if (isset($plainCache[$cacheKey])) return $plainCache[$cacheKey];
     if (!str_starts_with($encrypted, AI_KEY_CIPHERTEXT_PREFIX)) {
         throw new RuntimeException('AI API key 密文版本无效');
     }
@@ -105,6 +116,8 @@ function aiDecryptApiKey(string $encrypted): string {
         aiEncryptionKey()
     );
     if ($plaintext === false) throw new RuntimeException('AI API key 密文无法解密');
+    if (count($plainCache) >= AI_KEY_CACHE_MAX) array_shift($plainCache);
+    $plainCache[$cacheKey] = $plaintext;
     return $plaintext;
 }
 
@@ -113,34 +126,47 @@ function aiSettings(): array {
     return dbFetchOne($db, 'SELECT api_key_encrypted, base_url, model, enabled, vip_required, user_daily_tokens, vip_daily_tokens, updated_by, updated_at FROM ai_settings WHERE id=1') ?: [];
 }
 
+/** 规范并校验后台填写的 Base URL；始终按同一平台 /models、/responses 路径拼接 */
+function aiNormalizeBaseUrl(string $baseUrl): ?string {
+    $baseUrl = trim($baseUrl);
+    if ($baseUrl === '' || strlen($baseUrl) > AI_BASE_URL_MAX_LENGTH) return null;
+    if (preg_match('/[\x00-\x20\x7f]/', $baseUrl)) return null;
+    $parts = parse_url($baseUrl);
+    if ($parts === false) return null;
+    $scheme = strtolower((string)($parts['scheme'] ?? ''));
+    if (!in_array($scheme, ['http', 'https'], true)) return null;
+    if (empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) return null;
+    if (isset($parts['query']) || isset($parts['fragment'])) return null;
+    return rtrim($baseUrl, '/');
+}
+
 function aiConfig(): array {
-    $envKey = getenv('AI_API_KEY');
-    $envBaseUrl = getenv('AI_BASE_URL');
-    $envModel = getenv('AI_MODEL');
     $settings = aiSettings();
     $key = '';
+    $keyError = false;
     if ((string)($settings['api_key_encrypted'] ?? '') !== '') {
         try {
             $key = trim(aiDecryptApiKey((string)$settings['api_key_encrypted']));
         } catch (Throwable $e) {
             $key = '';
+            $keyError = true;
         }
     }
-    if ($key === '') $key = $envKey === false ? '' : trim($envKey);
-    $baseUrl = trim((string)($settings['base_url'] ?? ''));
-    if ($baseUrl === '') $baseUrl = $envBaseUrl === false ? '' : trim($envBaseUrl);
-    if ($baseUrl === '') $baseUrl = 'https://ai.88wk.org/v1';
+    $baseUrl = aiNormalizeBaseUrl((string)($settings['base_url'] ?? ''));
+    $baseUrlFromSettings = $baseUrl !== null;
+    if ($baseUrl === null) $baseUrl = AI_DEFAULT_BASE_URL;
     $model = trim((string)($settings['model'] ?? ''));
-    if ($model === '') $model = $envModel === false ? '' : trim($envModel);
-    if ($model === '') $model = 'gpt-6.1-sol';
+    if ($model === '') $model = AI_DEFAULT_MODEL;
     return [
         'api_key' => $key,
-        'base_url' => rtrim($baseUrl, '/'),
+        'api_key_error' => $keyError,
+        'base_url' => $baseUrl,
+        'base_url_from_settings' => $baseUrlFromSettings,
         'model' => $model,
         'enabled' => (int)($settings['enabled'] ?? 1) === 1,
         'vip_required' => (int)($settings['vip_required'] ?? 1) === 1,
-        'user_daily_tokens' => max(1, (int)($settings['user_daily_tokens'] ?? 500)),
-        'vip_daily_tokens' => max(1, (int)($settings['vip_daily_tokens'] ?? 1000)),
+        'user_daily_tokens' => max(1, (int)($settings['user_daily_tokens'] ?? AI_DEFAULT_USER_DAILY_TOKENS)),
+        'vip_daily_tokens' => max(1, (int)($settings['vip_daily_tokens'] ?? AI_DEFAULT_VIP_DAILY_TOKENS)),
     ];
 }
 
@@ -208,9 +234,16 @@ function aiNdjson(array $row): void {
     @flush();
 }
 
+/** 未配置/解密失败时的统一提示（后台「AI 服务配置」可直接补填 Key） */
+function aiKeyMissingMessage(array $config): string {
+    return !empty($config['api_key_error'])
+        ? 'AI 服务 API Key 解密失败，请到管理后台「AI 服务配置」重新填写 API Key'
+        : 'AI 服务未配置：请到管理后台「AI 服务配置」填写 API Key';
+}
+
 function aiStreamResponse(array $question, array $messages, callable $onDelta): array {
     $config = aiConfig();
-    if ($config['api_key'] === '') return ['ok' => false, 'message' => 'AI 服务未配置'];
+    if ($config['api_key'] === '') return ['ok' => false, 'message' => aiKeyMissingMessage($config)];
     if (!function_exists('curl_init')) return ['ok' => false, 'message' => '服务器未启用 cURL'];
 
     $payload = json_encode([
@@ -281,7 +314,7 @@ function aiStreamResponse(array $question, array $messages, callable $onDelta): 
 function aiStreamAssistantResponse(string $instructions, array $input, callable $onDelta, int $maxOutputTokens = 0): array {
     $config = aiConfig();
     if (!$config['enabled']) return ['ok' => false, 'message' => 'AI 功能当前已关闭'];
-    if ($config['api_key'] === '') return ['ok' => false, 'message' => 'AI 服务未配置'];
+    if ($config['api_key'] === '') return ['ok' => false, 'message' => aiKeyMissingMessage($config)];
     if (!function_exists('curl_init')) return ['ok' => false, 'message' => '服务器未启用 cURL'];
 
     $request = [

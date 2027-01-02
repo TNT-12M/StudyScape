@@ -14,19 +14,34 @@
         </n-gi>
       </n-grid>
 
+      <n-alert v-if="!loading && !keyConfigured" type="warning" :show-icon="false">
+        尚未配置 API Key，AI 答疑、悬浮球规划与模型列表暂时不可用。请在下方填写 API Key 并保存，无需登录服务器。
+      </n-alert>
+
       <n-card title="AI 服务配置" segmented>
         <n-spin :show="loading">
-          <n-form label-placement="left" label-width="120" class="config-form">
+          <n-form label-placement="left" label-width="140" class="config-form">
             <n-form-item label="API Base URL">
-              <n-input v-model:value="form.base_url" clearable placeholder="https://example.com/v1" />
+              <div class="field">
+                <n-input
+                  v-model:value="form.base_url"
+                  clearable
+                  :placeholder="`留空使用平台默认：${DEFAULT_BASE_URL}`"
+                  @input="onBaseUrlInput"
+                />
+                <n-button v-if="!form.base_url" text type="primary" size="small" @click="fillDefaultBaseUrl">
+                  恢复平台默认地址
+                </n-button>
+              </div>
             </n-form-item>
             <n-form-item label="API Key">
-              <div class="key-field">
+              <div class="field">
                 <n-input
                   v-model:value="form.api_key"
                   type="password"
                   show-password-on="click"
-                  placeholder="留空则保留当前 API Key"
+                  :maxlength="4096"
+                  :placeholder="keyConfigured ? '留空则保留当前 API Key' : '请输入 API Key'"
                 />
                 <n-tag :type="keyConfigured ? 'success' : 'warning'" size="small">
                   {{ keyConfigured ? `已配置${maskedKey ? `（${maskedKey}）` : ''}` : '未配置' }}
@@ -34,14 +49,14 @@
               </div>
             </n-form-item>
             <n-form-item label="模型">
-              <div class="model-field">
+              <div class="field">
                 <n-select
                   v-model:value="form.model"
                   :options="modelOptions"
                   filterable
                   tag
                   clearable
-                  placeholder="请获取模型列表后选择"
+                  :placeholder="`可直接输入模型名，默认 ${defaultModel}`"
                 />
                 <n-button :loading="modelsLoading" @click="loadModels">
                   获取模型列表
@@ -76,12 +91,18 @@
 import { reactive, ref } from 'vue'
 import { phpAdminAiApi } from '@/api/php-modules'
 
+const DEFAULT_BASE_URL = 'https://ai.88wk.org/v1'
+const DEFAULT_MODEL = 'gpt-6.1-sol'
+const MAX_BASE_URL_LENGTH = 2048
+const MAX_MODEL_LENGTH = 200
+
 const message = window.$message
 const loading = ref(false)
 const saving = ref(false)
 const modelsLoading = ref(false)
 const keyConfigured = ref(false)
 const maskedKey = ref('')
+const defaultModel = ref(DEFAULT_MODEL)
 const modelOptions = ref([])
 const form = reactive({
   base_url: '',
@@ -93,7 +114,6 @@ const form = reactive({
   vip_daily_tokens: 1000,
 })
 const stats = reactive({
-  answerCount: 0,
   outputTokens: 0,
   userCount: 0,
 })
@@ -112,6 +132,54 @@ function normalizeModels(data) {
     .map(value => ({ label: String(value), value: String(value) }))
 }
 
+function baseUrlError(value) {
+  const url = String(value || '').trim()
+  if (!url)
+    return ''
+  if (url.length > MAX_BASE_URL_LENGTH)
+    return `Base URL 不能超过 ${MAX_BASE_URL_LENGTH} 个字符`
+  let parsed
+  try {
+    parsed = new URL(url)
+  }
+  catch {
+    return 'Base URL 必须是有效的 http(s) 地址'
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+    return 'Base URL 必须是有效的 http(s) 地址'
+  if (!parsed.hostname || parsed.username || parsed.password)
+    return 'Base URL 不能包含账号密码'
+  if (parsed.search || parsed.hash)
+    return 'Base URL 不能带查询参数或 # 片段'
+  return ''
+}
+
+function modelError(value) {
+  const model = String(value || '').trim()
+  if (!model)
+    return '请选择或输入模型名称'
+  if (model.length > MAX_MODEL_LENGTH)
+    return `模型名称不能超过 ${MAX_MODEL_LENGTH} 个字符`
+  if (/\s/.test(model))
+    return '模型名称不能包含空白字符'
+  return ''
+}
+
+function effectiveBaseUrl() {
+  return form.base_url.trim() || DEFAULT_BASE_URL
+}
+
+function onBaseUrlInput() {
+  // 切换上游地址后，旧的模型列表不再可信
+  if (modelOptions.value.length > 1)
+    modelOptions.value = form.model ? [{ label: form.model, value: form.model }] : []
+}
+
+function fillDefaultBaseUrl() {
+  form.base_url = ''
+  message.info(`已使用平台默认地址：${DEFAULT_BASE_URL}`)
+}
+
 async function load() {
   loading.value = true
   try {
@@ -127,11 +195,11 @@ async function load() {
     form.user_daily_tokens = Number(config.user_daily_tokens || 500)
     form.vip_daily_tokens = Number(config.vip_daily_tokens || 1000)
     form.api_key = ''
+    defaultModel.value = String(config.default_model || DEFAULT_MODEL)
     keyConfigured.value = Boolean(config.configured ?? config.api_key_configured ?? config.has_api_key ?? config.api_key_set ?? safeKeyStatus.configured ?? config.api_key_masked ?? config.masked_api_key)
     maskedKey.value = String(config.api_key_masked || config.masked_api_key || config.api_key_hint || safeKeyStatus.masked || safeKeyStatus.hint || '')
-    stats.answerCount = Number(usage.answer_count ?? usage.request_count ?? usage.used_count ?? usage.today_usage_count ?? data.today_success_count ?? data.today_answer_count ?? data.today_usage_count ?? data.today_count ?? 0)
     stats.outputTokens = Number(usage.output_tokens ?? data.today_output_tokens ?? 0)
-    stats.userCount = Number(usage.user_count ?? usage.users ?? usage.today_user_count ?? data.today_user_count ?? data.today_users ?? 0)
+    stats.userCount = Number(usage.user_count ?? usage.users ?? data.today_user_count ?? data.today_users ?? 0)
     if (form.model)
       modelOptions.value = [{ label: form.model, value: form.model }]
   }
@@ -144,22 +212,31 @@ async function load() {
 }
 
 async function loadModels() {
-  if (!form.base_url.trim()) {
-    message.warning('请先填写 API Base URL')
+  const urlError = baseUrlError(form.base_url)
+  if (urlError) {
+    message.warning(urlError)
+    return
+  }
+  if (!form.api_key.trim() && !keyConfigured.value) {
+    message.warning('请先填写 API Key')
     return
   }
   modelsLoading.value = true
   try {
     const data = payloadData(await phpAdminAiApi.fetchModels({
-      base_url: form.base_url.trim(),
-      api_key: form.api_key,
+      base_url: effectiveBaseUrl(),
+      api_key: form.api_key.trim(),
     }))
-    modelOptions.value = normalizeModels(data)
-    if (!modelOptions.value.length) {
+    const models = normalizeModels(data)
+    if (!models.length) {
       message.warning('接口未返回可用模型')
       return
     }
-    message.success(`已获取 ${modelOptions.value.length} 个模型，请手动选择`)
+    modelOptions.value = models
+    if (form.model && !models.some(item => item.value === form.model)) {
+      modelOptions.value = [{ label: form.model, value: form.model }, ...models]
+    }
+    message.success(`已获取 ${models.length} 个模型，请手动选择`)
   }
   catch (error) {
     message.error(error.message || '模型列表获取失败')
@@ -170,20 +247,27 @@ async function loadModels() {
 }
 
 async function save() {
-  if (!form.base_url.trim()) {
-    message.warning('请填写 API Base URL')
+  const urlError = baseUrlError(form.base_url)
+  if (urlError) {
+    message.warning(urlError)
     return
   }
-  if (!form.model) {
-    message.warning('请选择模型')
+  const model = form.model.trim()
+  const mError = modelError(model)
+  if (mError) {
+    message.warning(mError)
+    return
+  }
+  if (!form.api_key.trim() && !keyConfigured.value) {
+    message.warning('尚未配置 API Key，请填写后再保存')
     return
   }
   saving.value = true
   try {
     await phpAdminAiApi.save({
-      base_url: form.base_url.trim(),
-      api_key: form.api_key,
-      model: form.model,
+      base_url: effectiveBaseUrl(),
+      api_key: form.api_key.trim(),
+      model,
       enabled: form.enabled ? 1 : 0,
       vip_required: form.vip_required ? 1 : 0,
       user_daily_tokens: form.user_daily_tokens,
@@ -207,29 +291,27 @@ onMounted(load)
 .config-form {
   max-width: 800px;
 }
-.key-field,
-.model-field {
+.field {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.key-field .n-input,
-.model-field .n-select {
+.field .n-input,
+.field .n-select {
   flex: 1;
   min-width: 0;
 }
-.key-field .n-tag,
-.model-field .n-button {
+.field .n-tag,
+.field .n-button {
   flex-shrink: 0;
 }
 @media (max-width: 600px) {
-  .key-field,
-  .model-field {
+  .field {
     align-items: stretch;
     flex-direction: column;
   }
-  .key-field .n-tag {
+  .field .n-tag {
     align-self: flex-start;
   }
 }

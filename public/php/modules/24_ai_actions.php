@@ -230,6 +230,8 @@ function aiAgentPlan($db, int $uid): void {
 /** 通用流式请求（复用上游 Responses API 协议），与 aiStreamResponse 同构但 instructions 自定义 */
 function aiAgentStreamResponse(string $instructions, array $messages, callable $onDelta): array {
     $config = aiConfig();
+    if ($config['api_key'] === '') return ['ok' => false, 'message' => aiKeyMissingMessage($config)];
+    if (!function_exists('curl_init')) return ['ok' => false, 'message' => '服务器未启用 cURL'];
     $payload = json_encode([
         'model' => $config['model'],
         'instructions' => $instructions,
@@ -490,9 +492,36 @@ function aiMaskedApiKey(string $key): string {
     return substr($key, 0, 4) . str_repeat('*', min(12, $length - 8)) . substr($key, -4);
 }
 
+/** 模型名：非空、长度受限、不含控制字符/空白 */
+function aiModelNameValid(string $model): bool {
+    if ($model === '' || mb_strlen($model, 'UTF-8') > AI_MODEL_MAX_LENGTH) return false;
+    return !preg_match('/[\x00-\x20\x7f]/', $model);
+}
+
+/** 后台配置回显（只给掩码，绝不回传明文） */
+function aiAdminConfigPayload(array $config): array {
+    return [
+        'configured' => $config['api_key'] !== '',
+        'api_key_masked' => aiMaskedApiKey($config['api_key']),
+        'base_url' => $config['base_url'],
+        'base_url_default' => AI_DEFAULT_BASE_URL,
+        'base_url_is_default' => !$config['base_url_from_settings'],
+        'models_endpoint' => $config['base_url'] . '/models',
+        'model' => $config['model'],
+        'default_model' => AI_DEFAULT_MODEL,
+        'enabled' => $config['enabled'],
+        'vip_required' => $config['vip_required'],
+        'user_daily_tokens' => $config['user_daily_tokens'],
+        'vip_daily_tokens' => $config['vip_daily_tokens'],
+    ];
+}
+
+/** 拉取上游模型列表：固定使用 {base_url}/models */
 function aiModelsRequest(string $baseUrl, string $apiKey): array {
     if (!function_exists('curl_init')) return ['ok' => false, 'message' => '服务器未启用 cURL'];
-    $ch = curl_init(rtrim($baseUrl, '/') . '/models');
+    $normalized = aiNormalizeBaseUrl($baseUrl);
+    if ($normalized === null) return ['ok' => false, 'message' => 'Base URL 必须是有效的 http(s) 地址'];
+    $ch = curl_init($normalized . '/models');
     curl_setopt_array($ch, [
         CURLOPT_HTTPGET => true,
         CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey, 'Accept: application/json'],
@@ -553,20 +582,12 @@ function aiAction($db, string $action): void {
             $stats = dbFetchOne($db, "SELECT COUNT(*) AS success_count, COUNT(DISTINCT user_id) AS user_count
                 FROM ai_messages WHERE role='assistant' AND created_at>=? AND created_at<?", [$startUtc, $endUtc]) ?: [];
             $tokenStats = dbFetchOne($db, 'SELECT COALESCE(SUM(output_tokens), 0) AS output_tokens FROM ai_usage_daily WHERE usage_date=?', [platformChinaDate()]) ?: [];
-            jsonOut(true, '', [
-                'configured' => $config['api_key'] !== '',
-                'api_key_masked' => aiMaskedApiKey($config['api_key']),
-                'base_url' => $config['base_url'],
-                'model' => $config['model'],
-                'enabled' => $config['enabled'],
-                'vip_required' => $config['vip_required'],
-                'user_daily_tokens' => $config['user_daily_tokens'],
-                'vip_daily_tokens' => $config['vip_daily_tokens'],
+            jsonOut(true, '', array_merge(aiAdminConfigPayload($config), [
                 'today_success_count' => (int)($stats['success_count'] ?? 0),
                 'today_user_count' => (int)($stats['user_count'] ?? 0),
                 'today_output_tokens' => (int)($tokenStats['output_tokens'] ?? 0),
                 'usage_date' => platformChinaDate(),
-            ]);
+            ]));
             break;
         }
 
@@ -576,17 +597,15 @@ function aiAction($db, string $action): void {
             $model = trim((string)($_POST['model'] ?? ''));
             $enabled = (int)($_POST['enabled'] ?? 1) === 1 ? 1 : 0;
             $vipRequired = (int)($_POST['vip_required'] ?? 1) === 1 ? 1 : 0;
-            $userDailyTokens = max(1, min(100000, (int)($_POST['user_daily_tokens'] ?? 500)));
-            $vipDailyTokens = max(1, min(100000, (int)($_POST['vip_daily_tokens'] ?? 1000)));
-            if (strlen($apiKey) > AI_API_KEY_MAX_LENGTH) jsonOut(false, 'API key 过长');
-            if ($baseUrl === '' || strlen($baseUrl) > AI_BASE_URL_MAX_LENGTH) jsonOut(false, 'Base URL 长度无效');
-            if ($model === '' || mb_strlen($model, 'UTF-8') > AI_MODEL_MAX_LENGTH) jsonOut(false, '模型名称长度无效');
-            $parts = parse_url($baseUrl);
-            if ($parts === false || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
-                || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-                jsonOut(false, 'Base URL 必须是有效的 http(s) 地址');
-            }
-            $baseUrl = rtrim($baseUrl, '/');
+            $userDailyTokens = max(1, min(100000, (int)($_POST['user_daily_tokens'] ?? AI_DEFAULT_USER_DAILY_TOKENS)));
+            $vipDailyTokens = max(1, min(100000, (int)($_POST['vip_daily_tokens'] ?? AI_DEFAULT_VIP_DAILY_TOKENS)));
+            if ($apiKey !== '' && strlen($apiKey) > AI_API_KEY_MAX_LENGTH) jsonOut(false, 'API key 过长');
+            if ($apiKey !== '' && preg_match('/[\x00-\x20\x7f]/', $apiKey)) jsonOut(false, 'API key 不能包含空白或控制字符');
+            if ($baseUrl === '') $baseUrl = AI_DEFAULT_BASE_URL;
+            $normalizedBaseUrl = aiNormalizeBaseUrl($baseUrl);
+            if ($normalizedBaseUrl === null) jsonOut(false, 'Base URL 必须是有效的 http(s) 地址');
+            if (!aiModelNameValid($model)) jsonOut(false, '模型名称无效：请填写 1-' . AI_MODEL_MAX_LENGTH . ' 个字符且不含空白');
+            $baseUrl = $normalizedBaseUrl;
             $settings = aiSettings();
             $encrypted = (string)($settings['api_key_encrypted'] ?? '');
             if ($apiKey !== '') $encrypted = aiEncryptApiKey($apiKey);
@@ -597,35 +616,23 @@ function aiAction($db, string $action): void {
                     user_daily_tokens=excluded.user_daily_tokens, vip_daily_tokens=excluded.vip_daily_tokens, updated_by=excluded.updated_by,
                     updated_at=CURRENT_TIMESTAMP", [$encrypted, $baseUrl, $model, $enabled, $vipRequired, $userDailyTokens, $vipDailyTokens, $uid]);
             $config = aiConfig();
-            jsonOut(true, 'AI 配置已保存', [
-                'configured' => $config['api_key'] !== '',
-                'api_key_masked' => aiMaskedApiKey($config['api_key']),
-                'base_url' => $config['base_url'],
-                'model' => $config['model'],
-                'enabled' => $config['enabled'],
-                'vip_required' => $config['vip_required'],
-                'user_daily_tokens' => $config['user_daily_tokens'],
-                'vip_daily_tokens' => $config['vip_daily_tokens'],
-            ]);
+            jsonOut(true, 'AI 配置已保存', aiAdminConfigPayload($config));
             break;
         }
 
         case 'admin_ai_models': {
             $apiKey = trim((string)($_POST['api_key'] ?? ''));
             $baseUrl = trim((string)($_POST['base_url'] ?? ''));
-            if (strlen($apiKey) > AI_API_KEY_MAX_LENGTH) jsonOut(false, 'API key 过长');
-            if ($baseUrl === '') $baseUrl = aiConfig()['base_url'];
-            if (strlen($baseUrl) > AI_BASE_URL_MAX_LENGTH) jsonOut(false, 'Base URL 过长');
-            $parts = parse_url($baseUrl);
-            if ($parts === false || !in_array(strtolower((string)($parts['scheme'] ?? '')), ['http', 'https'], true)
-                || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-                jsonOut(false, 'Base URL 必须是有效的 http(s) 地址');
-            }
-            if ($apiKey === '') $apiKey = aiConfig()['api_key'];
-            if ($apiKey === '') jsonOut(false, '请先配置 API key');
-            $result = aiModelsRequest($baseUrl, $apiKey);
+            $current = aiConfig();
+            if ($apiKey !== '' && strlen($apiKey) > AI_API_KEY_MAX_LENGTH) jsonOut(false, 'API key 过长');
+            if ($baseUrl === '') $baseUrl = $current['base_url'];
+            $normalizedBaseUrl = aiNormalizeBaseUrl($baseUrl);
+            if ($normalizedBaseUrl === null) jsonOut(false, 'Base URL 必须是有效的 http(s) 地址');
+            if ($apiKey === '') $apiKey = $current['api_key'];
+            if ($apiKey === '') jsonOut(false, aiKeyMissingMessage($current));
+            $result = aiModelsRequest($normalizedBaseUrl, $apiKey);
             if (!$result['ok']) jsonOut(false, $result['message']);
-            jsonOut(true, '', ['models' => $result['models']]);
+            jsonOut(true, '', ['models' => $result['models'], 'models_endpoint' => $normalizedBaseUrl . '/models']);
             break;
         }
 

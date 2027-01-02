@@ -25,6 +25,7 @@
 
 ### 修复
 
+- AI 配置全部收口到管理后台网页（`admin_ai_config` / `admin_ai_config_save` / `admin_ai_models`）：上游平台 Base URL 缺省内置为 `https://ai.88wk.org/v1`（留空即用默认，仍可改填其他 http(s) 地址入库），模型列表固定走 `{base_url}/models`，下拉可选也可手输模型名；Key 继续 sodium secretbox 加密落库、回显只给掩码，留空保留原值；Key 明文在单次请求内缓存复用（不再被 `/api.php` 启动阶段与流式请求重复解密）；补全 Key/Base URL/模型名长度与非空、URL 格式校验，未配置或解密失败时给出明确提示。同时移除对 `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` 环境变量的回退，后台页面即为唯一配置入口。
 - 化学小岛战队加成计算：`islandPlusSquadBonusesFrom` 此前将 `islandPlusCardsOwned` 返回的 `['level'=>, 'copies'=>]` 数组直接 `(int)` 强转（恒为 1），导致升级元素卡后实战闯关、领主战与「一键最强编队」的加成始终按 Lv.1 计算；现正确读取等级并叠加星魂（向后兼容标量等级表），升级后战力立即生效。
 - 祈愿动画「跳过动画」旧逻辑在接口尚未返回时直接切回 `idle` 但不复位 `pulling`、忽略返回结果，导致星尘已扣却看不到卡牌且必须关闭重开弹窗；现改为等待结果一到立即揭晓，保证不丢结果、不卡按钮状态。
 
